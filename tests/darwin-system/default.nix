@@ -3,7 +3,8 @@
 # A nix-darwin configuration declared through caisson's darwin
 # integration, for the pinned-world suite and the darwin build check. `inputs` is the
 # dependency pool of the checks partition with `caisson` set to the
-# source of this repository.
+# source of this repository. `pkgs` is nixpkgs for aarch64-darwin, which
+# the caller imports.
 #
 # The composition is for aarch64-darwin, with a package config whose set
 # there is nixpkgs for aarch64-darwin, and with nixpkgs, nix-darwin,
@@ -15,13 +16,11 @@
 # set and the derivations are evaluated for aarch64-darwin on whatever
 # computer runs the evaluation. Building
 # the system needs a darwin builder.
-{ inputs }:
+{ inputs, pkgs }:
 let
   core = inputs.caisson.lib.caisson-core;
 
   system = "aarch64-darwin";
-
-  pkgs = import inputs.nixpkgs { inherit system; };
 
   lib = core.mkLib {
     dependencies = {

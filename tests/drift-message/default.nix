@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
-# The warning a drift check prints, run. `inputs` is the dependency pool
-# of the checks partition with `caisson` set to the source of this repository.
+# The warning a drift check prints, run. `probe` is the composition of
+# tests/hjem-system, which the checks configuration evaluates once for
+# this check and the check `hjem-system`.
 #
 # The nvf configuration `editor` inside a hjem configuration that is a
 # caisson top checks, when it is activated, the marker of the hjem
@@ -11,9 +12,8 @@
 # with the warning the drift check is written to print. The names in
 # the warning are in backticks, which the shell must print and not
 # run.
-{ inputs }:
+{ probe }:
 let
-  probe = import ../hjem-system { inherit inputs; };
   inherit (probe) pkgs system;
 
   top = probe.lib.caisson.hjem.mkTopConfiguration {

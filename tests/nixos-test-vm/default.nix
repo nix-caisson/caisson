@@ -3,7 +3,9 @@
 # A NixOS test declared through the nixos-test integration, run in a
 # VM: the check `test` that a structural caisson top
 # gathers. `inputs` is the dependency pool of the checks partition with
-# `caisson` set to the source of this repository.
+# `caisson` set to the source of this repository. `pkgs` is nixpkgs for
+# x86_64-linux, which the checks configuration imports for all of its
+# tests.
 #
 # The NixOS configuration `nas-1` declares the test `smoke` and gives
 # it no module, so the test takes the module registered under its name,
@@ -11,13 +13,11 @@
 # `nas-1`, which the test reads from the result of the childless
 # evaluation of `nas-1`, to a file, and the test script reads the file
 # in the VM.
-{ inputs }:
+{ inputs, pkgs }:
 let
   core = inputs.caisson.lib.caisson-core;
 
   system = "x86_64-linux";
-
-  pkgs = import inputs.nixpkgs { inherit system; };
 
   lib = core.mkLib {
     name = "nixos-test-vm";

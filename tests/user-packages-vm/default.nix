@@ -7,7 +7,9 @@
 # whether the user is logged in or not, and the activation of each
 # home-manager configuration links its files and records its
 # generation. `inputs` is the dependency pool of the checks partition
-# with `caisson` set to the source of this repository.
+# with `caisson` set to the source of this repository. `pkgs` is nixpkgs
+# for x86_64-linux, which the checks configuration imports for all of
+# its tests.
 #
 # The home-manager configurations come in the versions v1 and v2. Each
 # version installs `hello`, v2 also installs `tree`, and a file and a
@@ -33,13 +35,11 @@
 # The node is evaluated as in tests/activation-vm: on the library that
 # caisson evaluates the same NixOS configuration with, with the
 # framework modules of the class and caisson's `default` module.
-{ inputs }:
+{ inputs, pkgs }:
 let
   core = inputs.caisson.lib.caisson-core;
 
   system = "x86_64-linux";
-
-  pkgs = import inputs.nixpkgs { inherit system; };
 
   lib = core.mkLib {
     dependencies = {

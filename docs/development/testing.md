@@ -44,7 +44,9 @@ plumbing works.
 - **Mechanism:** The checks configuration forces the suite's `summary` at
   evaluation time as the `pinned-world` check, so `nix flake check` runs it
   at the committed pins and a change to caisson is judged against the last
-  known good world. The `drift` workflow runs daily on `main`, advances the
+  known good world. `summary` reads each probe from a separate call of
+  the suite, so the evaluator frees the configurations of a probe before
+  it runs the next probe. The `drift` workflow runs daily on `main`, advances the
   pins in the working tree without committing, and builds the same check
   against today's upstreams; its badge is on the README. Red there means an
   upstream moved and broke an expectation, and the committed pins move in

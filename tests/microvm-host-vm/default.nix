@@ -4,7 +4,9 @@
 # host runs through caisson's NixOS module `microvm-host` and the units
 # of microvm.nix's host module, in a VM that runs the guest on nested
 # KVM. `inputs` is the dependency pool of the checks partition with
-# `caisson` set to the source of this repository.
+# `caisson` set to the source of this repository. `pkgs` is nixpkgs for
+# x86_64-linux, which the checks configuration imports for all of its
+# tests.
 #
 # The test host holds the caisson-microvm configuration `pool`,
 # registered as `configs/caisson-microvm/pool` here. Its one guest is
@@ -24,13 +26,11 @@
 # find `lib.caisson` and the manifest of the host. The node imports
 # what caisson's NixOS evaluator imports from the registry: the
 # framework modules of the class and the modules the host selects.
-{ inputs }:
+{ inputs, pkgs }:
 let
   core = inputs.caisson.lib.caisson-core;
 
   system = "x86_64-linux";
-
-  pkgs = import inputs.nixpkgs { inherit system; };
 
   lib = core.mkLib {
     name = "microvm-host-vm";

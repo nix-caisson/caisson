@@ -3,7 +3,8 @@
 # hjem configurations declared through caisson's hjem integration, for
 # the pinned-world suite and the hjem manifest check. `inputs` is the
 # dependency pool of the checks partition with `caisson` set to the
-# source of this repository.
+# source of this repository. `pkgs` is nixpkgs for x86_64-linux, which
+# the caller imports.
 #
 # The composition is for x86_64-linux, with a package config whose set
 # there is nixpkgs, and with nixpkgs, hjem, the library and the NixOS
@@ -15,13 +16,11 @@
 # structural caisson top holding a NixOS configuration `probe-nixos` from `baseModule`,
 # which declares the account of `probe`, and a hjem configuration
 # `probe` from `unitUser`, which is `user` with a systemd user unit.
-{ inputs }:
+{ inputs, pkgs }:
 let
   core = inputs.caisson.lib.caisson-core;
 
   system = "x86_64-linux";
-
-  pkgs = import inputs.nixpkgs { inherit system; };
 
   lib = core.mkLib {
     dependencies = {

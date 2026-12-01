@@ -2,7 +2,8 @@
 #
 # The discovery program of a NixOps4 root, built and run. `inputs` is
 # the dependency pool of the checks partition with `caisson` set to
-# the source of this repository.
+# the source of this repository. `pkgs` is nixpkgs for x86_64-linux,
+# which the checks configuration imports for all of its tests.
 #
 # Each deployment below holds resources that record their outputs in a
 # state resource. Its root composite takes NixOps4 from a source whose
@@ -12,12 +13,11 @@
 # Building the program runs shellcheck on it. Running it must print the
 # output values at the paths the root names in `argsNeeded`, with the
 # values the dumps record.
-{ inputs }:
+{ inputs, pkgs }:
 let
-  suite = import ../pinned-world { inherit inputs; };
+  suite = import ../pinned-world { inherit inputs pkgs; };
   inherit (suite.fixtures)
     hiveLib
-    pkgs
     nixops4ArgPathsOf
     nixops4Entry
     ;

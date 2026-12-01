@@ -19,9 +19,14 @@
 # fails across filesystems, so the test first unmounts the overlay. It
 # then copies the closure of the test from `/nix/.ro-store` into the
 # store of the VM and registers it in the Nix database.
-{ inputs, distro }:
+#
+# `sequence` is the sequence of changes of `sequence.nix`.
+{
+  inputs,
+  distro,
+  sequence,
+}:
 let
-  sequence = import ./sequence.nix { inherit inputs; };
   inherit (sequence) pkgs;
 
   parts = pkgs.lib.splitString "-" distro;
