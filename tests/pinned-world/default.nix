@@ -7487,7 +7487,13 @@ let
 
   };
 
-  failures = builtins.filter (n: results.${n} != true) (builtins.attrNames results);
+  # Each result is read from a separate call of this file, so the
+  # configurations a result evaluates, those bound above among them,
+  # are unreachable once the result is known, and the evaluator frees
+  # them before it reads the next result.
+  failures = builtins.filter (name: (import ./. { inherit inputs; }).results.${name} != true) (
+    builtins.attrNames results
+  );
 
 in
 {
