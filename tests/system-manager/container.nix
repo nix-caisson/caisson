@@ -13,9 +13,14 @@
 # checks `nix flake check` builds: it is the output
 # `containerTests.x86_64-linux.system-manager-<distro>`, which CI builds
 # with that setting, for each distribution.
-{ inputs, distro }:
+#
+# `sequence` is the sequence of changes of `sequence.nix`.
+{
+  inputs,
+  distro,
+  sequence,
+}:
 let
-  sequence = import ./sequence.nix { inherit inputs; };
   inherit (sequence) pkgs;
 in
 inputs.system-manager.lib.containerTest.makeContainerTest {

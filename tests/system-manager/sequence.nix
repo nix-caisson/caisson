@@ -3,7 +3,10 @@
 # The sequence of changes of the system-manager test, which
 # `container.nix` runs in a container of a distribution and `vm.nix` in
 # a VM of a distribution. `inputs` is the dependency pool of the checks
-# partition with `caisson` set to the source of this repository.
+# partition with `caisson` set to the source of this repository. `pkgs`
+# is nixpkgs for x86_64-linux, which the checks configuration imports
+# for all of its tests. The checks configuration evaluates the sequence
+# once and passes it to the test of each distribution.
 #
 # It returns the systems of the system-manager configuration in each
 # version (`v1`, `v2`), the activation packages of the home-manager
@@ -27,13 +30,11 @@
 # the system back after they are changed by hand, and that the
 # activation of the home-manager configuration of `carol` in v2, run by
 # hand while the container or VM runs v1, warns of the drift.
-{ inputs }:
+{ inputs, pkgs }:
 let
   core = inputs.caisson.lib.caisson-core;
 
   system = "x86_64-linux";
-
-  pkgs = import inputs.nixpkgs { inherit system; };
 
   lib = core.mkLib {
     dependencies = {

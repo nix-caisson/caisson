@@ -23,8 +23,10 @@
 # nixpkgs-lib), `inputs` hold the pin of flake.lock. caisson-core is read
 # through the composed library of caisson,
 # `inputs.caisson.lib.caisson-core`, the caisson-core that caisson
-# pins, and the suite composes no other.
-{ inputs }:
+# pins, and the suite composes no other. `pkgs` is nixpkgs for
+# x86_64-linux, which the checks configuration imports for all of its
+# tests.
+{ inputs, pkgs }:
 
 let
 
@@ -184,7 +186,8 @@ let
   # or rename fails.
   includesAll = expected: actual: builtins.all (name: builtins.elem name actual) expected;
 
-  pkgs = import inputs.nixpkgs { system = "x86_64-linux"; };
+  # nixpkgs for aarch64-darwin, the package set of tests/darwin-system.
+  darwinPkgs = import inputs.nixpkgs { system = "aarch64-darwin"; };
 
   # What a composition declares for the configurations evaluated on
   # it: the system, and a package config whose set for that system is
@@ -1746,8 +1749,11 @@ let
     # event.
     everyModuleCaissonAddsIsNamed =
       let
-        darwin = import ../darwin-system { inherit inputs; };
-        hjem = import ../hjem-system { inherit inputs; };
+        darwin = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
+        hjem = import ../hjem-system { inherit inputs pkgs; };
         declarationsOf =
           top:
           builtins.filter (event: event.operation == "declaration") (
@@ -2021,10 +2027,13 @@ let
           integration = "disko";
           layout = luksLvmLayout;
         });
-        darwin = import ../darwin-system { inherit inputs; };
+        darwin = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
         family = darwin.familyManifest;
         familyChildren = family.children.system.${darwin.system}.children;
-        hjem = import ../hjem-system { inherit inputs; };
+        hjem = import ../hjem-system { inherit inputs pkgs; };
       in
       colmena.ecosystems == {
         nixpkgs-lib = library;
@@ -4825,7 +4834,10 @@ let
     # package set it did not build, with caisson as with `darwinSystem`.
     darwinBuildsWhatDarwinSystemBuilds =
       let
-        probe = import ../darwin-system { inherit inputs; };
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
         upstream = inputs.nix-darwin.lib.darwinSystem {
           inherit (probe) pkgs;
           modules = [
@@ -4854,7 +4866,10 @@ let
     # home-manager configuration is published as `probe@family`.
     darwinActivatesItsHomeManagerAndHjemConfigurations =
       let
-        probe = import ../darwin-system { inherit inputs; };
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
         config = probe.family.config;
         homeManagerManifest =
           probe.familyManifest.children.system.${probe.system}.children.home-manager.probe;
@@ -4904,7 +4919,10 @@ let
     # `home.uid` of the home-manager configuration stays unset.
     darwinRefusesAccountsWithoutAHomeDirectory =
       let
-        probe = import ../darwin-system { inherit inputs; };
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
         hasInfix = probe.pkgs.lib.strings.hasInfix;
         fails = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
         familyWith =
@@ -4986,7 +5004,10 @@ let
     # refused by an assertion that names the user.
     darwinRefusesHjemUsersWithoutAnAccount =
       let
-        probe = import ../darwin-system { inherit inputs; };
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
         hasInfix = probe.pkgs.lib.strings.hasInfix;
         fails = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
         guestWith =
@@ -5030,7 +5051,10 @@ let
     # profile declared inside it for the shells of its user.
     darwinActivatesTheProfilesInsideIt =
       let
-        probe = import ../darwin-system { inherit inputs; };
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
         hasInfix = probe.pkgs.lib.strings.hasInfix;
         nvfConfiguration =
           lib: module:
@@ -5093,7 +5117,7 @@ let
     # `outPath`, so the JSON the CLI reads holds a string in its place.
     hjemTopIsWhatHjemsCliReads =
       let
-        probe = import ../hjem-system { inherit inputs; };
+        probe = import ../hjem-system { inherit inputs pkgs; };
         top = probe.standalone;
         targets = builtins.map (file: file.target) top.manifest.files;
       in
@@ -5119,8 +5143,11 @@ let
     # NixOS configuration activates its profiles.
     hjemStandaloneHasItsProfileActivation =
       let
-        linux = import ../hjem-system { inherit inputs; };
-        darwin = import ../darwin-system { inherit inputs; };
+        linux = import ../hjem-system { inherit inputs pkgs; };
+        darwin = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
         targetsOf = manifest: builtins.map (file: file.target) manifest.files;
         withEditor =
           { lib, ... }:
@@ -5219,7 +5246,7 @@ let
     # `hjemConfigurations.probe`.
     hjemInsideNixosIsActivated =
       let
-        probe = import ../hjem-system { inherit inputs; };
+        probe = import ../hjem-system { inherit inputs pkgs; };
         inner = probe.inner;
         evaluated = probe.top.nixosConfigurations.probe-nixos;
         services = evaluated.config.systemd.services;
@@ -5854,7 +5881,7 @@ let
     # itself.
     profilesBelongToTheConfigurationAboveThem =
       let
-        probe = import ../hjem-system { inherit inputs; };
+        probe = import ../hjem-system { inherit inputs pkgs; };
         editor =
           lib:
           lib.caisson.nvf.mkConfiguration {
@@ -7337,7 +7364,7 @@ let
     # it.
     hjemConfigurationChecksItsManifest =
       let
-        linux = import ../hjem-system { inherit inputs; };
+        linux = import ../hjem-system { inherit inputs pkgs; };
         top = linux.lib.caisson.hjem.mkTopConfiguration {
           configModule = {
             imports = [ linux.user ];
@@ -7355,7 +7382,10 @@ let
     # `darwin-rebuild` builds for a nix-darwin configuration.
     darwinConfigurationChecksItsToplevel =
       let
-        probe = import ../darwin-system { inherit inputs; };
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
         top = probe.lib.caisson.structural.mkTopConfiguration {
           moduleImports = _modules: [ ];
           configModule =
@@ -7491,7 +7521,7 @@ let
   # configurations a result evaluates, those bound above among them,
   # are unreachable once the result is known, and the evaluator frees
   # them before it reads the next result.
-  failures = builtins.filter (name: (import ./. { inherit inputs; }).results.${name} != true) (
+  failures = builtins.filter (name: (import ./. { inherit inputs pkgs; }).results.${name} != true) (
     builtins.attrNames results
   );
 

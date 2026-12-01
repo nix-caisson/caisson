@@ -6,7 +6,9 @@
 # profiles declared inside the NixOS configuration, and a standalone
 # hjem configuration.
 # `inputs` is the dependency pool of the checks partition with `caisson`
-# set to the source of this repository.
+# set to the source of this repository. `pkgs` is nixpkgs for
+# x86_64-linux, which the checks configuration imports for all of its
+# tests.
 #
 # The declarations come in the versions v1 and v2. The Neovim of v2
 # has `vim` beside `nvim` and `vi`, and a file of each home-manager
@@ -51,13 +53,11 @@
 # configuration. The node imports
 # what caisson's NixOS evaluator imports from the registry: the
 # framework modules of the class and caisson's `default` module.
-{ inputs }:
+{ inputs, pkgs }:
 let
   core = inputs.caisson.lib.caisson-core;
 
   system = "x86_64-linux";
-
-  pkgs = import inputs.nixpkgs { inherit system; };
 
   lib = core.mkLib {
     dependencies = {

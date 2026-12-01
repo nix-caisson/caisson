@@ -33,10 +33,26 @@ let
     sourceInfo = builtins.removeAttrs self.sourceInfo [ "dirty" ];
   };
 
-  # The inputs of the system-manager tests: the dependency pool with
+  # The inputs of the tests in tests/: the dependency pool with
   # `caisson` set to the flake of caisson.
   testInputs = inputs // {
     inherit caisson;
+  };
+
+  # nixpkgs for each system of the checks, imported as the tests in
+  # tests/ import it. Each test takes the set for its system as `pkgs`,
+  # so a package that several tests read is evaluated for all of them
+  # together.
+  testPkgsOf = {
+    x86_64-linux = import inputs.nixpkgs { system = "x86_64-linux"; };
+    aarch64-darwin = import inputs.nixpkgs { system = "aarch64-darwin"; };
+  };
+
+  # The sequence of changes of the system-manager tests, which the test
+  # of each distribution runs, in a VM or in a container.
+  systemManagerSequence = import (self.outPath + "/tests/system-manager/sequence.nix") {
+    inputs = testInputs;
+    pkgs = testPkgsOf.x86_64-linux;
   };
 
 in
@@ -162,6 +178,15 @@ in
 
       pkgs = inputs.nixpkgs.legacyPackages.${system};
 
+      testPkgs = testPkgsOf.${system};
+
+      # The composition of tests/hjem-system, which the checks
+      # `hjem-system` and `drift-message` read.
+      hjemProbe = import (self.outPath + "/tests/hjem-system") {
+        inputs = testInputs;
+        pkgs = testPkgs;
+      };
+
       evalWeight = import (self.outPath + "/lib-overlays/tooling/eval-weight") {
         lib = pkgs.lib;
       };
@@ -231,9 +256,8 @@ in
           pinned-world =
             let
               suite = import (self.outPath + "/tests/pinned-world") {
-                inputs = inputs // {
-                  inherit caisson;
-                };
+                inputs = testInputs;
+                pkgs = testPkgs;
               };
             in
             builtins.seq suite.summary (pkgs.runCommand "pinned-world" { } "touch $out");
@@ -245,11 +269,7 @@ in
           # on their scripts.
           hjem-system =
             let
-              probe = import (self.outPath + "/tests/hjem-system") {
-                inputs = inputs // {
-                  inherit caisson;
-                };
-              };
+              probe = hjemProbe;
               units = probe.top.nixosConfigurations.probe-nixos.config.systemd.units;
             in
             pkgs.linkFarm "hjem-system" (
@@ -278,17 +298,14 @@ in
           # activation and compared with the text it is written
           # to print.
           drift-message = import (self.outPath + "/tests/drift-message") {
-            inputs = inputs // {
-              inherit caisson;
-            };
+            probe = hjemProbe;
           };
           # The discovery program of a NixOps4 root, built and run
           # against recorded state dumps, with a stand-in for
           # NixOps4 that prints them (tests/nixops4-discovery).
           nixops4-discovery = import (self.outPath + "/tests/nixops4-discovery") {
-            inputs = inputs // {
-              inherit caisson;
-            };
+            inputs = testInputs;
+            pkgs = testPkgs;
           };
           # A NixOS configuration booted in a VM that activates the
           # home-manager configurations, the hjem configurations
@@ -296,18 +313,16 @@ in
           # hjem configuration, each through sequences of changes
           # (tests/activation-vm).
           activation-vm = import (self.outPath + "/tests/activation-vm") {
-            inputs = inputs // {
-              inherit caisson;
-            };
+            inputs = testInputs;
+            pkgs = testPkgs;
           };
           # A NixOS test declared through the nixos-test
           # integration inside a NixOS configuration, run in a VM:
           # its node reads the NixOS configuration it is declared
           # inside (tests/nixos-test-vm).
           nixos-test-vm = import (self.outPath + "/tests/nixos-test-vm") {
-            inputs = inputs // {
-              inherit caisson;
-            };
+            inputs = testInputs;
+            pkgs = testPkgs;
           };
           # The nix-unit integration: the checks of a passing and a
           # failing nix-unit configuration, declared in a flake-parts
@@ -324,9 +339,8 @@ in
           # `caisson.useUserPackages`, through switches and a boot
           # (tests/user-packages-vm).
           user-packages-vm = import (self.outPath + "/tests/user-packages-vm") {
-            inputs = inputs // {
-              inherit caisson;
-            };
+            inputs = testInputs;
+            pkgs = testPkgs;
           };
           # The argument error of every entry point comes from Nix
           # itself, raised at the call site with no frame of caisson
@@ -428,6 +442,7 @@ in
               value = import (self.outPath + "/tests/system-manager/vm.nix") {
                 inputs = testInputs;
                 inherit distro;
+                sequence = systemManagerSequence;
               };
             })
             [
@@ -445,9 +460,8 @@ in
       darwinChecks.darwin-system =
         let
           probe = import (self.outPath + "/tests/darwin-system") {
-            inputs = inputs // {
-              inherit caisson;
-            };
+            inputs = testInputs;
+            pkgs = testPkgs;
           };
         in
         # The bare nix-darwin configuration, and the nix-darwin configuration with a home-manager
@@ -558,6 +572,7 @@ in
         value = import (self.outPath + "/tests/system-manager/container.nix") {
           inputs = testInputs;
           inherit distro;
+          sequence = systemManagerSequence;
         };
       }) distros
     );
@@ -574,8 +589,7 @@ in
   flake.nestedVmTests.x86_64-linux.microvm-host-vm =
     import (self.outPath + "/tests/microvm-host-vm")
       {
-        inputs = inputs // {
-          inherit caisson;
-        };
+        inputs = testInputs;
+        pkgs = testPkgsOf.x86_64-linux;
       };
 }
