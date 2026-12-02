@@ -158,6 +158,51 @@ let
         "url"
       ];
 
+    # The dependencies a reader returns, passed to mkLib with
+    # `upgrades`: the manifest records each default updater at
+    # `upgrade`, beside the `pin` the reader read and the outputs of the
+    # input, and the native default on a dependency `upgrades` does not
+    # name.
+    pinsFlakeDependenciesCarryTheirUpgradeBesideTheirPin =
+      let
+        recorded =
+          (lib.caisson.mkLib {
+            inherit (pins.flake pinsFlakeInputs) dependencies root;
+            upgrades.nixpkgs = {
+              updater = "tag";
+              args.pattern = "^[0-9]{2}\\.[0-9]{2}$";
+            };
+          }).caisson-core.libManifest.dependencies;
+      in
+      recorded.nixpkgs.upgrade.updater == "tag"
+      && recorded.nixpkgs.upgrade.args == { pattern = "^[0-9]{2}\\.[0-9]{2}$"; }
+      && recorded.nixpkgs.upgrade.position.line > 0
+      && recorded.nixpkgs.pin.rev == "1111111111111111111111111111111111111111"
+      && recorded.nixpkgs.lib == "nixpkgs-lib-marker"
+      &&
+        recorded.nonflake.upgrade == {
+          updater = "native";
+          args = { };
+          position = null;
+        }
+      && recorded.follower.upgrade.updater == "native";
+
+    # Recording the default updaters reads neither the lock nor `self`,
+    # which the outputs of a flake cannot read while they are being
+    # computed.
+    pinsFlakeUpgradeDoesNotReadTheLock =
+      (lib.caisson.mkLib {
+        inherit
+          (pins.flake {
+            self = throw "self forced";
+            nixpkgs = pinsFlakeInputs.nixpkgs;
+          })
+          dependencies
+          root
+          ;
+        upgrades.nixpkgs.updater = "release";
+      }).caisson-core.libManifest.dependencies.nixpkgs.upgrade.updater == "release";
+
     # A bare path or string input is a tree with that out path.
     pinsFlakeBareInput =
       let
