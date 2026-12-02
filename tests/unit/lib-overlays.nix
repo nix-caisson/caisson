@@ -4311,6 +4311,188 @@ in
       };
     };
 
+  # `upgrades` on `lib.caisson.mkLib`: the default updater of each
+  # dependency, recorded on the dependency in the lib manifest at
+  # `upgrade`, with the native default for a dependency it does not
+  # name, and refused when it names no dependency or carries anything
+  # but data.
+  upgrades =
+    let
+      tree = {
+        outPath = "/probe";
+        pin.system = "flake";
+      };
+      dependencies = {
+        caisson = tree;
+        colmena = tree;
+        nixpkgs = tree;
+      };
+      manifestOf =
+        upgrades: (lib.caisson.mkLib { inherit dependencies upgrades; }).caisson-core.libManifest;
+      recorded =
+        (manifestOf {
+          caisson.updater = "release";
+          colmena = {
+            updater = "tag";
+            args = {
+              pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$";
+              upperBound = 2;
+              prerelease = false;
+            };
+          };
+        }).dependencies;
+      refusal = upgrades: builtins.attrNames (manifestOf upgrades).dependencies;
+    in
+    {
+      "test: upgrades on lib.caisson.mkLib records each entry on its dependency with the file and line number that declared it" =
+        {
+          expr = {
+            caisson = builtins.removeAttrs recorded.caisson.upgrade [ "position" ];
+            colmena = builtins.removeAttrs recorded.colmena.upgrade [ "position" ];
+            positionFields = builtins.attrNames recorded.colmena.upgrade.position;
+            file = builtins.match ".*lib-overlays\\.nix" recorded.colmena.upgrade.position.file != null;
+            inStore = builtins.substring 0 1 recorded.colmena.upgrade.position.file == "/";
+            ordered = recorded.caisson.upgrade.position.line < recorded.colmena.upgrade.position.line;
+            identity = recorded.colmena.pin.system;
+          };
+          expected = {
+            caisson = {
+              updater = "release";
+              args = { };
+            };
+            colmena = {
+              updater = "tag";
+              args = {
+                pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$";
+                upperBound = 2;
+                prerelease = false;
+              };
+            };
+            positionFields = [
+              "file"
+              "line"
+            ];
+            file = true;
+            inStore = false;
+            ordered = true;
+            identity = "flake";
+          };
+        };
+
+      "test: a dependency upgrades does not name carries the native default with no position" = {
+        expr = {
+          named = recorded.nixpkgs.upgrade;
+          none = (manifestOf null).dependencies.caisson.upgrade;
+        };
+        expected =
+          let
+            native = {
+              updater = "native";
+              args = { };
+              position = null;
+            };
+          in
+          {
+            named = native;
+            none = native;
+          };
+      };
+
+      "test: an upgrades entry naming no dependency is refused with the dependencies there are" = {
+        expr = refusal { missing.updater = "tag"; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `upgrades` names `missing`, which is not a dependency of this composition\\. The dependencies passed to mkLib are `caisson`, `colmena`, `nixpkgs`\\.";
+        };
+      };
+
+      "test: an updater argument that could carry code is refused" = {
+        expr = refusal {
+          colmena = {
+            updater = "tag";
+            args = {
+              pattern = "^v";
+              program = ./lib-overlays.nix;
+              run = _: "code";
+            };
+          };
+        };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `upgrades\\.colmena\\.args` holds `program` \\(a path\\), `run` \\(a function\\)\\. An updater argument is data";
+        };
+      };
+
+      "test: an updater argument holding a store path is refused" = {
+        expr = refusal {
+          colmena = {
+            updater = "tag";
+            args.program = "${./lib-overlays.nix}";
+          };
+        };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `upgrades\\.colmena\\.args` holds `program` \\(a string with a store path in it\\)";
+        };
+      };
+
+      "test: an updater argument that is a derivation or a list is refused" = {
+        expr = refusal {
+          colmena = {
+            updater = "tag";
+            args = {
+              package = {
+                type = "derivation";
+                outPath = "/drv";
+              };
+              patterns = [ "^v" ];
+            };
+          };
+        };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `upgrades\\.colmena\\.args` holds `package` \\(a derivation\\), `patterns` \\(a list\\)";
+        };
+      };
+
+      "test: an upgrades entry with a field other than updater and args is refused" = {
+        expr = refusal {
+          colmena = {
+            updater = "tag";
+            arg.pattern = "^v";
+          };
+        };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `upgrades\\.colmena` has `arg`\\. An entry of `upgrades` holds `updater` and";
+        };
+      };
+
+      "test: an upgrades entry naming no updater is refused" = {
+        expr = refusal { colmena.args.pattern = "^v"; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `upgrades\\.colmena` names no `updater`";
+        };
+      };
+
+      "test: an updater named by anything but a non-empty string is refused" = {
+        expr = refusal { colmena.updater = ""; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `upgrades\\.colmena\\.updater` is an empty string";
+        };
+      };
+
+      "test: upgrades that is not an attribute set is refused" = {
+        expr = refusal [ "colmena" ];
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib expects `upgrades` to be an attribute set of default updaters keyed by";
+        };
+      };
+    };
+
   # The dependencies a flake-parts configuration declared inside a
   # caisson top adds to those of the caisson top: the flake's `inputs`
   # inside it hold both, a name the caisson top pins keeps the
@@ -4416,6 +4598,28 @@ in
           };
         };
       };
+
+      "test: an added dependency moves natively by default, as a dependency of the caisson top that upgrades does not name" =
+        {
+          expr = {
+            added = child.dependencies.extra.upgrade;
+            shadowed = child.shadowedDependencies.nixpkgs-lib.upgrade;
+            top = child.dependencies.nixpkgs-lib.upgrade;
+          };
+          expected =
+            let
+              native = {
+                updater = "native";
+                args = { };
+                position = null;
+              };
+            in
+            {
+              added = native;
+              shadowed = native;
+              top = native;
+            };
+        };
 
       "test: a configuration declared inside the nested configuration sees the added dependencies" = {
         expr =

@@ -825,7 +825,7 @@
               builtins.substring (length + 1) (builtins.stringLength path) path
             else
               null;
-          recorded =
+          relativized =
             dependency:
             let
               pin = dependency.pin or null;
@@ -846,6 +846,23 @@
                   ) pin.files;
                 };
               };
+          # `upgrades` is an argument of mkLib alone, so an added
+          # dependency that is an attribute set carries the default
+          # updater mkLib records for a dependency `upgrades` does not
+          # name: the pin system's updater.
+          recorded =
+            dependency:
+            if builtins.isAttrs dependency then
+              relativized dependency
+              // {
+                upgrade = {
+                  updater = "native";
+                  args = { };
+                  position = null;
+                };
+              }
+            else
+              dependency;
           shadowed = builtins.filter (name: above ? ${name}) (builtins.attrNames added);
         in
         {

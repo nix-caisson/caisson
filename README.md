@@ -93,6 +93,11 @@ nixos, though both are of the class `nixos`.
         # flake's export) registers by hand, directly.
         libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
 
+        # The default updater of a dependency, plain data that
+        # `topside upgrade` reads from the manifest. A dependency not
+        # named here moves by `nix flake update <name>`.
+        # upgrades.caisson = { updater = "tag"; args.pattern = "^v[0-9.]+$"; };
+
       };
 
     in lib.caisson.flake-parts.mkTopConfiguration {
