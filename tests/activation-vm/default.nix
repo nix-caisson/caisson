@@ -226,7 +226,23 @@ let
       caisson.home-manager.configurations = force (
         {
           carol = homeManagerConfigurationOf version lib { };
-          dave = homeManagerConfigurationOf version lib { home.homeDirectory = "/home/dave"; };
+          dave = homeManagerConfigurationOf version lib (
+            { pkgs, ... }:
+            {
+              home.homeDirectory = "/home/dave";
+              # A user unit that the activation links in while the
+              # service manager of `dave` starts.
+              systemd.user.startServices = true;
+              systemd.user.services.probe = {
+                Service = {
+                  Type = "oneshot";
+                  RemainAfterExit = true;
+                  ExecStart = "${pkgs.coreutils}/bin/true";
+                };
+                Install.WantedBy = [ "default.target" ];
+              };
+            }
+          );
         }
         // lib.optionalAttrs (version == "v2") {
           erin = homeManagerConfigurationOf version lib { };
@@ -408,6 +424,12 @@ pkgs.testers.runNixOSTest {
       machine.succeed("useradd --create-home --uid 1003 dave")
       machine.succeed("loginctl enable-linger dave")
       machine.wait_for_unit("user@1003.service")
+      # The unit of `dave` that the activation linked in while the
+      # service manager of `dave` started runs.
+      machine.wait_until_succeeds(
+          "su dave -c 'XDG_RUNTIME_DIR=/run/user/1003 systemctl --user is-active probe.service'",
+          timeout=60,
+      )
       is_at("v1")
       holds("/nix/var/nix/profiles/caisson/nvf/retired", "v1")
       machine.fail("systemctl cat home-manager-erin.service")
