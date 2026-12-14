@@ -176,6 +176,21 @@ let
     name = entry.manifest.name;
     inherit (entry.value.config.home) username homeDirectory;
     inherit (entry.value) activationPackage;
+    inherit (entry.value.config.xdg) configHome;
+    # Whether home-manager starts, stops and restarts the user units of
+    # the home-manager configuration when it activates it.
+    startsServices = builtins.elem entry.value.config.systemd.user.startServices [
+      true
+      "sd-switch"
+    ];
+    # The user units in the activation package, where the `reloadSystemd`
+    # step of home-manager reads them.
+    unitsDirectory =
+      let
+        inherit (entry.value.config) home xdg;
+        relativeConfigHome = lib.removePrefix "${home.homeDirectory}/" xdg.configHome;
+      in
+      "${entry.value.activationPackage}/home-files/${relativeConfigHome}/systemd/user";
     # The profile that holds the packages of the home-manager
     # configuration, from its profile adapter.
     packages = (entry.manifest.activation.profileAdapter entry.manifest).profiles.packages;
@@ -306,10 +321,68 @@ let
       # A login shell runs the activation script, so that the script
       # gets the usual environment of the user, with Nix on the
       # search path.
-      serviceConfig.ExecStart = pkgs.writeScript "hm-user-activate-${homeManagerConfiguration.username}" ''
-        #! ${pkgs.runtimeShell} -el
-        exec ${homeManagerConfiguration.activationPackage}/activate
-      '';
+      #
+      # The `reloadSystemd` step of home-manager starts, stops and
+      # restarts the user units only when the service manager of the
+      # user reports `running` or `degraded`. This unit runs while that
+      # service manager starts, when it reports `starting`, so the step
+      # does nothing: the service manager has read the unit files that
+      # were linked before the activation, and the units the activation
+      # links in are not started. When the service manager is starting,
+      # the script runs sd-switch after the activation, as the step
+      # does, from the units of the generation that was linked before to
+      # the units of this generation, and then starts `default.target`
+      # again.
+      serviceConfig.ExecStart =
+        let
+          inherit (homeManagerConfiguration)
+            activationPackage
+            configHome
+            startsServices
+            unitsDirectory
+            ;
+        in
+        pkgs.writeScript "hm-user-activate-${homeManagerConfiguration.username}" (
+          if !startsServices then
+            ''
+              #! ${pkgs.runtimeShell} -el
+              exec ${activationPackage}/activate
+            ''
+          else
+            ''
+              #! ${pkgs.runtimeShell} -el
+              state=$(${pkgs.systemd}/bin/systemctl --user is-system-running 2> /dev/null || true)
+
+              # The units of the generation that was linked before: the
+              # directory that the links of the unit files point into.
+              old=${pkgs.emptyDirectory}
+              if [ "$state" = starting ]; then
+                for link in "${configHome}/systemd/user"/*; do
+                  target=$(readlink "$link") || continue
+                  case $target in
+                    /nix/store/*-home-manager-files/*)
+                      old=$(dirname "$target")
+                      break
+                      ;;
+                  esac
+                done
+                [ -d "$old" ] || old=${pkgs.emptyDirectory}
+              fi
+
+              ${activationPackage}/activate
+
+              if [ "$state" = starting ]; then
+                new=${unitsDirectory}
+                [ -d "$new" ] || new=${pkgs.emptyDirectory}
+                ${pkgs.sd-switch}/bin/sd-switch --old-units "$old" --new-units "$new"
+                # sd-switch starts a new unit only when a target that
+                # wants it is active, and `default.target` is still
+                # starting. Starting it again adds the units it now
+                # wants to its start job.
+                ${pkgs.systemd}/bin/systemctl --user start --no-block default.target
+              fi
+            ''
+        );
     };
 
   unitsOf =
