@@ -14,7 +14,11 @@
 # each profile in front of the `PATH` of the user, by the path of the
 # profile, in `environment.sessionVariables`. On Linux, the `share/fonts`
 # directory of each profile is a fontconfig directory of the user, in a
-# file of `~/.config/fontconfig/conf.d`.
+# file of `~/.config/fontconfig/conf.d`, and the `share` directory of
+# each profile goes in front of `XDG_DATA_DIRS` in
+# `environment.sessionVariables`, for the desktop entries, icons and
+# MIME data of the profile (see the home-manager module
+# `profile-activation` for why the whole `share` directory).
 #
 # A hjem configuration with no such configuration above it is applied
 # with `hjem standalone switch`, and no configuration above activates
@@ -159,8 +163,17 @@ in
       })
     ];
 
-    environment.sessionVariables.PATH = builtins.map (entry: "${pathOf entry}/bin") profiles ++ [
-      "$PATH"
+    environment.sessionVariables = lib.mkMerge [
+      {
+        PATH = builtins.map (entry: "${pathOf entry}/bin") profiles ++ [ "$PATH" ];
+      }
+      # When `XDG_DATA_DIRS` is unset, the directories that the XDG Base
+      # Directory specification gives for that case follow.
+      (lib.mkIf onLinux {
+        XDG_DATA_DIRS = builtins.map (entry: "${pathOf entry}/share") profiles ++ [
+          "\${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+        ];
+      })
     ];
   };
 }

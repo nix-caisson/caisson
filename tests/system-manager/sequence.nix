@@ -25,7 +25,8 @@
 # configuration, of each home-manager
 # configuration and of the hjem configuration names the version, and
 # the Neovims of v2 have `vim`. The test activates v1, v2 and v1 again
-# and checks after each step the files, the profiles and the units. It
+# and checks after each step the files, the profiles and the units, and
+# after the first step the `PATH` and `XDG_DATA_DIRS` of a login shell. It
 # checks that activating v2 and v1 puts the profiles of `alice` and of
 # the system back after they are changed by hand, and that the
 # activation of the home-manager configuration of `carol` in v2, run by
@@ -211,6 +212,13 @@ in
     machine.fail("systemctl cat home-manager-erin.service")
     declared = target_of("${profile}")
     alice_declared = target_of(profile_of("alice", "hjem-editor"))
+
+    # A login shell has the `bin` and `share` directories of the profile
+    # of the system on `PATH` and `XDG_DATA_DIRS`.
+    login_path = machine.succeed("runuser -l carol -c 'printenv PATH'")
+    assert "${profile}/bin" in login_path, login_path
+    login_data = machine.succeed("runuser -l carol -c 'printenv XDG_DATA_DIRS'")
+    assert "${profile}/share" in login_data, login_data
 
     # v2: everything follows, `retired` is gone, and the home-manager
     # configuration of `erin` is activated.

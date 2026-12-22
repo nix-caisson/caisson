@@ -5108,7 +5108,9 @@ let
         inside.hjem.probe.value.config.environment.sessionVariables.PATH == [
           "/Users/probe/.local/state/caisson/profiles/nvf/hjem-editor/bin"
           "$PATH"
-        ];
+        ]
+      # macOS finds applications without `XDG_DATA_DIRS`.
+      && !(inside.hjem.probe.value.config.environment.sessionVariables ? XDG_DATA_DIRS);
 
     # A hjem configuration that is a caisson top gives what hjem's standalone
     # CLI reads from a file: the version 3 manifest of the user's files,
@@ -5533,6 +5535,11 @@ let
       && unit.wantedBy == [ "multi-user.target" ]
       && !(unit.serviceConfig ? User)
       && builtins.elem "/nix/var/nix/profiles/caisson/nvf/system-editor" nixosConfig.environment.profiles
+      # Its `share` directory is in the `XDG_DATA_DIRS` that PAM gives
+      # every login.
+      &&
+        pkgs.lib.hasInfix "/nix/var/nix/profiles/caisson/nvf/system-editor/share"
+          nixosConfig.environment.etc."pam/environment".text
       # The home-manager configuration activates its profile, after its
       # files are linked, and puts its `bin` directory on the `PATH` of its shells.
       && pkgs.lib.hasInfix "/activate" homeManagerConfig.home.activation.caissonProfiles.data
@@ -5544,6 +5551,14 @@ let
       &&
         pkgs.lib.hasInfix "<dir>~/.local/state/caisson/profiles/nvf/home-editor/share/fonts</dir>"
           homeManagerConfig.xdg.configFile."fontconfig/conf.d/60-caisson-profiles.conf".text
+      # Its `share` directory goes in front of `XDG_DATA_DIRS`, for its
+      # shells and for the user's systemd.
+      &&
+        homeManagerConfig.home.sessionVariables.XDG_DATA_DIRS
+        == "$HOME/.local/state/caisson/profiles/nvf/home-editor/share\${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
+      &&
+        homeManagerConfig.systemd.user.sessionVariables.XDG_DATA_DIRS
+        == "$HOME/.local/state/caisson/profiles/nvf/home-editor/share\${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
       # The profile of `editor`, declared at the caisson top, is a profile of
       # the user, and it points at the Neovim nvf builds.
       && topProfile.scope == "user"
@@ -6067,10 +6082,26 @@ let
       && systemUnit.wantedBy == [ "multi-user.target" ]
       && !(systemUnit.serviceConfig ? User)
       && builtins.elem "/nix/var/nix/profiles/caisson/nvf/editor" box.environment.profiles
+      # system-manager reads `environment.profiles` for `NIX_PROFILES`
+      # alone, so the system-manager configuration puts the `bin` and
+      # `share` directories of its profile on `PATH` and `XDG_DATA_DIRS`
+      # for shells and for the user's systemd.
+      && pkgs.lib.hasInfix ''export PATH="/nix/var/nix/profiles/caisson/nvf/editor/bin:''${PATH}"'' box.environment.extraInit
+      && pkgs.lib.hasInfix ''export XDG_DATA_DIRS="/nix/var/nix/profiles/caisson/nvf/editor/share:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"'' box.environment.extraInit
+      &&
+        box.environment.etc."environment.d/20-caisson-profiles.conf".text == ''
+          PATH=/nix/var/nix/profiles/caisson/nvf/editor/bin:''${PATH}
+          XDG_DATA_DIRS=/nix/var/nix/profiles/caisson/nvf/editor/share:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+        ''
       &&
         hjem.environment.sessionVariables.PATH == [
           "/home/probe/.local/state/caisson/profiles/nvf/hjem-editor/bin"
           "$PATH"
+        ]
+      &&
+        hjem.environment.sessionVariables.XDG_DATA_DIRS == [
+          "/home/probe/.local/state/caisson/profiles/nvf/hjem-editor/share"
+          "\${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
         ]
       && builtins.elem pkgs.hello.name (names box.users.users.probe.packages)
       && builtins.attrNames top.homeConfigurations == [ "probe@box" ];
