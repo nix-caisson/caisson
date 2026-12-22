@@ -6082,6 +6082,17 @@ let
       && systemUnit.wantedBy == [ "multi-user.target" ]
       && !(systemUnit.serviceConfig ? User)
       && builtins.elem "/nix/var/nix/profiles/caisson/nvf/editor" box.environment.profiles
+      # system-manager reads `environment.profiles` for `NIX_PROFILES`
+      # alone, so the system-manager configuration puts the `bin` and
+      # `share` directories of its profile on `PATH` and `XDG_DATA_DIRS`
+      # for shells and for the user's systemd.
+      && pkgs.lib.hasInfix ''export PATH="/nix/var/nix/profiles/caisson/nvf/editor/bin:''${PATH}"'' box.environment.extraInit
+      && pkgs.lib.hasInfix ''export XDG_DATA_DIRS="/nix/var/nix/profiles/caisson/nvf/editor/share:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"'' box.environment.extraInit
+      &&
+        box.environment.etc."environment.d/20-caisson-profiles.conf".text == ''
+          PATH=/nix/var/nix/profiles/caisson/nvf/editor/bin:''${PATH}
+          XDG_DATA_DIRS=/nix/var/nix/profiles/caisson/nvf/editor/share:''${XDG_DATA_DIRS:-/usr/local/share:/usr/share}
+        ''
       &&
         hjem.environment.sessionVariables.PATH == [
           "/home/probe/.local/state/caisson/profiles/nvf/hjem-editor/bin"

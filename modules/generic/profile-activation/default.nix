@@ -25,10 +25,18 @@
 # profile inside a home-manager configuration is activated by the
 # home-manager configuration.
 #
-# The `bin` directory of each profile of the system is put on the
-# `PATH` of every shell, by the path of the profile, in
-# `environment.profiles`. A switch of the profile therefore changes the
-# programs of every shell that starts afterwards. The `share/fonts`
+# Each profile of the system is listed in `environment.profiles`, by the
+# path of the profile. A NixOS configuration builds from that list the
+# session variables of every login: its `bin` directory goes on `PATH`,
+# and its `share` directory goes in `XDG_DATA_DIRS`, for the desktop
+# entries, icons and MIME data of the profile. system-manager reads
+# the list for `NIX_PROFILES` alone, so in a system-manager
+# configuration the module puts the `bin` and `share` directories of
+# each profile in front of `PATH` and `XDG_DATA_DIRS` itself, in
+# `environment.extraInit` for shells and in a file of
+# `/etc/environment.d` for the user's systemd, as system-manager does
+# for its `/run/system-manager/sw`. A switch of the profile therefore
+# changes the programs of every shell that starts afterwards. The `share/fonts`
 # directory of each profile is a fontconfig directory, by the path of
 # the profile: in `fonts.fontconfig.localConf` of a NixOS configuration,
 # and in a file of `/etc/fonts/conf.d` of a system-manager
@@ -56,8 +64,10 @@ let
     options ? fonts && options.fonts ? fontconfig && options.fonts.fontconfig ? localConf;
   hasEtc = options ? environment && options.environment ? etc;
 
+  isSystemManager = (evalManifest.type or null) == "system-manager";
+
   coreModule =
-    if (evalManifest.type or null) == "system-manager" then
+    if isSystemManager then
       closure-lib.caisson.modules.systemManager.core
     else
       closure-lib.caisson.modules.nixos.core;
@@ -72,7 +82,7 @@ let
   # activates these profiles (the module `hjem-activation`), so this
   # module writes no unit for them there.
   hjemUsers =
-    if (evalManifest.type or null) == "system-manager" then
+    if isSystemManager then
       [ ]
     else
       builtins.map
@@ -131,6 +141,15 @@ let
   # The paths of the profiles of the system, whose `bin` directories a
   # shell has on `PATH`.
   paths = builtins.map (entry: entry.manifest.outputs.profile.path) ofSystem;
+
+  # The `bin` and `share` directories of the profiles, in the order of
+  # `paths`, followed by the value the variable had before. An unset
+  # `XDG_DATA_DIRS` stands for the directories that the XDG Base
+  # Directory specification gives for that case.
+  pathValue = builtins.concatStringsSep ":" (builtins.map (path: "${path}/bin") paths) + ":\${PATH}";
+  dataDirsValue =
+    builtins.concatStringsSep ":" (builtins.map (path: "${path}/share") paths)
+    + ":\${XDG_DATA_DIRS:-/usr/local/share:/usr/share}";
 in
 {
   imports = [ coreModule ];
@@ -158,6 +177,18 @@ in
       })
       (lib.optionalAttrs hasProfiles {
         environment.profiles = paths;
+      })
+      (lib.optionalAttrs isSystemManager {
+        environment.extraInit = lib.mkIf (paths != [ ]) ''
+          export PATH="${pathValue}"
+          export XDG_DATA_DIRS="${dataDirsValue}"
+        '';
+        environment.etc."environment.d/20-caisson-profiles.conf" = lib.mkIf (paths != [ ]) {
+          text = ''
+            PATH=${pathValue}
+            XDG_DATA_DIRS=${dataDirsValue}
+          '';
+        };
       })
       (lib.optionalAttrs hasLocalConf {
         fonts.fontconfig.localConf = lib.mkIf (paths != [ ]) (selection.profileFontDirsOf paths);
