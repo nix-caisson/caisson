@@ -5057,8 +5057,8 @@ let
     # declared inside it, where the same nix-darwin configuration with
     # the home directory set evaluates. A home-manager configuration or
     # a hjem configuration that sets its home directory itself is
-    # refused by an assertion of the nix-darwin configuration or of the
-    # hjem configuration, which names the user. An account without `uid` is
+    # refused by an assertion of the nix-darwin configuration, which
+    # names the configuration and the user. An account without `uid` is
     # accepted, as home-manager's nix-darwin module accepts it, and the
     # `home.uid` of the home-manager configuration stays unset.
     darwinRefusesAccountsWithoutAHomeDirectory =
@@ -5134,7 +5134,7 @@ let
       && fails withoutHomeDirectory.system.drvPath
       && fails withoutHomeDirectory.hjemManifest
       && refuses "sets no home directory" setByUser.darwinConfig.assertions
-      && refuses "sets no home directory" setByUser.hjem.assertions
+      && refuses "for the user of the hjem configuration `probe`, `probe`" setByUser.darwinConfig.assertions
       && withoutUid.homeManagerConfig.home.homeDirectory == "/Users/probe"
       && withoutUid.homeManagerConfig.home.uid == null
       && withoutUid.hjem.directory == "/Users/probe";
@@ -5145,7 +5145,10 @@ let
     # holds a hjem configuration for `guest`. The
     # hjem configuration has no home directory, so its manifest fails.
     # A hjem configuration for `guest` that sets its directory itself is
-    # refused by an assertion that names the user.
+    # refused by an assertion of the nix-darwin configuration that names
+    # the hjem configuration and the user, and so is a hjem configuration
+    # for `guest` that selects its modules itself and so leaves out the
+    # hjem module `darwin-parent`.
     darwinRefusesHjemUsersWithoutAnAccount =
       let
         probe = import ../darwin-system {
@@ -5155,35 +5158,53 @@ let
         hasInfix = probe.pkgs.lib.strings.hasInfix;
         fails = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
         guestWith =
-          hjemUser:
-          (probe.lib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
-            configModule =
-              { lib, ... }:
-              {
-                caisson.darwin.configurations.family = lib.caisson.darwin.mkConfiguration {
-                  configModule =
-                    { lib, ... }:
-                    {
-                      imports = [ probe.baseModule ];
-                      caisson.hjem.configurations.guest = lib.caisson.hjem.mkConfiguration {
-                        configModule = hjemUser;
+          hjemArgs:
+          let
+            top = probe.lib.caisson.structural.mkTopConfiguration {
+              moduleImports = _modules: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.darwin.configurations.family = lib.caisson.darwin.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        imports = [ probe.baseModule ];
+                        caisson.hjem.configurations.guest = lib.caisson.hjem.mkConfiguration hjemArgs;
                       };
-                    };
+                  };
                 };
-              };
-          })
-          .caisson.manifest.children.system.${probe.system}.children.darwin.family.children.system.${probe.system}.children.hjem.guest;
-        unset = guestWith probe.hjemUser;
+            };
+          in
+          {
+            hjem =
+              top.caisson.manifest.children.system.${probe.system}.children.darwin.family.children.system.${probe.system}.children.hjem.guest;
+            darwinAssertions = top.darwinConfigurations.family.config.assertions;
+          };
+        refused = builtins.any (
+          item:
+          !item.assertion
+          && hasInfix "no account in `users.users` for the user of the hjem configuration `guest`, `guest`" item.message
+        );
+        unset = guestWith { configModule = probe.hjemUser; };
         set = guestWith {
-          imports = [ probe.hjemUser ];
-          directory = "/Users/guest";
+          configModule = {
+            imports = [ probe.hjemUser ];
+            directory = "/Users/guest";
+          };
+        };
+        selected = guestWith {
+          moduleImports = _modules: [ ];
+          configModule = {
+            imports = [ probe.hjemUser ];
+            directory = "/Users/guest";
+          };
         };
       in
-      fails unset.outputs.manifest
-      && builtins.any (
-        item: !item.assertion && hasInfix "`guest` has no account" item.message
-      ) set.value.config.assertions;
+      fails unset.hjem.outputs.manifest
+      && refused unset.darwinAssertions
+      && refused set.darwinAssertions
+      && refused selected.darwinAssertions;
 
     # A nix-darwin configuration activates the profiles declared inside
     # it in its `postActivation` step: an nvf configuration declared in
@@ -5277,6 +5298,105 @@ let
       && builtins.map (package: package.pname) top.packages == [ "hello" ]
       && builtins.toJSON top.caisson == builtins.toJSON "caisson manifest: read caisson.manifest"
       && top.caisson.manifest.type == "hjem";
+
+    # A hjem configuration evaluated alone, as a caisson top, and the
+    # same hjem configuration declared inside a structural configuration
+    # build the same manifest file.
+    aHjemConfigurationInsideAParentHasTheSameEvaluationResult =
+      let
+        probe = import ../hjem-system { inherit inputs pkgs; };
+        probeArgs.configModule = {
+          imports = [ probe.user ];
+          user = "probe";
+          directory = "/home/probe";
+        };
+        alone = (probe.lib.caisson.hjem.mkTopConfiguration probeArgs).caisson.manifest;
+        insideStructural =
+          (probe.lib.caisson.structural.mkTopConfiguration {
+            moduleImports = _modules: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration probeArgs;
+              };
+          }).caisson.manifest.children.system.${probe.system}.children.hjem.probe;
+      in
+      insideStructural.outputs.manifestFile.drvPath == alone.outputs.manifestFile.drvPath;
+
+    # hjem evaluates a user only inside its NixOS and nix-darwin
+    # modules, which hand it `osConfig` and `osOptions`. A hjem
+    # configuration inside a NixOS configuration gets both, and a hjem
+    # configuration with no system configuration above it, and no name,
+    # gets neither, and gets the default `name` of hjem's user module.
+    hjemGetsTheSystemConfigurationOnlyInsideOne =
+      let
+        probe = import ../hjem-system { inherit inputs pkgs; };
+        alone =
+          (probe.lib.caisson.hjem.mkTopConfiguration {
+            configModule = {
+              imports = [ probe.user ];
+              user = "probe";
+              directory = "/home/probe";
+            };
+          }).caisson.manifest.value;
+        aloneArgs = alone._module.specialArgs;
+        insideArgs = probe.inner.value._module.specialArgs;
+      in
+      !(aloneArgs ? osConfig)
+      && !(aloneArgs ? osOptions)
+      && !(aloneArgs ? name)
+      && alone._module.args.name == "‹username›"
+      && insideArgs.osConfig.users.users.probe.home == "/home/probe"
+      && insideArgs.osOptions ? users
+      && insideArgs.name == "probe";
+
+    # A NixOS configuration refuses a hjem configuration declared inside
+    # it whose user has no enabled account in its `users.users`, with an
+    # assertion that names the hjem configuration and the user: one that
+    # takes its default modules, one that sets its directory itself, and
+    # one that selects its modules itself and so leaves out the hjem
+    # module `nixos-parent`.
+    nixosRefusesHjemUsersWithoutAnAccount =
+      let
+        probe = import ../hjem-system { inherit inputs pkgs; };
+        hasInfix = pkgs.lib.strings.hasInfix;
+        assertionsWith =
+          hjemArgs:
+          (probe.lib.caisson.structural.mkTopConfiguration {
+            moduleImports = _modules: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.probe-nixos = lib.caisson.nixos.mkConfiguration {
+                  configModule =
+                    { lib, ... }:
+                    {
+                      imports = [ probe.baseModule ];
+                      caisson.hjem.configurations.guest = lib.caisson.hjem.mkConfiguration hjemArgs;
+                    };
+                };
+              };
+          }).nixosConfigurations.probe-nixos.config.assertions;
+        refused = builtins.any (
+          item:
+          !item.assertion
+          && hasInfix "no enabled account in `users.users` for the user of the hjem configuration `guest`, `guest`" item.message
+        );
+        withDirectory = {
+          imports = [ probe.user ];
+          directory = "/home/guest";
+        };
+      in
+      refused (assertionsWith {
+        configModule = probe.user;
+      })
+      && refused (assertionsWith {
+        configModule = withDirectory;
+      })
+      && refused (assertionsWith {
+        moduleImports = _modules: [ ];
+        configModule = withDirectory;
+      });
 
     # A hjem configuration with no NixOS configuration above it, with an nvf
     # configuration inside it, has in its files what activates the

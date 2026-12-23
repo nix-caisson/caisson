@@ -133,16 +133,14 @@
           # inside, when there is one: the result of the childless
           # evaluation of the nearest NixOS, nix-darwin or
           # system-manager configuration above it, whose evaluated
-          # options hjem's modules receive as `osConfig`, null when there
-          # is none. The evaluation result of a system-manager
-          # configuration is its system, with the evaluated options in
-          # its `passthru`.
+          # options hjem's modules receive as `osConfig`. The evaluation
+          # result of a system-manager configuration is its system, with
+          # the evaluated options in its `passthru`.
           systemConfiguration = selection.nearestOf [
             "nixos"
             "darwin"
             "system-manager"
           ] manifest;
-          osConfig = if systemConfiguration != null then systemConfiguration.value.config else null;
 
           # A user hjem's NixOS module embeds also imports hjem's
           # `modules/nixos/systemd.nix`, which declares the user's
@@ -197,15 +195,21 @@
                   lib
                   pkgs
                   pkgSets
-                  osConfig
                   ;
                 hjem-lib = hjemLib;
-                name = if name != null then name else "hjem";
               }
-              # hjem's OS modules hand a user the options of the system
-              # configuration as `osOptions`, and the NixOS module also
-              # hands it `utils`.
+              # The name of the user, which hjem's OS modules hand a user
+              # as the name of its entry in `hjem.users`. A configuration
+              # without a name gets the default of hjem's user module,
+              # `_module.args.name`.
+              // lib.optionalAttrs (name != null) { inherit name; }
+              # hjem's OS modules hand a user the evaluated options of the
+              # system configuration as `osConfig` and their declarations
+              # as `osOptions`, and the NixOS module also hands it `utils`.
+              # hjem evaluates a user nowhere else, so a hjem configuration
+              # with no system configuration above it gets neither.
               // lib.optionalAttrs (systemConfiguration != null) {
+                osConfig = systemConfiguration.value.config;
                 osOptions = systemConfiguration.value.options;
               }
               // lib.optionalAttrs nixosUser {

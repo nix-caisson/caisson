@@ -3,8 +3,9 @@
 # A hjem module for a hjem configuration declared inside a NixOS or
 # system-manager configuration. It sets the home directory of the user
 # from the account the NixOS or system-manager configuration declares,
-# as hjem's NixOS module does for the users it embeds, and refuses a
-# user that configuration has no account for.
+# as hjem's NixOS module does for the users it embeds. The module
+# `hjem-activation` of that configuration refuses a user it has no
+# enabled account for.
 #
 # caisson does not use hjem's NixOS module. A NixOS or system-manager
 # configuration adds this module to the modules that the hjem
@@ -37,19 +38,15 @@ let
   account = (parentConfig.users.users or { }).${config.user} or null;
 in
 {
-  config = lib.mkMerge [
-    {
-      assertions = [
-        {
-          assertion = config.enable -> account != null && (account.enable or true);
-          message = "The hjem user `${config.user}` has no enabled account in `users.users` of the ${
-            { nixos = "NixOS"; }.${parent.type} or parent.type
-          } configuration it is declared inside.";
-        }
-      ];
-    }
-    (lib.mkIf (account != null) {
-      directory = lib.mkDefault account.home;
-    })
-  ];
+  # When that configuration declares no account for the user, reading
+  # `directory` fails with a message that names the user, in case it is
+  # read before the activation module refuses the hjem configuration.
+  config.directory = lib.mkDefault (
+    if account == null then
+      throw "caisson: the hjem user `${config.user}` has no account in `users.users` of the ${
+        { nixos = "NixOS"; }.${parent.type} or parent.type
+      } configuration it is declared inside."
+    else
+      account.home
+  );
 }
