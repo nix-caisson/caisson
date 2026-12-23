@@ -1538,6 +1538,38 @@ let
       in
       system.config.probePkgs ? hello;
 
+    # A NixOS configuration of the minimal evaluator evaluated alone, as
+    # a caisson top, and the same configuration declared inside a
+    # structural configuration have the same evaluation result: its
+    # options hold the same values, here a package of the package set it
+    # runs on and the system of that set.
+    aMinimalNixosConfigurationInsideAParentHasTheSameEvaluationResult =
+      let
+        probeArgs = {
+          ecosystemSrc = dependencies: dependencies.nixpkgs;
+          configModule =
+            { lib, pkgs, ... }:
+            {
+              options.probe = lib.mkOption { type = lib.types.raw; };
+              config.probe = {
+                hello = pkgs.hello.drvPath;
+                system = pkgs.stdenv.hostPlatform.system;
+              };
+            };
+        };
+        alone = hiveLib.caisson.nixos-minimal.mkTopConfiguration probeArgs;
+        insideStructural =
+          (hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _modules: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.probe = lib.caisson.nixos-minimal.mkConfiguration probeArgs;
+              };
+          }).nixosConfigurations.probe;
+      in
+      insideStructural.config.probe == alone.config.probe;
+
     ecosystemSrcValidationThrows =
       let
         throws = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
