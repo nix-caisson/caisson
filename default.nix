@@ -27,9 +27,8 @@ let
     root = pins.gitRoot ./.;
     name = "caisson";
     systems = import ./systems.nix;
-    modules = lib: lib.caisson-core.mkModules ./modules;
-    configs = lib: lib.caisson-core.mkModules ./configs;
-    libOverlays = lib: lib.caisson-core.mkLibOverlays ./lib-overlays;
+    # The registrations read from modules, configs and lib-overlays.
+    inherit (core.defaultDirs ./.) modules configs libOverlays;
   };
 
 in
