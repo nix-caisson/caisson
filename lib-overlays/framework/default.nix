@@ -34,9 +34,9 @@
 #   };
 #
 # `defaultDirs` gives those functions for the directories under a root,
-# and takes no library, so a flake calls it from the `lib` output of
-# caisson at the same call site:
-# `inherit (caisson.lib.caisson.defaultDirs ./.) modules libOverlays;`.
+# whatever pins it. It takes no library, so a caisson top calls it at
+# the same call site, from the library it calls `mkLib` from; a flake
+# writes `inherit (caisson.lib.caisson.defaultDirs ./.) modules libOverlays;`.
 #
 # It imports nothing and uses builtins only.
 { ... }:

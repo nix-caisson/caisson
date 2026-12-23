@@ -76,7 +76,7 @@
           derives it from `lib-overlays/<name>/default.nix`. Registering
           by hand stays useful for cherry-picking or renaming an
           overlay from elsewhere.
-        - `caisson.lib.caisson.defaultDirs ./.` gives these three
+        - `caisson.lib.caisson.defaultDirs ./.` gives these
           functions, and `pkgOverlays` for `pkg-overlays/<name>`, each
           reading the directory of its name under the root. It takes
           no library, so it is called from caisson's `lib` output,
