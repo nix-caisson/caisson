@@ -4886,6 +4886,51 @@ let
       && probe.configuration.config.nixpkgs.hostPlatform.system == "aarch64-darwin"
       && probe.configuration.pkgs.hello.drvPath == probe.pkgs.hello.drvPath;
 
+    # A nix-darwin configuration evaluated alone, as a caisson top, and
+    # the same nix-darwin configuration declared inside a structural
+    # configuration build the same system.
+    aDarwinConfigurationInsideAParentHasTheSameEvaluationResult =
+      let
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
+        probeArgs.configModule = probe.baseModule;
+        alone = probe.lib.caisson.darwin.mkTopConfiguration probeArgs;
+        insideStructural =
+          (probe.lib.caisson.structural.mkTopConfiguration {
+            moduleImports = _modules: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.darwin.configurations.probe = lib.caisson.darwin.mkConfiguration probeArgs;
+              };
+          }).darwinConfigurations.probe;
+      in
+      insideStructural.system.drvPath == alone.system.drvPath;
+
+    # The darwin integration defines `nixpkgs.hostPlatform` from the
+    # system the evaluation result is for. A module that sets the same
+    # platform evaluates, and a module that sets another platform is a
+    # conflict of definitions.
+    darwinDefinesThePlatformFromTheSystem =
+      let
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
+        platformWith =
+          platform:
+          (probe.lib.caisson.darwin.mkTopConfiguration {
+            configModule = {
+              imports = [ probe.baseModule ];
+              nixpkgs.hostPlatform = platform;
+            };
+          }).config.nixpkgs.hostPlatform.system;
+      in
+      platformWith probe.system == probe.system
+      && !(builtins.tryEval (platformWith "x86_64-darwin")).success;
+
     # A home-manager configuration and a hjem configuration inside a
     # nix-darwin configuration take the home directory and the user ID
     # from the account the nix-darwin configuration declares, and the
