@@ -338,9 +338,18 @@
                 # `nixosConfig.home-manager`, an option that only
                 # home-manager's NixOS module declares, and caisson does not
                 # use that module.
-                // (if systemConfiguration != null then { osClass = systemConfiguration.type; } else { })
+                # home-manager's modules compare `osClass` with `darwin`, the
+                # class of a nix-darwin configuration.
                 // (
-                  if systemConfiguration != null && systemConfiguration.type == "darwin" then
+                  if systemConfiguration != null then
+                    {
+                      osClass = if systemConfiguration.type == "nix-darwin" then "darwin" else systemConfiguration.type;
+                    }
+                  else
+                    { }
+                )
+                // (
+                  if systemConfiguration != null && systemConfiguration.type == "nix-darwin" then
                     { darwinConfig = osConfig; }
                   else
                     { }
@@ -553,7 +562,7 @@
       # can be nested in.
       systemConfigurationTypes = [
         "nixos"
-        "darwin"
+        "nix-darwin"
         "system-manager"
       ];
 

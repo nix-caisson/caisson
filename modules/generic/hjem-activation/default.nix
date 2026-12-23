@@ -87,7 +87,7 @@ let
   # these integrations are activated by that configuration.
   systemConfigurationTypes = [
     "nixos"
-    "darwin"
+    "nix-darwin"
     "system-manager"
   ];
 

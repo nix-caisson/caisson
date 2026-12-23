@@ -28,11 +28,11 @@
   caisson.caisson-facter.configurations.registered = lib.caisson.caisson-facter.mkConfiguration { };
   caisson.terranix.configurations.registered = lib.caisson.terranix.mkConfiguration { };
   caisson.system-manager.configurations.registered = lib.caisson.system-manager.mkConfiguration { };
-  caisson.treefmt.configurations.registered = lib.caisson.treefmt.mkConfiguration { };
+  caisson.treefmt-nix.configurations.registered = lib.caisson.treefmt-nix.mkConfiguration { };
   caisson.nvf.configurations.registered = lib.caisson.nvf.mkConfiguration { };
   caisson.nixvim.configurations.registered = lib.caisson.nixvim.mkConfiguration { };
   caisson.nemacs.configurations.registered = lib.caisson.nemacs.mkConfiguration { };
-  caisson.topology.configurations.registered = lib.caisson.topology.mkConfiguration { };
+  caisson.nix-topology.configurations.registered = lib.caisson.nix-topology.mkConfiguration { };
   caisson.kubenix.configurations.registered = lib.caisson.kubenix.mkConfiguration { };
   caisson.nixidy.configurations.registered = lib.caisson.nixidy.mkConfiguration { };
   caisson.nixos-test.configurations.registered = lib.caisson.nixos-test.mkConfiguration { };

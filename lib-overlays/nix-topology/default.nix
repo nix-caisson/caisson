@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
-# The topology integration: it owns the `topology` class, the class of
-# nix-topology's modules. A topology configuration is the diagram of a
-# network of computers: the NixOS configurations nested in the topology configuration,
+# The nix-topology integration: it owns the `topology` class, the class of
+# nix-topology's modules. A nix-topology configuration is the diagram of a
+# network of computers: the NixOS configurations nested in the nix-topology configuration,
 # whose `topology` options nix-topology reads, and the modules of the
 # class, which add further nodes and networks. It is evaluated per
 # system, for each system its parent evaluates its children for, on the package set
@@ -13,16 +13,16 @@
 # option `nixosConfigurations`. caisson runs that evaluation on the
 # composed library, on the selected package set extended with the
 # package overlay of nix-topology, and sets `nixosConfigurations` to
-# the NixOS configurations that belong to the topology configuration,
+# the NixOS configurations that belong to the nix-topology configuration,
 # evaluated for its system, under the names they are published under:
 # those it exports with no NixOS configuration between them and the
-# topology configuration (`lib.caisson.integrations.belongsHere`). A
-# NixOS configuration nested in a structural group of the topology
+# nix-topology configuration (`lib.caisson.integrations.belongsHere`). A
+# NixOS configuration nested in a structural group of the nix-topology
 # configuration is in the diagram. A NixOS configuration nested in
 # another NixOS configuration is not. The default module of the class adds caisson's
 # NixOS module `topology`, which imports the NixOS module of
 # nix-topology, to the nearest NixOS configurations nested in the
-# topology configuration.
+# nix-topology configuration.
 #
 # The outputs are `output`, the rendered diagram, and `ecosystemSrc`,
 # the nix-topology source the NixOS module `topology` imports from. The
@@ -49,13 +49,13 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.topology.mkConfiguration";
+      context = "lib.caisson.nix-topology.mkConfiguration";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
       ecosystem = {
         name = "nix-topology";
-        context = "caisson.topology";
+        context = "caisson.nix-topology";
       };
 
       # A nix-topology source: the nix-topology flake or source tree,
@@ -90,9 +90,9 @@
           inherit (manifest) system;
           what =
             if name != null then
-              "the topology configuration `${name}` for ${system}"
+              "the nix-topology configuration `${name}` for ${system}"
             else
-              "this topology configuration for ${system}";
+              "this nix-topology configuration for ${system}";
 
           pkgSets = selection.pkgSetsForSystem { inherit context what; } manifest system;
           pkgs = (selection.pkgSetOf { inherit context what; } manifest pkgSets).extend (
@@ -105,10 +105,10 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/topology/<name>`), else none.
+          # (`configs/nix-topology/<name>`), else none.
           configModule = selection.configModuleOf {
             inherit lib name;
-            integration = "topology";
+            integration = "nix-topology";
             configModule = args.configModule or null;
           };
 
@@ -156,7 +156,7 @@
               specialArgs =
                 selection.ecosystemSpecialArgs
                   {
-                    context = "lib.caisson.topology.mkConfigurationWithEcosystemArgs";
+                    context = "lib.caisson.nix-topology.mkConfigurationWithEcosystemArgs";
                   }
                   {
                     inherit lib pkgs;
@@ -207,14 +207,14 @@
             class = "topology";
             inherit args;
           };
-          type = "topology";
-          # A topology configuration is evaluated per system: it has an
+          type = "nix-topology";
+          # A nix-topology configuration is evaluated per system: it has an
           # evaluation result for each system its parent evaluates its
           # children for.
           perSystem = true;
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
-          # Each evaluation result of a topology configuration checks
+          # Each evaluation result of a nix-topology configuration checks
           # that its diagram, which nix-topology renders, builds.
           checks =
             { outputs, ... }:
@@ -222,22 +222,22 @@
               output = {
                 derivation = outputs.output;
                 category = "build";
-                description = "the diagram of the topology configuration, which nix-topology renders, builds";
+                description = "the diagram of the nix-topology configuration, which nix-topology renders, builds";
               };
             };
           evaluate = evaluate args;
         };
 
       integration = final.caisson.integrations.mkIntegration {
-        name = "topology";
+        name = "nix-topology";
         class = "topology";
-        # A topology configuration that is a caisson top, as a tool reads it:
+        # A nix-topology configuration that is a caisson top, as a tool reads it:
         # the evaluation result, or the evaluation results by system where the
         # composition declares several systems.
         top = final.caisson.integrations.topValue;
         # What these return is a configuration, a function of
         # `{ name, parent }`: a parent that declares it under
-        # `caisson.topology.configurations.<name>` finalizes it, and
+        # `caisson.nix-topology.configurations.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top.
         mkConfiguration =
           {
@@ -245,7 +245,7 @@
             # diagram, and the NixOS configurations it reads under
             # `caisson.nixos.configurations`. When absent, the
             # configuration registered under the configuration's name
-            # (`lib.caisson.configs.topology.<name>`), if any. Further
+            # (`lib.caisson.configs.nix-topology.<name>`), if any. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
@@ -287,7 +287,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        topology = integration.namespace;
+        nix-topology = integration.namespace;
       };
     };
 

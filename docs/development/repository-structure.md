@@ -26,12 +26,12 @@ without nixpkgs can depend on it directly.
 
 The layer users reach for: the integrations (`structural`,
 `flake-parts`, `nixpkgs`, `nixos`, `nixos-minimal`, `nixos-test`, `nix-unit`, `home-manager`,
-`home-manager-minimal`, `darwin`, `hjem`, `caisson-colmena`, `colmena`,
+`home-manager-minimal`, `nix-darwin`, `hjem`, `caisson-colmena`, `colmena`,
 `caisson-disko`, `disko`, `caisson-facter`,
 `caisson-microvm`, `microvm`, `caisson-nixops4-composite`,
 `caisson-nixops4-resource`, `nixops4`,
-`terranix`, `system-manager`, `treefmt`,
-`nvf`, `nixvim`, `nemacs`, `topology`, `kubenix`, `nixidy`), each
+`terranix`, `system-manager`, `treefmt-nix`,
+`nvf`, `nixvim`, `nemacs`, `nix-topology`, `kubenix`, `nixidy`), each
 a library overlay
 contributing its `lib.caisson` namespace, registering its module
 class where it has a class (`nixos-minimal`, `microvm` and

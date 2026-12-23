@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 #
-# The darwin integration: it owns the `darwin` class and evaluates it
+# The nix-darwin integration: it owns the `darwin` class and evaluates it
 # with nix-darwin's `eval-config.nix`, over the composed library. A
 # nix-darwin configuration describes a macOS system, evaluated per
 # system, once for each system its parent evaluates its children for,
@@ -34,20 +34,20 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.darwin.mkConfiguration";
+      context = "lib.caisson.nix-darwin.mkConfiguration";
 
       resolveDarwinSrc = final.caisson.integrations.resolveEcosystemSrc darwinEcosystem;
       darwinAccountOf = final.caisson.integrations.ecosystemAccountOf darwinEcosystem;
       darwinEcosystem = {
         name = "nix-darwin";
-        context = "caisson.darwin";
+        context = "caisson.nix-darwin";
       };
 
       resolveNixpkgsSrc = final.caisson.integrations.resolveEcosystemSrc nixpkgsEcosystem;
       nixpkgsAccountOf = final.caisson.integrations.ecosystemAccountOf nixpkgsEcosystem;
       nixpkgsEcosystem = {
         name = "nixpkgs";
-        context = "caisson.darwin";
+        context = "caisson.nix-darwin";
       };
 
       # A nix-darwin source: the nix-darwin flake or source tree, which
@@ -83,9 +83,9 @@
           inherit (manifest) system;
           what =
             if name != null then
-              "the darwin configuration `${name}` for ${system}"
+              "the nix-darwin configuration `${name}` for ${system}"
             else
-              "this darwin configuration for ${system}";
+              "this nix-darwin configuration for ${system}";
 
           # The package sets available to the configuration, each for the
           # system it is evaluated for, and the set it runs on.
@@ -98,10 +98,10 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/darwin/<name>`), else none.
+          # (`configs/nix-darwin/<name>`), else none.
           configModule = selection.configModuleOf {
             inherit lib name;
-            integration = "darwin";
+            integration = "nix-darwin";
             configModule = args.configModule or null;
           };
 
@@ -146,7 +146,7 @@
               # The composed library, which is what the modules receive
               # as `lib`.
               specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.darwin.mkConfigurationWithEcosystemArgs";
+                context = "lib.caisson.nix-darwin.mkConfigurationWithEcosystemArgs";
               } { inherit lib; } args;
             }
             // selection.ecosystemArgsBeside { } args
@@ -177,7 +177,7 @@
           outputs.toplevel = value.config.system.build.toplevel;
         };
 
-      # A darwin configuration is published as
+      # A nix-darwin configuration is published as
       # `darwinConfigurations.<name>`, the evaluated configuration with
       # `system` beside `config`, which is what `darwin-rebuild` reads.
       exportsTo = {
@@ -192,7 +192,7 @@
             class = "darwin";
             inherit args;
           };
-          type = "darwin";
+          type = "nix-darwin";
           # A nix-darwin configuration is evaluated per system: it has an
           # evaluation result for each system its parent evaluates its
           # children for.
@@ -219,21 +219,21 @@
         };
 
       integration = final.caisson.integrations.mkIntegration {
-        name = "darwin";
+        name = "nix-darwin";
         class = "darwin";
-        # A darwin configuration that is a caisson top, as a tool reads it: the
+        # A nix-darwin configuration that is a caisson top, as a tool reads it: the
         # evaluated configuration, or the evaluated configurations by
         # system where the composition declares several systems, as for NixOS.
         top = final.caisson.integrations.topValue;
         # What these return is a configuration, a function of
         # `{ name, parent }`: a parent that declares it under
-        # `caisson.darwin.configurations.<name>` finalizes it, and
+        # `caisson.nix-darwin.configurations.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top.
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.darwin.<name>`), if any. Further
+            # (`lib.caisson.configs.nix-darwin.<name>`), if any. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
@@ -274,7 +274,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        darwin = integration.namespace;
+        nix-darwin = integration.namespace;
       };
     };
 

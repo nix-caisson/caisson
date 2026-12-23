@@ -10,11 +10,11 @@
 # `postActivation` script of the nix-darwin configuration runs `activate` for each
 # home-manager configuration, as its user, through `launchctl asuser`
 # and `sudo`. caisson does not use that nix-darwin module. A
-# home-manager configuration nested in a darwin configuration is
+# home-manager configuration nested in a nix-darwin configuration is
 # a caisson configuration, and this module adds the same step, so that
 # `darwin-rebuild switch` also applies the home-manager configurations.
 #
-# caisson's `default` darwin module imports this module. A darwin
+# caisson's `default` darwin module imports this module. A nix-darwin
 # configuration that passes `moduleImports` selects its modules
 # itself, and then its home-manager configurations are activated only
 # if it lists this module.
@@ -50,7 +50,7 @@ let
   inherit (lib.caisson) evalManifest;
 
   # True for an entry this nix-darwin configuration activates. `entry.path` is the path
-  # from this darwin configuration to the configuration of the entry, a
+  # from this nix-darwin configuration to the configuration of the entry, a
   # list of `{ type, name }` segments.
   isActivatedHere =
     entry:
@@ -62,7 +62,7 @@ let
       segment:
       builtins.elem segment.type [
         "nixos"
-        "darwin"
+        "nix-darwin"
         "system-manager"
       ]
     ) above)
@@ -120,7 +120,7 @@ in
       {
         assertion = withoutAccount == [ ];
         message = ''
-          caisson: this darwin configuration has a home-manager configuration whose user has no account in `users.users`.
+          caisson: this nix-darwin configuration has a home-manager configuration whose user has no account in `users.users`.
           ${lib.concatMapStringsSep "\n" (
             homeManagerConfiguration:
             "  the home-manager configuration `${homeManagerConfiguration.name}` is for the user `${homeManagerConfiguration.username}`"
@@ -131,7 +131,7 @@ in
       {
         assertion = withoutHomeDirectory == [ ];
         message = ''
-          caisson: this darwin configuration has a home-manager configuration whose user's account sets no home directory.
+          caisson: this nix-darwin configuration has a home-manager configuration whose user's account sets no home directory.
           ${lib.concatMapStringsSep "\n" (
             homeManagerConfiguration:
             "  the home-manager configuration `${homeManagerConfiguration.name}` is for the user `${homeManagerConfiguration.username}`"
@@ -141,7 +141,7 @@ in
       }
       {
         assertion = repeated == [ ];
-        message = "caisson: this darwin configuration activates more than one home-manager configuration for ${lib.concatStringsSep ", " repeated}.";
+        message = "caisson: this nix-darwin configuration activates more than one home-manager configuration for ${lib.concatStringsSep ", " repeated}.";
       }
     ];
 

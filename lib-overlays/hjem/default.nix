@@ -139,7 +139,7 @@
           # the evaluated options in its `passthru`.
           systemConfiguration = selection.nearestOf [
             "nixos"
-            "darwin"
+            "nix-darwin"
             "system-manager"
           ] manifest;
 

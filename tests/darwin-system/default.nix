@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 #
-# A nix-darwin configuration declared through caisson's darwin
+# A nix-darwin configuration declared through caisson's nix-darwin
 # integration, for the pinned-world suite and the darwin build check. `inputs` is the
 # dependency pool of the checks partition with `caisson` set to the
 # source of this repository. `pkgs` is nixpkgs for aarch64-darwin, which
@@ -129,7 +129,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.darwin.configurations.runner-darwin = lib.caisson.darwin.mkConfiguration {
+          caisson.nix-darwin.configurations.runner-darwin = lib.caisson.nix-darwin.mkConfiguration {
             configModule =
               { lib, ... }:
               {
@@ -175,13 +175,13 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.darwin.configurations.probe = lib.caisson.darwin.mkConfiguration {
+        caisson.nix-darwin.configurations.probe = lib.caisson.nix-darwin.mkConfiguration {
           configModule = baseModule;
         };
         # The same module. The nix-darwin configuration `family` also
         # declares the home-manager configuration and the hjem
         # configuration of `probe`.
-        caisson.darwin.configurations.family = lib.caisson.darwin.mkConfiguration {
+        caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
           configModule =
             { lib, ... }:
             {
@@ -217,5 +217,5 @@ in
   # The nix-darwin configuration with the home-manager configuration and
   # the hjem configuration, and its manifest.
   family = top.darwinConfigurations.family;
-  familyManifest = top.caisson.manifest.children.system.${system}.children.darwin.family;
+  familyManifest = top.caisson.manifest.children.system.${system}.children.nix-darwin.family;
 }

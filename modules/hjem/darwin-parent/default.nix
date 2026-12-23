@@ -8,9 +8,9 @@
 # a user whose account sets no home directory, which nix-darwin leaves
 # at `null` until the nix-darwin configuration sets it.
 #
-# caisson does not use hjem's nix-darwin module. A darwin configuration
+# caisson does not use hjem's nix-darwin module. A nix-darwin configuration
 # adds this module to the modules that the hjem configurations nested
-# in the darwin configuration import by default; caisson's `default` darwin module does
+# in the nix-darwin configuration import by default; caisson's `default` darwin module does
 # that, through `caisson.forChildren`. A hjem configuration that passes
 # `moduleImports` selects its modules itself, and gets this module only
 # if it lists it.
@@ -23,7 +23,7 @@
 # evaluated options.
 { lib, config, ... }:
 let
-  parentConfig = lib.caisson.evalManifest.nearest.darwin.value.config;
+  parentConfig = lib.caisson.evalManifest.nearest.nix-darwin.value.config;
   account = parentConfig.users.users.${config.user} or null;
 in
 {
@@ -32,9 +32,9 @@ in
   # read before the activation module refuses the hjem configuration.
   config.directory = lib.mkDefault (
     if account == null then
-      throw "caisson: the hjem user `${config.user}` has no account in `users.users` of the darwin configuration that declares it."
+      throw "caisson: the hjem user `${config.user}` has no account in `users.users` of the nix-darwin configuration that declares it."
     else if account.home == null then
-      throw "caisson: the account of the hjem user `${config.user}` sets no home directory in `users.users.${config.user}.home` of the darwin configuration that declares it."
+      throw "caisson: the account of the hjem user `${config.user}` sets no home directory in `users.users.${config.user}.home` of the nix-darwin configuration that declares it."
     else
       account.home
   );

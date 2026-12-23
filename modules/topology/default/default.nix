@@ -2,10 +2,10 @@
 #
 # The default module of the topology class.
 #
-# The nearest NixOS configurations nested in a topology
+# The nearest NixOS configurations nested in a nix-topology
 # configuration are the NixOS configurations in its diagram. This module adds
 # caisson's NixOS module `topology`, which imports the NixOS module of
-# nix-topology from the nix-topology source of the topology
+# nix-topology from the nix-topology source of the nix-topology
 # configuration, to the modules that such a NixOS configuration imports
 # by default. A NixOS configuration nested in one of those NixOS
 # configurations is not in the diagram and does not get it. A NixOS configuration that passes

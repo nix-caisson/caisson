@@ -60,7 +60,7 @@ let
       segment:
       builtins.elem segment.type [
         "nixos"
-        "darwin"
+        "nix-darwin"
         "system-manager"
       ]
     ) (lib.lists.init entry.path))
@@ -256,15 +256,15 @@ in
     assertions = [
       {
         assertion = repeated == [ ];
-        message = "caisson: this darwin configuration activates more than one hjem configuration for ${lib.concatStringsSep ", " repeated}.";
+        message = "caisson: this nix-darwin configuration activates more than one hjem configuration for ${lib.concatStringsSep ", " repeated}.";
       }
       {
         assertion = withoutAccount == [ ];
-        message = "caisson: this darwin configuration has no account in `users.users` for the user of ${showUsers withoutAccount}.";
+        message = "caisson: this nix-darwin configuration has no account in `users.users` for the user of ${showUsers withoutAccount}.";
       }
       {
         assertion = withoutHomeDirectory == [ ];
-        message = "caisson: this darwin configuration sets no home directory in `users.users.<user>.home`, which nix-darwin leaves at `null`, for the user of ${showUsers withoutHomeDirectory}.";
+        message = "caisson: this nix-darwin configuration sets no home directory in `users.users.<user>.home`, which nix-darwin leaves at `null`, for the user of ${showUsers withoutHomeDirectory}.";
       }
     ];
 

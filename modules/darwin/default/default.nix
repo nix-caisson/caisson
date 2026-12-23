@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
-# The `default` darwin module caisson registers. A darwin configuration
+# The `default` darwin module caisson registers. A nix-darwin configuration
 # imports every registered module named `default` unless it passes
-# `moduleImports`, so this is what a darwin configuration gets from
+# `moduleImports`, so this is what a nix-darwin configuration gets from
 # caisson when it does not select its modules itself.
 #
 # It holds what a nix-darwin configuration does for the home-manager
