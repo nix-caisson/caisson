@@ -5243,8 +5243,12 @@ let
           directory = "/home/guest";
         };
       in
-      refused (assertionsWith { configModule = probe.user; })
-      && refused (assertionsWith { configModule = withDirectory; })
+      refused (assertionsWith {
+        configModule = probe.user;
+      })
+      && refused (assertionsWith {
+        configModule = withDirectory;
+      })
       && refused (assertionsWith {
         moduleImports = _modules: [ ];
         configModule = withDirectory;
