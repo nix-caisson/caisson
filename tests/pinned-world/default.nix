@@ -4070,7 +4070,8 @@ let
     # A caisson-disko layout is published in the form disko's command
     # reads. The evaluator of disko, given the published layout, makes
     # the format script it makes from the layout as written, and the
-    # `scripts` output of the layout is that script too.
+    # `scripts` output of the layout for x86_64-linux, the system the
+    # caisson top is evaluated for, is that script too.
     caissonDiskoPublishesWhatDiskosCommandReads =
       let
         top = layoutTop {
@@ -4082,7 +4083,8 @@ let
         outputs = (layoutManifest "caisson-disko" top).outputs;
       in
       formatOf top.diskoConfigurations.nas-1 == formatOf complexLayout
-      && (outputs.scripts pkgs).format.drvPath == formatOf complexLayout
+      && builtins.attrNames outputs.scripts == [ "x86_64-linux" ]
+      && outputs.scripts.x86_64-linux.format.drvPath == formatOf complexLayout
       && outputs.nixosConfig ? fileSystems
       && builtins.isString outputs.layoutHash;
 
@@ -4123,8 +4125,8 @@ let
     # `diskoConfigurations.nas-1`, with no NixOS configuration beside
     # it, and both
     # the evaluator of disko given the published layout and the
-    # `scripts` output of the layout make the format script disko makes from the
-    # layout as written.
+    # `scripts` output of the layout for x86_64-linux make the format
+    # script disko makes from the layout as written.
     diskoLayoutsStandAlone =
       let
         top = layoutTop {
@@ -4138,7 +4140,7 @@ let
       builtins.attrNames top.diskoConfigurations == [ "nas-1" ]
       && !(top ? nixosConfigurations)
       && formatOf top.diskoConfigurations.nas-1 == formatOf complexLayout
-      && (outputs.scripts pkgs).format.drvPath == formatOf complexLayout;
+      && outputs.scripts.x86_64-linux.format.drvPath == formatOf complexLayout;
 
     # disko's NixOS form: a NixOS configuration that selects caisson's
     # `disko` NixOS module and writes its layout as `disko.devices`. It
@@ -4253,11 +4255,76 @@ let
             unmoved = outputsOf integration { };
           in
           moved.rootMountPoint == "/target"
-          && (moved.scripts pkgs).mount.drvPath == mountOf "/target"
+          && moved.scripts.x86_64-linux.mount.drvPath == mountOf "/target"
           && unmoved.rootMountPoint == "/mnt"
-          && (unmoved.scripts pkgs).mount.drvPath == mountOf "/mnt";
+          && unmoved.scripts.x86_64-linux.mount.drvPath == mountOf "/mnt";
       in
       mountOf "/target" != mountOf "/mnt" && mountsUnder "caisson-disko" && mountsUnder "disko";
+
+    # The scripts of a layout of either disko integration are built with
+    # the package set the layout's selection picks for the system, as a
+    # NixOS configuration declared there picks its set. A layout that
+    # selects the set named `default` with `gnugrep` replaced by `hello`
+    # runs `hello` in its scripts, and its format script is not the
+    # script disko makes with the plain set. A layout that selects
+    # nothing runs on the set named `default`.
+    diskoScriptsAreBuiltWithTheSelectedSet =
+      let
+        upstream = import inputs.disko { inherit (pkgs) lib; };
+        formatOf = layout: (upstream._cliFormat layout pkgs).drvPath;
+        drvPathsOf = builtins.map (package: package.drvPath);
+        outputsOf =
+          integration: args:
+          (layoutManifest integration (layoutTop {
+            inherit integration args;
+            layout = luksLvmLayout;
+          })).outputs;
+        selects =
+          integration:
+          let
+            replaced = outputsOf integration {
+              defaultPkgs = pkgSets: pkgSets.default // { gnugrep = pkgSets.default.hello; };
+            };
+            plain = outputsOf integration { };
+          in
+          builtins.elem pkgs.hello.drvPath (drvPathsOf replaced.packages.x86_64-linux)
+          && !(builtins.elem pkgs.hello.drvPath (drvPathsOf plain.packages.x86_64-linux))
+          && replaced.scripts.x86_64-linux.format.drvPath != formatOf luksLvmLayout
+          && plain.scripts.x86_64-linux.format.drvPath == formatOf luksLvmLayout;
+      in
+      selects "caisson-disko" && selects "disko";
+
+    # The default check of a layout of either disko integration is
+    # `format`, category `build`: the format script of the layout for
+    # each system builds. The caisson top gathers it as
+    # `checks.x86_64-linux.format`, the name of the check being the
+    # only check of that name there, and a layout turns it off with
+    # `caisson.checks.format.enable = false`.
+    diskoLayoutsCheckTheirFormatScript =
+      let
+        topOf =
+          integration: layout:
+          layoutTop {
+            inherit integration layout;
+          };
+        checksOf =
+          integration:
+          let
+            top = topOf integration luksLvmLayout;
+            manifest = layoutManifest integration top;
+            recorded = manifest.checks.x86_64-linux.format;
+            format = manifest.outputs.scripts.x86_64-linux.format;
+            quiet = topOf integration {
+              imports = [ luksLvmLayout ];
+              caisson.checks.format.enable = false;
+            };
+          in
+          recorded.category == "build"
+          && recorded.enable
+          && top.checks.x86_64-linux.format.drvPath == format.drvPath
+          && !(quiet.checks.x86_64-linux ? format);
+      in
+      checksOf "caisson-disko" && checksOf "disko";
 
     # A caisson-disko layout can have several NixOS configurations
     # installed onto it, such as a server and its rescue system. Each

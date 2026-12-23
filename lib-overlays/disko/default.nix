@@ -9,7 +9,9 @@
 # `evalModules` over `disko.devices`, typed with disko's type library,
 # with the framework modules, the selection and the configuration's
 # module beside it. The outputs are the layout product the native
-# integration makes.
+# integration makes, with the scripts by system, and the default check
+# of the integration, `format`, builds the format script for each
+# system.
 #
 # A disko configuration is published as `diskoConfigurations.<name>`,
 # as the native integration publishes it, and disko's command formats
@@ -61,6 +63,7 @@
           };
           rootMountPoint = if (args.rootMountPoint or null) != null then args.rootMountPoint else "/mnt";
           diskoLib = native.diskoLibOf { inherit lib src rootMountPoint; };
+          pkgsBySystem = native.pkgsBySystemOf { inherit lib manifest; };
           registry = lib.caisson.modules.disko or { };
           frameworkModules = selection.frameworkModules "disko" registry;
           moduleImports = selection.moduleImportsOf "disko" { inherit lib manifest; } args;
@@ -116,9 +119,13 @@
           outputs = native.layoutOf {
             context = "lib.caisson.disko";
             assertions = [ ];
-            inherit rootMountPoint;
+            inherit rootMountPoint pkgsBySystem;
             devices = evaluated.config.disko.devices;
             checked = args.checked or false;
+          };
+          checkDeclarations = native.checkDeclarationsOf {
+            inherit lib evaluated;
+            systems = builtins.attrNames pkgsBySystem;
           };
         };
 
@@ -131,7 +138,7 @@
           };
           type = "disko";
           defaultPkgs = args.defaultPkgs or null;
-          inherit (native) exportsTo;
+          inherit (native) exportsTo checks;
           evaluate = evaluate args;
         };
 
@@ -153,13 +160,17 @@
             # The package sets, handed to the modules as the `pkgSets`
             # special argument.
             pkgSets ? null,
-            # The package set the layout's scripts are built with, and
-            # the set the configurations declared inside this configuration run on: a
-            # function that receives the package sets available, by
-            # package config name, and returns the set to run on.
+            # The package set the layout's scripts are built with on
+            # each system: a function that receives the package sets
+            # available for a system, by package config name, and
+            # returns the set to run on. When absent, the selection of
+            # the nearest configuration above, and the set named
+            # `default` where none above selects.
             defaultPkgs ? null,
-            # The disko flake or source tree; resolved from the
-            # composition's declarations when absent.
+            # The disko source, a disko flake or source tree: a function
+            # of the dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.disko`. When absent, resolved
+            # from the composition's declarations.
             ecosystemSrc ? null,
             # The selection over the disko class of the registry. It
             # replaces the default of the class, which is every entry
