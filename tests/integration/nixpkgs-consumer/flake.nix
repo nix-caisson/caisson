@@ -26,8 +26,8 @@
         name = "nixpkgs-consumer";
         systems = [ "x86_64-linux" ];
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
-        projects = {
-          caisson = parent;
+        projects = dependencies: {
+          caisson = dependencies.parent;
         };
         inherit (parent.lib.caisson.conventions ./.) pkgOverlays configs;
         # `default` finds its module by name, configs/nixpkgs/default;

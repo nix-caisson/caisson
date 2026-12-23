@@ -1,0 +1,35 @@
+{
+  "nodes": {
+    "project": {
+      "locked": {
+        "path": "./project",
+        "type": "path"
+      },
+      "original": {
+        "path": "./project",
+        "type": "path"
+      },
+      "parent": []
+    },
+    "root": {
+      "inputs": {
+        "project": "project",
+        "tree": "tree"
+      }
+    },
+    "tree": {
+      "flake": false,
+      "locked": {
+        "path": "./project",
+        "type": "path"
+      },
+      "original": {
+        "path": "./project",
+        "type": "path"
+      },
+      "parent": []
+    }
+  },
+  "root": "root",
+  "version": 7
+}

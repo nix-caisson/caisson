@@ -101,8 +101,8 @@
         # `pkgs.literate-flake`.
         name = "literate-flake";
 
-        projects = {
-          inherit caisson;
+        projects = dependencies: {
+          inherit (dependencies) caisson;
         };
 
         inherit (caisson.lib.caisson.conventions ./.) modules configs libOverlays;

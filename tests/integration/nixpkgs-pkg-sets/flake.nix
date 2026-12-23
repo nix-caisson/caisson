@@ -19,8 +19,8 @@
         inherit (core.pins.flake inputs) dependencies root;
         name = "nixpkgs-pkg-sets";
         systems = [ "x86_64-linux" ];
-        projects = {
-          caisson = parent;
+        projects = dependencies: {
+          caisson = dependencies.parent;
         };
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
         inherit (core.conventions ./.) modules pkgOverlays;

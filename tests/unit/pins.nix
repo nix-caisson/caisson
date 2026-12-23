@@ -15,6 +15,14 @@ let
 
   throws = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
 
+  # Whether a library composed with the project of the pins-projects
+  # fixture in `projects` holds what the project exports: the lib
+  # overlay `default`, applied, and the module `service`.
+  contributed =
+    composed:
+    composed.fromTheProject or false
+    && composed.caisson-core.libManifest.modules.nixos."project/service".config.origin == "project";
+
   # The inputs a flake's `outputs` would receive, for the pins-flake
   # fixture: `self` points at its source tree, whose flake.lock is
   # read, and each input has what Nix puts on a resolved input.
@@ -456,6 +464,68 @@ let
       throws (pins.npins ./fixtures/pins-npins).dependencies.container.pin
       && throws (pins.npins ./fixtures/pins-npins-v5).dependencies
       && throws (pins.npins ./fixtures/pins-plain-dir).dependencies;
+
+    # `projects` selects from the dependencies each reader returns,
+    # and the project's exports reach the registries.
+    #
+    # Under `pins.flake` a dependency is the flake input itself, its
+    # outputs beside `pin`, so it is the project.
+    pinsFlakeFeedsProjects =
+      let
+        composed = lib.caisson.mkLib {
+          inherit
+            (pins.flake {
+              inherit (pinsFlakeInputs) self;
+              project = callFlake { src = ./fixtures/pins-projects/project; };
+            })
+            dependencies
+            ;
+          projects = dependencies: { inherit (dependencies) project; };
+        };
+      in
+      contributed composed;
+
+    # Under `pins.flake-compat` a flake input is the flake as
+    # flake-compat evaluates it, outputs included, so it is the
+    # project as under `pins.flake`. An input that is not a flake is
+    # its source tree, and importing it gives its default.nix.
+    pinsFlakeCompatFeedsProjects =
+      let
+        composedWith =
+          projects:
+          lib.caisson.mkLib {
+            inherit (pins.flake-compat ./fixtures/pins-projects) dependencies;
+            inherit projects;
+          };
+      in
+      contributed (
+        composedWith (dependencies: {
+          inherit (dependencies) project;
+        })
+      )
+      && contributed (
+        composedWith (dependencies: {
+          project = import dependencies.tree;
+        })
+      );
+
+    # Under `pins.npins` a dependency is the source tree npins fetches,
+    # `{ outPath; pin; }`, and the project is its default.nix,
+    # imported. The tree below stands in for the fetch, which the
+    # suite does not perform, with the `pin` the reader records.
+    pinsNpinsFeedsProjects =
+      let
+        read = (pins.npins ./fixtures/pins-projects).dependencies.project;
+        composed = lib.caisson.mkLib {
+          dependencies.project = {
+            outPath = ./fixtures/pins-projects/project;
+            inherit (read) pin;
+          };
+          projects = dependencies: { project = import dependencies.project; };
+        };
+      in
+      contributed composed
+      && composed.caisson-core.libManifest.dependencies.project.pin.system == "npins";
 
     # Every input, and every input of an input, under the path of
     # names `--override-input` takes. `self` is left out at each
