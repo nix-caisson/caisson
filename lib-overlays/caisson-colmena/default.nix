@@ -350,8 +350,12 @@
             # to each, by package config name, and returns the set to
             # run on.
             defaultPkgs ? null,
-            # The colmena flake; resolved from the composition's
-            # declarations when absent.
+            # The colmena flake: a function of the dependencies passed
+            # to mkLib that returns it, `dependencies:
+            # dependencies.colmena`. When absent, resolved from the
+            # composition's declarations. The NixOS configurations
+            # declared inside read the colmena source of the caisson
+            # top for their `deployment` options.
             ecosystemSrc ? null,
             # The selection over the caisson-colmena class of the
             # registry. It replaces the default of the class, which is
