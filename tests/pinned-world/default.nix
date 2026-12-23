@@ -6069,8 +6069,12 @@ let
     # A topology configuration with NixOS configurations declared inside
     # it reads them as nix-topology reads NixOS configurations evaluated
     # with its NixOS module: the same nodes, and the same rendered
-    # diagram. It is published as `topology.<system>` under the name
-    # `default`, and its NixOS configurations as `nixosConfigurations`.
+    # diagram. It reads `gamma`, declared inside a structural group
+    # inside it, and leaves out `inner`, declared inside `alpha`. Its
+    # NixOS configurations get caisson's NixOS module `topology` from
+    # the default of the topology class, and `inner` does not. It is
+    # published as `topology.<system>` under the name `topology`, and its
+    # NixOS configurations as `nixosConfigurations`.
     topologyReadsTheNixosConfigurationsDeclaredInside =
       let
         nixosModule = {
@@ -6092,15 +6096,35 @@ let
                   { lib, ... }:
                   {
                     caisson.nixos.configurations.alpha = lib.caisson.nixos.mkConfiguration {
-                      configModule = nixosModule;
+                      configModule =
+                        { lib, ... }:
+                        {
+                          imports = [ nixosModule ];
+                          caisson.nixos.configurations.inner = lib.caisson.nixos.mkConfiguration {
+                            configModule = nixosModule;
+                          };
+                        };
                     };
                     caisson.nixos.configurations.beta = lib.caisson.nixos.mkConfiguration {
                       configModule = nixosModule;
+                    };
+                    caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                      configModule =
+                        { lib, ... }:
+                        {
+                          caisson.nixos.configurations.gamma = lib.caisson.nixos.mkConfiguration {
+                            configModule = nixosModule;
+                          };
+                        };
                     };
                   };
               };
             };
         };
+        nixosChildren = topologyManifest.children.system.x86_64-linux.children.nixos;
+        # Whether a NixOS configuration has the options the NixOS module
+        # of nix-topology declares.
+        hasTopologyOptions = manifest: manifest.value.options ? topology;
         upstreamNixosConfiguration =
           hostName:
           import "${inputs.nixpkgs}/nixos/lib/eval-config.nix" {
@@ -6118,6 +6142,7 @@ let
               nixosConfigurations = {
                 alpha = upstreamNixosConfiguration "alpha";
                 beta = upstreamNixosConfiguration "beta";
+                gamma = upstreamNixosConfiguration "gamma";
               };
             }
           ];
@@ -6128,7 +6153,17 @@ let
       builtins.attrNames top.nixosConfigurations == [
         "alpha"
         "beta"
+        "gamma"
+        "inner"
       ]
+      &&
+        builtins.attrNames topology.config.nixosConfigurations == [
+          "alpha"
+          "beta"
+          "gamma"
+        ]
+      && hasTopologyOptions nixosChildren.beta
+      && !hasTopologyOptions nixosChildren.alpha.children.system.x86_64-linux.children.nixos.inner
       && builtins.attrNames topology.config.nodes == builtins.attrNames upstream.config.nodes
       && builtins.elem "alpha" (builtins.attrNames topology.config.nodes)
       && topology.config.output.drvPath == upstream.config.output.drvPath

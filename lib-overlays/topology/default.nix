@@ -13,14 +13,22 @@
 # option `nixosConfigurations`. caisson runs that evaluation on the
 # composed library, on the selected package set extended with the
 # package overlay of nix-topology, and sets `nixosConfigurations` to
-# the NixOS configurations declared inside the topology configuration,
-# evaluated for its system. Those NixOS configurations get the NixOS
-# module of nix-topology by default, through
-# `caisson.forNearestChildren`.
+# the NixOS configurations that belong to the topology configuration,
+# evaluated for its system, under the names they are published under:
+# those it passes up with no NixOS configuration between them and the
+# topology configuration (`lib.caisson.integrations.belongsHere`). A
+# NixOS configuration declared inside a structural group inside the
+# topology configuration is read, and a NixOS configuration declared
+# inside one of those NixOS configurations is not. The default module
+# of the class adds caisson's NixOS module `topology`, which imports the
+# NixOS module of nix-topology, to the nearest NixOS configurations
+# declared inside.
 #
-# The output is `output`, the rendered diagram. The configuration
-# declared under the name `default` is published as `topology.<system>`,
-# the evaluation result, where nix-topology's flake module publishes it, so
+# The outputs are `output`, the rendered diagram, and `ecosystemSrc`,
+# the nix-topology source the NixOS module `topology` imports from. The
+# configuration declared under the name `topology`, for the output it
+# fills, is published as `topology.<system>`, the evaluation result,
+# where nix-topology's flake module publishes it, so
 # `nix build .#topology.<system>.config.output` builds the diagram.
 {
   mkLibOverlay,
@@ -104,9 +112,13 @@
             configModule = args.configModule or null;
           };
 
-          # The NixOS configurations declared inside, for this system, as
-          # the configurations nix-topology reads. They are read in the
-          # full evaluation; the childless evaluation reads none.
+          # The NixOS configurations that belong to this configuration,
+          # evaluated for its system, as the configurations nix-topology
+          # reads, by the names they are published under. They are read
+          # from the configurations this configuration passes up, so its
+          # `caisson.nixos.exported` selector decides which it reads. They
+          # are read in the full evaluation; the childless evaluation
+          # reads none.
           nixosConfigurationsModule = selection.caissonModule {
             key = "caisson.topology.nixosConfigurations";
             file = "caisson-topology:nixosConfigurations";
@@ -118,20 +130,14 @@
                   if lib.caisson-core.evalManifest.childless then
                     { }
                   else
-                    builtins.mapAttrs (_: results: results.${system}.value) (
-                      lib.filterAttrs (_: results: results ? ${system}) config.caisson.nixos.configurations
-                    );
-                # The NixOS configurations declared inside get the NixOS
-                # module of nix-topology, which declares the options
-                # nix-topology reads. A NixOS configuration declared
-                # inside one of them is not read and does not get it.
-                caisson.forNearestChildren.extraDefaultModuleImports.nixos = _lib: [
-                  (selection.caissonModule {
-                    key = "caisson.topology.nixosModule";
-                    file = "caisson-topology:nixosModule";
-                    module = "${src}/nixos/module.nix";
-                  })
-                ];
+                    (selection.publish (
+                      builtins.filter (
+                        entry:
+                        entry.attrset == "nixosConfigurations"
+                        && entry.system == system
+                        && selection.belongsHere "nixos" entry
+                      ) config.caisson.exports.configurations
+                    )).nixosConfigurations or { };
               };
           };
 
@@ -174,7 +180,10 @@
             name = "nix-topology";
             inherit src;
           } moduleList;
-          outputs.output = value.config.output;
+          outputs = {
+            output = value.config.output;
+            ecosystemSrc = src;
+          };
         };
 
       # The configuration named `topology`, for the output it fills, is
