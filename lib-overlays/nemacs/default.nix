@@ -156,20 +156,33 @@
             identity = manifest: manifest.outputs.package.outPath;
             marker = manifest: "${manifest.outputs.profile.path}.marker.json";
           };
+          # Each evaluation result of a nemacs configuration checks that
+          # its activation package, which holds the editor and the
+          # program that points the profile at it, builds. The `nemacs`
+          # command of the flake of nemacs builds the same package.
+          checks =
+            { outputs, ... }:
+            {
+              activation = {
+                derivation = outputs.activationPackage;
+                category = "build";
+                description = "the activation package of the nemacs configuration builds";
+              };
+            };
           evaluate = evaluate args;
         };
 
       integration = final.caisson.integrations.mkIntegration {
         name = "nemacs";
         class = "nemacs";
-        # A nemacs configuration that is a top, as a tool reads it: the
-        # evaluation, or the evaluations by system where several are in
-        # force.
+        # A nemacs configuration that is a caisson top, as a tool reads
+        # it: the evaluation result, or the evaluation results by system
+        # where the composition declares several systems.
         top = final.caisson.integrations.topValue;
         # What these return is a configuration, a function of
         # `{ name, parent }`: a parent that declares it under
         # `caisson.nemacs.configurations.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a top.
+        # `mkTopConfiguration` finalizes it at a caisson top.
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
@@ -180,8 +193,8 @@
             configModule ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is
-            # declared, by package config name, each for the system of
-            # the evaluation, and returns the set to run on. When
+            # declared, by package config name, each for the system the
+            # configuration is evaluated for, and returns the set to run on. When
             # absent, the selection of the nearest configuration above,
             # and the set named `default` where none above selects.
             defaultPkgs ? null,

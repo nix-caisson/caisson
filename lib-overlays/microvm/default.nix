@@ -4,9 +4,10 @@
 # configuration is a microvm.nix guest written as microvm.nix's users
 # write one: a NixOS configuration that imports microvm.nix's guest
 # module and sets its `microvm.*` options itself. It is declared inside
-# the NixOS host that runs it, as
+# the NixOS configuration that runs it, as
 # `caisson.microvm.configurations.<name>`, and caisson's `microvm-host`
-# NixOS module of the host defines `microvm.vms.<name>` from it. The
+# NixOS module of that configuration defines `microvm.vms.<name>` from
+# it. The
 # native integration, caisson-microvm, takes caisson's form: a
 # caisson-microvm configuration whose guests are caisson NixOS
 # configurations declared inside it, which get microvm.nix's guest
@@ -102,8 +103,8 @@
             })
           ];
           # What `nixos-rebuild` reads from a NixOS configuration, and
-          # the runner microvm.nix builds for the guest, which the host
-          # installs.
+          # the runner microvm.nix builds for the guest, which the NixOS
+          # configuration that runs the guest installs.
           outputs = {
             toplevel = value.config.system.build.toplevel;
             runner = value.config.microvm.declaredRunner;
@@ -122,13 +123,26 @@
           };
           type = "microvm";
           # A guest is evaluated per system, as a NixOS configuration
-          # is: for the system of its host.
+          # is: for the system of the NixOS configuration it is declared
+          # inside.
           perSystem = true;
           defaultPkgs = args.defaultPkgs or null;
           inherit (nixos) exportsTo;
           # A guest runs as a separate virtual computer. A configuration
           # with an activation declared inside it checks its marker.
           activation = final.caisson.integrations.systemConfigurationActivation;
+          # Each evaluation result of a microvm configuration checks that
+          # its runner, the program microvm.nix builds to start the
+          # guest, builds.
+          checks =
+            { outputs, ... }:
+            {
+              runner = {
+                derivation = outputs.runner;
+                category = "build";
+                description = "the runner of the microvm configuration, which starts the guest, builds";
+              };
+            };
           evaluate = evaluate args;
         };
 
@@ -136,7 +150,7 @@
         name = "microvm";
         class = "nixos";
         # What these return is a configuration, a function of
-        # `{ name, parent }`: the NixOS host that declares it under
+        # `{ name, parent }`: the NixOS configuration that declares it under
         # `caisson.microvm.configurations.<name>` finalizes it.
         mkConfiguration =
           {

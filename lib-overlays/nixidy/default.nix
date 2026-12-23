@@ -155,6 +155,18 @@
           perSystem = true;
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
+          # Each evaluation result of a nixidy configuration checks that
+          # its environment, the rendered manifests the nixidy CLI
+          # writes to the target repository, builds.
+          checks =
+            { outputs, ... }:
+            {
+              environment = {
+                derivation = outputs.environmentPackage;
+                category = "build";
+                description = "the rendered manifests of the nixidy configuration build";
+              };
+            };
           evaluate = evaluate args;
         };
 
