@@ -495,9 +495,9 @@ let
       argsSource = _: "the probe";
     };
 
-  # A caisson top holding a nixops4 configuration named `nixops4` made from the
-  # root modules given, as NixOps4's `mkRoot` takes them, with the
-  # allow-list `cacheableOutputs`.
+  # A caisson top holding a nixops4 configuration named `nixops4` whose
+  # module imports the root modules given, as NixOps4's `mkRoot` takes
+  # them, with the allow-list `cacheableOutputs`.
   nixops4UpstreamTopWith =
     {
       cacheableOutputs ? { },
@@ -509,7 +509,8 @@ let
         { lib, ... }:
         {
           caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration {
-            inherit modules cacheableOutputs;
+            inherit cacheableOutputs;
+            configModule.imports = modules;
           };
         };
     };
@@ -3419,7 +3420,7 @@ let
             { lib, ... }:
             {
               caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration {
-                modules = [ nixops4UpstreamRoot ];
+                configModule = nixops4UpstreamRoot;
                 defaultPkgs = pkgSets: pkgSets.default // { bash = pkgSets.default.dash; };
               };
             };
