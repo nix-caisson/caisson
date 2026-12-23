@@ -304,7 +304,9 @@
             # to each, by package config name, and returns the set to
             # run on.
             defaultPkgs ? null,
-            # The colmena flake; when absent, resolved from what the
+            # The colmena flake: a function of the dependencies passed
+            # to mkLib that returns it, `dependencies:
+            # dependencies.colmena`. When absent, resolved from what the
             # composition declares.
             ecosystemSrc ? null,
             # The selection over the colmena class of the registry. It
