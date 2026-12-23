@@ -1,18 +1,22 @@
 # SPDX-License-Identifier: MIT
 #
-# The nixops4 integration, the upstream-compatible one: it takes the
-# modules of a root component as NixOps4 users write them for NixOps4's
-# `mkRoot`, of NixOps4's class `nixops4Component`, and caisson evaluates
-# every component of the deployment. The native integrations,
-# caisson-nixops4-composite and caisson-nixops4-resource, take
-# caisson's form instead.
+# The nixops4 integration, the upstream-compatible one: the module of a
+# nixops4 configuration is a root module as NixOps4 users write root
+# modules for NixOps4's `mkRoot`, of NixOps4's class `nixops4Component`,
+# and caisson evaluates every component of the deployment. The native
+# integrations, caisson-nixops4-composite and caisson-nixops4-resource,
+# take caisson's form instead.
 #
 # A nixops4 configuration is the root composite of the deployment, a
-# deferred configuration as a native composite is. Declared under the
-# name `nixops4`, for the output it fills, it is published as the
-# native root is. Every component is evaluated with NixOps4's class
-# name, so a module that sets `_class = "nixops4Component"` loads, and
-# with NixOps4's resource, type and providers options.
+# deferred configuration as a native composite is. Its modules are its
+# `configModule`, or the configuration registered under its name
+# (`configs/nixops4/nixops4`), and the modules selected from the
+# registry of the `nixops4Component` class, as for a configuration of
+# any integration. Declared under the name `nixops4`, for the output it
+# fills, it is published as the native root is. Every component is
+# evaluated with NixOps4's class name, so a module that sets
+# `_class = "nixops4Component"` loads, and with NixOps4's resource, type
+# and providers options.
 #
 # Upstream declares `members` and the resource options on every
 # component and decides which kind a component is when its export is
@@ -277,27 +281,32 @@
             ];
         } (componentArgs ctx modules);
 
-      # The root composite made from `modules`, as `mkRoot` takes them,
-      # of the integration `nixops4`, with the allow-list, the package
-      # set and the selection of the configuration.
+      # The root composite of the integration `nixops4`, with the
+      # configuration's module, the allow-list, the package set and the
+      # selection of the configuration. A `configModule` of null makes
+      # the composite take the configuration registered under its name.
       configuration =
         settings:
         compositeWith
           {
             type = "nixops4";
-            settings = builtins.intersectAttrs {
-              defaultPkgs = null;
-              moduleImports = null;
-              extraModuleImports = null;
-              ecosystemArgs = null;
-            } settings;
+            settings =
+              builtins.intersectAttrs {
+                defaultPkgs = null;
+                moduleImports = null;
+                extraModuleImports = null;
+                ecosystemArgs = null;
+              } settings
+              // {
+                configModule = settings.configModule or null;
+              };
           }
           {
             ecosystemSrc = settings.ecosystemSrc or null;
             specialArgs = if (settings.specialArgs or null) != null then settings.specialArgs else { };
             cacheableOutputs = settings.cacheableOutputs or { };
           }
-          (settings.modules or [ ]);
+          [ ];
 
       integration = final.caisson.integrations.mkIntegration {
         name = "nixops4";
@@ -307,9 +316,13 @@
         # it is the root, finalized when NixOps4 calls `rootFunction`.
         mkConfiguration =
           {
-            # The modules of the root component, as NixOps4's `mkRoot`
-            # takes them.
-            modules ? [ ],
+            # The module of the root component, a root module as
+            # NixOps4's `mkRoot` takes root modules. When absent, the
+            # configuration registered under the configuration's name
+            # (`lib.caisson.configs.nixops4.nixops4`), if any. Further
+            # modules of the class are selected with `moduleImports`,
+            # from the registry.
+            configModule ? null,
             # Special arguments of every component, as `mkRoot` takes
             # them for the root.
             specialArgs ? null,
@@ -338,7 +351,7 @@
         # arguments merged over the composed call last.
         mkConfigurationWithEcosystemArgs =
           {
-            modules ? [ ],
+            configModule ? null,
             specialArgs ? null,
             cacheableOutputs ? { },
             defaultPkgs ? null,

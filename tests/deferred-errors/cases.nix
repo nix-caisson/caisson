@@ -81,7 +81,7 @@ let
         {
           caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration {
             ecosystemSrc = _dependencies: ecosystemSrc;
-            inherit modules;
+            configModule.imports = modules;
           };
         };
     };
