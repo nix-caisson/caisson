@@ -766,7 +766,7 @@ let
                     };
                   };
               };
-              caisson.microvm.configurations.upstream = lib.caisson.microvm.mkConfiguration {
+              caisson.nixos.configurations.upstream = lib.caisson.microvm.mkConfiguration {
                 configModule = upstreamMicrovmGuest;
               };
             };
@@ -1877,7 +1877,7 @@ let
             "system x86_64-linux / nixos host / caisson-microvm pool / system x86_64-linux / nixos a: inline/5"
             "system x86_64-linux / nixos host / caisson-microvm pool / system x86_64-linux / nixos b: inline/5"
             "system x86_64-linux / nixos host / caisson-microvm pool / system x86_64-linux / nixos c: inline/4"
-            "system x86_64-linux / nixos host / system x86_64-linux / microvm upstream: inline/4"
+            "system x86_64-linux / nixos host / system x86_64-linux / nixos upstream: inline/4"
           ];
         };
         recorded = {
@@ -4811,10 +4811,11 @@ let
     # A microvm configuration declared inside a host is the guest
     # itself: the host's `microvm.vms.upstream` has the evaluation
     # result of the microvm configuration as its `evaluatedConfig`, with
-    # the
-    # microvm options the module of the guest sets. The host starts it at
-    # boot, as microvm.nix does by default, and restarts it when it
-    # changes. The microvm configuration records microvm.nix's guest
+    # the microvm options the module of the guest sets. The NixOS
+    # configuration `host` starts it at boot, as microvm.nix does by default, and restarts it when
+    # it changes. The microvm configuration is a NixOS configuration,
+    # the manifest type `nixos`, declared under
+    # `caisson.nixos.configurations`, and it records microvm.nix's guest
     # module as one declaration of the source `microvm`.
     microvmConfigurationIsTheGuest =
       let
@@ -4822,7 +4823,7 @@ let
         vm = top.nixosConfigurations.host.config.microvm.vms.upstream;
         evaluated = vm.evaluatedConfig.config;
         manifest =
-          top.caisson.manifest.children.system.x86_64-linux.children.nixos.host.children.system.x86_64-linux.children.microvm.upstream;
+          top.caisson.manifest.children.system.x86_64-linux.children.nixos.host.children.system.x86_64-linux.children.nixos.upstream;
       in
       evaluated.system.build.toplevel.drvPath
       == top.nixosConfigurations.upstream.config.system.build.toplevel.drvPath
@@ -4831,7 +4832,7 @@ let
       && builtins.map (share: share.proto) evaluated.microvm.shares == [ "9p" ]
       && vm.autostart
       && vm.restartIfChanged
-      && manifest.type == "microvm"
+      && manifest.type == "nixos"
       && manifest.outputs.runner.drvPath == evaluated.microvm.declaredRunner.drvPath
       &&
         builtins.map (event: event.origin) (
@@ -4949,7 +4950,7 @@ let
                                       };
                                     };
                                 };
-                                caisson.microvm.configurations.upstream = lib.caisson.microvm.mkConfiguration {
+                                caisson.nixos.configurations.upstream = lib.caisson.microvm.mkConfiguration {
                                   configModule = upstreamMicrovmGuest;
                                 };
                               };
@@ -7709,7 +7710,7 @@ let
       let
         record = microvmHostTop.caisson.manifest.checkRecord.x86_64-linux;
         guest =
-          microvmHostTop.caisson.manifest.children.system.x86_64-linux.children.nixos.host.children.system.x86_64-linux.children.microvm.upstream;
+          microvmHostTop.caisson.manifest.children.system.x86_64-linux.children.nixos.host.children.system.x86_64-linux.children.nixos.upstream;
         names = builtins.filter (name: pkgs.lib.hasSuffix "runner" name) (builtins.attrNames record);
       in
       names == [ "runner" ]
