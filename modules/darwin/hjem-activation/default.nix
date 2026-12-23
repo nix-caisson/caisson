@@ -28,7 +28,10 @@
 # `~/Applications/Nix User Apps`, adds each user's `packages` to
 # `users.users.<user>.packages`, and keeps each user's
 # `extraDependencies` in the system, in `/etc/hjem/extra-dependencies`,
-# as hjem's nix-darwin module does.
+# as hjem's nix-darwin module does. It refuses, with an assertion that
+# names the hjem configuration and the user, a hjem configuration whose
+# user has no account in `users.users` of the nix-darwin configuration,
+# or an account that sets no home directory.
 #
 # Which configurations: the enabled hjem configurations this nix-darwin
 # configuration passes up, leaving out those declared inside a NixOS,
@@ -65,6 +68,9 @@ let
   users =
     builtins.map
       (entry: {
+        # The name the hjem configuration is declared under, for the
+        # messages.
+        name = entry.manifest.name or entry.manifest.value.config.user;
         inherit (entry.manifest.value.config) user packages extraDependencies;
         inherit (entry.manifest.outputs) manifestFile cli;
       })
@@ -221,6 +227,23 @@ let
   repeated = lib.lists.unique (
     builtins.filter (name: lib.lists.count (other: other == name) names > 1) names
   );
+
+  # The accounts this nix-darwin configuration declares, read from the
+  # result of its childless evaluation: this module adds the packages
+  # of each user to `users.users`, so the full evaluation result has an
+  # entry for every user it activates.
+  declaredAccounts = evalManifest.childlessManifest.value.config.users.users or { };
+
+  # The hjem configurations whose user has no account here, and those
+  # whose account sets no home directory, which nix-darwin leaves at
+  # `null` until the nix-darwin configuration sets it.
+  withoutAccount = builtins.filter (user: !(declaredAccounts ? ${user.user})) users;
+  withoutHomeDirectory = builtins.filter (
+    user: declaredAccounts ? ${user.user} && declaredAccounts.${user.user}.home == null
+  ) users;
+  showUsers = lib.concatMapStringsSep ", " (
+    user: "the hjem configuration `${user.name}`, `${user.user}`"
+  );
 in
 {
   # The module reads `config.caisson.exports.configurations`. The core
@@ -232,6 +255,14 @@ in
       {
         assertion = repeated == [ ];
         message = "caisson: this darwin configuration activates more than one hjem configuration for ${lib.concatStringsSep ", " repeated}.";
+      }
+      {
+        assertion = withoutAccount == [ ];
+        message = "caisson: this darwin configuration has no account in `users.users` for the user of ${showUsers withoutAccount}.";
+      }
+      {
+        assertion = withoutHomeDirectory == [ ];
+        message = "caisson: this darwin configuration sets no home directory in `users.users.<user>.home`, which nix-darwin leaves at `null`, for the user of ${showUsers withoutHomeDirectory}.";
       }
     ];
 

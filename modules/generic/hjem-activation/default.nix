@@ -27,7 +27,9 @@
 #
 # The module also installs each user's `packages` for that user and
 # keeps each user's `extraDependencies` in the closure of the system,
-# as hjem's NixOS module does.
+# as hjem's NixOS module does. It refuses, with an assertion that names
+# the hjem configuration and the user, a hjem configuration whose user
+# has no enabled account in `users.users` of the NixOS configuration.
 #
 # Which configurations: the hjem configurations this NixOS
 # configuration passes up, leaving out those declared inside a NixOS
@@ -99,6 +101,9 @@ let
   users =
     builtins.map
       (entry: {
+        # The name the hjem configuration is declared under, for the
+        # messages.
+        name = entry.manifest.name or entry.manifest.value.config.user;
         inherit (entry.manifest.value.config)
           user
           directory
@@ -236,6 +241,17 @@ let
   repeated = lib.lists.unique (
     builtins.filter (name: lib.lists.count (other: other == name) names > 1) names
   );
+
+  # The accounts this configuration declares, read from the result of
+  # its childless evaluation: this module adds the packages of each
+  # user to `users.users`, so the full evaluation result has an entry
+  # for every user it activates.
+  declaredAccounts = evalManifest.childlessManifest.value.config.users.users or { };
+
+  # The hjem configurations whose user has no enabled account here.
+  withoutAccount = builtins.filter (
+    user: !(declaredAccounts ? ${user.user}) || !(declaredAccounts.${user.user}.enable or true)
+  ) users;
 in
 {
   # The core module of the class of this configuration, which declares
@@ -253,6 +269,16 @@ in
           message = "caisson: this ${
             if onSystemManager then "system-manager" else "NixOS"
           } configuration activates more than one hjem configuration for ${lib.concatStringsSep ", " repeated}.";
+        }
+        {
+          assertion = withoutAccount == [ ];
+          message = "caisson: this ${
+            if onSystemManager then "system-manager" else "NixOS"
+          } configuration has no enabled account in `users.users` for the user of ${
+            lib.concatMapStringsSep ", " (
+              user: "the hjem configuration `${user.name}`, `${user.user}`"
+            ) withoutAccount
+          }.";
         }
       ];
 
