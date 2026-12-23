@@ -779,6 +779,11 @@ let
   # per-node special arguments, `defaults` that read the node's name, a
   # node as a single module and a node as a list of modules, and a node
   # that reads another through `nodes`.
+  # nixvim's library section as nixvim builds it outside a flake, from
+  # its public entry point `lib/overlay.nix`, whose `evalNixvim` leaves
+  # the option `flake` unset.
+  nixvimOutsideAFlake = (pkgs.lib.extend (import "${inputs.nixvim}/lib/overlay.nix")).nixvim;
+
   upstreamHive = {
     meta = {
       nixpkgs = pkgs;
@@ -6009,8 +6014,8 @@ let
 
     # A nixvim configuration is published as
     # `nixvimConfigurations.<system>.<name>`, and its package is the
-    # package the `evalNixvim` of nixvim builds from the same module on the same
-    # package set.
+    # package the `evalNixvim` of nixvim builds from the same module on
+    # the same package set, outside a flake.
     nixvimIsTheNeovimNixvimBuilds =
       let
         module = {
@@ -6028,7 +6033,7 @@ let
               };
             };
         };
-        upstream = inputs.nixvim.lib.evalNixvim {
+        upstream = nixvimOutsideAFlake.evalNixvim {
           modules = [
             module
             { nixpkgs.pkgs = pkgs; }
@@ -6045,6 +6050,39 @@ let
           from = "ecosystemSrc";
           source = "nixvim";
         };
+
+    # The nixvim integration reads the nixvim source tree alone and
+    # does not evaluate the nixvim flake, so the nixpkgs and the other
+    # inputs that flake pins take no part in a nixvim configuration, and
+    # nixvim's `flake` option is left unset. A source whose flake
+    # outputs and inputs throw when read gives the same Neovim as the
+    # nixvim flake.
+    nixvimReadsTheSourceTreeAlone =
+      let
+        module = {
+          opts.number = true;
+        };
+        editorFrom =
+          ecosystemSrc:
+          hiveLib.caisson.nixvim.mkTopConfiguration {
+            inherit ecosystemSrc;
+            configModule = module;
+          };
+        tree =
+          dependencies:
+          {
+            inherit (dependencies.nixvim) outPath;
+          }
+          // builtins.mapAttrs (name: _: throw "the nixvim flake's `${name}` was read") {
+            inputs = null;
+            outputs = null;
+            lib = null;
+          };
+        fromTree = editorFrom tree;
+      in
+      fromTree.config.build.package.drvPath == (editorFrom (dependencies: dependencies.nixvim))
+      .config.build.package.drvPath
+      && !fromTree.options.flake.isDefined;
 
     # A nemacs configuration is published as
     # `nemacsConfigurations.<system>.<name>`, and its editor is the one
@@ -6145,7 +6183,7 @@ let
               };
             };
         };
-        upstream = inputs.nixvim.lib.evalNixvim {
+        upstream = nixvimOutsideAFlake.evalNixvim {
           modules = [
             module
             { nixpkgs.pkgs = pkgs; }
@@ -6618,6 +6656,35 @@ let
           from = "ecosystemSrc";
           source = "terranix";
         };
+
+    # The terranix integration reads the terranix source tree alone and
+    # does not evaluate the terranix flake, so the nixpkgs and the other
+    # inputs that flake pins take no part in a terranix configuration. A
+    # source whose flake outputs and inputs throw when read gives the
+    # same `config.tf.json` file as the terranix flake.
+    terranixReadsTheSourceTreeAlone =
+      let
+        module = {
+          config.terraform.required_version = ">= 1.0";
+        };
+        fileFrom =
+          ecosystemSrc:
+          hiveLib.caisson.terranix.mkTopConfiguration {
+            inherit ecosystemSrc;
+            configModule = module;
+          };
+        tree =
+          dependencies:
+          {
+            inherit (dependencies.terranix) outPath;
+          }
+          // builtins.mapAttrs (name: _: throw "the terranix flake's `${name}` was read") {
+            inputs = null;
+            outputs = null;
+            lib = null;
+          };
+      in
+      (fileFrom tree).drvPath == (fileFrom (dependencies: dependencies.terranix)).drvPath;
 
     # A system-manager configuration that is a caisson top is its system, built
     # for the system it is evaluated for, and its modules get the composed

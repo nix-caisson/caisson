@@ -7,12 +7,14 @@
 # it.
 #
 # nixvim evaluates its modules with `evalNixvim`: `evalModules` over
-# `modules/top-level`, on a library extended with the overlay nixvim
-# publishes, `lib.overlay`, which adds `lib.nixvim`. caisson makes the
-# same evaluation on the composed library extended with that overlay,
-# with `nixpkgs.pkgs` set to the selected package set and the nixvim
-# flake as `flake`, as `evalNixvim` sets it. So the integration needs
-# the nixvim flake.
+# `modules/top-level`, on a library extended with nixvim's library
+# overlay, which adds `lib.nixvim`. caisson makes the same evaluation
+# on the composed library extended with that overlay, imported from
+# `lib/overlay.nix` of the nixvim source tree, with `nixpkgs.pkgs` set
+# to the selected package set. It does not evaluate the nixvim flake and
+# leaves nixvim's `flake` option unset, as `evalNixvim` does outside a
+# flake, so the nixpkgs and the other inputs that flake pins take no
+# part in the evaluation.
 #
 # The output is `package`, the Neovim, `config.build.package`. A
 # configuration is published as `nixvimConfigurations.<system>.<name>`,
@@ -52,19 +54,22 @@
         context = "caisson.nixvim";
       };
 
-      # A nixvim source: the nixvim flake, which publishes its library
-      # overlay as `lib.overlay` and holds its modules at
-      # `modules/top-level`.
+      # A nixvim source: the nixvim flake or source tree, either of
+      # which holds the library overlay at `lib/overlay.nix` and the
+      # modules at `modules/top-level`. Only the tree is read.
       assertNixvimSrc =
         ecosystemSrc:
+        let
+          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
+        in
         if
-          builtins.isAttrs ecosystemSrc
-          && (ecosystemSrc.lib or { }) ? overlay
-          && builtins.pathExists "${ecosystemSrc}/modules/top-level"
+          path != null
+          && builtins.pathExists "${path}/lib/overlay.nix"
+          && builtins.pathExists "${path}/modules/top-level"
         then
-          ecosystemSrc
+          path
         else
-          throw "${context} requires `ecosystemSrc` to be the nixvim flake (publishing lib.overlay, holding modules/top-level).";
+          throw "${context} requires `ecosystemSrc` to be the nixvim flake or source tree (holding lib/overlay.nix and modules/top-level).";
 
       evaluate =
         args:
@@ -87,8 +92,8 @@
           pkgSets = selection.pkgSetsForSystem { inherit context what; } manifest system;
           pkgs = selection.pkgSetOf { inherit context what; } manifest pkgSets;
 
-          # The composed library extended with the overlay nixvim
-          # publishes. `extend` extends the library of nixpkgs, so the
+          # The composed library extended with nixvim's library overlay,
+          # from the source tree. `extend` extends the library of nixpkgs, so the
           # composed library is laid over it again, with the module
           # system of the extension, before the overlay.
           nixvimLib = lib.extend (
@@ -97,7 +102,7 @@
             // {
               inherit (super) modules types evalModules;
             }
-            // src.lib.overlay self super
+            // import "${src}/lib/overlay.nix" self super
           );
 
           registry = lib.caisson.modules.nixvim or { };
@@ -124,7 +129,6 @@
                 file = "caisson-nixvim:evalNixvim";
                 module = {
                   _file = "caisson-nixvim:evalNixvim";
-                  flake = nixvimLib.mkOptionDefault src;
                   nixpkgs.pkgs = pkgs;
                 };
               })
@@ -161,7 +165,7 @@
           # class, the modules selected from the registry, the
           # configuration's module, the top-level module tree of nixvim,
           # recorded as a module of the nixvim source, and the module
-          # that sets `flake` and `nixpkgs.pkgs`.
+          # that sets `nixpkgs.pkgs`.
           modules = final.caisson.integrations.inEcosystem {
             name = "nixvim";
             inherit src;
@@ -235,8 +239,8 @@
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # The nixvim flake; resolved from the composition's
-            # declarations when absent.
+            # The nixvim flake or source tree; resolved from the
+            # composition's declarations when absent.
             ecosystemSrc ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is
