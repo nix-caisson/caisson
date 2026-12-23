@@ -197,6 +197,20 @@
           perSystem = true;
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
+          # Each evaluation result of a kubenix configuration checks that
+          # its resources, the JSON file `kubectl apply -f` reads, build.
+          # A configuration without kubenix's `k8s` module has no such
+          # file, and its check fails with the message of
+          # `outputs.result`.
+          checks =
+            { outputs, ... }:
+            {
+              result = {
+                derivation = outputs.result;
+                category = "build";
+                description = "the resources of the kubenix configuration, as the JSON file `kubectl apply -f` reads, build";
+              };
+            };
           evaluate = evaluate args;
         };
 

@@ -209,6 +209,17 @@
           perSystem = true;
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
+          # Each evaluation result of a topology configuration checks
+          # that its diagram, which nix-topology renders, builds.
+          checks =
+            { outputs, ... }:
+            {
+              output = {
+                derivation = outputs.output;
+                category = "build";
+                description = "the diagram of the topology configuration, which nix-topology renders, builds";
+              };
+            };
           evaluate = evaluate args;
         };
 

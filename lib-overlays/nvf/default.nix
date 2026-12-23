@@ -222,6 +222,18 @@
             identity = manifest: manifest.outputs.neovim.outPath;
             marker = manifest: "${manifest.outputs.profile.path}.marker.json";
           };
+          # Each evaluation result of an nvf configuration checks that
+          # its activation package, which holds the Neovim and the
+          # program that points the profile at it, builds.
+          checks =
+            { outputs, ... }:
+            {
+              activation = {
+                derivation = outputs.activationPackage;
+                category = "build";
+                description = "the activation package of the nvf configuration builds";
+              };
+            };
           evaluate = evaluate args;
         };
 

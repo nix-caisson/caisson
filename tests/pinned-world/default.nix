@@ -7566,6 +7566,57 @@ let
         checks."system-manager/registered/toplevel".drvPath
         == children.system-manager.registered.outputs.toplevel.drvPath;
 
+    # The nvf, nixvim, nemacs, topology, kubenix and nixidy integrations
+    # declare their default checks, each of the category `build`: the
+    # activation package of an nvf, nixvim or nemacs configuration as
+    # `activation`, the diagram of a topology configuration as `output`,
+    # the resources file of a kubenix configuration as `result`, and the
+    # rendered manifests of a nixidy configuration as `environment`. The
+    # registered world declares a home-manager, an nvf, a nixvim and a
+    # nemacs configuration under the name `registered`, and each declares
+    # `activation`, so each of those names gains the integration with
+    # the name of the configuration.
+    furtherIntegrationsDeclareTheirDefaultChecks =
+      let
+        checks = registeredWorld.checks.x86_64-linux;
+        record = registeredWorld.caisson.manifest.checkRecord.x86_64-linux;
+        children = registeredWorld.caisson.manifest.children.system.x86_64-linux.children;
+        expected = {
+          "nvf/registered/activation" = children.nvf.registered.outputs.activationPackage;
+          "nixvim/registered/activation" = children.nixvim.registered.outputs.activationPackage;
+          "nemacs/registered/activation" = children.nemacs.registered.outputs.activationPackage;
+          output = children.topology.registered.outputs.output;
+          result = children.kubenix.registered.outputs.result;
+          environment = children.nixidy.registered.outputs.environmentPackage;
+        };
+      in
+      builtins.all (name: checks.${name}.drvPath == expected.${name}.drvPath) (
+        builtins.attrNames expected
+      )
+      && builtins.all (name: record.${name}.category == "build") (builtins.attrNames expected)
+      && checks ? "home-manager/registered/activation"
+      &&
+        record."nemacs/registered/activation".description
+        == "the activation package of the nemacs configuration builds"
+      &&
+        builtins.head (builtins.map (position: position.file) record.result.code)
+        == "lib-overlays/kubenix/default.nix";
+
+    # The microvm integration declares `runner`, of the category
+    # `build`: the runner microvm.nix builds to start the guest. The
+    # check of the guest `upstream` of the NixOS configuration `host`
+    # is gathered at the caisson top.
+    microvmGuestChecksItsRunner =
+      let
+        record = microvmHostTop.caisson.manifest.checkRecord.x86_64-linux;
+        guest =
+          microvmHostTop.caisson.manifest.children.system.x86_64-linux.children.nixos.host.children.system.x86_64-linux.children.microvm.upstream;
+        names = builtins.filter (name: pkgs.lib.hasSuffix "runner" name) (builtins.attrNames record);
+      in
+      names == [ "runner" ]
+      && microvmHostTop.checks.x86_64-linux.runner.drvPath == guest.outputs.runner.drvPath
+      && record.runner.category == "build";
+
     # The default check of a test, `test`, is the run of the test
     # driver, of the category `vm`, and the check record lists the
     # system features the test framework demands of the machine that
