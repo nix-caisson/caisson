@@ -308,13 +308,16 @@
           # `lib.hm`, so the modules see one library with the
           # home-manager namespace under the name home-manager reads.
           lib = libFor lib (args.ecosystemSrc or null);
-          # Framework defaults first; the values the caller passed win on
-          # conflict. home-manager names these extraSpecialArgs; the
-          # caisson name is specialArgs.
-          extraSpecialArgs = {
-            # The package sets for the system of the home-manager
-            # configuration, by config name.
-            inherit pkgSets osConfig;
+          # The special arguments home-manager hands its modules, which
+          # it names extraSpecialArgs, joined by those the
+          # `WithEcosystemArgs` variant gives in
+          # `ecosystemArgs.extraSpecialArgs`.
+          extraSpecialArgs = integrations.ecosystemSpecialArgs {
+            inherit context;
+            attr = "extraSpecialArgs";
+          } (
+          {
+            inherit osConfig;
           }
           # home-manager also hands a home-manager configuration inside
           # a system configuration the class of that configuration, as
@@ -338,7 +341,7 @@
             else
               { }
           )
-          // (if (args.specialArgs or null) != null then args.specialArgs else { });
+          ) args;
           # The module tree the evaluation reads: home-manager's
           # module list, its module files and the `modulesPath` special
           # argument its news entries interpolate.
@@ -506,7 +509,7 @@
           composed = compose variant given args;
           ecosystemArgs =
             composed.ecosystemArgs
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { });
+            // final.caisson.integrations.ecosystemArgsBeside { attr = "extraSpecialArgs"; } args;
           value = evaluate composed ecosystemArgs;
         in
         {
@@ -734,9 +737,6 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies; home-manager names these `extraSpecialArgs`.
-            specialArgs ? null,
             # The value of the module argument `osConfig`. When absent,
             # a home-manager configuration declared inside a NixOS
             # configuration gets the configuration of that NixOS
@@ -748,7 +748,9 @@
           }@args:
           configuration { } args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `extraSpecialArgs` join the special arguments caisson
+        # supplies, which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -756,7 +758,6 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             osConfig ? null,
             check ? null,
             ecosystemArgs ? null,

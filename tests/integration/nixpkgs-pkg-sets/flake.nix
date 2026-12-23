@@ -30,7 +30,7 @@
         pkgSets = lib: {
           default = lib.caisson.nixpkgs.mkConfiguration { };
           unfree = lib.caisson.nixpkgs.mkConfiguration {
-            moduleImports = registry: [ registry.unfree ];
+            moduleImports = lib: [ lib.caisson.modules.nixpkgsConfig.unfree ];
           };
         };
       };

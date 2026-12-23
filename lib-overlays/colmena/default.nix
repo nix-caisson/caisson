@@ -11,8 +11,7 @@
 # of the node, with the special arguments `name`, `nodes`,
 # `meta.specialArgs` and `meta.nodeSpecialArgs.<node>`. It runs on
 # `meta.nodeNixpkgs.<node>`, else `meta.nixpkgs`, else the package set
-# caisson selects for it; a caller fills those from caisson's package
-# sets (`meta.nixpkgs = pkgSets.default;`). As a caisson NixOS
+# caisson selects for it. As a caisson NixOS
 # configuration the node also gets what caisson's NixOS evaluator gives
 # any configuration: the framework modules and the default selection.
 #
@@ -116,9 +115,8 @@
         else
           throw ''
             lib.caisson.colmena.mkConfiguration: `${what}` must be a package set that is
-            already built, such as one of caisson's package sets
-            (`meta.nixpkgs = pkgSets.default;`), not a path to nixpkgs, a nixpkgs
-            function or an uninitialized flake input.
+            already built, such as one of caisson's package sets, not a path to nixpkgs,
+            a nixpkgs function or an uninitialized flake input.
           '';
 
       # The modules of a node, as colmena gives them: its deployment,
@@ -135,9 +133,10 @@
         ]
         ++ configs;
 
-      # The arguments of the NixOS configuration of a node: its modules,
-      # the special arguments colmena gives it, and the package set it
-      # runs on when the hive names one.
+      # The arguments of the NixOS configuration of a node, for the
+      # `WithEcosystemArgs` variant: its modules, the special arguments
+      # colmena gives it, and the package set it runs on when the hive
+      # names one.
       nodeArgs =
         src: hive: nodes: name: extraModules:
         let
@@ -153,7 +152,7 @@
               imports = nodeModules src hive hive.nodes.${name} ++ extraModules;
             };
           };
-          specialArgs = {
+          ecosystemArgs.specialArgs = {
             inherit name nodes;
           }
           // (hive.meta.specialArgs or { })
@@ -192,14 +191,14 @@
           # the full evaluation of this configuration.
           caisson.forNearestChildren.unsafeCrossChildReferences.nixos = true;
           caisson.nixos.configurations = builtins.mapAttrs (
-            name: _: lib.caisson.nixos.mkConfiguration (nodeArgs src hive nodes name [ ])
+            name: _: lib.caisson.nixos.mkConfigurationWithEcosystemArgs (nodeArgs src hive nodes name [ ])
           ) hive.nodes;
         };
 
       # The evaluator's call, on the lib the configuration is evaluated with:
       # the `meta` options, the framework modules of the class, the
-      # selection and the module made from the hive, with the
-      # composition's dependencies as the `inputs` special argument.
+      # selection and the module made from the hive, with the composed
+      # library as the `lib` special argument.
       # `ecosystemArgs`, which only the pattern of the `WithEcosystemArgs`
       # variant admits, is merged over the call last.
       evaluate =
@@ -235,15 +234,12 @@
           evaluated = lib.evalModules (
             {
               class = "colmena";
-              specialArgs = {
-                inherit lib;
-                inputs = manifest.dependencies;
-              }
-              // (if (args.pkgSets or null) != null then { inherit (args) pkgSets; } else { })
-              // (if (args.specialArgs or null) != null then args.specialArgs else { });
+              specialArgs = selection.ecosystemSpecialArgs {
+                context = "lib.caisson.colmena.mkConfigurationWithEcosystemArgs";
+              } { inherit lib; } args;
               modules = moduleList;
             }
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { })
+            // selection.ecosystemArgsBeside { } args
           );
         in
         {
@@ -262,11 +258,7 @@
           outputs.hive = native.hiveOf {
             inherit src;
             inherit (evaluated) config;
-            pkgs =
-              if (args.pkgSets or null) != null && args.pkgSets ? pkgs then
-                args.pkgSets.pkgs
-              else
-                hive.meta.nixpkgs or null;
+            pkgs = hive.meta.nixpkgs or (native.introspectPkgsOf manifest);
           };
         };
 
@@ -295,14 +287,12 @@
             # and a module or list of modules per node. An attribute
             # set, or a function returning one.
             hive,
-            # The package sets, handed to the modules of the class as
-            # the `pkgSets` special argument. `colmena eval` uses
-            # `pkgSets.pkgs`, else `meta.nixpkgs`.
-            pkgSets ? null,
             # The package set the nodes run on when the hive names
             # none: a function that receives the package sets available
             # to each, by package config name, and returns the set to
-            # run on.
+            # run on. `colmena eval` hands its expression `meta.nixpkgs`,
+            # else the set this selects for the system of the colmena
+            # configuration.
             defaultPkgs ? null,
             # The colmena flake: a function of the dependencies passed
             # to mkLib that returns it, `dependencies:
@@ -316,22 +306,19 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments of the colmena configuration,
-            # merged over those the framework supplies.
-            specialArgs ? null,
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` join the special argument caisson supplies,
+        # `lib`, which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             hive,
-            pkgSets ? null,
             defaultPkgs ? null,
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;

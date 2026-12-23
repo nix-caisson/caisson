@@ -131,12 +131,12 @@
             inherit pkgs;
             modules = moduleList;
             # terranix names the special arguments `extraArgs`.
-            extraArgs = {
-              inherit lib pkgSets;
-            }
-            // (if (args.specialArgs or null) != null then args.specialArgs else { });
+            extraArgs = selection.ecosystemSpecialArgs {
+              context = "lib.caisson.terranix.mkConfigurationWithEcosystemArgs";
+              attr = "extraArgs";
+            } { inherit lib; } args;
           }
-          // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { });
+          // selection.ecosystemArgsBeside { attr = "extraArgs"; } args;
 
           # The result of the core, `{ config; _meta; }`: the
           # configuration Terraform reads and terranix's metadata.
@@ -247,13 +247,12 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies; terranix names these `extraArgs`.
-            specialArgs ? null,
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `extraArgs`, terranix's special arguments, join the special
+        # argument caisson supplies, `lib`, which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -261,7 +260,6 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;

@@ -119,9 +119,11 @@
         per-system packages, etc.) is the configuration registered under the name
         declared above, `configs/flake-parts/literate-flake`. `configModule`
         names another.
-      - `moduleImports` returns the list of registered flake-class modules
-        to activate, like `libOverlayImports` for overlays; the consumed
-        project's modules select under their prefixed names. When it is
+      - `moduleImports` is a function of the lib that returns the
+        registered flake-class modules to activate,
+        `lib: [ lib.caisson.modules.flake.<name> ]`, like
+        `libOverlayImports` for overlays; the consumed project's modules
+        select under their prefixed names. When it is
         omitted, every registered entry named `default` applies: this
         flake's `default` and "caisson/default", caisson's default module (the
         nixpkgs integration's module layer). The `core` entries of the

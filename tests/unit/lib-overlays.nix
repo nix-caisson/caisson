@@ -1119,7 +1119,7 @@ in
                 systems = [ "x86_64-linux" ];
               }
             );
-            moduleImports = modules: [ modules.inspect ];
+            moduleImports = lib: [ lib.caisson.modules.flake.inspect ];
           };
         in
         outputs.inspect;
@@ -1165,7 +1165,7 @@ in
                 systems = [ "x86_64-linux" ];
               }
             );
-            moduleImports = modules: [ modules.inspect ];
+            moduleImports = lib: [ lib.caisson.modules.flake.inspect ];
           };
         in
         outputs.callbackSawOverlay;
@@ -1209,7 +1209,7 @@ in
                 systems = [ "x86_64-linux" ];
               }
             );
-            moduleImports = modules: [ modules.inspect ];
+            moduleImports = lib: [ lib.caisson.modules.flake.inspect ];
           };
         in
         outputs.fixpoint;
@@ -1236,7 +1236,7 @@ in
                   { };
               }
             );
-            moduleImports = modules: [ modules.nixpkgs ];
+            moduleImports = lib: [ lib.caisson.modules.flake.nixpkgs ];
           };
         in
         builtins.deepSeq (builtins.attrNames outputs) true;
@@ -1294,7 +1294,7 @@ in
                 systems = [ "x86_64-linux" ];
               }
             );
-            moduleImports = modules: [ modules.fromAlias ];
+            moduleImports = lib: [ lib.caisson.modules.flake.fromAlias ];
           };
         in
         outputs.fromAlias or false;
@@ -1380,7 +1380,7 @@ in
                 systems = [ "x86_64-linux" ];
               }
             );
-            moduleImports = modules: [ modules.inspect ];
+            moduleImports = lib: [ lib.caisson.modules.flake.inspect ];
           };
         in
         outputs.functionModules;
@@ -1637,43 +1637,41 @@ in
       };
     };
 
-    "test: specialArgs merges with user-provided specialArgs" = {
-      # flake-parts.mkTopConfiguration merges { lib = final; } with any specialArgs the caller provides.
+    "test: ecosystemArgs special arguments join those caisson supplies" = {
       expr =
         let
-          filteredArgs = {
-            specialArgs = {
-              userArg = "hello";
-            };
+          selection = lib.caisson.integrations;
+          args.ecosystemArgs = {
+            specialArgs.userArg = "hello";
+            class = "other";
           };
-          merged = {
-            lib = "composed-lib";
-          }
-          // filteredArgs.specialArgs or { };
         in
         {
-          hasLib = merged ? lib;
-          hasUserArg = merged ? userArg;
-          userArgValue = merged.userArg;
+          special = selection.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; } args;
+          beside = selection.ecosystemArgsBeside { } args;
+          none = selection.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; } { };
+          noneBeside = selection.ecosystemArgsBeside { } { ecosystemArgs = null; };
         };
       expected = {
-        hasLib = true;
-        hasUserArg = true;
-        userArgValue = "hello";
+        special = {
+          lib = "composed-lib";
+          userArg = "hello";
+        };
+        beside.class = "other";
+        none.lib = "composed-lib";
+        noneBeside = { };
       };
     };
 
-    "test: specialArgs defaults when none provided" = {
+    "test: ecosystemArgs special arguments may not name one caisson supplies" = {
       expr =
-        let
-          filteredArgs = { };
-          merged = {
-            lib = "composed-lib";
-          }
-          // filteredArgs.specialArgs or { };
-        in
-        builtins.attrNames merged;
-      expected = [ "lib" ];
+        lib.caisson.integrations.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; } {
+          ecosystemArgs.specialArgs.lib = "other";
+        };
+      expectedError = {
+        type = "ThrownError";
+        msg = "probe: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+      };
     };
 
     "test: the framework module and the default default are selected by name" = {
@@ -1713,12 +1711,12 @@ in
     "test: moduleImports can filter modules" = {
       expr =
         let
-          moduleImports = modules: [ modules.a ];
-          localModules = {
+          moduleImports = lib: [ lib.caisson.modules.flake.a ];
+          localLib.caisson.modules.flake = {
             a = "mod-a";
             b = "mod-b";
           };
-          selected = moduleImports localModules;
+          selected = moduleImports localLib;
         in
         {
           hasA = builtins.elem "mod-a" selected;
@@ -1759,7 +1757,7 @@ in
                 systems = [ "x86_64-linux" ];
               }
             );
-            moduleImports = modules: [ modules.fromModules ];
+            moduleImports = lib: [ lib.caisson.modules.flake.fromModules ];
           };
         in
         outputs.fromModules or false;
@@ -1792,7 +1790,7 @@ in
                 systems = [ "x86_64-linux" ];
               }
             );
-            moduleImports = modules: [ modules.fromModulesOnly ];
+            moduleImports = lib: [ lib.caisson.modules.flake.fromModulesOnly ];
           };
         in
         outputs.fromModulesOnly or false;
@@ -1946,7 +1944,7 @@ in
 
     "test: the configuration type takes what mkConfiguration returns" = {
       expr = lib.caisson.structural.types.configuration.check (
-        lib.caisson.structural.mkConfiguration { moduleImports = _modules: [ ]; }
+        lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; }
       );
       expected = true;
     };
@@ -2351,73 +2349,48 @@ in
 
       # The manifest of a configuration records the arguments it handed
       # to its evaluator as it gave them: the names of the attributes of
-      # `specialArgs` and of `ecosystemArgs`, and the file and
-      # line number where the configuration gave each. A configuration built
-      # by `mkConfiguration` can give `specialArgs`, and a configuration
-      # built by the `WithEcosystemArgs` variant can give both. The modules still receive what was
-      # given.
+      # `ecosystemArgs`, and the file and line number where the
+      # configuration gave them. The modules receive the special
+      # arguments given in `ecosystemArgs.specialArgs`.
       "test: a configuration records the evaluator arguments it gave" =
         let
-          manifestOf =
-            mkConfiguration: args: (myLib.caisson-core.finalizeTop (mkConfiguration args)).x86_64-linux;
-          # The record names this file relative to the source of the
-          # unit tests, the flake in `tests/unit`, which holds it.
-          positionIn = args: argument: {
-            file = "lib-overlays.nix";
-            inherit (builtins.unsafeGetAttrPos argument args) line;
-          };
-          plainArgs = {
+          withEcosystemArgsArgs = {
             configModule =
               { fromSpecialArgs, ... }:
               {
                 imports = [ probeModule ];
                 config.seenLib.fromSpecialArgs = fromSpecialArgs;
               };
-            specialArgs = {
+            ecosystemArgs.specialArgs = {
               fromSpecialArgs = "given";
               unused = _: null;
             };
           };
-          withEcosystemArgsArgs = {
-            configModule = probeModule;
-            specialArgs.fromSpecialArgs = "given";
-            ecosystemArgs.lib = myLib // {
-              caissonMarker = "from-ecosystemArgs";
-            };
-          };
-          plain = manifestOf myLib.caisson.nixos.mkConfiguration plainArgs;
-          withEcosystemArgs = manifestOf myLib.caisson.nixos.mkConfigurationWithEcosystemArgs withEcosystemArgsArgs;
+          withEcosystemArgs = (myLib.caisson-core.finalizeTop (
+            myLib.caisson.nixos.mkConfigurationWithEcosystemArgs withEcosystemArgsArgs
+          )).x86_64-linux;
         in
         {
           expr = {
-            plain = plain.evaluatorArgs;
-            withEcosystemArgs = withEcosystemArgs.evaluatorArgs;
-            received = plain.value.config.seenLib.fromSpecialArgs;
+            inherit (withEcosystemArgs) evaluatorArgs;
+            received = withEcosystemArgs.value.config.seenLib.fromSpecialArgs;
           };
           expected = {
-            plain.specialArgs = {
-              names = [
-                "fromSpecialArgs"
-                "unused"
-              ];
-              position = positionIn plainArgs "specialArgs";
-            };
-            withEcosystemArgs = {
-              specialArgs = {
-                names = [ "fromSpecialArgs" ];
-                position = positionIn withEcosystemArgsArgs "specialArgs";
-              };
-              ecosystemArgs = {
-                names = [ "lib" ];
-                position = positionIn withEcosystemArgsArgs "ecosystemArgs";
+            # The record names this file relative to the source of the
+            # unit tests, the flake in `tests/unit`, which holds it.
+            evaluatorArgs.ecosystemArgs = {
+              names = [ "specialArgs" ];
+              position = {
+                file = "lib-overlays.nix";
+                inherit (builtins.unsafeGetAttrPos "ecosystemArgs" withEcosystemArgsArgs) line;
               };
             };
             received = "given";
           };
         };
 
-      # A configuration that gives neither `specialArgs` nor
-      # `ecosystemArgs` records an empty set, on either entry point.
+      # A configuration that gives no `ecosystemArgs` records an empty
+      # set, on either entry point.
       "test: a configuration without evaluator arguments records none" = {
         expr = {
           plain =
@@ -2439,8 +2412,8 @@ in
       # composition, for the system the composition declares: the set
       # the `defaultPkgs` argument selects from the available sets, and
       # the set named `default` when nothing selects. Each available
-      # set is still passed to the modules by config name, as the
-      # `pkgSets` special argument, whichever is selected.
+      # set stays readable in the modules by config name, from
+      # `lib.caisson.nixpkgs.pkgSets`, whichever is selected.
       "test: a nixos configuration selects its package set when it is constructed" = {
         expr =
           let
@@ -2449,10 +2422,12 @@ in
               (myLib.caisson.nixos.mkTopConfiguration {
                 inherit defaultPkgs;
                 configModule =
-                  { pkgSets, ... }:
+                  { lib, ... }:
                   {
                     imports = [ probeModule ];
-                    config.seenLib.byName = builtins.mapAttrs (_: set: set.marker) pkgSets;
+                    config.seenLib.byName = builtins.mapAttrs (
+                      _: config: config.children.nixpkgs.x86_64-linux.value.marker
+                    ) lib.caisson.nixpkgs.pkgSets;
                   };
               }).config;
             other = selecting (pkgSets: pkgSets.other);
@@ -2503,13 +2478,13 @@ in
               );
             top = myLib.caisson-core.finalizeTop (
               myLib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
                     caisson.nixos.configurations.beside = nixosConfiguration lib { };
                     caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                       defaultPkgs = pkgSets: pkgSets.other;
                       configModule =
                         { lib, ... }:
@@ -2627,13 +2602,13 @@ in
               );
             top = myLib.caisson-core.finalizeTop (
               myLib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
                     caisson.nixos.configurations.beside = nixosConfiguration lib { };
                     caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                       defaultPkgs = pkgSets: pkgSets.other;
                       configModule =
                         { lib, ... }:
@@ -2762,7 +2737,7 @@ in
                 myLib.caisson.flake-parts.mkConfiguration (
                   args
                   // {
-                    moduleImports = _modules: [ ];
+                    moduleImports = _lib: [ ];
                     configModule = {
                       systems = [ "x86_64-linux" ];
                       perSystem =
@@ -2863,12 +2838,12 @@ in
       "test: a configuration declared under another integration's option is refused" = {
         expr =
           (publishingLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
                 caisson.nixos.configurations.inner = lib.caisson.structural.mkConfiguration {
-                  moduleImports = _modules: [ ];
+                  moduleImports = _lib: [ ];
                 };
               };
           }).caisson.manifest.children;
@@ -2896,7 +2871,7 @@ in
               };
             };
             top = minimalLib.caisson.structural.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
@@ -2970,7 +2945,7 @@ in
               configurations:
               let
                 top = registeringLib.caisson.structural.mkTopConfiguration {
-                  moduleImports = _modules: [ ];
+                  moduleImports = _lib: [ ];
                   configModule =
                     { lib, ... }:
                     {
@@ -3063,7 +3038,7 @@ in
           let
             top = publishingLib.caisson-core.finalizeTop (
               publishingLib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -3123,10 +3098,10 @@ in
               { lib, ... }:
               {
                 caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
-                  moduleImports = _modules: [ ];
+                  moduleImports = _lib: [ ];
                 };
                 caisson.flake-parts.configurations.flake = lib.caisson.flake-parts.mkConfiguration {
-                  moduleImports = _modules: [ ];
+                  moduleImports = _lib: [ ];
                 };
                 caisson.nixos.configurations.full = lib.caisson.nixos.mkConfiguration {
                   configModule = { ... }: { };
@@ -3148,16 +3123,16 @@ in
             };
             top = everyLib.caisson-core.finalizeTop (
               everyLib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
                     caisson.structural.configurations.parent = lib.caisson.structural.mkConfiguration {
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                       configModule = children;
                     };
                     caisson.flake-parts.configurations.parent = lib.caisson.flake-parts.mkConfiguration {
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                       configModule = children;
                     };
                     caisson.nixos.configurations.parent = lib.caisson.nixos.mkConfiguration {
@@ -3264,7 +3239,7 @@ in
             };
             top = registeringModulesLib.caisson-core.finalizeTop (
               registeringModulesLib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -3278,13 +3253,13 @@ in
                     };
                     caisson.nixos.configurations.chosen = lib.caisson.nixos.mkConfiguration {
                       configModule = { ... }: { };
-                      moduleImports = modules: [ modules.spare ];
+                      moduleImports = lib: [ lib.caisson.modules.nixos.spare ];
                     };
                     # `extraModuleImports` adds to the default, which
                     # `moduleImports` replaces.
                     caisson.nixos.configurations.added = lib.caisson.nixos.mkConfiguration {
                       configModule = { ... }: { };
-                      extraModuleImports = modules: [ modules.spare ];
+                      extraModuleImports = lib: [ lib.caisson.modules.nixos.spare ];
                     };
                     caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
                       configModule =
@@ -3389,17 +3364,17 @@ in
         expr =
           let
             top = publishingLib.caisson.structural.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
                   caisson.flake-parts.configurations.site = lib.caisson.flake-parts.mkConfiguration {
-                    moduleImports = _modules: [ ];
+                    moduleImports = _lib: [ ];
                     configModule =
                       { lib, ... }:
                       {
                         caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
-                          moduleImports = _modules: [ ];
+                          moduleImports = _lib: [ ];
                           configModule =
                             { lib, ... }:
                             {
@@ -3455,7 +3430,7 @@ in
         expr =
           let
             top = publishingLib.caisson.structural.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
@@ -3472,7 +3447,7 @@ in
                             };
                         };
                         caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
-                          moduleImports = _modules: [ ];
+                          moduleImports = _lib: [ ];
                         };
                       };
                   };
@@ -3533,7 +3508,7 @@ in
             group =
               lib: names:
               lib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -3551,11 +3526,11 @@ in
                 caisson.structural.configurations.b = group lib [ "host-1" ];
               };
             structuralTop = publishingLib.caisson.structural.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule = declarations;
             };
             flakeTop = publishingLib.caisson.flake-parts.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule = {
                 imports = [ declarations ];
               };
@@ -3607,7 +3582,7 @@ in
             top =
               exported:
               severalLib.caisson.structural.mkTopConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -3647,7 +3622,7 @@ in
               };
             };
             top = oneSystemLib.caisson.structural.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
@@ -3819,9 +3794,6 @@ in
         };
       };
 
-      # A `lib` the caller passes in `specialArgs` takes precedence
-      # over the `lib` the composition sets, the way every other special
-      # argument does.
       # `mkIntegration` generates `mkTopConfiguration` from the `top`
       # function an integration declares. The generated function
       # takes the arguments of `mkConfiguration`, and its argument
@@ -3837,15 +3809,22 @@ in
         expected = true;
       };
 
-      "test: the caller's specialArgs lib takes precedence" = {
+      # caisson supplies the special argument `lib`, the composed
+      # library, so a `lib` in `ecosystemArgs.specialArgs` is refused.
+      "test: the caller's specialArgs may not name lib" = {
         expr =
-          (myLib.caisson.nixos.mkTopConfiguration {
-            configModule = probeModule;
-            specialArgs.lib = myLib // {
-              caissonMarker = "from-specialArgs";
-            };
-          }).config.seenLib.marker;
-        expected = "from-specialArgs";
+          (myLib.caisson-core.finalizeTop (
+            myLib.caisson.nixos.mkConfigurationWithEcosystemArgs {
+              configModule = probeModule;
+              ecosystemArgs.specialArgs.lib = myLib // {
+                caissonMarker = "from-specialArgs";
+              };
+            }
+          )).x86_64-linux.value.config.seenLib.marker;
+        expectedError = {
+          type = "ThrownError";
+          msg = "`ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+        };
       };
     };
 
@@ -3885,7 +3864,7 @@ in
       topWith =
         module:
         checksLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule = module;
         };
       # A structural caisson top with the NixOS configuration `nas-1`, which
@@ -3907,7 +3886,7 @@ in
             };
           };
           caisson.structural.configurations.lab = lib.caisson.structural.mkConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -4189,7 +4168,7 @@ in
         expr =
           let
             flake = checksLib.caisson.flake-parts.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
@@ -4271,7 +4250,7 @@ in
         expr =
           let
             flake = checksLib.caisson.flake-parts.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule = {
                 perSystem = {
                   # A test caisson top that publishes a check record.
@@ -4350,7 +4329,7 @@ in
         expr =
           let
             flake = checksLib.caisson.flake-parts.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule = {
                 perSystem.caisson.checks.basic = {
                   top.checks.x86_64-linux.smoke = check "smoke";
@@ -4585,7 +4564,7 @@ in
       topWith =
         child:
         dependenciesLib.caisson.flake-parts.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -4596,7 +4575,7 @@ in
         lib:
         lib.caisson.flake-parts.mkConfiguration {
           dependencies = added;
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { inputs, ... }:
             {
@@ -4685,12 +4664,12 @@ in
               lib:
               lib.caisson.flake-parts.mkConfiguration {
                 dependencies = added;
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
                     caisson.flake-parts.configurations.inner = lib.caisson.flake-parts.mkConfiguration {
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                       configModule =
                         { inputs, ... }:
                         {
@@ -4710,13 +4689,13 @@ in
           expr =
             let
               top = dependenciesLib.caisson.flake-parts.mkTopConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
                     caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
                       dependencies = throw "the dependencies of the checks configuration were read";
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                     };
                     caisson.flake-parts.exported = _: { };
                   };
@@ -4748,7 +4727,7 @@ in
           builtins.attrNames
             (dependenciesLib.caisson.flake-parts.mkTopConfiguration {
               dependencies = added;
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
             }).caisson.manifest.dependencies;
         expectedError = {
           type = "ThrownError";
@@ -5357,7 +5336,7 @@ in
             let
               lib = flakeLibWith [ "x86_64-linux" ];
               top = lib.caisson.structural.mkTopConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule = flakeWith { serving = false; };
               };
               homeManagerConfigurations = top.homeConfigurations;
@@ -5445,7 +5424,7 @@ in
                   seenLib.parentClass = osClass;
                 };
               top = lib.caisson.structural.mkTopConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -5468,7 +5447,7 @@ in
                             undeclared = homeManagerConfiguration lib { configModule = probe; };
                             selecting = homeManagerConfiguration lib {
                               configModule = probe;
-                              moduleImports = _modules: [ ];
+                              moduleImports = _lib: [ ];
                             };
                           };
                         };
@@ -5479,7 +5458,7 @@ in
                     # modules of the home-manager configuration declared
                     # inside it.
                     caisson.nixos.configurations.bare = lib.caisson.nixos.mkConfiguration {
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                       configModule =
                         { lib, ... }:
                         {
@@ -5593,7 +5572,7 @@ in
             let
               lib = flakeLibWith [ "x86_64-linux" ];
               top = lib.caisson.structural.mkTopConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -5611,7 +5590,7 @@ in
                             elsewhere = homeManagerConfiguration lib { };
                           };
                           caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
-                            moduleImports = _modules: [ ];
+                            moduleImports = _lib: [ ];
                             configModule =
                               { lib, ... }:
                               {
@@ -5767,7 +5746,7 @@ in
                   caisson.home-manager.configurations.chris = homeManagerConfiguration lib { };
                 };
               top = lib.caisson.structural.mkTopConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -5844,7 +5823,7 @@ in
                 caisson.home-manager.configurations.chris = homeManagerConfiguration lib { };
               };
             top = lib.caisson.structural.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
@@ -5890,7 +5869,7 @@ in
                 "aarch64-linux"
               ];
               declared = lib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule = flakeWith { serving = true; };
               };
               top = lib.caisson-core.finalizeTop declared;
@@ -5904,7 +5883,7 @@ in
               published = builtins.filter (name: lib.hasSuffix "chris@laptop" name) (
                 builtins.attrNames
                   (lib.caisson.structural.mkTopConfiguration {
-                    moduleImports = _modules: [ ];
+                    moduleImports = _lib: [ ];
                     configModule = flakeWith { serving = true; };
                   }).homeConfigurations
               );
@@ -5932,7 +5911,7 @@ in
             lib = flakeLibWith [ "x86_64-linux" ];
             top = lib.caisson-core.finalizeTop (
               lib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule = flakeWith { serving = false; };
               }
             );
@@ -5978,7 +5957,7 @@ in
         expr =
           builtins.attrNames
             ((flakeLibWith [ "x86_64-linux" ]).caisson.structural.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
@@ -6160,7 +6139,7 @@ in
                   caisson.flakeOutputs.modules = _: { };
                 }
               );
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
             };
           in
           {
@@ -6187,7 +6166,7 @@ in
                   systems = [ "x86_64-linux" ];
                 }
               );
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
             };
           in
           {
@@ -6228,7 +6207,7 @@ in
                       configModule = {
                         caisson.modules = settings;
                       };
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                     }
                   )).value.config.caisson.exports.modules
                 ) true
@@ -6261,7 +6240,7 @@ in
           (registeringLib.caisson-core.finalizeTop (
             registeringLib.caisson.structural.mkConfiguration {
               configModule = { };
-              moduleImports = modules: [ modules.named ];
+              moduleImports = lib: [ lib.caisson.modules.structural.named ];
             }
           )).value.config.whichEntry;
         expected = "from-the-registry";
@@ -6274,7 +6253,7 @@ in
       "test: a name argument is refused" = {
         expr = namespacedLib.caisson.structural.mkConfiguration {
           configModule = { };
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           name = "named-top";
         };
         expectedError = unexpectedArgument "mkConfiguration" "name";
@@ -6305,7 +6284,7 @@ in
                     caisson.modules.flake.exported = modules: { inherit (modules) thing; };
                     flake.revTag = tag;
                   };
-                  moduleImports = _modules: [ ];
+                  moduleImports = _lib: [ ];
                 };
             # flake-parts publishes an exported module as a function, so
             # the stamped identity is read by applying it.
@@ -6348,7 +6327,7 @@ in
                     systems = [ "x86_64-linux" ];
                     caisson.modules.flake.exported = modules: { inherit (modules) thing; };
                   };
-                  moduleImports = _modules: [ ];
+                  moduleImports = _lib: [ ];
                 };
             stamped = outputs.modules.flake.thing { };
           in
@@ -6444,7 +6423,7 @@ in
               exported:
               (registeringLib.caisson-core.finalizeTop (
                 registeringLib.caisson.structural.mkConfiguration {
-                  moduleImports = _modules: [ ];
+                  moduleImports = _lib: [ ];
                   configModule =
                     { lib, ... }:
                     {
@@ -6452,14 +6431,14 @@ in
                       caisson.libOverlays.exported = _overlays: { };
                       caisson.structural.exported = exported;
                       caisson.structural.configurations.middle = lib.caisson.structural.mkConfiguration {
-                        moduleImports = _modules: [ ];
+                        moduleImports = _lib: [ ];
                         configModule =
                           { lib, ... }:
                           {
                             caisson.modules.flake.exported = _modules: { };
                             caisson.libOverlays.exported = _overlays: { };
                             caisson.structural.configurations.deep = lib.caisson.structural.mkConfiguration {
-                              moduleImports = _modules: [ ];
+                              moduleImports = _lib: [ ];
                               configModule = {
                                 caisson.modules.flake.exported = modules: { inherit (modules) other; };
                                 caisson.libOverlays.exported = overlays: { inherit (overlays) provider; };
@@ -6633,14 +6612,14 @@ in
                     caisson.modules.flake.exported = _modules: { };
                     caisson.libOverlays.exported = _overlays: { };
                     caisson.structural.configurations.inner = lib.caisson.structural.mkConfiguration {
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                       configModule = {
                         caisson.modules.flake.exported = modules: { inherit (modules) thing; };
                         caisson.libOverlays.exported = overlays: { inherit (overlays) provider; };
                       };
                     };
                   };
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
               }
             );
             inner = top.children.structural.inner;
@@ -6662,7 +6641,7 @@ in
                   configModule = {
                     systems = [ "x86_64-linux" ];
                   };
-                  moduleImports = _modules: [ ];
+                  moduleImports = _lib: [ ];
                 };
                 finalized = registeringLib.caisson-core.finalizeTop (
                   registeringLib.caisson.flake-parts.mkConfiguration args
@@ -6707,7 +6686,7 @@ in
                       };
                     flake.reached = true;
                   };
-                  moduleImports = _modules: [ ];
+                  moduleImports = _lib: [ ];
                 };
           in
           {
@@ -6751,7 +6730,7 @@ in
                   evaluation = final.caisson.integrations.mkEvaluation {
                     compose = args: {
                       ecosystemArgs = {
-                        modules = (args.moduleImports or (_modules: [ ])) (final.caisson.modules.probe or { });
+                        modules = (args.moduleImports or (_lib: [ ])) final;
                         tag = args.tag or "none";
                       };
                     };
@@ -7158,12 +7137,11 @@ in
 
       # The entry points whose constructor returns a configuration take
       # `configModule` as optional: each finds the configuration
-      # registered under the name of the configuration. The entry points
-      # of the configurations evaluated per system take no `pkgSets`:
-      # those configurations take their package sets from the
-      # composition. The structural, colmena, disko and flake-parts
-      # entry points take `pkgSets` and hand it to their modules.
-      "test: every entry point takes configModule, optional where it is found by name, and pkgSets where its configurations do not take sets from the composition" =
+      # registered under the name of the configuration. No entry point
+      # takes `pkgSets` or `specialArgs`: a configuration takes its
+      # package set from the composition, and special arguments go in
+      # `ecosystemArgs` of the `WithEcosystemArgs` variant.
+      "test: every entry point takes configModule, optional where it is found by name, and neither pkgSets nor specialArgs" =
         {
           expr = builtins.listToAttrs (
             builtins.map (name: {
@@ -7200,33 +7178,14 @@ in
                     "kubenix"
                     "nixidy"
                   ];
-                  setsFromTheComposition = builtins.elem name [
-                    "nixos"
-                    "nixos-minimal"
-                    "nixos-test"
-                    "nix-unit"
-                    "darwin"
-                    "hjem"
-                    "home-manager"
-                    "home-manager-minimal"
-                    "terranix"
-                    "system-manager"
-                    "caisson-facter"
-                    "microvm"
-                    "caisson-nixops4-composite"
-                    "caisson-nixops4-resource"
-                    "treefmt"
-                    "nvf"
-                    "nixvim"
-                    "nemacs"
-                    "topology"
-                    "kubenix"
-                    "nixidy"
-                  ];
+                  withEcosystemArgs = builtins.functionArgs lib.caisson.${name}.mkConfigurationWithEcosystemArgs;
                 in
                 signature ? configModule
                 && signature.configModule == byName
-                && (signature ? pkgSets) == !setsFromTheComposition;
+                && !(signature ? pkgSets)
+                && !(signature ? specialArgs)
+                && !(withEcosystemArgs ? pkgSets)
+                && !(withEcosystemArgs ? specialArgs);
             }) integrationNames
           );
           expected = builtins.listToAttrs (
@@ -7252,7 +7211,7 @@ in
           let
             hive =
               (lib.caisson.structural.mkTopConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -7451,18 +7410,20 @@ in
       # the class is passed to the alt unchanged.
       "test: the alt composes through the integration that owns the class" = {
         expr =
-          (myLib.caisson.home-manager-minimal.mkTopConfiguration (
-            commonArgs
-            // {
-              specialArgs.marker = "from-specialArgs";
-              configModule =
-                { marker, ... }:
-                {
-                  news.display = marker;
-                };
-            }
+          (topOf (
+            myLib.caisson.home-manager-minimal.mkConfigurationWithEcosystemArgs (
+              commonArgs
+              // {
+                ecosystemArgs.extraSpecialArgs.marker = "from-extraSpecialArgs";
+                configModule =
+                  { marker, ... }:
+                  {
+                    news.display = marker;
+                  };
+              }
+            )
           )).config.news.display;
-        expected = "from-specialArgs";
+        expected = "from-extraSpecialArgs";
       };
 
       # The composition reports a package set it cannot find against

@@ -99,7 +99,7 @@
             else
               { }
           )
-          // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { });
+          // final.caisson.integrations.ecosystemArgsBeside { } args;
           value = import "${common.src}/nixos/lib/eval-config.nix" callArgs;
         in
         {
@@ -222,13 +222,12 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies.
-            specialArgs ? null,
           }@args:
           configuration { explicitBaseModules = false; } args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` join the special argument caisson supplies,
+        # `lib`, which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -236,7 +235,6 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@args:
           configuration { explicitBaseModules = false; } args;
@@ -250,7 +248,6 @@
               defaultPkgs ? null,
               moduleImports ? null,
               extraModuleImports ? null,
-              specialArgs ? null,
             }@args:
             configuration { explicitBaseModules = true; } args;
           # What an alt over this class reads: the composition, and

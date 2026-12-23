@@ -71,7 +71,7 @@
 
       # The evaluator's call, on the lib the configuration is evaluated with:
       # the flake's `inputs` from the manifest's dependencies, the special
-      # arguments and the module location when the configuration is
+      # argument `lib` and the module location when the configuration is
       # named, beside the flake-parts it runs on and the module it
       # evaluates. `ecosystemArgs`, which only the pattern of the
       # `WithEcosystemArgs` variant admits, is merged over the call last.
@@ -140,13 +140,11 @@
             (if name != null then { moduleLocation = name; } else { })
             // {
               inputs = manifest.dependencies;
-              specialArgs = {
-                inherit lib;
-              }
-              // (if (args.pkgSets or null) != null then { inherit (args) pkgSets; } else { })
-              // (if (args.specialArgs or null) != null then args.specialArgs else { });
+              specialArgs = selection.ecosystemSpecialArgs {
+                context = "lib.caisson.flake-parts.mkConfigurationWithEcosystemArgs";
+              } { inherit lib; } args;
             }
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { });
+            // selection.ecosystemArgsBeside { } args;
 
           # The package set `perSystem` runs on, its `pkgs`: the package
           # set selection that applies to the flake, applied to the package
@@ -336,12 +334,6 @@
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # The package sets for the flake evaluation itself, handed
-            # to the flake-class modules as the `pkgSets` special
-            # argument. Per system package sets are built by the
-            # nixpkgs integration from the package configs declared on
-            # mkLib (`pkgSets`) and reach perSystem as `pkgSets`.
-            pkgSets ? null,
             # The package set perSystem runs on, its `pkgs`: a function
             # that receives the package sets available for each system,
             # as an attribute set by package config name, and returns
@@ -361,9 +353,6 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies.
-            specialArgs ? null,
             # Pinned dependencies added to those of the configuration
             # this configuration is declared inside, as a pin reader
             # returns them: `inherit (lib.caisson.pins.flake-compat
@@ -382,16 +371,16 @@
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` join the special argument caisson supplies,
+        # `lib`, which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
-            pkgSets ? null,
             defaultPkgs ? null,
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             dependencies ? null,
             ecosystemArgs ? null,
           }@args:

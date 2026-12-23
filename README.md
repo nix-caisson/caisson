@@ -130,7 +130,10 @@ sets up a project whose dependencies are pinned with npins.
       # Which registered flake modules apply. Omitted, every entry named
       # `default` applies (this flake's `default` and `caisson/default`);
       # the `core` entries apply regardless.
-      # moduleImports = modules: [ modules.default modules."caisson/default" ];
+      # moduleImports = lib: [
+      #   lib.caisson.modules.flake.default
+      #   lib.caisson.modules.flake."caisson/default"
+      # ];
 
     };
 }

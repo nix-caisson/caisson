@@ -135,8 +135,10 @@
           value = kubenixLib.evalModules (
             {
               class = "kubenix";
-              specialArgs = {
-                inherit pkgs pkgSets;
+              specialArgs = selection.ecosystemSpecialArgs {
+                context = "lib.caisson.kubenix.mkConfigurationWithEcosystemArgs";
+              } {
+                inherit pkgs;
                 lib = kubenixLib;
                 kubenix = {
                   lib = import "${src}/lib" {
@@ -146,11 +148,10 @@
                   evalModules = import "${src}/lib/eval-modules.nix" { inherit pkgs; };
                   modules = import "${src}/modules";
                 };
-              }
-              // (if (args.specialArgs or null) != null then args.specialArgs else { });
+              } args;
               modules = moduleList;
             }
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { })
+            // selection.ecosystemArgsBeside { } args
           );
         in
         {
@@ -250,13 +251,12 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies.
-            specialArgs ? null,
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` join the special arguments caisson supplies,
+        # which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -264,7 +264,6 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;

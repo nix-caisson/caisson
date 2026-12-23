@@ -307,16 +307,15 @@
             configModule = args.configModule or null;
           };
 
-          # The package set the configuration runs on, and the package
-          # sets for its system by the name of the package config, as
-          # the module arguments `pkgs` and `pkgSets`.
+          # The package set the configuration runs on, as the module
+          # argument `pkgs`.
           pkgsModule = selection.caissonModule {
             key = "caisson.nixUnit.pkgs";
             file = "caisson-nix-unit:pkgs";
             module = {
               _file = "caisson-nix-unit:pkgs";
               _module.args = {
-                inherit pkgs pkgSets;
+                inherit pkgs;
               };
             };
           };
@@ -336,12 +335,12 @@
           value = lib.evalModules (
             {
               class = "nixUnit";
-              specialArgs = {
-                inherit lib;
-              };
+              specialArgs = selection.ecosystemSpecialArgs {
+                context = "lib.caisson.nix-unit.mkConfigurationWithEcosystemArgs";
+              } { inherit lib; } args;
               modules = moduleList;
             }
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { })
+            // selection.ecosystemArgsBeside { } args
           );
           inherit (value) config;
 

@@ -75,9 +75,9 @@ let
   # A module of the configuration hands its library out through an
   # option.
   hostTop = lib.caisson.nixos.mkTopConfiguration {
-    moduleImports = modules: [
-      modules."caisson/default"
-      modules."caisson/microvm-host"
+    moduleImports = lib: [
+      lib.caisson.modules.nixos."caisson/default"
+      lib.caisson.modules.nixos."caisson/microvm-host"
     ];
     configModule =
       { lib, ... }:

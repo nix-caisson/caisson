@@ -171,8 +171,8 @@
           # The evaluator's call with the args `args`, on the lib the
           # configuration is evaluated with: the base modules, the framework
           # modules of the class, the selection and the configuration's
-          # module, with the composition's dependencies as the
-          # `inputs` special argument and the deploying system as
+          # module, with the composed library as the `lib` special
+          # argument and the deploying system as
           # `resourceProviderSystem`, as NixOps4 passes it.
           # `ecosystemArgs` is merged over the call last.
           evaluate =
@@ -244,14 +244,14 @@
                 lib.evalModules (
                   {
                     inherit class modules;
-                    specialArgs = {
+                    specialArgs = selection.ecosystemSpecialArgs {
+                      context = "lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs";
+                    } {
                       inherit lib;
-                      inputs = manifest.dependencies;
                       inherit (args) resourceProviderSystem;
-                    }
-                    // (if (settings.specialArgs or null) != null then settings.specialArgs else { });
+                    } settings;
                   }
-                  // (if (settings.ecosystemArgs or null) != null then settings.ecosystemArgs else { })
+                  // selection.ecosystemArgsBeside { } settings
                 );
               moduleList = modulesWith {
                 inherit finalized;
@@ -407,13 +407,12 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies.
-            specialArgs ? null,
           }@settings:
           configuration settings;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` join the special arguments caisson supplies,
+        # which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -421,7 +420,6 @@
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@settings:
           configuration settings;

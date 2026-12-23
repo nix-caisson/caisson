@@ -10,8 +10,8 @@
 #   mkEvaluation         the evaluation an entry point performs: every
 #                        integration takes exactly the caisson-shaped
 #                        arguments (configModule, moduleImports,
-#                        specialArgs, pkgSets, ecosystemSrc, and the
-#                        few of its ecosystem) and composes the evaluator's
+#                        extraModuleImports, defaultPkgs, ecosystemSrc,
+#                        and the few of its ecosystem) and composes the evaluator's
 #                        call from them. Nothing else is forwarded: an
 #                        evaluator argument handed in directly would be
 #                        silently overwritten, silently dropped, or
@@ -20,7 +20,10 @@
 #                        each entry point is the way to the evaluator's
 #                        full surface: the same arguments plus
 #                        `ecosystemArgs`, merged over the composed call
-#                        verbatim, last.
+#                        verbatim, last. Its special arguments are the
+#                        one exception (`ecosystemSpecialArgs`): they
+#                        join those caisson supplies, and a name caisson
+#                        supplies is refused.
 #
 #                        The signature is the pattern of the entry
 #                        point. An entry point is a function of an
@@ -605,11 +608,10 @@
 
       # The arguments a configuration, constructed with `args`, handed
       # to its evaluator as it gave them, as its manifest records them
-      # in `evaluatorArgs`. Every entry point takes `specialArgs`, which
-      # the integration merges over the special arguments it supplies.
-      # The `WithEcosystemArgs` variant takes `ecosystemArgs`, which the
-      # integration merges over the evaluator's call last. For each of
-      # the two that the configuration gave, the record holds:
+      # in `evaluatorArgs`. The `WithEcosystemArgs` variant takes
+      # `ecosystemArgs`, which the integration merges over the
+      # evaluator's call last. When the configuration gave it, the
+      # record holds under `ecosystemArgs`:
       #
       # - `names`: the names of the attributes it gave;
       # - `position`: where the configuration gave it, the file and
@@ -617,7 +619,7 @@
       #
       # The record holds the names alone, since a value may be a
       # function or a whole package set. A configuration that gave
-      # neither records `{ }`.
+      # none records `{ }`.
       evaluatorArgsAccountOf =
         args:
         let
@@ -640,7 +642,52 @@
                 }
               ];
         in
-        builtins.listToAttrs (accountOf "specialArgs" ++ accountOf "ecosystemArgs");
+        builtins.listToAttrs (accountOf "ecosystemArgs");
+
+      # The special arguments of an evaluation: `supplied`, those the
+      # integration hands its ecosystem's modules (`lib` first among
+      # them), joined by those the `WithEcosystemArgs` variant gives
+      # under `attr` of its `ecosystemArgs`, the name the evaluator
+      # takes them under (`specialArgs` for eval-config,
+      # `extraSpecialArgs` for home-manager). A name the integration
+      # supplies is refused: `specialArgs.lib` would take the
+      # constructors away from every module while looking like a lib.
+      # `context` names the entry point for the message.
+      ecosystemSpecialArgs =
+        {
+          context,
+          attr ? "specialArgs",
+        }:
+        supplied: args:
+        let
+          ecosystemArgs = if (args.ecosystemArgs or null) == null then { } else args.ecosystemArgs;
+          given = ecosystemArgs.${attr} or { };
+          clashes = builtins.filter (name: supplied ? ${name}) (builtins.attrNames given);
+        in
+        if clashes == [ ] then
+          supplied // given
+        else
+          throw ''
+            ${context}: `ecosystemArgs.${attr}` names ${
+              builtins.concatStringsSep ", " (builtins.map (name: "`${name}`") clashes)
+            }, which caisson supplies to the modules of the configuration. Pass the value
+            another way: a fact through a lib overlay entry, a module argument through
+            `_module.args` in a module.
+          '';
+
+      # The `ecosystemArgs` of `args` without `attr`, the special
+      # arguments `ecosystemSpecialArgs` has already joined: what the
+      # integration merges over the evaluator's call last. `{ }` when
+      # the configuration gave none.
+      ecosystemArgsBeside =
+        {
+          attr ? "specialArgs",
+        }:
+        args:
+        if (args.ecosystemArgs or null) == null then
+          { }
+        else
+          builtins.removeAttrs args.ecosystemArgs [ attr ];
 
       # The selection of a configuration over the registry of its class,
       # from the arguments of the configuration, as a function of that
@@ -657,6 +704,13 @@
       # either: it adds to the selection where `moduleImports`
       # replaces it, so a configuration that adds a module keeps the
       # default of its class.
+      #
+      # `moduleImports` and `extraModuleImports` are functions of the
+      # lib of the configuration, as every selection is, and name
+      # registry entries through it:
+      # `lib: [ lib.caisson.modules.nixos.<name> ]`. `registry` is the
+      # registry of the class in that lib, whose entries named
+      # `default` start the default.
       moduleImportsOf =
         class:
         { lib, manifest }:
@@ -667,11 +721,11 @@
         in
         (
           if given != null then
-            given registry
+            given lib
           else
             builtins.map (pair: pair.module) (defaultSelectionOf class { inherit lib manifest; } registry)
         )
-        ++ (if extra == null then [ ] else extra registry);
+        ++ (if extra == null then [ ] else extra lib);
 
       # The package sets available to a configuration, by package config
       # name: the package configs its manifest holds, each projected to
@@ -3659,6 +3713,8 @@
             profileFontDirsOf
             profileFontsConfOf
             mkEvaluation
+            ecosystemSpecialArgs
+            ecosystemArgsBeside
             publish
             topValue
             resolveEcosystemSrc

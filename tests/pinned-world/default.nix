@@ -389,7 +389,7 @@ let
       args ? { },
     }:
     hiveLib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
@@ -427,12 +427,11 @@ let
   colmenaTopWith =
     nixosArgs: nixosModules:
     hiveLib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
           caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
-            pkgSets.pkgs = pkgs;
             configModule =
               { lib, ... }:
               {
@@ -466,7 +465,7 @@ let
     }:
     nixosModules:
     hiveLib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
@@ -553,7 +552,7 @@ let
     }:
     modules:
     hiveLib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
@@ -672,7 +671,7 @@ let
   nixops4RootTopWith =
     module:
     hiveLib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
@@ -787,12 +786,12 @@ let
   # of them. Its guest `c` selects its modules itself, caisson's
   # `microvm-guest` NixOS module alone.
   microvmHostTop = registeredLib.caisson.structural.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {
         caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
-          extraModuleImports = modules: [ modules."caisson/microvm-host" ];
+          extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-host" ];
           configModule =
             { lib, ... }:
             {
@@ -810,7 +809,7 @@ let
                       configModule = microvmGuestBase;
                     };
                     caisson.nixos.configurations.c = lib.caisson.nixos.mkConfiguration {
-                      moduleImports = modules: [ modules."caisson/microvm-guest" ];
+                      moduleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-guest" ];
                       configModule = microvmGuestBase;
                     };
                   };
@@ -865,7 +864,7 @@ let
   # A caisson top holding the upstream hive as a colmena configuration named
   # `colmenaHive`.
   upstreamHiveTop = hiveLib.caisson.structural.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {
@@ -882,7 +881,7 @@ let
   # second, and lists that user as declared elsewhere, as for an
   # account that systemd-homed manages.
   nixosConfigurationWithHomeManagerConfigurations = hiveLib.caisson.structural.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {
@@ -925,7 +924,7 @@ let
   # declared elsewhere, and a third, for another declared account, that
   # leaves it unset.
   nixosConfigurationWithUserPackages = hiveLib.caisson.structural.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {
@@ -1081,7 +1080,7 @@ let
   checksTopWith =
     extra:
     checksLib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
@@ -1147,7 +1146,7 @@ let
   # and the flake-parts configuration `checks` inside it defines the
   # check `suite` under `perSystem`.
   checksFlake = checksLib.caisson.flake-parts.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {
@@ -1177,7 +1176,7 @@ let
           };
         };
         caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule = {
             perSystem.checks.suite = checkMarker "suite";
           };
@@ -1208,13 +1207,13 @@ let
   registriesTopWith =
     entry:
     registriesLib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
           caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.nixpkgs;
-            extraModuleImports = modules: [ modules.${entry} ];
+            extraModuleImports = lib: [ lib.caisson.modules.nixos.${entry} ];
             configModule = minimalNixosBase;
           };
         };
@@ -1226,7 +1225,7 @@ let
   # configuration and a flake-parts configuration whose `perSystem`
   # declares the package `hello`.
   defaultChecksTop = hiveLib.caisson.structural.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {
@@ -1251,7 +1250,7 @@ let
           configModule.config.terraform.required_version = ">= 1.0";
         };
         caisson.flake-parts.configurations.tools = lib.caisson.flake-parts.mkConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule = {
             perSystem =
               { pkgs, ... }:
@@ -1312,7 +1311,7 @@ let
   # A structural caisson top that declares the test of
   # `nixosTestModule` as the nixos-test configuration `probe`.
   nixosTestTop = checksLib.caisson.structural.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {
@@ -1325,7 +1324,7 @@ let
   # A flake that declares the test of `nixosTestModule` as the
   # nixos-test configuration `probe`, at the top of the flake.
   nixosTestFlake = checksLib.caisson.flake-parts.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {
@@ -1341,7 +1340,7 @@ let
   # the NixOS configuration it is declared inside, read from its
   # manifest.
   nixosTestInsideNixos = checksLib.caisson.structural.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {
@@ -1381,7 +1380,7 @@ let
   facterHardwareOf =
     configModule:
     (hiveLib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
@@ -1639,7 +1638,7 @@ let
         alone = hiveLib.caisson.nixos-minimal.mkTopConfiguration probeArgs;
         insideStructural =
           (hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -1655,7 +1654,7 @@ let
       in
       throws
         (hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -2184,7 +2183,7 @@ let
             configModule = minimalNixosBase;
           };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -2471,7 +2470,7 @@ let
         alone = hiveLib.caisson.nixos.mkTopConfiguration probeArgs;
         insideStructural =
           (hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule = declaresTheProbe;
           }).nixosConfigurations.probe;
         insideFlake =
@@ -2711,7 +2710,7 @@ let
         alone = hiveLib.caisson.home-manager.mkTopConfiguration homeManagerConfiguration;
         insideStructural =
           (hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -2720,7 +2719,7 @@ let
           }).homeConfigurations.probe;
         insideNixos =
           (hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -2735,7 +2734,7 @@ let
                         home = "/home/probe";
                       };
                       caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration (
-                        homeManagerConfiguration // { moduleImports = _modules: [ ]; }
+                        homeManagerConfiguration // { moduleImports = _lib: [ ]; }
                       );
                     };
                 };
@@ -2756,17 +2755,17 @@ let
           caisson.libOverlays.exported = overlays: { inherit (overlays) "caisson/structural"; };
         };
         alone = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule = selects;
         };
         parent = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
               caisson.libOverlays.exported = _overlays: { };
               caisson.structural.configurations.inner = lib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule = selects;
               };
             };
@@ -2812,7 +2811,7 @@ let
           configModule = declaresTheFlake;
         };
         insideStructural = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule = declaresTheFlake;
         };
         systemOf = top: top.nixosConfigurations.probe.config.system.build.toplevel.drvPath;
@@ -2889,7 +2888,7 @@ let
     # itself leaves out the deployment module.
     colmenaRefusesNodesWithoutDeployment =
       !(builtins.tryEval
-        (colmenaTopWith { moduleImports = _modules: [ ]; } { plain = minimalNixosBase; })
+        (colmenaTopWith { moduleImports = _lib: [ ]; } { plain = minimalNixosBase; })
         .colmenaHive.nodes.plain
       ).success;
 
@@ -2975,7 +2974,7 @@ let
         topFor =
           childSystems:
           twoSystemsLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -3019,7 +3018,7 @@ let
         topWith =
           ecosystemSrc:
           hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -3041,19 +3040,21 @@ let
 
     # `colmena eval` calls the hive's `introspect` with a function of
     # `{ lib, pkgs, nodes }`. The hive hands it the composed library,
-    # the package set passed as `pkgSets.pkgs`, and the nodes. A hive
-    # given no package set still hands over the library and the nodes,
-    # and refuses when the function reads `pkgs`.
+    # the nodes, and the package set the selection applying to the
+    # colmena configuration picks for its system. A colmena
+    # configuration declared under a structural caisson top has no
+    # system, so it takes the system of the evaluating machine, which
+    # this pure evaluation lacks: the hive still hands over the library
+    # and the nodes, and refuses when the function reads `pkgs`.
     colmenaIntrospectHandsOverTheNodes =
       let
         probe = {
           imports = [ minimalNixosBase ];
           networking.hostName = "probe";
         };
-        withPkgs = (colmenaTop { inherit probe; }).colmenaHive;
         withoutPkgs =
           (hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -3068,27 +3069,20 @@ let
                 };
               };
           }).colmenaHive;
-        read =
-          {
-            lib,
-            pkgs,
-            nodes,
-          }:
-          {
-            composed = lib ? caisson-core;
-            hello = pkgs.hello.drvPath;
-            hostNames = builtins.mapAttrs (_: node: node.config.networking.hostName) nodes;
-          };
-        readNodes = { lib, nodes, ... }: lib ? caisson-core && builtins.attrNames nodes == [ "probe" ];
+        readNodes =
+          { lib, nodes, ... }:
+          lib ? caisson-core
+          && builtins.mapAttrs (_: node: node.config.networking.hostName) nodes == { probe = "probe"; };
         readPkgs = { pkgs, ... }: pkgs.hello.drvPath;
+        # The set for a colmena configuration that has a system.
+        withSystem = hiveLib.caisson.caisson-colmena.introspectPkgsOf {
+          system = "x86_64-linux";
+          inherit (hiveLib.caisson-core.libManifest) pkgSets;
+        };
       in
-      withPkgs.introspect read == {
-        composed = true;
-        hello = pkgs.hello.drvPath;
-        hostNames.probe = "probe";
-      }
-      && withoutPkgs.introspect readNodes
-      && !(builtins.tryEval (withoutPkgs.introspect readPkgs)).success;
+      withoutPkgs.introspect readNodes
+      && !(builtins.tryEval (withoutPkgs.introspect readPkgs)).success
+      && withSystem.pinnedWorldProbe == "the set the composition declares";
 
     # A structural configuration groups NixOS configurations so the
     # group can be declared wherever NixOS configurations are, as a
@@ -3103,7 +3097,7 @@ let
         group =
           lib:
           lib.caisson.structural.mkConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -3119,7 +3113,7 @@ let
               };
           };
         plain = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -3127,7 +3121,7 @@ let
             };
         };
         deployed = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -3197,7 +3191,7 @@ let
         group =
           lib: groupName: hostNames:
           lib.caisson.structural.mkConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -3217,7 +3211,7 @@ let
           };
         hive =
           (groupsLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -3362,7 +3356,7 @@ let
     nixops4ResourceDeploysTheNixosConfigurationThatBelongsToIt =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -3666,7 +3660,7 @@ let
     nixops4BesideAnotherDeferredTool =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -3766,7 +3760,7 @@ let
     nixops4UpstreamDeploysWithTheSelectedPackageSet =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -4149,7 +4143,7 @@ let
         topWith =
           module:
           hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule = module;
           };
         rootIn =
@@ -4192,7 +4186,7 @@ let
     nixops4RootInsideANixosConfiguration =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -4219,7 +4213,7 @@ let
     nixops4EntriesAParentDoesNotFinalize =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -4387,7 +4381,7 @@ let
     colmenaHiveIsTheConfigurationNamedForIt =
       !(builtins.tryEval
         (hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -4505,12 +4499,12 @@ let
     diskosNixosFormIsANixosConfiguration =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
               caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
-                extraModuleImports = modules: [ modules."caisson/disko" ];
+                extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/disko" ];
                 configModule = {
                   imports = [
                     luksLvmLayout
@@ -4558,12 +4552,12 @@ let
     diskosNixosFormBuildsDiskosInstallTest =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
               caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
-                extraModuleImports = modules: [ modules."caisson/disko" ];
+                extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/disko" ];
                 configModule = {
                   imports = [
                     luksLvmLayout
@@ -4686,7 +4680,7 @@ let
     caissonDiskoLayoutsHoldSeveralNixosConfigurations =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -4722,7 +4716,7 @@ let
     diskoLayoutsInsideColmenaAreNodes =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -4775,7 +4769,7 @@ let
             };
           };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -4784,7 +4778,7 @@ let
                   { lib, ... }:
                   {
                     caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                       configModule =
                         { lib, ... }:
                         {
@@ -4897,7 +4891,7 @@ let
               );
           };
         top = markersLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -4906,7 +4900,7 @@ let
               ];
               caisson.forChildren.extraDefaultModuleImports.nixos = lib: [ lib.caisson.modules.nixos.every ];
               caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -5011,7 +5005,7 @@ let
         topWith =
           container: moduleImports:
           hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -5215,7 +5209,7 @@ let
     microvmGuestsAreNoNodes =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -5229,7 +5223,7 @@ let
                         {
                           imports = [ luksLvmLayout ];
                           caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
-                            extraModuleImports = modules: [ modules."caisson/microvm-host" ];
+                            extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-host" ];
                             configModule =
                               { lib, ... }:
                               {
@@ -5279,7 +5273,7 @@ let
         layoutWith =
           nixosModule:
           hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -5345,7 +5339,7 @@ let
         alone = probe.lib.caisson.darwin.mkTopConfiguration probeArgs;
         insideStructural =
           (probe.lib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -5456,7 +5450,7 @@ let
           }:
           let
             top = probe.lib.caisson.structural.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
@@ -5540,7 +5534,7 @@ let
           hjemArgs:
           let
             top = probe.lib.caisson.structural.mkTopConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
@@ -5573,7 +5567,7 @@ let
           };
         };
         selected = guestWith {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule = {
             imports = [ probe.hjemUser ];
             directory = "/Users/guest";
@@ -5607,7 +5601,7 @@ let
             configModule = module;
           };
         top = probe.lib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -5692,7 +5686,7 @@ let
         alone = (probe.lib.caisson.hjem.mkTopConfiguration probeArgs).caisson.manifest;
         insideStructural =
           (probe.lib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -5742,7 +5736,7 @@ let
         assertionsWith =
           hjemArgs:
           (probe.lib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -5773,7 +5767,7 @@ let
         configModule = withDirectory;
       })
       && refused (assertionsWith {
-        moduleImports = _modules: [ ];
+        moduleImports = _lib: [ ];
         configModule = withDirectory;
       });
 
@@ -5814,7 +5808,7 @@ let
         };
         inside =
           (linux.lib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -5946,7 +5940,7 @@ let
           ];
         };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6023,7 +6017,7 @@ let
       let
         reportPath = "${inputs.nixpkgs}/nixos/tests/facter/facter.json";
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6069,7 +6063,7 @@ let
       let
         reportPath = "${inputs.nixpkgs}/nixos/tests/facter/facter.json";
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6131,7 +6125,7 @@ let
             };
           };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule = declares;
         };
         root = {
@@ -6147,7 +6141,7 @@ let
           }
         );
         rooted = rootedLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule = declares;
         };
         children = top.caisson.manifest.children.system.x86_64-linux.children.treefmt;
@@ -6207,7 +6201,7 @@ let
             configModule = module;
           };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6311,7 +6305,7 @@ let
           globals.mapleader = " ";
         };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6394,7 +6388,7 @@ let
             configModule = module;
           };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6454,7 +6448,7 @@ let
           opts.number = true;
         };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6512,7 +6506,7 @@ let
           system.stateVersion = "25.05";
         };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6620,7 +6614,7 @@ let
             kubernetes.resources.configMaps.demo.data.greeting = "hello";
           };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6656,7 +6650,7 @@ let
           };
         };
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6707,7 +6701,7 @@ let
             caisson.nvf.configurations.${name} = editor lib;
           };
         top = probe.lib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6759,7 +6753,7 @@ let
         topWith =
           useUserPackages:
           hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
+            moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
@@ -6804,7 +6798,7 @@ let
     systemManagerActivatesWhatIsDeclaredInside =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -6921,7 +6915,7 @@ let
           configModule = module;
         };
         published = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -7005,7 +6999,7 @@ let
         userborn =
           (import "${inputs.system-manager.inputs.userborn}/nix/packages" { inherit pkgs; }).userborn;
         published = hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -7102,8 +7096,8 @@ let
 
     # The manifest of each evaluation result records the arguments its
     # configuration handed to the evaluator as it gave them: the names
-    # of the attributes of `ecosystemArgs` and of `specialArgs`, and the
-    # file and line number where the configuration gave each. This
+    # of the attributes of `ecosystemArgs`, and the file and line
+    # number where the configuration gave them. This
     # holds for the `WithEcosystemArgs` variant of each integration
     # here, on its real evaluator.
     evaluatorArgsRecordWhatEachVariantGave =
@@ -7145,12 +7139,16 @@ let
           hiveLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
             ecosystemSrc = dependencies: dependencies.home-manager;
             configModule = { };
-            specialArgs.probe = "given";
-            ecosystemArgs.check = false;
+            ecosystemArgs = {
+              check = false;
+              extraSpecialArgs.probe = "given";
+            };
           }
         ) == {
-          specialArgs = given [ "probe" ];
-          ecosystemArgs = given [ "check" ];
+          ecosystemArgs = given [
+            "check"
+            "extraSpecialArgs"
+          ];
         };
 
     registeredModulesReachAdapters =
@@ -7183,7 +7181,7 @@ let
             };
           # Selected by name: the default default is the entries named
           # `default`, and this entry is not.
-          moduleImports = modules: [ modules.pinned-world-probe ];
+          moduleImports = lib: [ lib.caisson.modules.nixos.pinned-world-probe ];
         };
       in
       system.config.compatProbe;
@@ -7490,13 +7488,13 @@ let
             };
           };
         top = checksLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
               perSystem = smoke "top";
               caisson.structural.configurations.lab = lib.caisson.structural.mkConfiguration {
-                moduleImports = _modules: [ ];
+                moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
@@ -7803,7 +7801,7 @@ let
     checkStagesDeclaredInsideTheCaissonTopAreRefused =
       let
         top = checksLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -7894,7 +7892,7 @@ let
     flakePartsChecksUnchangedWithoutDeclarations =
       let
         flake = checksLib.caisson.flake-parts.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule = {
             perSystem =
               { system, ... }:
@@ -8295,7 +8293,7 @@ let
           pkgs = darwinPkgs;
         };
         top = probe.lib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
@@ -8334,7 +8332,7 @@ let
     registriesIgnoresTheFileThatImportsAnEntry =
       let
         top = registriesLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _modules: [ ];
+          moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
