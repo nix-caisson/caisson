@@ -3041,9 +3041,8 @@
       # the gathered checks `caisson.exportedChecks` selected
       # (`gathered`) beside the checks the configurations inside the
       # caisson top publish in
-      # `checks` through their `exportsTo` (`published`), as the treefmt
-      # integration publishes the check of its configuration named
-      # `formatter`. A name in both is refused.
+      # `checks` through their `exportsTo` (`published`). A name in both
+      # is refused.
       checksOutputOf =
         { gathered, published }:
         genAttrs (unique (builtins.attrNames gathered ++ builtins.attrNames published)) (

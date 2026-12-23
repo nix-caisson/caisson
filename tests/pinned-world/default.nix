@@ -5649,9 +5649,11 @@ let
     # derivation the `mkWrapper` of treefmt-nix builds from the same
     # module on the same package set. Its outputs include the
     # configuration file and the check over a source tree. In a
-    # composition that knows its root, its check over the root is
-    # published as `checks.<system>.treefmt`. A flake may declare
-    # treefmt configurations under other names beside `default`.
+    # composition that knows its root, its check over the root is its
+    # default check `treefmt`, of the category `format`, which the
+    # caisson top gathers into `checks.<system>.treefmt` and records. A
+    # flake may declare treefmt configurations under other names beside
+    # `formatter`, and those have no default check.
     treefmtIsTheFormatterTreefmtNixBuilds =
       let
         module = {
@@ -5703,9 +5705,10 @@ let
       && evaluation.outputs.programs ? nixfmt
       && builtins.isString evaluation.outputs.configFile.drvPath
       && builtins.isString (evaluation.outputs.check ./.).drvPath
-      # The check is published in the composition that has a root, as the
-      # check of `default` over it, beside the check `registries` that
-      # every caisson top carries.
+      # The check is gathered in the composition that has a root, as the
+      # check of `formatter` over it, beside the check `registries` that
+      # every caisson top carries, and the check record lists it with its
+      # category.
       && builtins.mapAttrs (_: builtins.attrNames) top.checks == { x86_64-linux = [ "registries" ]; }
       && builtins.attrNames rooted.checks == [ "x86_64-linux" ]
       &&
@@ -5714,6 +5717,13 @@ let
           "treefmt"
         ]
       && rooted.checks.x86_64-linux.treefmt.drvPath == (rootedEvaluation.outputs.check root).drvPath
+      && rooted.caisson.manifest.checkRecord.x86_64-linux.treefmt.category == "format"
+      &&
+        builtins.head (
+          builtins.map (position: position.file) rooted.caisson.manifest.checkRecord.x86_64-linux.treefmt.code
+        ) == "lib-overlays/treefmt/default.nix"
+      && rootedEvaluation.outputs.rootCheck.drvPath == (rootedEvaluation.outputs.check root).drvPath
+      && children.docs.outputs.rootCheck == null
       && rooted.formatter.x86_64-linux.drvPath == upstream.drvPath
       # The configuration `docs` is evaluated.
       && builtins.isString children.docs.outputs.wrapper.drvPath
