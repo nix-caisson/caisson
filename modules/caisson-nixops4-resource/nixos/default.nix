@@ -1,22 +1,33 @@
 # SPDX-License-Identifier: MIT
 #
 # The NixOS adapter of the caisson-nixops4-resource class: it deploys
-# the NixOS configuration declared inside a resource, as
-# nixops4-nixos deploys the NixOS configuration of its resource.
+# the NixOS configuration that belongs to a resource, as nixops4-nixos
+# deploys the NixOS configuration of its resource. The NixOS
+# configuration that belongs to the resource is read from the
+# configurations the resource passes up, with no NixOS configuration
+# between it and the resource (`lib.caisson.integrations.belongsHere`):
+# a NixOS configuration declared inside the resource, directly or
+# inside a structural group or a disk layout declared inside it, and
+# not a NixOS configuration declared inside that NixOS configuration.
+# The resource's `caisson.<integration>.exported` selectors decide
+# which configurations it passes up.
 #
-# When the resource holds a NixOS configuration, the adapter makes the
-# resource an `exec` resource of NixOps4's `local` provider, unless the
-# resource sets `type` itself. Its inputs copy the toplevel of the
-# configuration to the host with `nix copy` and run its
-# `bin/apply switch` over SSH. The SSH settings are the options
+# When the resource holds such a NixOS configuration, the adapter makes
+# the resource an `exec` resource of NixOps4's `local` provider, unless
+# the resource sets `type` itself. Its inputs copy the toplevel of the
+# configuration to the computer it describes with `nix copy` and run
+# its `bin/apply switch` over SSH. The SSH settings are the options
 # nixops4-nixos declares, under the same names: `ssh.user`, `ssh.host`,
 # `ssh.hostPublicKey`, `ssh.opts`, `copy.substituteOnDestination` and
-# `sudo.enable`. The host defaults to the name of the resource. The
+# `sudo.enable`. `ssh.host` defaults to the name of the resource. The
 # shell that runs the script is `bash` from the package set caisson
 # selects for the resource, for the system NixOps4 runs providers on.
 #
-# A resource holds one NixOS configuration to deploy, evaluated for one
-# system; the adapter refuses more.
+# A resource deploys a single evaluation result of a single NixOS
+# configuration; the adapter refuses more. The NixOS configurations are
+# read in the full evaluation of the resource. In the childless
+# evaluation, which the configurations declared inside the resource
+# read, the resource holds none, and the adapter leaves it as it is.
 #
 # The default module of the class selects this module. A resource that
 # selects its modules itself lists it as
@@ -33,19 +44,33 @@
 let
   inherit (lib) mkOption types;
   manifest = lib.caisson-core.evalManifest;
+  integrations = lib.caisson.integrations;
   context = "caisson's NixOS adapter of the caisson-nixops4-resource class";
-  declared = config.caisson.nixos.configurations;
-  # Whether the resource holds a NixOS configuration. The names are
-  # known in the childless evaluation too, so a resource without one is
-  # left alone there and in its full evaluation.
-  holdsNixos = builtins.attrNames declared != [ ];
-  # The NixOS configuration the resource deploys: the NixOS
-  # configuration declared inside it, evaluated for one system.
+  # The evaluation results of the NixOS configurations that belong to
+  # the resource, as entries of the configurations it passes up.
+  entries =
+    if manifest.childless then
+      [ ]
+    else
+      builtins.filter (
+        entry: entry.attrset == "nixosConfigurations" && integrations.belongsHere "nixos" entry
+      ) config.caisson.exports.configurations;
+  holdsNixos = entries != [ ];
+  # The NixOS configuration the resource deploys.
   nixos =
-    (lib.caisson.caisson-nixops4-resource.nixosConfigurationOf {
-      inherit context declared;
-      resource = manifest.name;
-    }).value;
+    if builtins.length entries == 1 then
+      (builtins.head entries).manifest.value
+    else
+      throw ''
+        ${context}: the resource `${manifest.name}` holds these evaluation results of
+        NixOS configurations:
+        ${builtins.concatStringsSep "\n" (
+          builtins.map (entry: "  ${integrations.showPath entry.path}") entries
+        )}
+        A resource deploys a single evaluation result of a single NixOS configuration.
+        Declare each NixOS configuration inside a separate resource, inside a
+        configuration that evaluates its children for a single system.
+      '';
   target = (if config.ssh.user == null then "" else "${config.ssh.user}@") + config.ssh.host;
   # The host key is the only key the SSH client accepts for the host,
   # as nixops4-nixos has it.

@@ -24,7 +24,8 @@
 # does not see them. A module of the class turns them into the
 # resource's inputs: the NixOS adapter, registered as `nixos` in the
 # class and selected by its default module, deploys the NixOS
-# configuration declared inside a resource.
+# configuration that belongs to a resource, declared inside it directly
+# or inside a structural group or a disk layout declared inside it.
 #
 # The resource declares which of its outputs a tool that evaluates the
 # deployment ahead of time may keep in a cache (`cacheableOutputs`);
@@ -93,8 +94,9 @@
       # `nix/component`.
       componentModule = src: name: "${src}/nix/component/${name}.nix";
 
-      # The package set of a deploying system: the set the selection in
-      # force at `manifest` returns, for that system.
+      # The package set of a deploying system: the set that the selection
+      # applying to the configuration of `manifest` returns, for that
+      # system.
       pkgsFor =
         manifest: system:
         let

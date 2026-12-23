@@ -3094,6 +3094,67 @@ let
         )
       );
 
+    # The NixOS adapter deploys the NixOS configuration that belongs to
+    # a resource: here `probe`, declared inside a structural group
+    # inside the resource. `probe` holds the NixOS configuration `image`
+    # declared inside it, which the resource does not deploy. `probe`
+    # gets the `nixops4-apply` module through the structural group, and
+    # `image` does not.
+    nixops4ResourceDeploysTheNixosConfigurationThatBelongsToIt =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _modules: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.caisson-nixops4-composite.configurations.nixops4 = nixops4Composite lib (
+                { lib, ... }:
+                {
+                  caisson.caisson-nixops4-resource.configurations.probe =
+                    lib.caisson.caisson-nixops4-resource.mkConfiguration
+                      {
+                        configModule =
+                          { lib, ... }:
+                          {
+                            ssh.hostPublicKey = nixops4HostKey;
+                            caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                              configModule =
+                                { lib, ... }:
+                                {
+                                  caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                                    configModule =
+                                      { lib, ... }:
+                                      {
+                                        imports = [ minimalNixosBase ];
+                                        caisson.nixos.configurations.image = lib.caisson.nixos.mkConfiguration {
+                                          configModule = minimalNixosBase;
+                                        };
+                                      };
+                                  };
+                                };
+                            };
+                          };
+                      };
+                }
+              );
+            };
+        };
+        resource = (nixops4Export top.nixops4).members.probe.resource;
+        args = resource.inputs.args;
+        member = (nixops4RootManifest top).children.caisson-nixops4-resource.probe;
+        probe = member.children.structural.group.children.system.x86_64-linux.children.nixos.probe;
+        image = probe.children.system.x86_64-linux.children.nixos.image;
+        builds = nixos: nixos.value.config.system.activatableSystemBuilderCommands;
+      in
+      resource.type == "exec"
+      && builtins.elemAt args 2 == "root@probe"
+      && builtins.elemAt args 3 == "${probe.outputs.toplevel}"
+      &&
+        member.value.config.nixos.configuration.config.system.build.toplevel.drvPath
+        == probe.outputs.toplevel.drvPath
+      && pkgs.lib.hasInfix "$out/bin/apply" (builds probe)
+      && !(pkgs.lib.hasInfix "$out/bin/apply" (builds image));
+
     # A composite wires a resource to the outputs of another member
     # through `members`, and NixOps4 evaluates the root again with the
     # outputs it learns. The SSH settings change the command line as
