@@ -13,11 +13,13 @@
 # runs on the composed library, with the type library built from the
 # disko source the composition declares. Its outputs are the layout
 # product: the device tree as data, the NixOS settings the devices
-# produce (`fileSystems`, `boot`, `swapDevices`), and the scripts that
-# format, mount and destroy the disks, each a function of a package
-# set. The class also declares `assertions`, which a module of the
-# class uses to refuse a layout; every output fails with the messages
-# of the assertions that do not hold.
+# produce (`fileSystems`, `boot`, `swapDevices`), and, by system, the
+# scripts that format, mount and destroy the disks, built with the
+# package set selected for the layout on that system. The class also
+# declares `assertions`, which a module of the class uses to refuse a
+# layout; every output fails with the messages of the assertions that
+# do not hold. The default check of the integration, `format`, builds
+# the format script for each system.
 #
 # The default module of the class adds caisson's `caisson-disko-layout`
 # NixOS module to the NixOS configurations declared inside the layout.
@@ -156,9 +158,10 @@
 
       # The layout product of an evaluated disko configuration, from
       # its `disko.devices`, the assertions it must meet, the mount
-      # point its types were built from and whether its scripts are
-      # checked with shellcheck. `context` names the integration in the
-      # message of a refused layout.
+      # point its types were built from, whether its scripts are
+      # checked with shellcheck, and `pkgsBySystem`, the package set
+      # its scripts are built with on each system. `context` names the
+      # integration in the message of a refused layout.
       layoutOf =
         {
           context,
@@ -166,6 +169,7 @@
           assertions,
           rootMountPoint,
           checked,
+          pkgsBySystem,
         }:
         let
           failed = builtins.map (assertion: assertion.message) (
@@ -193,13 +197,72 @@
           nixosConfig = accepted._config;
           # disko's record of which device depends on which.
           meta = accepted._meta;
-          # The packages the scripts run, for a package set.
-          packages = pkgs: accepted._packages pkgs;
-          # The scripts disko makes from the layout, for a package set:
+          # The packages the scripts run, by system.
+          packages = builtins.mapAttrs (_: pkgs: accepted._packages pkgs) pkgsBySystem;
+          # The scripts disko makes from the layout, by system:
           # `format`, `mount`, `unmount`, `destroy`, `formatMount`,
           # `destroyFormatMount`, and each of them without its
           # dependencies (`formatNoDeps` and so on).
-          scripts = pkgs: accepted._scripts { inherit pkgs checked; };
+          scripts = builtins.mapAttrs (_: pkgs: accepted._scripts { inherit pkgs checked; }) pkgsBySystem;
+        };
+
+      # The package set the scripts of a disko configuration are built
+      # with, by system: for each system the configurations declared
+      # where the layout is declared are evaluated for, the set the
+      # package set selection that applies to the layout picks, as a
+      # NixOS configuration declared there picks its set. A layout
+      # declared inside an evaluation result that has a system has
+      # that system alone.
+      pkgsBySystemOf =
+        { lib, manifest }:
+        let
+          selection = lib.caisson.integrations;
+          name = manifest.name or null;
+          what =
+            system:
+            if name != null then
+              "the disko configuration `${name}` for ${system}"
+            else
+              "this disko configuration for ${system}";
+          messages = system: {
+            context = "lib.caisson.${manifest.type or "caisson-disko"}";
+            what = what system;
+          };
+        in
+        final.genAttrs (manifest.systems or [ ]) (
+          system:
+          selection.pkgSetOf (messages system) manifest (
+            selection.pkgSetsForSystem (messages system) manifest system
+          )
+        );
+
+      # The checks a disko configuration declares in `caisson.checks`,
+      # for each system its scripts are built for. The integration's
+      # default check, `format`, is declared for those systems.
+      checkDeclarationsOf =
+        {
+          lib,
+          evaluated,
+          systems,
+        }:
+        let
+          declared = lib.caisson.integrations.checkDeclarationsOf {
+            option = evaluated.options.caisson.checks;
+            value = evaluated.config.caisson.checks;
+          };
+        in
+        final.genAttrs systems (_: declared);
+
+      # Each evaluation result of a disko configuration checks, for each
+      # system, that the format script of the layout builds.
+      checks =
+        { outputs, system, ... }:
+        {
+          format = {
+            derivation = outputs.scripts.${system}.format;
+            category = "build";
+            description = "the format script of the disk layout, which disko's command runs, builds";
+          };
         };
 
       # The evaluator's call, on the lib the configuration is evaluated with:
@@ -219,6 +282,7 @@
           };
           rootMountPoint = if (args.rootMountPoint or null) != null then args.rootMountPoint else "/mnt";
           diskoLib = diskoLibOf { inherit lib src rootMountPoint; };
+          pkgsBySystem = pkgsBySystemOf { inherit lib manifest; };
           registry = lib.caisson.modules.caisson-disko or { };
           frameworkModules = selection.frameworkModules "caisson-disko" registry;
           moduleImports = selection.moduleImportsOf "caisson-disko" { inherit lib manifest; } args;
@@ -279,9 +343,13 @@
           outputs = layoutOf {
             context = "lib.caisson.caisson-disko";
             inherit (evaluated.config) assertions;
-            inherit rootMountPoint;
+            inherit rootMountPoint pkgsBySystem;
             devices = evaluated.config.disko.devices;
             checked = args.checked or false;
+          };
+          checkDeclarations = checkDeclarationsOf {
+            inherit lib evaluated;
+            systems = builtins.attrNames pkgsBySystem;
           };
         };
 
@@ -302,7 +370,7 @@
           };
           type = "caisson-disko";
           defaultPkgs = args.defaultPkgs or null;
-          inherit exportsTo;
+          inherit exportsTo checks;
           evaluate = evaluate args;
         };
 
@@ -325,13 +393,18 @@
             # The package sets, handed to the modules as the `pkgSets`
             # special argument.
             pkgSets ? null,
-            # The package set the configurations declared inside this
-            # configuration run on: a function that receives the package sets available
-            # to each, by package config name, and returns the set to
-            # run on.
+            # The package set the layout's scripts are built with on
+            # each system, and the set the configurations declared
+            # inside this configuration run on: a function that receives
+            # the package sets available for a system, by package config
+            # name, and returns the set to run on. When absent, the
+            # selection of the nearest configuration above, and the set
+            # named `default` where none above selects.
             defaultPkgs ? null,
-            # The disko flake or source tree; resolved from the
-            # composition's declarations when absent.
+            # The disko source, a disko flake or source tree: a function
+            # of the dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.disko`. When absent, resolved
+            # from the composition's declarations.
             ecosystemSrc ? null,
             # The selection over the caisson-disko class of the
             # registry. It replaces the default of the class, which is
@@ -384,6 +457,14 @@
           inherit devicesOptions;
           # The layout product of an evaluated layout.
           inherit layoutOf;
+          # The package set the scripts of a layout are built with, by
+          # system, from `{ lib, manifest }`.
+          inherit pkgsBySystemOf;
+          # The checks an evaluated layout declares, by system, from
+          # `{ lib, evaluated, systems }`.
+          inherit checkDeclarationsOf;
+          # The default check of a layout, `format`.
+          inherit checks;
           # How a disko configuration is published: as
           # `diskoConfigurations.<name>`.
           inherit exportsTo;
