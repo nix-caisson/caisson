@@ -106,7 +106,12 @@
           };
 
           # What `darwinSystem` adds to the modules of a configuration,
-          # with the package set caisson selects.
+          # with the package set caisson selects. The platform is the
+          # system the evaluation result is for, defined at the normal
+          # priority. nix-darwin builds nothing from
+          # `nixpkgs.hostPlatform` when `nixpkgs.pkgs` is set, so a
+          # module that sets another platform is a conflict, which the
+          # module system reports with both definitions.
           darwinSystemModule = selection.caissonModule {
             key = "caisson.darwin.pkgSet";
             file = "caisson-darwin:darwinSystem";
@@ -115,7 +120,7 @@
               {
                 _file = "caisson-darwin:darwinSystem";
                 nixpkgs.pkgs = pkgs;
-                nixpkgs.hostPlatform = lib.mkDefault system;
+                nixpkgs.hostPlatform = system;
                 nixpkgs.source = lib.mkDefault nixpkgsSrc;
                 nixpkgs.flake.source = lib.mkDefault (nixpkgsSrc.outPath or (toString nixpkgsSrc));
                 system.checks.verifyNixPath = lib.mkDefault false;
