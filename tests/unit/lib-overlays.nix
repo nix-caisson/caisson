@@ -3332,6 +3332,53 @@ in
         };
       };
 
+      # A default selection holds registry entries alone. A module with
+      # no registry key, an inline module, added to the default of the
+      # configurations declared inside a level is refused when a
+      # configuration that keeps its default is evaluated, and the
+      # message names the class, the level, the container and the file
+      # of the addition.
+      "test: a default selection refuses an inline module" =
+        let
+          inlineLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "inline-default";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = inlineLib.caisson-core.finalizeTop (
+            inlineLib.caisson.structural.mkConfiguration {
+              moduleImports = _modules: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forChildren.extraDefaultModuleImports.nixos = _lib: [ { } ];
+                        caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                          configModule = { ... }: { };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          host = top.children.structural.rack.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The default selection of the nixos class holds a module with no registry key,\\s+added by the configuration `structural rack` through `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` in `[^`]*`";
+          };
+        };
+
       # A configuration is passed up to the caisson top through each level
       # above it, whatever their integrations: each level passes up what
       # is declared inside it. Here a NixOS configuration is declared

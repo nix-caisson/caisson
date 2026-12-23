@@ -327,6 +327,81 @@
         else
           null;
 
+      # The default selection of `class` for a configuration, by the
+      # rule of `moduleImportsOf`, as `{ module; entry; }` pairs: each
+      # entry of `registry` named `default`, with a null `entry`, then
+      # each module the levels above added, with the addition that
+      # added it (`{ select; level; file; }`, marked `nearest` or
+      # `direct` where it came from `caisson.forNearestChildren` or
+      # `caisson.forDirectChildren`).
+      #
+      # Guard: a default holds registry entries alone, so every module
+      # in it has a key and an origin. A module with no registry key, an
+      # inline module, is refused with the level and the file that added
+      # it.
+      defaultSelectionOf =
+        class:
+        { lib, manifest }:
+        registry:
+        let
+          containerOf =
+            entry:
+            if entry.nearest or false then
+              "caisson.forNearestChildren"
+            else if entry.direct or false then
+              "caisson.forDirectChildren"
+            else
+              "caisson.forChildren";
+          levelOf =
+            entry:
+            if (entry.level or [ ]) == [ ] then
+              "the caisson top"
+            else
+              "the configuration `${showPath entry.level}`";
+          filesOf =
+            entry:
+            let
+              files = entry.files or (if (entry.file or null) == null then [ ] else [ entry.file ]);
+              quoted = builtins.map (file: "`${file}`") files;
+            in
+            if files == [ ] then
+              "a file caisson does not know"
+            else if builtins.length files == 1 then
+              builtins.head quoted
+            else
+              "the files ${builtins.concatStringsSep ", " quoted}";
+          checked =
+            what: pair:
+            if registryKeyOf pair.module == null then
+              throw ''
+                The default selection of the ${class} class holds a module with no registry key,
+                ${what}. A default selection holds registry entries alone, so that every
+                module in it has a key and an origin. Register the module, in the
+                `modules` field of the mkLib call or in a project the mkLib call lists,
+                and add it by reference, as `lib.caisson.modules.${class}.<name>`.
+              ''
+            else
+              pair;
+        in
+        builtins.map (
+          name:
+          checked "the registry entry `${name}`" {
+            module = registry.${name};
+            entry = null;
+          }
+        ) (builtins.filter (named "default") (builtins.attrNames registry))
+        ++ builtins.concatMap (
+          entry:
+          builtins.map (
+            module:
+            checked
+              "added by ${levelOf entry} through `${containerOf entry}.extraDefaultModuleImports.${class}` in ${filesOf entry}"
+              {
+                inherit module entry;
+              }
+          ) (entry.select lib)
+        ) (manifest.defaultModuleImports.${class} or [ ]);
+
       # `modules` as an integration returns it for its `declaration`
       # events, when the list it hands the evaluator names modules of
       # the ecosystem by their files in the source `src`: each such
@@ -508,23 +583,21 @@
               position = positionOf (builtins.unsafeGetAttrPos given' args);
             in
             if given' == null || position == null then null else position // { file = inSource position.file; };
-          default =
-            builtins.map (module: {
-              key = registryKeyOf module;
-              level = null;
-              file = null;
-            }) (select "default" registry)
-            ++ builtins.concatMap (
-              entry:
-              builtins.map (
-                module:
-                {
-                  key = registryKeyOf module;
-                  inherit (entry) level file;
-                }
-                // (if entry.nearest or false then { nearest = true; } else { })
-              ) (entry.select lib)
-            ) (manifest.defaultModuleImports.${class} or [ ]);
+          default = builtins.map (
+            pair:
+            if pair.entry == null then
+              {
+                key = registryKeyOf pair.module;
+                level = null;
+                file = null;
+              }
+            else
+              {
+                key = registryKeyOf pair.module;
+                inherit (pair.entry) level file;
+              }
+              // (if pair.entry.nearest or false then { nearest = true; } else { })
+          ) (defaultSelectionOf class { inherit lib manifest; } registry);
           selected = builtins.map registryKeyOf (
             moduleImportsOf class { inherit lib manifest; } args registry
           );
@@ -596,8 +669,7 @@
           if given != null then
             given registry
           else
-            select "default" registry
-            ++ builtins.concatMap (entry: entry.select lib) (manifest.defaultModuleImports.${class} or [ ])
+            builtins.map (pair: pair.module) (defaultSelectionOf class { inherit lib manifest; } registry)
         )
         ++ (if extra == null then [ ] else extra registry);
 
@@ -715,7 +787,8 @@
       # `caisson.forNearestChildren`, as caisson-core takes them: by
       # class, a list holding the selection with the file that defines
       # it for its class, the last definition where several modules
-      # define the class. `containerOptions` are the options of the
+      # define the class, and with `files`, every file that defines it.
+      # `containerOptions` are the options of the
       # container and `containerConfig` its values.
       additionsOf =
         containerOptions: containerConfig:
@@ -730,6 +803,9 @@
             {
               select = selection;
               file = if defining == [ ] then null else inSource (final.last defining).file;
+              # Every file that defines the class, since the selection
+              # joins the lists of all of them.
+              files = builtins.map (definition: inSource definition.file) defining;
             }
           ]
         ) containerConfig.extraDefaultModuleImports;

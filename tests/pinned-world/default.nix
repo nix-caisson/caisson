@@ -2966,6 +2966,26 @@ let
           environment.etc.group-name.text = groupName;
           deployment.tags = [ groupName ];
         };
+        # The module of each group, registered as `group-first` and
+        # `group-second`, since a default holds registry entries alone.
+        groupsLib = core.mkLib (
+          hiveLibArgs
+          // {
+            modules = lib: {
+              nixos = builtins.listToAttrs (
+                builtins.map
+                  (groupName: {
+                    name = "group-${groupName}";
+                    value = lib.caisson-core.mkModule "nixos" ({ ... }: groupModule groupName);
+                  })
+                  [
+                    "first"
+                    "second"
+                  ]
+              );
+            };
+          }
+        );
         group =
           lib: groupName: hostNames:
           lib.caisson.structural.mkConfiguration {
@@ -2973,7 +2993,9 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.forChildren.extraDefaultModuleImports.nixos = _lib: [ (groupModule groupName) ];
+                caisson.forChildren.extraDefaultModuleImports.nixos = lib: [
+                  lib.caisson.modules.nixos."group-${groupName}"
+                ];
                 caisson.nixos.configurations = lib.genAttrs hostNames (
                   hostName:
                   lib.caisson.nixos.mkConfiguration {
@@ -2986,7 +3008,7 @@ let
               };
           };
         hive =
-          (hiveLib.caisson.structural.mkTopConfiguration {
+          (groupsLib.caisson.structural.mkTopConfiguration {
             moduleImports = _modules: [ ];
             configModule =
               { lib, ... }:
@@ -4627,6 +4649,26 @@ let
         marker = name: {
           environment.etc.${name}.text = name;
         };
+        # The markers, registered as `nearest` and `every`, since a
+        # default holds registry entries alone.
+        markersLib = core.mkLib (
+          hiveLibArgs
+          // {
+            modules = lib: {
+              nixos = builtins.listToAttrs (
+                builtins.map
+                  (name: {
+                    inherit name;
+                    value = lib.caisson-core.mkModule "nixos" ({ ... }: marker name);
+                  })
+                  [
+                    "nearest"
+                    "every"
+                  ]
+              );
+            };
+          }
+        );
         nixosConfiguration =
           lib: hostName: base: inner:
           lib.caisson.nixos.mkConfiguration {
@@ -4645,13 +4687,15 @@ let
                   }
               );
           };
-        top = hiveLib.caisson.structural.mkTopConfiguration {
+        top = markersLib.caisson.structural.mkTopConfiguration {
           moduleImports = _modules: [ ];
           configModule =
             { lib, ... }:
             {
-              caisson.forNearestChildren.extraDefaultModuleImports.nixos = _lib: [ (marker "nearest") ];
-              caisson.forChildren.extraDefaultModuleImports.nixos = _lib: [ (marker "every") ];
+              caisson.forNearestChildren.extraDefaultModuleImports.nixos = lib: [
+                lib.caisson.modules.nixos.nearest
+              ];
+              caisson.forChildren.extraDefaultModuleImports.nixos = lib: [ lib.caisson.modules.nixos.every ];
               caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
                 moduleImports = _modules: [ ];
                 configModule =
@@ -4745,6 +4789,41 @@ let
             nearest = false;
           }
         ];
+
+    # A default selection holds registry entries alone: an inline module
+    # that a level adds to the default of the NixOS configurations
+    # declared inside it, through `caisson.forChildren`,
+    # `caisson.forNearestChildren` or `caisson.forDirectChildren`, is
+    # refused when such a configuration that keeps its default is
+    # evaluated. A configuration that replaces its default with
+    # `moduleImports` selects its modules itself and is not refused.
+    inlineModulesInADefaultAreRefused =
+      let
+        topWith =
+          container: moduleImports:
+          hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _modules: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.${container}.extraDefaultModuleImports.nixos = _lib: [ { } ];
+                caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration (
+                  {
+                    configModule = minimalNixosBase;
+                  }
+                  // (if moduleImports == null then { } else { inherit moduleImports; })
+                );
+              };
+          };
+        toplevelOf =
+          container: moduleImports:
+          (topWith container moduleImports).nixosConfigurations.host.config.system.build.toplevel.drvPath;
+        refused = container: !(builtins.tryEval (toplevelOf container null)).success;
+      in
+      refused "forChildren"
+      && refused "forNearestChildren"
+      && refused "forDirectChildren"
+      && builtins.isString (toplevelOf "forChildren" (modules: [ modules."caisson/default" ]));
 
     # A host that selects caisson's `microvm-host` NixOS module runs
     # the guests of its caisson-microvm configuration, `a`, `b` and
