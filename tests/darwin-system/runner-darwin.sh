@@ -122,7 +122,7 @@ is_at v1
 printed="$("$out/runner-darwin/home-v2/activate" 2>&1)" \
   || fail "the activation of the home-manager configuration in v2 failed: $printed"
 case "$printed" in
-  *"was built for a version of the darwin configuration"*) ;;
+  *"was built for a version of the nix-darwin configuration"*) ;;
   *) fail "the activation of the home-manager configuration in v2 printed no warning: $printed" ;;
 esac
 names "$home_file" v2
