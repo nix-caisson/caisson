@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: MIT
 #
 # A NixOS module for a NixOS configuration installed onto a disk
-# layout: a NixOS configuration declared inside a caisson-disko
+# layout, which is a NixOS configuration nested in a caisson-disko
 # configuration. It gives the NixOS configuration the settings the
 # layout's devices produce, `fileSystems`, `boot` and `swapDevices`,
 # read from the layout through the manifest, at default priority.
 #
 # The default module of the caisson-disko class adds this module to
-# the nearest NixOS configurations declared inside a caisson-disko
+# the nearest NixOS configurations nested in a caisson-disko
 # configuration. A NixOS configuration that passes `moduleImports`
 # selects its modules itself, and then it lists this module itself.
 #
@@ -29,7 +29,7 @@ let
     lib.caisson-core.evalManifest.nearest.caisson-disko or (throw ''
       caisson's `caisson-disko-layout` NixOS module gives a NixOS configuration
       the settings of the disk layout it is installed onto, and this NixOS
-      configuration is not declared inside a caisson-disko configuration.
+      configuration is not nested in a caisson-disko configuration.
     '');
 
   nixosConfig = layout.outputs.nixosConfig;

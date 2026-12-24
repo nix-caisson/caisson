@@ -83,11 +83,11 @@
           throw "${context} requires `ecosystemSrc` to be the system-manager flake (with its inputs, holding nix/lib.nix).";
 
       # system-manager imports selected NixOS modules from the nixpkgs
-      # the evaluation runs on; current nixos-unstable restructured
-      # nixos/modules/config/nix.nix in ways system-manager's module set
-      # does not absorb. They are bridged here, where every
+      # the evaluation runs on. The nixos/modules/config/nix.nix of
+      # nixos-unstable declares and defines options in two ways, (1) and
+      # (2) below, that system-manager's module set does not absorb. They are bridged here, where every
       # system-manager evaluation composes. Delete the bridge when
-      # upstream absorbs the restructure: each half fails loudly
+      # system-manager absorbs (1) and (2): each half fails loudly
       # (duplicate declaration / unused disable) when its reason
       # disappears.
       compatModulesFor =
@@ -95,7 +95,7 @@
         let
           nixosNixModuleText = builtins.readFile "${nixpkgsSrc}/nixos/modules/config/nix.nix";
 
-          # (1) That module now defines `services.displayManager.hiddenUsers`
+          # (1) That module defines `services.displayManager.hiddenUsers`
           # (hiding nixbld users from display managers), an option nothing
           # in a system-manager eval declares, which is fatal structurally,
           # before any mkIf can discharge it. Declare the sink, following
@@ -120,10 +120,9 @@
               };
           };
 
-          # (2) That module now also declares `nix.enable`/`nix.package`
+          # (2) That module also declares `nix.enable`/`nix.package`
           # itself, colliding with system-manager's stub declarations of
-          # the same options (nix/modules/upstream/nixpkgs/nix.nix, which
-          # predates them landing in the NixOS module). When the NixOS
+          # the same options (nix/modules/upstream/nixpkgs/nix.nix). When the NixOS
           # module owns the options, disable the stub and re-provide the
           # config facts it held: nix.conf must replace a foreign
           # distro's existing file, flakes stay on by default, and
@@ -334,8 +333,8 @@
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
           # A system-manager configuration is activated on a computer;
-          # the configurations with an activation declared inside it
-          # check its marker.
+          # the configurations with an activation nested in the
+          # system-manager configuration check its marker.
           activation = final.caisson.integrations.systemConfigurationActivation;
           # Each evaluation result of a system-manager configuration
           # checks that the system `system-manager switch` activates

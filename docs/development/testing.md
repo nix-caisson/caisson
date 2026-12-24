@@ -25,15 +25,15 @@ plumbing works.
 - **Scope:** caisson composed with concrete pinned versions of the upstream
   world (nixpkgs, home-manager, colmena, disko, nix-darwin, hjem,
   terranix, system-manager) and exercised end to end: a home-manager
-  configuration, a NixOS configuration with home-manager configurations
-  declared inside it, a colmena hive, disk layouts with the NixOS
+  configuration, a NixOS configuration that declares home-manager
+  configurations, a colmena hive, disk layouts with the NixOS
   configurations installed onto them, a nix-darwin configuration
-  evaluated for aarch64-darwin with and without a home-manager
-  configuration and a hjem configuration inside it, hjem configurations
-  declared at the top of the flake and inside a NixOS configuration, a
+  evaluated for aarch64-darwin with and without a nested home-manager
+  configuration and hjem configuration, hjem configurations declared in
+  the caisson top of the test flake and in a NixOS configuration, a
   terranix and a system-manager configuration, and the composition
   guarantees of the real exported overlays. The `hjem-system` check
-  builds the manifest file of the hjem configuration inside the NixOS
+  builds the manifest file of the hjem configuration nested in the NixOS
   configuration, which checks it against hjem's schema, and the units
   that activate it, which runs shellcheck on their scripts. The
   nix-darwin configurations of the suite are also the

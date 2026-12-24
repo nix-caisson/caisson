@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # A darwin module with which a nix-darwin configuration activates the
-# home-manager configurations declared inside it.
+# home-manager configurations nested in that nix-darwin configuration.
 #
 # Activating a home-manager configuration means running the `activate`
 # script of its activation package as the user of the home-manager
@@ -10,7 +10,7 @@
 # `postActivation` script of the nix-darwin configuration runs `activate` for each
 # home-manager configuration, as its user, through `launchctl asuser`
 # and `sudo`. caisson does not use that nix-darwin module. A
-# home-manager configuration declared inside a darwin configuration is
+# home-manager configuration nested in a darwin configuration is
 # a caisson configuration, and this module adds the same step, so that
 # `darwin-rebuild switch` also applies the home-manager configurations.
 #
@@ -20,10 +20,11 @@
 # if it lists this module.
 #
 # The module activates the home-manager configurations that this
-# nix-darwin configuration passes up, leaving out those declared inside
-# a NixOS, nix-darwin or system-manager configuration that is itself
-# declared inside this nix-darwin configuration, and those evaluated for
-# another system. It expects the nix-darwin configuration to declare the account of the
+# nix-darwin configuration exports. When a NixOS, nix-darwin, or
+# system-manager configuration is nested in this nix-darwin
+# configuration, the home-manager configurations nested in that inner
+# configuration are left out. Home-manager configurations evaluated for
+# another system are left out too. It expects the nix-darwin configuration to declare the account of the
 # user of each home-manager configuration in `users.users`, as
 # home-manager's nix-darwin module does. It refuses a home-manager
 # configuration whose user has no account, and a home-manager

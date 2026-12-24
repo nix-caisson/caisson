@@ -22,8 +22,8 @@
 # argument while terranix merges and checks the options with the
 # library of that package set. terranix returns only the configuration
 # Terraform reads and its `_meta`, so caisson reads the `caisson`
-# options through `_meta.caisson`, and no configurations can be
-# declared inside a terranix configuration.
+# options through `_meta.caisson`, and a terranix configuration cannot
+# have child configurations.
 {
   mkLibOverlay,
   ...
@@ -169,8 +169,8 @@
           # What Terraform reads: the `config.tf.json` file.
           outputs.json = value;
           # caisson's options, from `_meta`. terranix keeps the evaluated
-          # options to itself, so no configurations can be
-          # declared inside a terranix configuration.
+          # options to itself, so a terranix configuration cannot
+          # have child configurations.
           config.caisson = value._meta.caisson;
           options = { };
         };

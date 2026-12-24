@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
 # A NixOS module for a NixOS configuration that runs on the hardware of
-# a caisson-facter configuration: a NixOS configuration declared inside
-# such a configuration. It hands the facter report of the hardware,
+# a caisson-facter configuration, which is a NixOS configuration nested
+# in the caisson-facter configuration. It hands the facter report of the hardware,
 # checked by the caisson-facter configuration, to nixpkgs'
 # `hardware.facter` module as `hardware.facter.report`. Each value of
 # the report is defined at default priority at its attribute path, so
@@ -13,7 +13,7 @@
 # hardware.
 #
 # The default module of the caisson-facter class adds this module to
-# the nearest NixOS configurations declared inside a caisson-facter
+# the nearest NixOS configurations nested in a caisson-facter
 # configuration. A NixOS configuration that passes `moduleImports`
 # selects its modules itself, and then it lists this module itself. A
 # module of the NixOS configuration that needs more of its hardware
@@ -25,7 +25,7 @@ let
     lib.caisson-core.evalManifest.nearest.caisson-facter or (throw ''
       caisson's `caisson-facter-hardware` NixOS module gives a NixOS configuration
       the facter report of the hardware it runs on, and this NixOS configuration
-      is not declared inside a caisson-facter configuration.
+      is not nested in a caisson-facter configuration.
     '');
 in
 {

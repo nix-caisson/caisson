@@ -10,8 +10,8 @@
 # so `flakeModules.default` exists for consumers that import it by
 # convention, and `flake.flakeModules` is the same as `flake.modules.flake`.
 #
-# The configurations declared inside the flake and passed up to it,
-# nested configurations included, are published as well, each under the
+# The configurations nested in the flake-parts configuration, at any
+# depth, that are exported to it are published as well, each under the
 # output attribute set its
 # integration declares (`flake.nixosConfigurations`), named from its
 # path: a name that is alone stays bare, and names that collide gain
@@ -19,8 +19,8 @@
 #
 # The `checks` output holds the checks the flake gathers, as
 # `caisson.exportedChecks` selects them: the checks of the flake under
-# `perSystem`, and the checks of the configurations declared inside
-# the flake. Beside them are the checks those configurations publish
+# `perSystem`, and the checks of the configurations nested in the
+# flake-parts configuration. Beside them are the checks those configurations publish
 # under `checks` through their `exportsTo`. They replace the entries
 # flake-parts copies from `perSystem`, at a priority below
 # `lib.mkForce`.
@@ -46,7 +46,8 @@ let
   # output.
   publishedModules = config.caisson.flakeOutputs.modules exports.modules;
 
-  # The configurations declared inside the flake, published under the
+  # The configurations nested in the flake-parts configuration,
+  # published under the
   # output attribute set of each.
   published = lib.caisson.integrations.publish exports.configurations;
 

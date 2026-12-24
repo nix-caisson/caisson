@@ -6,7 +6,7 @@
 # purpose; see its header. `pins.flake-compat` reads the inputs of a
 # flake.nix and flake.lock pair that Nix's flake evaluator does not
 # see, such as tests/dependencies, which a flake-parts configuration
-# declared inside a caisson top takes as its `dependencies`. This file
+# nested in a caisson top takes as its `dependencies`. This file
 # is the function itself.
 let
 

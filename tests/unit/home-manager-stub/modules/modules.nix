@@ -51,7 +51,7 @@ let
           default = "";
         };
         # The options a NixOS configuration sets in the home-manager
-        # configurations declared inside it: the home directory and the
+        # configurations that it declares: the home directory and the
         # user ID of the account, the Nix of the NixOS configuration,
         # and the option home-manager reads to tell that the
         # configuration above activates the home-manager configuration.

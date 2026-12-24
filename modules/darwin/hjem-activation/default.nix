@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # A darwin module with which a nix-darwin configuration activates the
-# hjem configurations declared inside it.
+# hjem configurations nested in that nix-darwin configuration.
 #
 # Activating a hjem configuration means applying its manifest with
 # hjem's CLI. hjem has a nix-darwin module that does this for the users
@@ -33,11 +33,12 @@
 # user has no account in `users.users` of the nix-darwin configuration,
 # or an account that sets no home directory.
 #
-# Which configurations: the enabled hjem configurations this nix-darwin
-# configuration passes up, leaving out those declared inside a NixOS,
-# nix-darwin or system-manager configuration that is itself declared
-# inside this nix-darwin configuration, and those evaluated for another
-# system. caisson's `default` darwin module imports this module.
+# The module activates the enabled hjem configurations that this
+# nix-darwin configuration exports. When a NixOS, nix-darwin, or
+# system-manager configuration is nested in this nix-darwin
+# configuration, the hjem configurations nested in that inner
+# configuration are left out. Hjem configurations evaluated for another
+# system are left out too. caisson's `default` darwin module imports this module.
 #
 # The module reads the hjem configurations from the result of the full
 # evaluation of the nix-darwin configuration; in the childless evaluation it defines
@@ -68,7 +69,8 @@ let
   users =
     builtins.map
       (entry: {
-        # The name the hjem configuration is declared under, for the
+        # The attribute name of the hjem configuration in its parent,
+        # such as `alice` in `caisson.hjem.configurations.alice`, for the
         # messages.
         name = entry.manifest.name or entry.manifest.value.config.user;
         inherit (entry.manifest.value.config) user packages extraDependencies;
@@ -304,7 +306,7 @@ in
     # does not run, and the applications agent from `applications`,
     # which runs before the agents are installed. `mkBefore` places the
     # step before the step of the module `profile-activation`, which
-    # activates the profiles inside the hjem configurations once their
+    # activates the profiles nested in the hjem configurations once their
     # files are applied.
     system.activationScripts.postActivation.text = lib.mkBefore ''
       ${reload activateLabel activateProgram}

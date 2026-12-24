@@ -23,9 +23,9 @@
 # (`lib.caisson.integrations.profileOf`): its output
 # `activationPackage` holds `activate`, which points the profile at the
 # Neovim, and `profile` says where the profile is. A NixOS, nix-darwin
-# or system-manager configuration, a home-manager configuration or a
-# hjem configuration activates the nvf
-# configurations declared inside it each time it is activated itself,
+# or system-manager configuration, a home-manager configuration, or a
+# hjem configuration activates its child nvf
+# configurations each time it is activated itself,
 # with the module `profile-activation` of its class.
 {
   mkLibOverlay,

@@ -7,15 +7,15 @@
 # itself:
 #
 # - `profile-activation`, which activates the profile of each nvf,
-#   nixvim or nemacs configuration declared inside the home-manager
+#   nixvim, or nemacs configuration nested in the home-manager
 #   configuration, and puts the `bin` directory of each on `PATH`;
 # - `activation-drift`, with which the activation of the home-manager
 #   configuration warns when the home-manager configuration was built
-#   for a different version of the configuration it is declared inside,
-#   such as a NixOS configuration;
+#   for a different version of its parent configuration, such as a
+#   NixOS configuration;
 # - `activation-marker`, with which the activation of the home-manager
 #   configuration records what it applied, for the configurations
-#   declared inside the home-manager configuration to check in turn.
+#   nested in the home-manager configuration to check in turn.
 { closure-lib, ... }:
 { ... }:
 {

@@ -149,8 +149,8 @@
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
           # A NixOS configuration is activated on a computer; the
-          # configurations with an activation declared inside it check
-          # its marker.
+          # configurations with an activation nested in the NixOS
+          # configuration check its marker.
           activation = final.caisson.integrations.systemConfigurationActivation;
           # Each evaluation result of a NixOS configuration checks that
           # its system closure builds, the closure `nixos-rebuild`
@@ -209,8 +209,8 @@
             # each for the system it is evaluated for, and returns the
             # set to run on. `defaultPkgs = pkgSets: pkgSets.stable;`
             # selects the set of the package config named `stable`.
-            # A configuration declared inside this configuration runs on
-            # it unless it or a configuration between them selects
+            # A configuration nested in this NixOS configuration runs on
+            # the selected set unless it or a configuration between them selects
             # another. When absent, the selection of the
             # nearest configuration above, and the set named `default`
             # where none above selects.

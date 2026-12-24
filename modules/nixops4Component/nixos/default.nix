@@ -10,8 +10,8 @@
 # `copy.substituteOnDestination`, `sudo.enable`), evaluates
 # `nixos.module` with `config.nixpkgs.lib.nixosSystem`, and takes the
 # shell its deploy script runs in from the nixpkgs of the member. In caisson the
-# member's `nixos.module` is a caisson NixOS configuration declared
-# inside the member, under the member's name, with
+# member's `nixos.module` is a caisson NixOS configuration nested in
+# the member, with the member's name as its attribute name, and with
 # `nixos.specialArgs` as its special arguments. This module declares
 # it, makes `nixpkgs.lib.nixosSystem` return it in place of evaluating
 # one, and takes the shell from the package set caisson selects for the

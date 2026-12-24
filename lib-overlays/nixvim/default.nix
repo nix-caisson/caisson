@@ -23,9 +23,9 @@
 #
 # A nixvim configuration is kept in a separate Nix profile, as an nvf
 # configuration is (`lib.caisson.integrations.profileOf`): its output
-# `activationPackage` holds `activate`, and the configuration it is
-# declared inside activates it with the module `profile-activation` of
-# its class.
+# `activationPackage` holds `activate`. The parent configuration, such
+# as a home-manager configuration, activates it with the module
+# `profile-activation` of its class.
 {
   mkLibOverlay,
   ...

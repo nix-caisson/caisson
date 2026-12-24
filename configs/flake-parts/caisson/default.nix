@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 #
-# The configuration of the flake-parts caisson top: the shared
-# configuration of what caisson exports, declared inside this caisson
-# top under the name it is registered by (configs/structural/impl),
-# the flake-parts configuration that holds the checks
-# (configs/flake-parts/checks), and the formatter partition that only a
-# flake evaluation carries. What the shared configuration exports is
-# passed up into the exports of this caisson top, and from there into
+# The flake-parts caisson top of caisson, registered as
+# configs/flake-parts/caisson. It declares the shared configuration of
+# what caisson exports as `caisson.structural.configurations.impl`
+# (configs/structural/impl), the flake-parts configuration that holds
+# the checks (configs/flake-parts/checks), and the formatter partition
+# that only a flake evaluation carries. What the shared configuration exports is
+# merged into the exports of this caisson top, and from there into
 # the flake outputs.
 { closure-lib, ... }:
 { config, lib, ... }:
@@ -27,10 +27,10 @@ in
   caisson.structural.configurations.impl = lib.caisson.structural.mkConfiguration { };
 
   # The checks of caisson, with the pins of tests/dependencies that
-  # only the checks need. The caisson top gathers the checks of every
-  # configuration declared inside it into its `checks` output,
-  # whatever `exported` selects. This selector passes the
-  # configuration up to nothing, so a flake that reads the exports of
+  # only the checks need. The caisson top gathers the checks of the
+  # configurations nested in the caisson top into its `checks` output,
+  # whatever `exported` selects. This selector exports nothing of
+  # the configuration, so a flake that reads the exports of
   # caisson evaluates neither the configuration nor its pins: the
   # configuration is evaluated when the `checks` output, the
   # `containerTests` output or the `nestedVmTests` output of caisson

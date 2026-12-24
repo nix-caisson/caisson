@@ -25,7 +25,7 @@
 # deferredModule`, and decides the same way for each member, with a
 # probe evaluation of the member's modules over the base modules of
 # NixOps4. A member becomes a caisson-nixops4-resource or a
-# caisson-nixops4-composite configuration declared inside the
+# caisson-nixops4-composite configuration nested in the
 # composite, evaluated with the same modules. A member that sets `type`
 # and also has members is refused; upstream drops the members.
 #
@@ -38,7 +38,7 @@
 # sets `unsafeCrossChildReferences` for the class of its members.
 #
 # A member that imports nixops4-nixos's module gets its `nixos.module`
-# evaluated as a caisson NixOS configuration declared inside the
+# evaluated as a caisson NixOS configuration nested in the
 # member. The module `nixos` of the `nixops4Component` class does this
 # in place of the `nixosSystem` call of nixops4-nixos.
 {
@@ -126,8 +126,8 @@
           compositeType;
 
       # The module of an upstream composite at `path` that declares
-      # `members` and turns the modules defined there into the
-      # configurations declared inside it. The members are computed
+      # `members` and turns the modules defined there into child
+      # configurations of the composite. The members are computed
       # from the definitions of `members`, since its value is the
       # members' configs: in the full evaluation those of the members
       # the composite finalized (`finalized`), and in the childless
@@ -237,7 +237,7 @@
 
       # An upstream composite of the integration `type`: NixOps4's class
       # and options, `members` declared and its definitions declared
-      # inside it as configurations, and `config.members` as its `members`
+      # as child configurations of the composite, and `config.members` as its `members`
       # argument. `settings` are further arguments of the native
       # constructor.
       compositeWith =

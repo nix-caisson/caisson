@@ -139,8 +139,8 @@ let
 
   nixosModule = nixosModuleOf "v1";
 
-  # A structural caisson top with the NixOS configuration of a version declared
-  # inside it as `probe`, which publishes the NixOS configuration
+  # A structural caisson top that declares the NixOS configuration of a
+  # version as `caisson.nixos.configurations.probe`. The caisson top publishes the NixOS configuration
   # and its home-manager configurations,
   # `homeConfigurations."carol@probe"` among them. A module of the
   # NixOS configuration hands out the library caisson evaluates it with,

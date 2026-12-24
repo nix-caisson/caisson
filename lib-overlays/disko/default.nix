@@ -21,7 +21,7 @@
 # `disko.devices` and imports disko's NixOS module, is a NixOS
 # configuration that selects caisson's `disko` NixOS module. A NixOS
 # configuration installed onto a layout that is a separate
-# configuration is declared inside a caisson-disko configuration.
+# configuration is nested in a caisson-disko configuration.
 {
   mkLibOverlay,
   ...

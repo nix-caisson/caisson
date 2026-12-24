@@ -22,11 +22,11 @@ let
   # entry in every configuration.
   #
   # An option of such a type can have more than one definition of the
-  # same entry. A configuration and the configurations declared inside
-  # it share one library. Each of them exports the entries of that
-  # library, and a configuration also passes up what the configurations
-  # inside it export. So the same entry reaches a configuration from two
-  # places, and either definition is the entry.
+  # same entry. A configuration and its child configurations share a
+  # library. Each of them exports the entries of that library, and a
+  # configuration also exports to its parent what its child
+  # configurations export. So a configuration gets the same entry from
+  # two places, and either definition is the entry.
   entries =
     {
       name,

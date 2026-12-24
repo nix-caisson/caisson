@@ -24,9 +24,9 @@
 # (`lib.caisson.integrations.profileOf`): its output
 # `activationPackage` holds `activate`, which points the profile at the
 # editor, and `profile` says where the profile is. A NixOS, nix-darwin
-# or system-manager configuration, a home-manager configuration or a
-# hjem configuration activates the nemacs configurations declared
-# inside it each time it is activated itself, with the module
+# or system-manager configuration, a home-manager configuration, or a
+# hjem configuration activates its child nemacs configurations
+# each time it is activated itself, with the module
 # `profile-activation` of its class, and `activate` switches the
 # editor alone.
 {

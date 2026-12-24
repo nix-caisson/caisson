@@ -65,8 +65,8 @@
           # configuration of the class nixos, darwin or systemManager,
           # it also adds the homeManager part and the hjem part to
           # `caisson.forChildren.extraDefaultModuleImports` of their
-          # classes. Every home-manager or hjem configuration declared
-          # inside then gets the part by default. Its selection record
+          # classes. Every home-manager or hjem configuration nested in
+          # that configuration then gets the part by default. Its selection record
           # shows the part with the name path of the configuration that
           # selected the aspect and the file that registers the aspect.
           # A home-manager or hjem configuration that passes

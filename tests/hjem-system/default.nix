@@ -60,9 +60,9 @@ let
     packages = [ pkgs.hello ];
   };
 
-  # The user inside the NixOS configuration also declares a systemd user
-  # unit, which only a hjem configuration inside a NixOS configuration
-  # can declare.
+  # The hjem configuration nested in the NixOS configuration also
+  # declares a systemd user unit, which only a hjem configuration nested
+  # in a NixOS configuration can declare.
   unitUser = {
     imports = [ user ];
     systemd.services.probe = {

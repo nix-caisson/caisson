@@ -200,8 +200,8 @@
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
           # A nix-darwin configuration is activated on a computer; the
-          # configurations with an activation declared inside it check
-          # its marker.
+          # configurations with an activation nested in the nix-darwin
+          # configuration check its marker.
           activation = final.caisson.integrations.systemConfigurationActivation;
           # Each evaluation result of a nix-darwin configuration checks
           # that its system closure builds, the closure `darwin-rebuild`

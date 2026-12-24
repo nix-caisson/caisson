@@ -1,23 +1,22 @@
 # SPDX-License-Identifier: MIT
 #
-# A NixOS module for a host that runs microvm.nix guests declared
-# inside it. A host selects it by name, as `microvm-host`, or as
-# `caisson/microvm-host` in a flake that lists caisson in `projects`.
+# A NixOS module for a NixOS configuration, called the host below, that
+# runs the microvm.nix guests nested in the host. A host selects it by
+# name, as `microvm-host`, or as `caisson/microvm-host` in a flake that lists caisson in `projects`.
 #
 # It imports microvm.nix's `host` module and defines
-# `microvm.vms.<guest>` for every guest that belongs to the NixOS
-# configuration that selects it. The guests are the NixOS
-# configurations declared inside its caisson-microvm configurations and
-# the NixOS configurations of the microvm integration declared inside
-# it, which this module tells from other NixOS configurations by their
-# output `runner`. A guest belongs to the NixOS configuration when no
-# other NixOS configuration sits between the two
-# (`lib.caisson.integrations.belongsHere`), so a guest declared inside a
-# guest belongs to that guest. Each guest is read from the
-# configurations the NixOS configuration passes up, so its
+# `microvm.vms.<guest>` for every guest that belongs to the host. The
+# guests are the NixOS configurations nested in the host's
+# caisson-microvm configurations and the NixOS configurations of the
+# microvm integration nested in the host. This module tells those from
+# other NixOS configurations by their output `runner`. A guest belongs
+# to the host when no other NixOS configuration is between the guest and
+# the host (`lib.caisson.integrations.belongsHere`), so a guest nested in
+# another guest belongs to that other guest. Each guest is read from
+# the configurations the host exports, so the host's
 # `caisson.<integration>.exported` selectors decide which guests it
-# runs. A guest is named in `microvm.vms` after the name it is
-# declared under.
+# runs. A guest is named in `microvm.vms` after its attribute name in
+# its parent, such as `web` for `caisson.nixos.configurations.web`.
 #
 # For each guest, `evaluatedConfig` is caisson's evaluation of the
 # guest, the configuration published as `nixosConfigurations.<guest>`.
@@ -32,7 +31,7 @@
 # of the guests under `microvm.stateDir`.
 #
 # The module reads the guests in the full evaluation of the host. The
-# guests read the result of the childless evaluation of the host, and
+# guests get the result of the childless evaluation of the host, and
 # there the host has no guests.
 { ... }:
 {
@@ -57,14 +56,16 @@ let
     else
       lib.caisson.caisson-microvm.assertMicrovmEcosystemSrc "caisson's `microvm-host` NixOS module" found;
 
-  # Whether a configuration passed up through this NixOS configuration
-  # is inside one of its caisson-microvm configurations.
+  # Whether a configuration that this NixOS configuration exports
+  # is nested in a caisson-microvm configuration of this NixOS
+  # configuration.
   inCaissonMicrovm =
     entry: builtins.any (segment: segment.type == "caisson-microvm") (lib.init entry.path);
 
-  # Whether a configuration passed up through this NixOS configuration
+  # Whether a configuration that this NixOS configuration exports
   # is a guest of it, evaluated for its system: a NixOS configuration
-  # inside one of its caisson-microvm configurations, or a NixOS
+  # nested in a caisson-microvm configuration of this NixOS
+  # configuration, or a NixOS
   # configuration the microvm integration evaluated, the only kind that
   # publishes a `runner`.
   isGuest =
@@ -104,8 +105,8 @@ let
   guests =
     if repeated != [ ] then
       throw ''
-        caisson's `microvm-host` NixOS module names each guest after the name it is
-        declared under, and several guests of this host are declared as
+        caisson's `microvm-host` NixOS module names each guest after its attribute
+        name in its parent, and more than one guest of this host is declared as
         ${lib.concatMapStringsSep ", " (name: "`${name}`") repeated}.
       ''
     else
@@ -139,7 +140,7 @@ in
     assertions = builtins.map (name: {
       assertion = config.microvm.vms.${name}.config == null && config.microvm.vms.${name}.flake == null;
       message = ''
-        The guest `${name}` of this host is a configuration declared inside it, and
+        The guest `${name}` of this host is a configuration nested in this host, and
         caisson's `microvm-host` NixOS module gives microvm.nix its evaluation result as
         `microvm.vms.${name}.evaluatedConfig`. Leave `microvm.vms.${name}.config`
         and `microvm.vms.${name}.flake` unset.

@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: MIT
 #
 # A darwin module with which a nix-darwin configuration activates the
-# profiles declared inside it, as the NixOS module `profile-activation`
+# profiles nested in that nix-darwin configuration, as the NixOS module
+# `profile-activation`
 # does for a NixOS configuration: see there.
 #
 # A step of the `postActivation` script of the nix-darwin configuration
 # runs `activate` of each profile of the system as root, and of each
-# profile declared inside a hjem configuration inside the nix-darwin
+# profile nested in a hjem configuration of the nix-darwin
 # configuration as its user, through `launchctl asuser` and `sudo`,
-# after the hjem agents are restarted. A profile inside a home-manager
+# after the hjem agents are restarted. A profile nested in a home-manager
 # configuration is activated by the home-manager configuration. The
 # `bin` directory of each profile of the system is put on the `PATH` of
 # every shell, in `environment.profiles`.

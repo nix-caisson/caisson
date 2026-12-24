@@ -331,8 +331,9 @@ let
   registeredWorld = registeredLib.caisson.structural.mkTopConfiguration { };
 
   # Every manifest of a caisson top, from the caisson top down through `children`. A
-  # configuration evaluated per system has a manifest for each system,
-  # with the configurations evaluated for that system inside it.
+  # configuration evaluated per system has a manifest for each system.
+  # The `children` of that manifest are the configurations evaluated
+  # for that system.
   manifestsOf =
     manifest:
     [ manifest ]
@@ -419,9 +420,9 @@ let
   # The manifest of the disko configuration `nas-1` of a `layoutTop`.
   layoutManifest = integration: top: top.caisson.manifest.children.${integration}.nas-1;
 
-  # A caisson top holding a colmena configuration named `colmenaHive`, with a NixOS
-  # configuration declared inside it for each NixOS module given, by
-  # name. `nixosArgs` are further arguments of the constructor of each
+  # A caisson top that declares a colmena configuration named
+  # `colmenaHive`. The colmena configuration declares a NixOS
+  # configuration for each NixOS module given, by name. `nixosArgs` are further arguments of the constructor of each
   # NixOS configuration. The colmena configuration disallows a bare
   # `colmena apply`.
   colmenaTopWith =
@@ -874,8 +875,8 @@ let
       };
   };
 
-  # A NixOS configuration with two home-manager configurations
-  # declared inside it, evaluated with the real home-manager over the
+  # A NixOS configuration that declares two home-manager
+  # configurations, evaluated with the real home-manager over the
   # real NixOS. The NixOS configuration declares the account of the
   # first home-manager configuration. It does not declare the account of the
   # second, and lists that user as declared elsewhere, as for an
@@ -1182,8 +1183,9 @@ let
   # `quick`. The NixOS configuration `nas-1`, evaluated for both
   # systems, declares the checks `smoke` and `boots`, and the check
   # `off`, which it turns off. The structural configuration `lab`
-  # evaluates the configurations inside it for aarch64-linux, and the
-  # NixOS configuration `arm` inside it declares the check `smoke`.
+  # evaluates its child configurations for aarch64-linux. `lab`
+  # declares the NixOS configuration `arm`, which declares the check
+  # `smoke`.
   checksTopWith =
     extra:
     checksLib.caisson.structural.mkTopConfiguration {
@@ -1249,9 +1251,9 @@ let
   # `checks` that `caisson.checks` annotates, `bare`, an entry of
   # `checks` nothing annotates, `declared`, a check `caisson.checks`
   # declares, and `hidden`, a check it declares and turns off. The NixOS
-  # configuration `nas-1` inside the flake declares the check `smoke`,
-  # and the flake-parts configuration `checks` inside it defines the
-  # check `suite` under `perSystem`.
+  # configuration `nas-1` nested in the flake declares the check
+  # `smoke`. The flake-parts configuration `checks`, also nested in the
+  # flake, defines the check `suite` under `perSystem`.
   checksFlake = checksLib.caisson.flake-parts.mkTopConfiguration {
     moduleImports = _lib: [ ];
     configModule =
@@ -1442,10 +1444,9 @@ let
   };
 
   # A structural caisson top with the NixOS configuration `nas-1`, whose
-  # host name is `nas-one`, and the nixos-test configuration `smoke`
-  # declared inside it. The test names itself after the host name of
-  # the NixOS configuration it is declared inside, read from its
-  # manifest.
+  # host name is `nas-one`. `nas-1` declares the nixos-test
+  # configuration `smoke`. The test names itself after the host name of
+  # `nas-1`, which it gets through `nearest.nixos` of its manifest.
   nixosTestInsideNixos = checksLib.caisson.structural.mkTopConfiguration {
     moduleImports = _lib: [ ];
     configModule =
@@ -1724,7 +1725,7 @@ let
       system.config.probePkgs ? hello;
 
     # A NixOS configuration of the minimal evaluator evaluated alone, as
-    # a caisson top, and the same configuration declared inside a
+    # a caisson top, and the same configuration nested in a
     # structural configuration have the same evaluation result: its
     # options hold the same values, here a package of the package set it
     # runs on and the system of that set.
@@ -1811,7 +1812,7 @@ let
       &&
         homeManagerConfiguration.config.programs.home-manager.path == builtins.toString inputs.home-manager;
 
-    # Two home-manager configurations declared inside a NixOS
+    # Two home-manager configurations nested in a NixOS
     # configuration, evaluated with the real home-manager over the real
     # NixOS. The NixOS configuration declares the account of the first
     # home-manager configuration and not the account of the second, as
@@ -1895,8 +1896,8 @@ let
     # list as a single event, the framework module of caisson, the
     # modules selected from the registry by their registry keys, the
     # module of the configuration, and the module that hands it the
-    # package set. The history of a home-manager configuration inside
-    # it begins with the history of the manifest of the result of the
+    # package set. The history of a home-manager configuration nested
+    # in it begins with the history of the manifest of the result of the
     # childless evaluation of the NixOS configuration.
     aNixosConfigurationRecordsWhatItsEvaluatorReceived =
       let
@@ -2122,11 +2123,11 @@ let
     # above the NixOS configuration gives `moduleImports`, which
     # replaces the default, and the record holds where it gave it. The
     # NixOS configuration takes the default of its class, the entries
-    # named `default`. The home-manager configuration inside it takes
-    # the default of its class too, which holds what the NixOS
-    # configuration adds for the home-manager configurations declared
-    # inside it, with the name path of the NixOS configuration and the
-    # file of caisson that adds it.
+    # named `default`. The home-manager configuration nested in the
+    # NixOS configuration takes the default of its class too. That
+    # default has what the NixOS configuration adds for its child
+    # home-manager configurations, with the name path of the NixOS
+    # configuration and the file of caisson that adds it.
     selectionsRecordHowModulesWereChosen =
       let
         top = nixosConfigurationWithHomeManagerConfigurations.caisson.manifest;
@@ -2248,7 +2249,7 @@ let
     # of the nixpkgs pin, through the `defaultEcosystemSrc` of the
     # composition. The NixOS configuration selects its module
     # collection with its `ecosystemSrc`, and the home-manager
-    # configuration inside it selects home-manager the same way. The
+    # configuration nested in it selects home-manager the same way. The
     # caisson top resolves no ecosystem beside the library.
     ecosystemsRecordWhereEachPartCameFrom =
       let
@@ -2284,7 +2285,7 @@ let
     # ecosystem they resolved came from. `hiveLib` pins colmena and
     # disko under those names and selects nothing for them, so a colmena
     # configuration and a disko configuration of either integration
-    # take the pinned source of that name. A NixOS configuration inside
+    # take the pinned source of that name. A NixOS configuration nested in
     # them takes its module collection from the `nixos` of the `defaultEcosystemSrc`
     # of the composition. The darwin composition pins nix-darwin,
     # nixpkgs, home-manager and hjem under those names. The hjem
@@ -2399,7 +2400,7 @@ let
       && pkgs.lib.hasSuffix "/lib-overlays/nixos/default.nix" (builtins.elemAt entry.code 1).file;
 
     # The same NixOS configuration activates the home-manager
-    # configurations inside it. It writes a system unit for the
+    # configurations that it declares. It writes a system unit for the
     # home-manager configuration whose account it declares, which runs
     # as that user, and a user unit for the other home-manager
     # configuration, which runs only for that user. The script of each
@@ -2621,14 +2622,14 @@ let
       && builtins.all comparesAgainstIt homeManagerConfigurations;
 
     # A NixOS configuration can be evaluated alone, with
-    # `mkTopConfiguration`, or declared inside another configuration,
-    # under `caisson.nixos.configurations`. The parent here gives its
-    # children nothing. The NixOS configuration must then have the same
+    # `mkTopConfiguration`, or nested in a parent configuration under
+    # `caisson.nixos.configurations`. The parent here gives the
+    # configurations nested in it nothing. The NixOS configuration must then have the same
     # evaluation result in each position: its system is the same
     # derivation.
     #
-    # The NixOS configuration is declared inside a structural
-    # configuration and inside a flake-parts configuration. Each parent
+    # A structural configuration and a flake-parts configuration each
+    # declare the NixOS configuration as `probe`. Each parent
     # publishes it as `nixosConfigurations.probe`.
     aNixosConfigurationInsideAParentHasTheSameEvaluationResult =
       let
@@ -2862,10 +2863,10 @@ let
 
     # The same for a home-manager configuration. A home-manager
     # configuration evaluated alone and the same home-manager
-    # configuration declared inside a structural configuration build
+    # configuration nested in a structural configuration build
     # the same activation package.
     #
-    # A home-manager configuration declared inside a NixOS
+    # A home-manager configuration nested in a NixOS
     # configuration is given the home directory, the user ID and the
     # Nix package of the NixOS configuration, by modules that the NixOS
     # configuration passes to its home-manager configurations by
@@ -2924,8 +2925,8 @@ let
 
     # The same for a structural configuration, which builds nothing.
     # A structural configuration evaluated alone and the same
-    # configuration declared inside another export the same registry
-    # entries.
+    # configuration nested in a parent structural configuration export
+    # the same registry entries.
     aStructuralConfigurationInsideAParentExportsTheSame =
       let
         selects = {
@@ -2952,15 +2953,15 @@ let
       && builtins.attrNames parent.libOverlays == builtins.attrNames alone.libOverlays;
 
     # The same for a flake. A flake-parts configuration can be the
-    # caisson top of a flake, or it can be declared inside another configuration,
-    # under `caisson.flake-parts.configurations`. A flake declared
-    # inside another publishes its NixOS configurations through its
+    # caisson top of a flake, or it can be nested in a parent
+    # configuration under `caisson.flake-parts.configurations`. A
+    # nested flake publishes its NixOS configurations through its
     # parent.
     #
     # The flake here declares a NixOS configuration. The flake is
-    # evaluated alone, inside a flake-parts configuration, and inside a
-    # structural configuration. The parents give their children
-    # nothing. Each of these caisson tops publishes the NixOS configuration as
+    # evaluated alone, nested in a flake-parts configuration, and nested
+    # in a structural configuration. The parents give the configurations
+    # nested in them nothing. Each of these caisson tops publishes the NixOS configuration as
     # `nixosConfigurations.probe`, and its system is the same
     # derivation in each.
     aFlakeInsideAParentPublishesTheSameNixosConfiguration =
@@ -3000,9 +3001,8 @@ let
 
     # An integration declares `top` when a configuration of it can be
     # a caisson top, and only then has `mkTopConfiguration`. A colmena
-    # configuration and a disko configuration are declared inside
-    # another configuration, so their integrations declare no
-    # `top`.
+    # configuration and a disko configuration are always nested in a
+    # parent configuration, so their integrations declare no `top`.
     onlyAnIntegrationDeclaringTopHasMkTopConfiguration =
       hiveLib.caisson.nixos ? mkTopConfiguration
       && hiveLib.caisson.darwin ? mkTopConfiguration
@@ -3014,9 +3014,10 @@ let
       && !(hiveLib.caisson.caisson-disko ? mkTopConfiguration)
       && !(hiveLib.caisson.disko ? mkTopConfiguration);
 
-    # A colmena configuration declared under the name `colmenaHive` inside
-    # a caisson top fills the caisson top's `colmenaHive`. Its nodes are the NixOS
-    # configurations declared inside it, which the caisson top also publishes
+    # A colmena configuration with the attribute name `colmenaHive`,
+    # nested in a caisson top, fills the `colmenaHive` output of the
+    # caisson top. The nodes of the hive are the NixOS configurations
+    # that the colmena configuration declares. The caisson top also publishes them
     # as `nixosConfigurations`, so the node of the hive and the
     # published NixOS configuration are the same evaluation result.
     colmenaHiveEvaluatesEndToEnd =
@@ -3111,7 +3112,7 @@ let
       refused "a,b" && refused "@tagged" && refused "";
 
     # A node is a single evaluation result. A NixOS configuration
-    # declared inside a colmena configuration whose children are
+    # nested in a colmena configuration whose children are
     # evaluated for two systems has an evaluation result for each
     # system, and the hive refuses it. The caisson top still publishes each
     # evaluation result as a NixOS configuration, and each evaluates,
@@ -3328,11 +3329,11 @@ let
       && hive.deploymentConfig.host-1.targetHost == "host-1"
       && drvOf deployed.nixosConfigurations.host-2 == drvOf hive.nodes.host-2;
 
-    # Structural configurations inside a colmena configuration group its
+    # Structural configurations nested in a colmena configuration group its
     # NixOS configurations, and each group gives its NixOS
     # configurations modules, which is what colmena's `defaults` and
     # per-node modules are for. Two groups add different modules to the
-    # default of the NixOS configurations declared inside them: the
+    # default of the NixOS configurations that each group declares: the
     # NixOS configurations a, b and c get the first, d and e the
     # second. Each module also tags its NixOS configurations with the
     # name of the group, so `colmena apply --on @first` selects the
@@ -3470,11 +3471,11 @@ let
       && hive.nodes.alpha.pkgs.hello.drvPath == pkgs.hello.drvPath
       && top.nixosConfigurations.beta.config.networking.hostName == "beta";
 
-    # `nodes` is the nodes themselves: the NixOS configurations declared
-    # inside the colmena configuration, read from the evaluation result
+    # `nodes` is the nodes themselves: the NixOS configurations nested
+    # in the colmena configuration, read from the evaluation result
     # of the colmena configuration with its children, through
     # `unsafeCrossChildReferences`. Each node records the colmena configuration as the
-    # level whose children it reads.
+    # level whose full evaluation it gets.
     colmenaUpstreamNodesAreTheNodes =
       let
         colmena = upstreamHiveTop.caisson.manifest.children.colmena.colmenaHive;
@@ -3525,9 +3526,9 @@ let
       );
 
     # The NixOS adapter deploys the NixOS configuration that belongs to
-    # a resource: here `probe`, declared inside a structural group
-    # inside the resource. `probe` holds the NixOS configuration `image`
-    # declared inside it, which the resource does not deploy. `probe`
+    # a resource. Here the resource declares a structural group, and the
+    # group declares `probe`. `probe` declares the NixOS configuration
+    # `image`, which the resource does not deploy. `probe`
     # gets the `nixops4-apply` module through the structural group, and
     # `image` does not.
     nixops4ResourceDeploysTheNixosConfigurationThatBelongsToIt =
@@ -3652,8 +3653,9 @@ let
       }));
 
     # The root composite is a deferred configuration declared at the
-    # caisson top: the manifest of the caisson top holds its entry, and nothing declared
-    # inside it is evaluated at flake time. Finalized, its manifest names the
+    # caisson top: the manifest of the caisson top holds its entry, and
+    # the configurations nested in the root composite are not evaluated
+    # at flake time. Finalized, its manifest names the
     # args it takes: the deploying system and the outputs of its
     # resources, which are not cacheable unless a resource lists them.
     # Each manifest records where its args came from, not their values.
@@ -3899,7 +3901,7 @@ let
       && builtins.elemAt probe.inputs.args 2 == "root@stub";
 
     # A member that imports nixops4-nixos gets its `nixos.module`
-    # evaluated as a caisson NixOS configuration declared inside it, with the
+    # evaluated as a caisson NixOS configuration nested in the member, with the
     # `bin/apply` NixOps4 runs, and builds the system NixOS builds from
     # the same module and the `apply` module nixops4-nixos adds, named
     # for the member as caisson names it. The shell comes from the
@@ -3952,7 +3954,7 @@ let
 
     # Every upstream composite reads the configs of its members through
     # its evaluation result with its children: each member records the
-    # composite as the level whose children it reads.
+    # composite as the level whose full evaluation it gets.
     nixops4UpstreamMembersReadTheFullComposite =
       let
         root = nixops4RootManifest (nixops4UpstreamTopWith { } [ nixops4UpstreamRoot ]);
@@ -4046,7 +4048,7 @@ let
     # member, the args the root names and the export all follow the
     # nesting. The `members` argument holds, for a composite member, the
     # outputs of its members by name. The root collects the state
-    # resources of every composite inside it, each once, and only the root gives a
+    # resources of the composites nested in the root, each once, and only the root gives a
     # discovery program.
     nixops4NestedCompositesFollowTheNesting =
       let
@@ -4164,9 +4166,9 @@ let
       && a.discoverArgs { system = "x86_64-linux"; } == null
       && pkgs.lib.hasInfix "states=(a.s state)" discover.text;
 
-    # A NixOS configuration declared inside a resource inside a nested
-    # composite is deployed by that resource, as a NixOS configuration
-    # declared inside a resource of the root is.
+    # A NixOS configuration nested in a resource of a nested composite
+    # is deployed by that resource, as a NixOS configuration nested in
+    # a resource of the root is.
     nixops4NixosConfigurationInsideANestedComposite =
       let
         top = nixops4RootTopWith (
@@ -4356,7 +4358,7 @@ let
             }
           )).nixops4._type;
 
-    # A root declared inside a NixOS configuration, which is evaluated
+    # A root composite nested in a NixOS configuration, which is evaluated
     # per system, is published as `nixops4` when the NixOS configuration
     # is evaluated for a single system. Its entry is in the manifest for
     # that system.
@@ -4384,7 +4386,7 @@ let
 
     # A deferred configuration whose parent does not finalize it stays
     # an entry in the children of that parent, for a tool to finalize:
-    # a resource declared at the caisson top, and a composite declared inside
+    # a resource that the caisson top declares, and a composite nested in
     # a resource. Neither has a composite above it, so each is at the
     # root of its member paths, and neither is published.
     nixops4EntriesAParentDoesNotFinalize =
@@ -4441,8 +4443,8 @@ let
     # `getProviders` finalizes the root without outputs, so a provider
     # of the root configured from an output fails, as it does upstream.
     # It builds the providers of the root alone, as upstream collects
-    # them, and leaves out the providers a composite declared inside the
-    # root declares.
+    # them, and leaves out the providers of a composite nested in the
+    # root.
     nixops4ProvidersOfTheRootAlone =
       let
         providersOf =
@@ -4852,7 +4854,7 @@ let
 
     # A caisson-disko layout can have several NixOS configurations
     # installed onto it, such as a server and its rescue system. Each
-    # is published under the name it is declared with, and each gets
+    # is published under its attribute name, `nas-1` or `nas-1-rescue`, and each gets
     # the file systems of the layout.
     caissonDiskoLayoutsHoldSeveralNixosConfigurations =
       let
@@ -4885,8 +4887,8 @@ let
       && rootOf top.nixosConfigurations.nas-1-rescue == rootOf upstream
       && top.nixosConfigurations.nas-1-rescue.config.networking.hostName == "nas-1-rescue";
 
-    # A layout declared inside a colmena configuration passes up the
-    # NixOS configuration installed onto it, so the NixOS configuration
+    # A layout nested in a colmena configuration exports the NixOS
+    # configuration installed onto it to its parent, so the NixOS configuration
     # `nas-1` is the node
     # `nas-1` of the hive, and the caisson top publishes it as
     # `nixosConfigurations.nas-1` beside `diskoConfigurations.nas-1`.
@@ -4930,9 +4932,9 @@ let
     # with no other NixOS configuration between them and the colmena
     # configuration. `nas-1`, inside a structural group and a disk
     # layout, is a node with colmena's deployment options. `plain` is a
-    # node declared directly. A NixOS configuration declared inside a
-    # node, `image` inside `nas-1` and `guest` inside `plain`, belongs to
-    # that node: it is not a node of the hive, it has no deployment
+    # node declared directly. A NixOS configuration nested in a node
+    # belongs to that node: `nas-1` declares `image`, and `plain`
+    # declares `guest`. Such a NixOS configuration is not a node of the hive, it has no deployment
     # options, and `image` does not get the file systems of the layout.
     # The caisson top still publishes all four as NixOS configurations.
     nixosConfigurationsInsideANodeAreNotNodes =
@@ -5014,16 +5016,17 @@ let
       && published.image.config.fileSystems."/".fsType == "tmpfs";
 
     # What a level gives through `caisson.forNearestChildren` is added
-    # to the nearest NixOS configurations declared inside it, through a
-    # structural group and through a disk layout, and not to a NixOS
-    # configuration declared inside one of them. What it gives through
-    # `caisson.forChildren` is added to the NixOS configurations declared
-    # inside it, the nested ones included, since none of them passes
+    # to the nearest NixOS configurations nested in that level, also
+    # through a structural group and through a disk layout. It is not
+    # added to a NixOS configuration nested in one of those nearest
+    # NixOS configurations. What the level gives through
+    # `caisson.forChildren` is added to the NixOS configurations nested
+    # in the level at any depth, since none of them passes
     # `moduleImports`. The default account of a nearest configuration
     # records the addition with the level and the file that gave it and
     # with `nearest = true`, after the additions given through
     # `caisson.forChildren`. The default account of a NixOS configuration
-    # declared inside a nearest configuration records none.
+    # nested in a nearest configuration records none.
     forNearestChildrenConnectsOnce =
       let
         marker = name: {
@@ -5171,8 +5174,8 @@ let
         ];
 
     # A default selection holds registry entries alone: an inline module
-    # that a level adds to the default of the NixOS configurations
-    # declared inside it, through `caisson.forChildren`,
+    # that a parent configuration adds to the default of its nested
+    # NixOS configurations, through `caisson.forChildren`,
     # `caisson.forNearestChildren` or `caisson.forDirectChildren`, is
     # refused when such a configuration that keeps its default is
     # evaluated. A configuration that replaces its default with
@@ -5274,7 +5277,7 @@ let
       && b.config.microvm.vsock.cid == null
       && b.config.microvm.shares == [ ];
 
-    # A microvm configuration declared inside a host is the guest
+    # A microvm configuration nested in a host is the guest
     # itself: the host's `microvm.vms.upstream` has the evaluation
     # result of the microvm configuration as its `evaluatedConfig`, with
     # the microvm options the module of the guest sets. The NixOS
@@ -5311,7 +5314,7 @@ let
         ];
 
     # The host refuses microvm.nix's `config` and `flake` forms for the
-    # name of a guest declared inside it: the assertion for `a` fails
+    # name of a guest that the host declares: the assertion for `a` fails
     # when the host sets `microvm.vms.a.flake`, and every assertion
     # holds when it does not. The flake given holds the guest under
     # `nixosConfigurations.a`, as microvm.nix's flake form reads it.
@@ -5377,14 +5380,14 @@ let
           nearest = true;
         };
 
-    # A guest belongs to the host it is declared inside. In a colmena
+    # A guest belongs to the host that declares it. In a colmena
     # configuration, a host on a disk layout is a node, and the guests
-    # inside it are none: neither a NixOS configuration of its
+    # of that host are not nodes: neither a NixOS configuration of its
     # caisson-microvm configuration nor its microvm configuration has
-    # colmena's deployment options or the file systems of the layout,
-    # which are added to the nearest NixOS configurations declared
-    # inside the colmena configuration and the layout, the host. The host still runs both
-    # guests.
+    # colmena's deployment options or the file systems of the layout.
+    # Those are added to the nearest NixOS configurations nested in the
+    # colmena configuration and the layout, which here is the host. The
+    # host still runs its guests.
     microvmGuestsAreNoNodes =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
@@ -5441,7 +5444,7 @@ let
         name: !(published.${name}.options ? deployment) && !(published.${name}.config.fileSystems ? "/boot")
       ) guests;
 
-    # The convention for a NixOS configuration inside a layout: the
+    # The convention for a NixOS configuration nested in a layout: the
     # layout declares it under the name of the layout, read from
     # `lib.caisson-core.evalManifest.name`, and caisson's default NixOS
     # module sets the host name to the name the NixOS configuration is
@@ -5506,7 +5509,7 @@ let
       && probe.configuration.pkgs.hello.drvPath == probe.pkgs.hello.drvPath;
 
     # A nix-darwin configuration evaluated alone, as a caisson top, and
-    # the same nix-darwin configuration declared inside a structural
+    # the same nix-darwin configuration nested in a structural
     # configuration build the same system.
     aDarwinConfigurationInsideAParentHasTheSameEvaluationResult =
       let
@@ -5550,7 +5553,7 @@ let
       platformWith probe.system == probe.system
       && !(builtins.tryEval (platformWith "x86_64-darwin")).success;
 
-    # A home-manager configuration and a hjem configuration inside a
+    # A home-manager configuration and a hjem configuration nested in a
     # nix-darwin configuration take the home directory and the user ID
     # from the account the nix-darwin configuration declares, and the
     # nix-darwin configuration activates each. Its
@@ -5606,7 +5609,7 @@ let
     # nix-darwin configuration sets it. A nix-darwin configuration whose
     # account for `probe` sets no home directory refuses the
     # home-manager configuration and the hjem configuration of `probe`
-    # declared inside it, where the same nix-darwin configuration with
+    # that it declares, where the same nix-darwin configuration with
     # the home directory set evaluates. A home-manager configuration or
     # a hjem configuration that sets its home directory itself is
     # refused by an assertion of the nix-darwin configuration, which
@@ -5691,7 +5694,7 @@ let
       && withoutUid.homeManagerConfig.home.uid == null
       && withoutUid.hjem.directory == "/Users/probe";
 
-    # A hjem configuration inside a nix-darwin configuration is for a
+    # A hjem configuration nested in a nix-darwin configuration is for a
     # user the nix-darwin configuration declares an account for. The
     # nix-darwin configuration here declares the account `probe` and
     # holds a hjem configuration for `guest`. The
@@ -5758,14 +5761,14 @@ let
       && refused set.darwinAssertions
       && refused selected.darwinAssertions;
 
-    # A nix-darwin configuration activates the profiles declared inside
-    # it in its `postActivation` step: an nvf configuration declared in
-    # the nix-darwin configuration as root, and an nvf configuration
-    # declared inside the hjem configuration of `probe` as that user,
+    # A nix-darwin configuration activates the profiles nested in it in
+    # its `postActivation` step: an nvf configuration declared in the
+    # nix-darwin configuration as root, and an nvf configuration nested
+    # in the hjem configuration of `probe` as that user,
     # through `launchctl asuser`. The nix-darwin configuration installs
     # the program with which a shell chooses the
     # profile of the system, and the hjem configuration chooses the
-    # profile declared inside it for the shells of its user.
+    # profile of its nested nvf configuration for the shells of its user.
     darwinActivatesTheProfilesInsideIt =
       let
         probe = import ../darwin-system {
@@ -5852,7 +5855,7 @@ let
       && top.caisson.manifest.type == "hjem";
 
     # A hjem configuration evaluated alone, as a caisson top, and the
-    # same hjem configuration declared inside a structural configuration
+    # same hjem configuration nested in a structural configuration
     # build the same manifest file.
     aHjemConfigurationInsideAParentHasTheSameEvaluationResult =
       let
@@ -5877,7 +5880,8 @@ let
 
     # hjem evaluates a user only inside its NixOS and nix-darwin
     # modules, which hand it `osConfig` and `osOptions`. A hjem
-    # configuration inside a NixOS configuration gets both, and a hjem
+    # configuration nested in a NixOS configuration gets `osConfig` and
+    # `osOptions`, and a hjem
     # configuration with no system configuration above it, and no name,
     # gets neither, and gets the default `name` of hjem's user module.
     hjemGetsTheSystemConfigurationOnlyInsideOne =
@@ -5902,8 +5906,8 @@ let
       && insideArgs.osOptions ? users
       && insideArgs.name == "probe";
 
-    # A NixOS configuration refuses a hjem configuration declared inside
-    # it whose user has no enabled account in its `users.users`, with an
+    # A NixOS configuration refuses a child hjem configuration whose
+    # user has no enabled account in its `users.users`, with an
     # assertion that names the hjem configuration and the user: one that
     # takes its default modules, one that sets its directory itself, and
     # one that selects its modules itself and so leaves out the hjem
@@ -5950,14 +5954,14 @@ let
         configModule = withDirectory;
       });
 
-    # A hjem configuration with no NixOS configuration above it, with an nvf
-    # configuration inside it, has in its files what activates the
+    # A hjem configuration with no NixOS configuration above it, which
+    # declares an nvf configuration, has in its files what activates the
     # profile when `hjem standalone switch` applies them: the systemd
     # user units `caisson-profiles` on Linux, and the launchd agent
     # `org.caisson.profiles` on macOS, which runs at load, watches the
     # manifest of the current generation, and runs the script the files
     # link at `~/.local/state/caisson/activate-profiles`. A hjem
-    # configuration inside a NixOS configuration has neither, since the
+    # configuration nested in a NixOS configuration has neither, since the
     # NixOS configuration activates its profiles.
     hjemStandaloneHasItsProfileActivation =
       let
@@ -6054,7 +6058,7 @@ let
       && v1.${agentTarget} == v2.${agentTarget}
       && v1.${runnerScript} != v2.${runnerScript};
 
-    # A hjem configuration inside a NixOS configuration takes the home
+    # A hjem configuration nested in a NixOS configuration takes the home
     # directory of the account the NixOS configuration declares, and its
     # manifest is the manifest the NixOS module of hjem makes from the
     # same user module, the systemd user unit of the user included. The
@@ -6101,7 +6105,7 @@ let
       )
       && builtins.attrNames probe.top.hjemConfigurations == [ "probe" ];
 
-    # A NixOS configuration inside a caisson-facter configuration that
+    # A NixOS configuration nested in a caisson-facter configuration that
     # names the report of nixpkgs' facter test gets from nixpkgs'
     # `hardware.facter` module what a NixOS configuration that sets
     # `hardware.facter.reportPath` itself gets: the same report and
@@ -6185,7 +6189,7 @@ let
       && corrected.version == file.version
       && corrected.system == file.system;
 
-    # A NixOS configuration inside a caisson-facter configuration gets
+    # A NixOS configuration nested in a caisson-facter configuration gets
     # the report the caisson-facter configuration results in, the
     # values its modules define over the file included, and nixpkgs'
     # `hardware.facter` module computes its `detected` options from
@@ -6365,7 +6369,7 @@ let
     # An nvf configuration is published as
     # `nvfConfigurations.<system>.<name>`, and its Neovim is the Neovim
     # the `neovimConfiguration` of nvf builds from the same module on the same package set. An nvf configuration
-    # declared inside a NixOS configuration or a home-manager configuration is
+    # nested in a NixOS configuration or a home-manager configuration is
     # published with the others.
     nvfIsTheNeovimNvfBuilds =
       let
@@ -6549,8 +6553,8 @@ let
     # `nemacsConfigurations.<system>.<name>`, and its editor is the one
     # `evalNemacs` of nemacs builds from the same module on the same
     # package set. The core module comes from the flake of nemacs, which
-    # registers it for the class. A nemacs configuration declared inside
-    # a NixOS configuration is a profile of the system, activated by a
+    # registers it for the class. A nemacs configuration nested in a
+    # NixOS configuration is a profile of the system, activated by a
     # unit that runs as root, and the NixOS configuration installs the
     # program with which a shell chooses the profile.
     nemacsIsTheEditorNemacsBuilds =
@@ -6615,7 +6619,7 @@ let
       && topProfile.path == "$HOME/.local/state/caisson/profiles/nemacs/editor"
       && topProfile.package.drvPath == upstream.config.build.package.drvPath;
 
-    # A nixvim configuration declared inside a NixOS configuration is a
+    # A nixvim configuration nested in a NixOS configuration is a
     # profile of the system, as an nvf configuration there is. The NixOS
     # configuration writes the unit that activates the profile as root, at boot and at a
     # switch, and installs the program with which a shell chooses the
@@ -6665,11 +6669,12 @@ let
       )
       && builtins.elem "/nix/var/nix/profiles/caisson/nixvim/system-editor" nixosConfig.environment.profiles;
 
-    # A topology configuration with NixOS configurations declared inside
-    # it reads them as nix-topology reads NixOS configurations evaluated
-    # with its NixOS module: the same nodes, and the same rendered
-    # diagram. It reads `gamma`, declared inside a structural group
-    # inside it, and leaves out `inner`, declared inside `alpha`. Its
+    # A topology configuration that declares NixOS configurations has the
+    # nodes and the rendered diagram that nix-topology makes of those
+    # NixOS configurations evaluated with its NixOS module. Its diagram
+    # shows `gamma`, which a structural group of the topology
+    # configuration declares. It leaves out `inner`, which the NixOS
+    # configuration `alpha` declares. Its
     # NixOS configurations get caisson's NixOS module `topology` from
     # the default of the topology class, and `inner` does not. It is
     # published as `topology.<system>` under the name `topology`, and its
@@ -6766,9 +6771,9 @@ let
       && builtins.attrNames topology.config.nodes == builtins.attrNames upstream.config.nodes
       && builtins.elem "alpha" (builtins.attrNames topology.config.nodes)
       && topology.config.output.drvPath == upstream.config.output.drvPath
-      # The configuration records the nix-topology it selects, and each
-      # NixOS configuration inside it the module collection of the
-      # composition.
+      # The topology configuration records the nix-topology it selects.
+      # Each NixOS configuration nested in the topology configuration
+      # records the module collection of the composition.
       &&
         topologyManifest.ecosystems.nix-topology == {
           from = "ecosystemSrc";
@@ -6852,13 +6857,13 @@ let
           source = "nixidy";
         };
 
-    # A NixOS configuration activates the profile inside a hjem
+    # A NixOS configuration activates the profile nested in a hjem
     # configuration as the user of that hjem configuration and of no
-    # other. The NixOS configuration here holds hjem configurations for
-    # `alice` and `bob` and a home-manager configuration for `carol`,
-    # each with a profile inside it, and a profile of the system. The
-    # configurations inside the NixOS configuration are at the same
-    # depth, so a NixOS configuration that matched a profile to the
+    # other. The NixOS configuration here declares hjem configurations
+    # for `alice` and `bob`, a home-manager configuration for `carol`,
+    # and a profile of the system. The hjem and home-manager
+    # configurations declare a profile apiece. The child configurations
+    # of the NixOS configuration are at the same depth, so a NixOS configuration that matched a profile to the
     # configuration above it by depth would activate each profile for
     # every user. The NixOS configuration writes a unit for the profile
     # of the system, and a unit for the profile of each hjem user, as
@@ -6966,8 +6971,8 @@ let
       evaluates false && !(evaluates true);
 
     # A system-manager configuration activates the home-manager
-    # configuration, the hjem configuration and the nvf configurations
-    # declared inside it, as a NixOS configuration does: the
+    # configuration, the hjem configuration, and the nvf configurations
+    # nested in it, as a NixOS configuration does: the
     # home-manager configuration and the hjem configuration take their
     # directory from the account the system-manager configuration
     # declares, the system-manager configuration writes the units that
@@ -7606,8 +7611,8 @@ let
       && exported.homeManager ? nixos-parent
       && exported.flake ? nixpkgs;
 
-    # A structural caisson top gathers the checks of the configurations inside
-    # it under `checks.<system>` of its outputs and returns them as its
+    # A structural caisson top gathers the checks of the configurations nested
+    # in it under `checks.<system>` of its outputs and returns them as its
     # `checks`, for each system its configuration is evaluated for: the
     # checks of `arm`, which `lab` evaluates for aarch64-linux, are
     # under `checks.aarch64-linux` alone. A check is named as a
@@ -7976,7 +7981,8 @@ let
       && fixedOutput.checks.x86_64-linux.reaches.drvAttrs ? outputHash
       && (record fixedOutput).volatile;
 
-    # A stage declared inside the caisson top is refused.
+    # A stage declared by a configuration nested in the caisson top,
+    # here the NixOS configuration `nas-1`, is refused.
     checkStagesDeclaredInsideTheCaissonTopAreRefused =
       let
         top = checksLib.caisson.structural.mkTopConfiguration {
@@ -8293,7 +8299,7 @@ let
       }
       && nixosTestFlake.caisson.manifest.checkRecord.aarch64-linux.test.system == "aarch64-linux";
 
-    # A test declared inside a NixOS configuration reads the result of
+    # A test nested in a NixOS configuration gets the result of
     # the childless evaluation of that NixOS configuration as
     # `nearest.nixos` of its manifest. Its check `test` is the only
     # check of that name, so it is published as `test`, and the check

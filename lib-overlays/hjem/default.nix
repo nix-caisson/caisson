@@ -12,7 +12,8 @@
 # `hjem-lib`, the user's name as `name`, the package set as `pkgs`, and
 # the evaluated options of the NixOS, nix-darwin or system-manager
 # configuration above it, if any, as `osConfig`. The user's name is the
-# name the configuration is declared under, unless a module of the
+# attribute name of the configuration (`alice` for
+# `caisson.hjem.configurations.alice`), unless a module of the
 # configuration sets `user`.
 #
 # The outputs are what hjem's tools read: `manifest`, the version 3
@@ -23,8 +24,8 @@
 # `hjem standalone switch --flake` reads. A failed assertion of the
 # user fails every output.
 #
-# A NixOS configuration activates the hjem configurations declared
-# inside it with caisson's `hjem-activation` NixOS module, and gives
+# A NixOS configuration activates its child hjem configurations
+# with caisson's `hjem-activation` NixOS module, and gives
 # them the home directory of the user's account with the hjem module
 # `nixos-parent`.
 {
@@ -129,9 +130,9 @@
             configModule = args.configModule or null;
           };
 
-          # The system configuration the hjem configuration is declared
-          # inside, when there is one: the result of the childless
-          # evaluation of the nearest NixOS, nix-darwin or
+          # The system configuration the hjem configuration is nested
+          # in, when there is one: the result of the childless
+          # evaluation of the nearest NixOS, nix-darwin, or
           # system-manager configuration above it, whose evaluated
           # options hjem's modules receive as `osConfig`. The evaluation
           # result of a system-manager configuration is its system, with
@@ -146,7 +147,7 @@
           # `modules/nixos/systemd.nix`, which declares the user's
           # systemd units and links them into the user's files, with the
           # `utils` and the options of the NixOS configuration. A hjem
-          # configuration inside a NixOS or system-manager configuration
+          # configuration nested in a NixOS or system-manager configuration
           # that has `utils` gets the same; the minimal NixOS evaluator
           # gives none.
           systemConfigurationArgs =
@@ -337,8 +338,8 @@
           # identity is its manifest file; its marker is a file in the
           # directory of the user, which the hjem module
           # `activation-marker` adds to the files of the configuration.
-          # The configurations with an activation declared inside it
-          # check the marker.
+          # The configurations with an activation nested in the hjem
+          # configuration check the marker.
           activation = {
             identity = manifest: manifest.outputs.manifestFile.outPath;
             marker =

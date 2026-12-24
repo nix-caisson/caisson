@@ -2,7 +2,7 @@
 #
 # The topology integration: it owns the `topology` class, the class of
 # nix-topology's modules. A topology configuration is the diagram of a
-# network of computers: the NixOS configurations declared inside it,
+# network of computers: the NixOS configurations nested in the topology configuration,
 # whose `topology` options nix-topology reads, and the modules of the
 # class, which add further nodes and networks. It is evaluated per
 # system, for each system its parent evaluates its children for, on the package set
@@ -15,14 +15,14 @@
 # package overlay of nix-topology, and sets `nixosConfigurations` to
 # the NixOS configurations that belong to the topology configuration,
 # evaluated for its system, under the names they are published under:
-# those it passes up with no NixOS configuration between them and the
+# those it exports with no NixOS configuration between them and the
 # topology configuration (`lib.caisson.integrations.belongsHere`). A
-# NixOS configuration declared inside a structural group inside the
-# topology configuration is read, and a NixOS configuration declared
-# inside one of those NixOS configurations is not. The default module
-# of the class adds caisson's NixOS module `topology`, which imports the
-# NixOS module of nix-topology, to the nearest NixOS configurations
-# declared inside.
+# NixOS configuration nested in a structural group of the topology
+# configuration is in the diagram. A NixOS configuration nested in
+# another NixOS configuration is not. The default module of the class adds caisson's
+# NixOS module `topology`, which imports the NixOS module of
+# nix-topology, to the nearest NixOS configurations nested in the
+# topology configuration.
 #
 # The outputs are `output`, the rendered diagram, and `ecosystemSrc`,
 # the nix-topology source the NixOS module `topology` imports from. The
@@ -115,7 +115,7 @@
           # The NixOS configurations that belong to this configuration,
           # evaluated for its system, as the configurations nix-topology
           # reads, by the names they are published under. They are read
-          # from the configurations this configuration passes up, so its
+          # from the configurations this configuration exports, so its
           # `caisson.nixos.exported` selector decides which it reads. They
           # are read in the full evaluation; the childless evaluation
           # reads none.
@@ -177,8 +177,8 @@
           };
           # What evalModules received: the topology module tree of
           # nix-topology, recorded as a module of the nix-topology
-          # source, the module that hands it the NixOS configurations
-          # declared inside, the framework module of the class, the
+          # source, the module that hands it the child NixOS
+          # configurations, the framework module of the class, the
           # modules selected from the registry and the configuration's
           # module.
           modules = final.caisson.integrations.inEcosystem {

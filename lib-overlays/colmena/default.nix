@@ -3,7 +3,7 @@
 # The colmena integration, the upstream-compatible colmena integration:
 # it takes a hive in the format colmena reads, `meta`, `defaults` and a
 # module or list of modules per node, and turns each node into a caisson
-# NixOS configuration declared inside the colmena configuration. The native
+# NixOS configuration nested in the colmena configuration. The native
 # integration, caisson-colmena, takes caisson's form instead.
 #
 # A node is built as colmena builds it, from colmena's deployment,
@@ -15,15 +15,15 @@
 # configuration the node also gets what caisson's NixOS evaluator gives
 # any configuration: the framework modules and the default selection.
 #
-# `nodes` is what colmena hands its nodes: every node, for one node to
-# read another. The colmena configuration sets
+# `nodes` is what colmena hands its nodes: every node, so that a node
+# can use the settings of another. The colmena configuration sets
 # `unsafeCrossChildReferences` for its nearest NixOS configurations, so
-# each node reads the full evaluation of the colmena configuration and
-# `nodes` is the nodes themselves. A loop among nodes that read each
-# other is a Nix infinite recursion, as it is in colmena.
+# each node gets the full evaluation of the colmena configuration and
+# `nodes` is the nodes themselves. A loop among nodes that refer to
+# each other is a Nix infinite recursion, as it is in colmena.
 #
 # The colmena configuration builds the hive from the NixOS
-# configurations it passes up, as caisson-colmena does, and is
+# configurations it exports, as caisson-colmena does, and is
 # published as `colmenaHive`.
 {
   mkLibOverlay,
@@ -161,19 +161,20 @@
         // (if pkgs == null then { } else { defaultPkgs = _pkgSets: pkgs; });
 
       # The module of the colmena configuration: the keys of `meta` the
-      # class declares, and a NixOS configuration declared inside it for
+      # class declares, and a child NixOS configuration for
       # each node.
       hiveModule =
         src: hive:
         { lib, ... }:
         let
           # The nodes as the `nodes` special argument: the NixOS
-          # configurations declared inside this colmena configuration,
+          # configurations nested in this colmena configuration,
           # each evaluated, from the result of the full evaluation of
-          # this configuration. A node reads that evaluation result through
-          # `unsafeCrossChildReferences`, set below, which records the
-          # read on each node; it is the configuration this module runs
-          # in, so its manifest here holds the same children.
+          # this configuration. A node gets that evaluation result through
+          # `unsafeCrossChildReferences`, set below, which records this
+          # on each node. That evaluation result is the configuration
+          # this module runs in, so its manifest here holds the same
+          # children.
           full = lib.caisson-core.evalManifest;
           nodes =
             builtins.foldl'
@@ -187,7 +188,7 @@
         in
         {
           meta = builtins.removeAttrs hive.meta evaluationMetaKeys;
-          # Colmena hands every node the other nodes, so the nodes read
+          # Colmena hands every node the other nodes, so the nodes get
           # the full evaluation of this configuration.
           caisson.forNearestChildren.unsafeCrossChildReferences.nixos = true;
           caisson.nixos.configurations = builtins.mapAttrs (

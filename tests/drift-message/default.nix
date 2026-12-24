@@ -34,7 +34,7 @@ let
 
   expected = pkgs.writeText "expected" ''
     WARNING: /home/probe/.local/state/caisson/markers/hjem-default.json does not exist.
-      the nvf configuration `editor` is declared inside the hjem configuration `(unnamed)`,
+      the nvf configuration `editor` is nested in the hjem configuration `(unnamed)`,
       and the activation of the hjem configuration `(unnamed)` has not recorded what it applied.
       Activate the hjem configuration `(unnamed)` as this configuration was built with it,
       or set `caisson.drift.warn` to false in the nvf configuration `editor`.

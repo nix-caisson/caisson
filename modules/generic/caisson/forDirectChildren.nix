@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT
 #
-# What this configuration gives the configurations of a class declared
-# directly inside it: additions to the default selection of that
-# class, and whether they read the result of the full evaluation of
+# What this configuration gives its direct child configurations of a
+# class: additions to the default selection of that
+# class, and whether they get the result of the full evaluation of
 # this configuration. A configuration evaluated per system and declared here
 # is a direct child, since a system does not count as a level. Nothing
 # here passes through a configuration of another class, and the
-# configurations declared inside a direct child do not get it. It is
-# read from the result of the childless evaluation, which the
-# configurations declared inside this configuration are built against.
+# configurations nested in a direct child do not get it. It is
+# read from the result of the childless evaluation of this
+# configuration. The child configurations are built against that result.
 { lib, ... }:
 {
   options.caisson.forDirectChildren = {
@@ -22,9 +22,8 @@
         }
       '';
       description = ''
-        Additions to the default selection of a class for the
-        configurations of that class declared directly inside this
-        configuration: by class, a function of the lib of such a
+        Additions to the default selection of a class for the direct
+        child configurations of that class: by class, a function of the lib of such a
         configuration returning registered modules. A direct child that
         passes no `moduleImports` gets every entry named `default`, then
         the additions of `caisson.forChildren.extraDefaultModuleImports`
@@ -44,14 +43,15 @@
         caisson-nixops4-resource = true;
       };
       description = ''
-        By class, whether the configurations of that class declared
-        directly inside this configuration read the result of the full
+        By class, whether the direct child configurations of that class
+        get the result of the full
         evaluation of this configuration, with its children, in place of
-        the result of its childless evaluation
-        (`lib.caisson-core.evalManifest.crossChildLevel`). They can then
-        read any configuration declared inside this configuration, and a
-        loop between them is a Nix infinite recursion, which the
-        childless evaluation otherwise rules out.
+        the result of the childless evaluation of their parent
+        (`lib.caisson-core.evalManifest.crossChildLevel`). A
+        configuration it applies to can refer to the settings of any
+        configuration nested in this configuration, and a loop between
+        them is a Nix infinite recursion, which the childless evaluation
+        otherwise rules out.
 
         This setting beats a setting through `caisson.forNearestChildren` or
         `caisson.forChildren`.

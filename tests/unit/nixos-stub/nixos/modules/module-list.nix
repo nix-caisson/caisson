@@ -8,8 +8,8 @@
 # `nixpkgs.pkgs`, so a configuration that imports NixOS' nixpkgs module
 # has the option that module defines, and an option a configuration
 # reads to show the list was passed to the evaluator. It also declares
-# the options of a NixOS configuration that a home-manager
-# configuration declared inside it is given: the accounts under
+# the options of a NixOS configuration that are given to a home-manager
+# configuration nested in that NixOS configuration: the accounts under
 # `users.users`, and the Nix the NixOS configuration runs.
 [
   (
@@ -45,7 +45,7 @@
           default = "nix-of-the-nixos-configuration";
         };
         # The options a NixOS configuration defines to activate the home-manager
-        # configurations declared inside it: the systemd units, and the
+        # configurations that it declares: the systemd units, and the
         # assertions NixOS checks before it builds a system.
         systemd.services = lib.mkOption {
           type = lib.types.attrsOf lib.types.raw;
@@ -60,8 +60,8 @@
           default = [ ];
         };
         # The files a NixOS configuration installs under `/etc`. A
-        # NixOS configuration with home-manager configurations declared
-        # inside it writes a record there of what it applied.
+        # NixOS configuration that declares home-manager configurations
+        # writes a record there of what it applied.
         environment.etc = lib.mkOption {
           type = lib.types.attrsOf lib.types.raw;
           default = { };

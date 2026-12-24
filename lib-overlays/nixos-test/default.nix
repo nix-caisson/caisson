@@ -26,8 +26,8 @@
 #
 # A test leaves the flake only as a check: its default check `test` is
 # the run of the test driver, of the category `vm`, and no output
-# attribute set publishes the test. A test declared inside a NixOS
-# configuration reads the result of the childless evaluation of that
+# attribute set publishes the test. A test nested in a NixOS
+# configuration gets the result of the childless evaluation of that
 # NixOS configuration as `nearest.nixos` of its manifest,
 # `lib.caisson-core.evalManifest.nearest.nixos.value.config`, as a
 # home-manager configuration declared there does.
@@ -277,7 +277,7 @@
         # What these return is a configuration, a function of
         # `{ name, parent }`: a parent that declares it under
         # `caisson.nixos-test.configurations.<name>` finalizes it. A
-        # test is declared inside another configuration, so it has no
+        # test is always the child of another configuration, so it has no
         # `mkTopConfiguration`.
         mkConfiguration =
           {
@@ -296,8 +296,8 @@
             # the test is declared, by package config name, each for
             # the system the test is evaluated for, and returns the set.
             # When absent, the selection of the nearest configuration
-            # above, which inside a NixOS configuration is the set of
-            # that NixOS configuration, and the set named `default`
+            # above (for a test nested in a NixOS configuration, the set
+            # of that NixOS configuration), and the set named `default`
             # where none above selects.
             defaultPkgs ? null,
             # The selection over the nixosTest class of the registry. It

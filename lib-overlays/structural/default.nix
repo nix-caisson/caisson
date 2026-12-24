@@ -4,12 +4,12 @@
 # no ecosystem. Its class, `structural`, is defined by caisson itself,
 # since no ecosystem owns a plain tree of configurations, and it
 # carries nothing but caisson's core module: the manifest, the
-# configurations declared inside it, the registry selectors and
+# child configurations it declares, the registry selectors, and
 # `caisson.exports`. Its evaluator is the module system of the composed
 # library, `evalModules`. A structural configuration is the caisson top of a
 # repository whose point is what it exports, and `default.nix` returns
 # what `mkTopConfiguration` returns from it. It can also be a layer
-# declared inside another configuration under
+# that another configuration declares under
 # `caisson.structural.configurations`.
 {
   mkLibOverlay,
@@ -108,8 +108,8 @@
         # What a tool reads from a caisson top: the registries it
         # exports, the checks it gathers as `caisson.exportedChecks`
         # selects them (`checks.<system>.<name>`, which
-        # `nix-build -A checks` builds), and the configurations declared
-        # inside it, each published under the output attribute set its
+        # `nix-build -A checks` builds), and the configurations nested
+        # in it, each published under the output attribute set its
         # integration declares and named from its path
         # (`nixosConfigurations.<name>`), with the manifest beside them
         # for `manifestOf` and `topside --file`, carrying the export
@@ -152,11 +152,11 @@
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
-            # The package set the configurations declared inside this
+            # The package set the configurations nested in this
             # configuration run on: a function that receives the package
             # sets available to each, by package config name, and returns
-            # the set to run on. A configuration declared inside runs on
-            # it unless it or a configuration between them selects another.
+            # the set to run on. A configuration nested in it runs on
+            # that set unless it or a configuration between them selects another.
             defaultPkgs ? null,
             # The selection over the structural class of the registry.
             # It replaces the default of the class, which is every

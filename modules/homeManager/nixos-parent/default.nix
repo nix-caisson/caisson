@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # A home-manager module for a home-manager configuration that is
-# declared inside a NixOS configuration. It sets the options of the
+# nested in a NixOS configuration. It sets the options of the
 # home-manager configuration that come from the NixOS configuration.
 #
 # home-manager has a NixOS module that embeds home-manager
@@ -10,12 +10,13 @@
 # configuration from the NixOS configuration: the home directory and
 # the user ID from the account the NixOS configuration declares, and
 # the Nix package the NixOS configuration runs. caisson does
-# not use that NixOS module. A home-manager configuration declared
-# inside a NixOS configuration is a caisson configuration, and this
+# not use that NixOS module. A home-manager configuration nested in a
+# NixOS configuration is a caisson configuration, and this
 # module gives it the same settings.
 #
 # A NixOS configuration adds this module to the modules that the
-# home-manager configurations declared inside it import by default.
+# home-manager configurations nested in that NixOS configuration import
+# by default.
 # caisson's `default` NixOS module does that, through
 # `caisson.forChildren`. A home-manager configuration that passes
 # `moduleImports` selects its modules itself, and gets this module only
@@ -31,13 +32,13 @@
 # holds the evaluated options of the home-manager configuration.
 { lib, config, ... }:
 let
-  # The evaluated options of the NixOS or system-manager configuration
-  # the home-manager configuration is declared inside, the nearest such
-  # configuration above it. The home-manager configuration reads the
-  # result of the childless evaluation of that configuration, which
-  # leaves out the configurations declared inside it. The home-manager
-  # configuration is one of those configurations, so it cannot read an
-  # evaluation result that includes it.
+  # The evaluated options of the nearest NixOS or system-manager
+  # configuration above the home-manager configuration. The home-manager
+  # configuration gets the result of the childless evaluation of that
+  # NixOS or system-manager configuration. That result leaves out the
+  # configurations nested in the NixOS or system-manager configuration.
+  # The home-manager configuration is one of those nested configurations,
+  # so it cannot get an evaluation result that includes it.
   parentConfig =
     (lib.caisson.integrations.nearestOf [
       "nixos"
@@ -58,8 +59,8 @@ in
     type = lib.types.bool;
     default = false;
     description = ''
-      Whether the NixOS configuration this home-manager configuration
-      is declared inside installs its packages in
+      Whether the parent NixOS configuration of this home-manager
+      configuration installs its packages in
       `/etc/profiles/per-user/<user>`.
 
       When it is false, the activation of the home-manager
@@ -105,8 +106,7 @@ in
   config = lib.mkMerge [
     {
       # home-manager reads this option to tell that the home-manager
-      # configuration is activated by the configuration it is declared
-      # inside.
+      # configuration is activated by its parent configuration.
       submoduleSupport.enable = true;
       # When it is false, the activation of the home-manager
       # configuration installs the packages of the home-manager

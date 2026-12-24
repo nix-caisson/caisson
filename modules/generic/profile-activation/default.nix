@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 #
 # A module with which a NixOS or system-manager configuration activates
-# the profiles declared inside it: the configurations that are programs
+# the profiles nested in that configuration: the configurations that are programs
 # a person runs, such as an nvf or nixvim Neovim, each kept in a
 # separate Nix profile (`lib.caisson.integrations.profileOf`).
 #
-# A profile declared directly inside the NixOS configuration is a
+# A profile that is a direct child of the NixOS configuration is a
 # profile of the system, `/nix/var/nix/profiles/caisson/<kind>/<name>`.
 # The module writes a system unit for each,
 # `caisson-profile-<kind>-<name>`, which runs its `activate` as root.
@@ -13,8 +13,8 @@
 # again when a switch changes it, and the profile is put back to what
 # the NixOS configuration declares each time.
 #
-# A profile declared inside a hjem configuration inside the NixOS
-# configuration is a profile of the hjem user. hjem's activation has no
+# A profile nested in a hjem configuration, which is nested in turn in
+# the NixOS configuration, is a profile of the hjem user. hjem's activation has no
 # step a configuration can add, so the NixOS configuration activates
 # it, with a unit `caisson-profile-<user>-<kind>-<name>` that runs as
 # the user after `hjem-activate@<user>` has applied the hjem
@@ -22,7 +22,7 @@
 # systemd starts `hjem.target` at boot, and stops and starts it again at every switch
 # (`X-StopOnReconfiguration`, in the module `hjem-activation`), so the
 # profile is activated each time the files of the user are applied. A
-# profile inside a home-manager configuration is activated by the
+# profile nested in a home-manager configuration is activated by the
 # home-manager configuration.
 #
 # Each profile of the system is listed in `environment.profiles`, by the
@@ -77,7 +77,8 @@ let
   ofSystem = selection.profilesActivatedBy evalManifest exported;
 
   # The hjem configurations this configuration activates, each with the
-  # profiles declared inside it, which this configuration passes up as well. On
+  # profiles nested in that hjem configuration. This configuration exports
+  # those profiles as well. On
   # system-manager the unit that applies the files of a hjem user also
   # activates these profiles (the module `hjem-activation`), so this
   # module writes no unit for them there.

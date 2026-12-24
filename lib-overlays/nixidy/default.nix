@@ -12,8 +12,8 @@
 # modules nixidy's library extended by its `libOverlay`, here the
 # namespaces of the composed library that nixidy's library does not
 # have, such as `caisson`. nixidy returns the evaluated configuration
-# and its packages but not its options, so no configurations can be
-# declared inside a nixidy configuration.
+# and its packages but not its options, so a nixidy configuration
+# cannot have child configurations.
 #
 # The outputs are nixidy's packages: `environmentPackage`, the
 # rendered manifests, `activationPackage` and `bootstrapPackage`. A

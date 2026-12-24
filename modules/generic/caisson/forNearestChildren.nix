@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: MIT
 #
 # What this configuration gives the nearest configurations of a class
-# declared inside it: additions to the default selection of that class.
-# An addition for a class passes through the configurations of other
-# classes declared inside this configuration, such as a structural
-# group or a disk layout, and is given to the first configurations of
-# its class on each path down. The configurations declared inside those
-# do not get it. This configuration is not among those it is given to.
-# The additions are read from the result of the childless evaluation,
-# which the configurations declared inside it are built against.
+# nested in this configuration: additions to the default selection of
+# that class. An addition for a class passes through the nested
+# configurations of other classes, such as a structural group or a disk
+# layout, and is given to the first configurations of its class on each
+# path down. The configurations nested in those first configurations do
+# not get it. This configuration is not among those it is given to.
+# The additions are read from the result of the childless evaluation of
+# this configuration. The child configurations are built against that
+# result.
 { lib, ... }:
 {
   options.caisson.forNearestChildren = {
@@ -23,7 +24,7 @@
       '';
       description = ''
         Additions to the default selection of a class for the nearest
-        configurations of that class declared inside this configuration: by
+        configurations of that class nested in this configuration: by
         class, a function of the lib of such a configuration returning
         registered modules. A configuration of the class is a nearest
         configuration when no other configuration of the class sits between it
@@ -34,7 +35,7 @@
         every entry named `default`, then the additions of
         `caisson.forChildren.extraDefaultModuleImports` of the levels
         above it, then these, those of the levels above first. A
-        configuration declared inside a nearest configuration does not
+        configuration nested in a nearest configuration does not
         get them. A configuration that passes `moduleImports` selects
         its modules itself and gets none of them. Definitions from
         several modules are concatenated.
@@ -42,8 +43,8 @@
         Use this option for what the nearest configurations of a class
         live on, such as the deployment of a node or the disk layout of
         a NixOS configuration, and `caisson.forChildren.extraDefaultModuleImports`
-        for what applies to the configurations of the class at every
-        level inside this configuration.
+        for what applies to the configurations of the class nested in
+        this configuration at any depth.
 
         A module listed here is a module registered in the
         composition, on `mkLib` or by a project.
@@ -58,15 +59,16 @@
       };
       description = ''
         By class, whether the nearest configurations of that class
-        declared inside this configuration read the result of the full
+        nested in this configuration get the result of the full
         evaluation of this configuration, with its children, in place of
         the result of the childless evaluation of their parent
         (`lib.caisson-core.evalManifest.crossChildLevel`). It passes
         through configurations of other classes, as the additions above
-        do, so it applies to a NixOS configuration inside a structural
-        group or a disk layout declared inside this configuration. A
-        configuration it applies to can read any configuration declared
-        inside this configuration, and a loop between them is a Nix
+        do. So it applies to a NixOS configuration nested in a structural
+        group or a disk layout that this configuration declares. A
+        configuration it applies to can refer to the settings of any
+        configuration nested in this configuration, and a loop between
+        them is a Nix
         infinite recursion, which the childless evaluation otherwise
         rules out.
 

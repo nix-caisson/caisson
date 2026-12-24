@@ -6,8 +6,8 @@
 #
 # A package config is declared in mkLib's `pkgSets` as a
 # `lib.caisson.nixpkgs.mkConfiguration` call, which returns a function
-# of `{ name, parent }`: mkLib calls it with the name it is declared
-# under and its parent manifest. That call evaluates the config module over upstream's
+# of `{ name, parent }`: mkLib calls it with its key in `pkgSets`
+# (`stable` for `pkgSets.stable`) and its parent manifest. That call evaluates the config module over upstream's
 # `config.nix`, with caisson's options under `caisson.nixpkgs`, and
 # builds a package set per system in `caisson.nixpkgs.systems` as the
 # config's children. caisson performs the instantiation itself rather
@@ -435,7 +435,7 @@
             ancestors = (parent.ancestors or [ ]) ++ [ parent ];
             nearest = parent.nearest or { };
             inputs = [ ];
-            # No configurations are declared inside a package config:
+            # A package config has no child configurations:
             # its sets are built from the config. So its childless and
             # full manifests coincide.
             childless = false;

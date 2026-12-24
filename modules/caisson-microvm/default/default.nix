@@ -2,12 +2,12 @@
 #
 # The default module of the caisson-microvm class.
 #
-# The nearest NixOS configurations declared inside a caisson-microvm
+# The nearest NixOS configurations nested in a caisson-microvm
 # configuration are its guests. This module adds caisson's NixOS module
 # `microvm-guest`, which imports microvm.nix's guest module from the
 # microvm.nix source of the caisson-microvm configuration, to the
 # modules that such a NixOS configuration imports by default. A
-# NixOS configuration declared inside a guest is no guest and does not
+# NixOS configuration nested in a guest is no guest and does not
 # get it. A guest that passes `moduleImports` selects its modules
 # itself, and then it lists `microvm-guest` itself, as
 # `caisson/microvm-guest` in a flake that lists caisson in `projects`.

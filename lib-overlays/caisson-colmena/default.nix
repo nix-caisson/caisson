@@ -8,8 +8,9 @@
 # configurations colmena deploys the way any configuration declares
 # NixOS configurations, under `caisson.nixos.configurations.<name>`.
 #
-# The nodes are the NixOS configurations declared inside the colmena
-# configuration and passed up to it, each under the name it is published under.
+# The nodes are the NixOS configurations nested in the colmena
+# configuration that are exported to it, each under the name it is
+# published under.
 # The default module of the class adds caisson's `colmena-deployment`
 # NixOS module to those configurations, which declares colmena's
 # `deployment` options; the integration reads `deployment` back from
@@ -134,11 +135,11 @@
 
       # The nodes, by the name each is published under: the NixOS
       # configurations among the entries the colmena configuration
-      # passes up that belong to it (`integrations.belongsHere`), those
+      # exports that belong to it (`integrations.belongsHere`), those
       # with no NixOS configuration between them and the colmena
-      # configuration. A NixOS configuration declared inside a disk layout or a structural
-      # group is a node. A NixOS configuration declared inside a node,
-      # such as an image, belongs to the node and is not a node. A node is
+      # configuration. A NixOS configuration nested in a disk layout or
+      # a structural group is a node. A NixOS configuration that a node
+      # declares, such as an image, belongs to the node and is not a node. A node is
       # refused when it has more than one evaluation result, when colmena could
       # not select it, and when it does not declare the `deployment`
       # options colmena reads.
@@ -159,7 +160,7 @@
             else
               throw ''
                 lib.caisson.caisson-colmena: the node `${name}` declares no `deployment` options,
-                which colmena reads. A NixOS configuration declared inside a colmena
+                which colmena reads. A NixOS configuration nested in a colmena
                 configuration gets them from caisson's `colmena-deployment` module by
                 default; a configuration that passes `moduleImports` lists that module itself.
               '';
@@ -173,7 +174,7 @@
                 nixos: "  `${nixos.name}`, for ${builtins.concatStringsSep ", " nixos.systems}"
               ) repeated
             )}
-            Declare each NixOS configuration inside a configuration that evaluates its children for a single system.
+            Nest each NixOS configuration in a configuration that evaluates its children for a single system.
           ''
         else if bad == [ ] then
           builtins.mapAttrs checked published
@@ -187,8 +188,8 @@
       # The package set `colmena eval` hands the expression it
       # evaluates as `pkgs`: the set the package set selection that
       # applies to the colmena configuration picks, for the system of
-      # the colmena configuration. A colmena configuration declared
-      # inside a configuration evaluated per system has that system. A
+      # the colmena configuration. A colmena configuration nested in a
+      # configuration evaluated per system has that system. A
       # colmena configuration declared at a flake has no system, and
       # takes the system of the evaluating machine,
       # `builtins.currentSystem`, which `colmena eval --impure` provides.
@@ -200,8 +201,8 @@
             manifest.system or builtins.currentSystem or (throw ''
               lib.caisson.caisson-colmena: `colmena eval` reads the package set of the colmena
               configuration for the system evaluating it, since no configuration it is
-              declared inside confers a system, and pure evaluation has no current system.
-              Run `colmena eval --impure`, or declare the colmena configuration inside a
+              nested in confers a system, and pure evaluation has no current system.
+              Run `colmena eval --impure`, or nest the colmena configuration in a
               configuration evaluated for a single system.
             '');
           messages = {
@@ -362,7 +363,7 @@
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
-            # The package set the configurations declared inside this
+            # The package set the configurations nested in this
             # configuration run on: a function that receives the package sets available
             # to each, by package config name, and returns the set to
             # run on. `colmena eval` hands its expression the set this
@@ -372,8 +373,8 @@
             # to mkLib that returns it, `dependencies:
             # dependencies.colmena`. When absent, resolved from the
             # composition's declarations. The NixOS configurations
-            # declared inside read the colmena source of the caisson
-            # top for their `deployment` options.
+            # nested in this configuration use the colmena source of the
+            # caisson top for their `deployment` options.
             ecosystemSrc ? null,
             # The selection over the caisson-colmena class of the
             # registry. It replaces the default of the class, which is
@@ -400,7 +401,7 @@
           configuration args;
         # What the upstream-compatible colmena integration builds on, so
         # both integrations read colmena the same way and build the same
-        # hive from what a colmena configuration passes up.
+        # hive from what a colmena configuration exports.
         extra = {
           # The module declaring `meta`, the keys colmena's command reads.
           metaOptions = colmenaOptions;

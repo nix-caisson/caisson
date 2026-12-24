@@ -423,7 +423,7 @@
         # What these return is a configuration, a function of
         # `{ name, parent }`: a parent that declares it under
         # `caisson.nix-unit.configurations.<name>` finalizes it. A
-        # nix-unit configuration is declared inside another
+        # nix-unit configuration is always the child of another
         # configuration, whose library its tests receive, so it has no
         # `mkTopConfiguration`.
         mkConfiguration =

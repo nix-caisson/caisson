@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT
 #
-# A hjem module for the profiles declared inside a hjem configuration:
+# A hjem module for the profiles nested in a hjem configuration:
 # the configurations that are programs a person runs, such as an nvf or
 # nixvim Neovim, each kept in a profile of the user,
 # `$HOME/.local/state/caisson/profiles/<kind>/<name>`
 # (`lib.caisson.integrations.profileOf`).
 #
-# hjem's activation has no step a configuration can add, so the NixOS,
-# nix-darwin or system-manager configuration the hjem configuration is
-# declared inside activates the profiles, as the user, after the hjem
+# hjem's activation has no step a configuration can add, so the parent
+# NixOS, nix-darwin, or system-manager configuration of the hjem
+# configuration activates the profiles, as the user, after the hjem
 # configuration is applied (the module `profile-activation` of the
 # class of that configuration). This module puts the `bin` directory of
 # each profile in front of the `PATH` of the user, by the path of the

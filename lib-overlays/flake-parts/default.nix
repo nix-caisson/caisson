@@ -134,7 +134,7 @@
           # flake-parts' `inputs` are the dependencies the manifest of
           # the configuration records: the dependencies of the caisson
           # top, with those that this configuration or a configuration
-          # it is declared inside adds (`dependencies`), and `self`,
+          # it is nested in adds (`dependencies`), and `self`,
           # added below.
           callArgs =
             (if name != null then { moduleLocation = name; } else { })
@@ -337,7 +337,7 @@
             # The package set perSystem runs on, its `pkgs`: a function
             # that receives the package sets available for each system,
             # as an attribute set by package config name, and returns
-            # the set to run on. A configuration declared inside the
+            # the set to run on. A configuration nested in the
             # flake runs on it unless it or a configuration between them
             # selects another. When absent, the selection of
             # the nearest configuration above, and the set named
@@ -353,12 +353,12 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Pinned dependencies added to those of the configuration
-            # this configuration is declared inside, as a pin reader
+            # Pinned dependencies added to those of the parent
+            # configuration, as a pin reader
             # returns them: `inherit (lib.caisson.pins.flake-compat
             # ../../../tests/dependencies) dependencies;`. The flake's
             # `inputs` are then both, for this configuration and the
-            # configurations declared inside it. A name the
+            # configurations nested in it. A name the
             # configuration above already pins keeps the dependency of
             # that configuration, and the manifest records the added
             # dependency of that name as shadowed. A configuration that
