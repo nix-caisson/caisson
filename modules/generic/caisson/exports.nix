@@ -2,9 +2,10 @@
 #
 # What the selectors chose: a caisson top returns it, the flake-parts
 # integration copies it into the flake outputs, and a configuration
-# exports it to its parent. Each part is defined by the module that declares its
-# selector. A configuration merges the exports of each child
-# configuration in as a further definition.
+# exports its `configurations` to its parent. Each part is defined by
+# the module that declares its selector. The registry parts hold what
+# the selectors of this configuration chose, and nothing of what its
+# child configurations export.
 { lib, ... }:
 let
   types = import ./types.nix { inherit lib; };
@@ -14,12 +15,12 @@ in
 
     libOverlays = lib.mkOption {
       type = types.libOverlays;
-      description = "The registered library overlays `caisson.libOverlays.exported` selected, merged with what the child configurations of this configuration export.";
+      description = "The registered library overlays `caisson.libOverlays.exported` selected.";
     };
 
     modules = lib.mkOption {
       type = lib.types.attrsOf (lib.types.attrsOf lib.types.deferredModule);
-      description = "Per class, the registered modules `caisson.modules.<class>.exported` selected, merged with what the child configurations of this configuration export.";
+      description = "Per class, the registered modules `caisson.modules.<class>.exported` selected.";
     };
 
     configurations = lib.mkOption {
@@ -36,7 +37,7 @@ in
 
     pkgOverlays = lib.mkOption {
       type = types.pkgOverlays;
-      description = "The registered package overlays `caisson.pkgOverlays.exported` selected, merged with what the child configurations of this configuration export.";
+      description = "The registered package overlays `caisson.pkgOverlays.exported` selected.";
     };
 
     checks = lib.mkOption {

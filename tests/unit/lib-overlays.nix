@@ -5524,6 +5524,14 @@ in
       # holds a configuration for another system.
       homeManagerConfiguration =
         lib: args: lib.caisson.home-manager.mkConfiguration ({ check = false; } // args);
+      # The module of a NixOS configuration that declares the
+      # home-manager configuration `alice`.
+      laptopWithAlice =
+        { lib, ... }:
+        {
+          users.users.alice.home = "/home/alice";
+          caisson.home-manager.configurations.alice = homeManagerConfiguration lib { };
+        };
       flakeWith =
         { serving }:
         { lib, ... }:
@@ -6460,59 +6468,132 @@ in
         };
 
       # The library of a flake has registries: its lib overlays, its
-      # modules and its package overlays. A configuration exports the
-      # registries, and a configuration also exports to its parent what
-      # its child configurations export.
-      #
-      # A configuration and its child configurations share a library,
-      # so they have the same registries. The same entry is therefore
-      # given to a configuration twice: from the configuration itself,
-      # and exported by a child configuration. Those definitions are the
-      # same entry, and the export has the entry once.
+      # modules and its package overlays. A configuration and its child
+      # configurations share the library, so they have the same
+      # registries, and every entry a child configuration holds is an
+      # entry of the project. The selectors of the caisson top decide
+      # what the project exports: a configuration exports to its parent
+      # its child configurations, and none of its registry entries.
       #
       # The library below registers lib overlays, a NixOS module, and a
       # package overlay. `laptop` is a NixOS configuration that declares
-      # the home-manager configuration `alice`. The
-      # home-manager configuration exports the entries of those
-      # registries to `laptop`, and `laptop` exports each entry once.
-      "test: a registry entry passed up from inside a configuration is exported once" = {
-        expr =
-          let
-            lib = flakeLibWith [ "x86_64-linux" ];
-            laptopModule =
-              { lib, ... }:
-              {
-                users.users.alice.home = "/home/alice";
-                caisson.home-manager.configurations.alice = homeManagerConfiguration lib { };
-              };
-            top = lib.caisson.structural.mkTopConfiguration {
-              moduleImports = _lib: [ ];
-              configModule =
-                { lib, ... }:
-                {
-                  caisson.nixos.configurations.laptop = lib.caisson.nixos.mkConfiguration {
-                    configModule = laptopModule;
+      # the home-manager configuration `alice`. Each of them keeps the
+      # default selectors, which choose every entry the project
+      # registers.
+      "test: a caisson top exports the registry entries its selectors choose, whatever its child configurations select" =
+        {
+          expr =
+            let
+              lib = flakeLibWith [ "x86_64-linux" ];
+              top = lib.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.nixos.configurations.laptop = lib.caisson.nixos.mkConfiguration {
+                      configModule = laptopWithAlice;
+                    };
+                    caisson.libOverlays.exported = overlays: { inherit (overlays) nixos; };
+                    caisson.modules.nixos.exported = _modules: { };
+                    caisson.pkgOverlays.exported = _overlays: { };
                   };
-                };
+              };
+              exports = top.caisson.manifest.outputs.exports;
+              laptop = top.nixosConfigurations.laptop.config.caisson.exports;
+            in
+            {
+              libOverlays = builtins.attrNames exports.libOverlays;
+              nixosModules = builtins.attrNames (exports.modules.nixos or { });
+              pkgOverlays = builtins.attrNames exports.pkgOverlays;
+              # The NixOS configuration exports what its own selectors
+              # choose, and its parent exports none of it.
+              laptopNixosModules = builtins.attrNames laptop.modules.nixos;
+              laptopPkgOverlays = builtins.attrNames laptop.pkgOverlays;
+              configurations = builtins.attrNames top.nixosConfigurations;
             };
-            inherit (top.nixosConfigurations.laptop.config.caisson) exports;
-          in
-          {
-            # The names alone do not show that an entry merges: the
-            # module system merges the definitions of an entry only
-            # when the entry is read. So each entry is read as well.
-            pkgOverlays = builtins.attrNames exports.pkgOverlays;
-            pkgOverlayIsRead = builtins.isFunction exports.pkgOverlays.tools.overlay;
-            libOverlayIsRead = builtins.isFunction exports.libOverlays.nixos.overlay;
-            nixosModules = builtins.attrNames exports.modules.nixos;
+          expected = {
+            libOverlays = [ "nixos" ];
+            nixosModules = [ ];
+            pkgOverlays = [ ];
+            laptopNixosModules = [ "default" ];
+            laptopPkgOverlays = [ "tools" ];
+            configurations = [ "laptop" ];
           };
-        expected = {
-          pkgOverlays = [ "tools" ];
-          pkgOverlayIsRead = true;
-          libOverlayIsRead = true;
-          nixosModules = [ "default" ];
         };
-      };
+
+      # `export.enabled = false` turns the export of a registry off at
+      # the caisson top, with child configurations declared in it.
+      "test: a caisson top whose export is disabled exports no registry entry of its child configurations" =
+        {
+          expr =
+            let
+              lib = flakeLibWith [ "x86_64-linux" ];
+              top = lib.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.nixos.configurations.laptop = lib.caisson.nixos.mkConfiguration {
+                      configModule = laptopWithAlice;
+                    };
+                    caisson.libOverlays.export.enabled = false;
+                    caisson.modules.nixos.export.enabled = false;
+                    caisson.pkgOverlays.export.enabled = false;
+                  };
+              };
+              exports = top.caisson.manifest.outputs.exports;
+            in
+            {
+              libOverlays = builtins.attrNames exports.libOverlays;
+              nixosModules = builtins.attrNames (exports.modules.nixos or { });
+              pkgOverlays = builtins.attrNames exports.pkgOverlays;
+            };
+          expected = {
+            libOverlays = [ ];
+            nixosModules = [ ];
+            pkgOverlays = [ ];
+          };
+        };
+
+      # A flake that lists the project in `projects` registers what the
+      # caisson top of the project exports, under `<project>/<name>`.
+      "test: a project that lists a caisson top with child configurations registers the entries its selectors choose" =
+        {
+          expr =
+            let
+              lib = flakeLibWith [ "x86_64-linux" ];
+              producer = lib.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.nixos.configurations.laptop = lib.caisson.nixos.mkConfiguration {
+                      configModule = laptopWithAlice;
+                    };
+                    caisson.libOverlays.exported = overlays: { inherit (overlays) nixos; };
+                    caisson.modules.nixos.exported = _modules: { };
+                    caisson.pkgOverlays.exported = _overlays: { };
+                  };
+              };
+              consumer = caisson.mkLib {
+                dependencies = mockDependencies;
+                projects = _dependencies: { inherit producer; };
+              };
+              registered =
+                registry: builtins.filter (name: lib.hasPrefix "producer/" name) (builtins.attrNames registry);
+              manifest = consumer.caisson-core.libManifest;
+            in
+            {
+              libOverlays = registered manifest.libOverlays;
+              nixosModules = registered (manifest.modules.nixos or { });
+              pkgOverlays = registered (manifest.pkgOverlays or { });
+            };
+          expected = {
+            libOverlays = [ "producer/nixos" ];
+            nixosModules = [ ];
+            pkgOverlays = [ ];
+          };
+        };
 
       # Evaluating a NixOS configuration for a system evaluates its child
       # configurations for that system. A home-manager configuration
@@ -7075,10 +7156,12 @@ in
           };
         };
 
-      # Re-export: what the child configurations of a configuration
-      # export is merged into the exports of their parent, from
-      # deeper levels too, and `exported` selects which of them.
-      "test: what the configurations declared inside export is passed up" = {
+      # Re-export: a configuration exports the configurations nested
+      # in it that `exported` selects, and none of their registry
+      # entries. The registry entries of the caisson top are what its
+      # own selectors choose, whatever the configurations nested in it
+      # select.
+      "test: what the configurations declared inside select is not passed up" = {
         expr =
           let
             exportsOf =
@@ -7122,11 +7205,8 @@ in
           };
         expected = {
           all = {
-            modules = [
-              "other"
-              "thing"
-            ];
-            libOverlays = [ "provider" ];
+            modules = [ "thing" ];
+            libOverlays = [ ];
           };
           none = {
             modules = [ "thing" ];
@@ -7259,8 +7339,9 @@ in
       # A flake-parts configuration has child configurations as a
       # structural configuration does. Each child is finalized under its
       # attribute name and the manifest of the result of the childless
-      # evaluation of the flake-parts configuration. What a child exports
-      # is merged into the flake outputs.
+      # evaluation of the flake-parts configuration. The registry
+      # entries a child selects are not exported: the flake outputs hold
+      # what the selectors of the flake-parts configuration choose.
       "test: a flake-parts configuration holds configurations declared inside it" = {
         expr =
           let
@@ -7321,11 +7402,8 @@ in
             childless = true;
           };
           innerNearest = [ "flake-parts" ];
-          flakeModules = [
-            "default"
-            "thing"
-          ];
-          flakeLibOverlays = [ "provider" ];
+          flakeModules = [ "default" ];
+          flakeLibOverlays = [ ];
           topReturnsTheFlakeOutputs = true;
         };
       };

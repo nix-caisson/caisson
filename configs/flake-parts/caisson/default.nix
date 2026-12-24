@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: MIT
 #
 # The flake-parts caisson top of caisson, registered as
-# configs/flake-parts/caisson. It declares the shared configuration of
-# what caisson exports as `caisson.structural.configurations.impl`
-# (configs/structural/impl), the flake-parts configuration that holds
-# the checks (configs/flake-parts/checks), and the formatter partition
-# that only a flake evaluation carries. What the shared configuration exports is
-# merged into the exports of this caisson top, and from there into
-# the flake outputs.
+# configs/flake-parts/caisson. It imports the registry selectors of
+# caisson (configs/structural/caisson/exports.nix, which the
+# structural caisson top imports too), and it declares the flake-parts
+# configuration that holds the checks (configs/flake-parts/checks) and
+# the formatter partition that only a flake evaluation carries.
 { closure-lib, ... }:
 { config, lib, ... }:
 let
@@ -20,11 +18,10 @@ in
     # this flake's dependencies (a module file; it binds no library).
     closure-lib.caisson.dependencies.flake-parts.flakeModules.partitions
     ./partitions
+    ../../structural/caisson/exports.nix
   ];
 
   debug = false;
-
-  caisson.structural.configurations.impl = lib.caisson.structural.mkConfiguration { };
 
   # The checks of caisson, with the pins of tests/dependencies that
   # only the checks need. The caisson top gathers the checks of the

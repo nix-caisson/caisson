@@ -88,7 +88,7 @@
 #                        nested in a module configuration: the
 #                        configurations its modules declare are its
 #                        children, and it exports to its parent
-#                        what they export.
+#                        those it selects.
 { closure-lib, mkLibOverlay, ... }:
 {
 
@@ -1103,8 +1103,9 @@
       #
       # The configurations its modules declare under
       # `caisson.<integration>.configurations`, of any integration,
-      # are its children, and `caisson.exports`, which carries what
-      # they export, is its `exports` output. An integration whose
+      # are its children, and `caisson.exports`, which carries the
+      # registry entries its selectors chose and the children it
+      # exports, is its `exports` output. An integration whose
       # evaluator finalizes the children returns them as
       # `children`, by integration and then name, and they are its
       # children in place of those values. A deferred configuration
@@ -1982,8 +1983,10 @@
               Function that selects which of the child ${name} configurations
               of this configuration it exports to its parent. Receives
               `caisson.${name}.configurations` and returns the subset to
-              export; `_: { }` exports none. What each selected configuration
-              exports is merged into this configuration's `caisson.exports`.
+              export; `_: { }` exports none. The configurations each selected
+              configuration exports are exported with it. The registry
+              entries of a child configuration are not exported: the
+              registry selectors of the caisson top choose those.
             '';
           };
           exportNote = lib.mkOption {

@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
 #
 # The flake-parts caisson top of caisson: the flake-parts configuration
-# in configs/flake-parts/caisson, which declares the configuration of what
-# caisson exports (configs/structural/impl) and the configuration that
-# holds the checks (configs/flake-parts/checks). default.nix is the
-# structural caisson top over the configuration of what caisson exports,
+# in configs/flake-parts/caisson, which imports the registry selectors
+# of caisson (configs/structural/caisson/exports.nix) and declares the
+# configuration that holds the checks (configs/flake-parts/checks).
+# default.nix is the structural caisson top with the same selectors,
 # for a reader that is not a flake.
 {
 

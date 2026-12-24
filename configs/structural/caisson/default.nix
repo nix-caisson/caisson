@@ -1,12 +1,10 @@
 # SPDX-License-Identifier: MIT
 #
 # The structural caisson top of caisson, registered as
-# configs/structural/caisson. It declares the shared configuration of
-# what caisson exports as `caisson.structural.configurations.impl`,
-# registered in configs/structural/impl. What `impl` exports is merged
-# into the exports of this caisson top.
+# configs/structural/caisson. It imports the registry selectors of
+# caisson, which exports.nix holds for both caisson tops.
 { ... }:
-{ lib, ... }:
+{ ... }:
 {
-  caisson.structural.configurations.impl = lib.caisson.structural.mkConfiguration { };
+  imports = [ ./exports.nix ];
 }
