@@ -80,14 +80,14 @@ let
       registered."caisson/caisson-nixops4-composite"
       registered."caisson/caisson-nixops4-resource"
       registered."caisson/nixops4"
-      registered."caisson/darwin"
+      registered."caisson/nix-darwin"
       registered."caisson/terranix"
       registered."caisson/system-manager"
-      registered."caisson/treefmt"
+      registered."caisson/treefmt-nix"
       registered."caisson/nvf"
       registered."caisson/nixvim"
       registered."caisson/nemacs"
-      registered."caisson/topology"
+      registered."caisson/nix-topology"
       registered."caisson/kubenix"
       registered."caisson/nixidy"
       registered."caisson/structural"
@@ -113,7 +113,6 @@ let
     "colmena"
     "configs"
     "conventions"
-    "darwin"
     "dependencies"
     "disko"
     "ecosystemSrc"
@@ -142,6 +141,8 @@ let
     "mkVolatileCheck"
     "modules"
     "nemacs"
+    "nix-darwin"
+    "nix-topology"
     "nixidy"
     "nixops4"
     "nixos"
@@ -158,8 +159,7 @@ let
     "structural"
     "system-manager"
     "terranix"
-    "topology"
-    "treefmt"
+    "treefmt-nix"
   ];
 
   expectedCoreNames = [
@@ -1583,14 +1583,14 @@ let
           "caisson/caisson-nixops4-resource"
           "caisson/caisson-nixops4-composite"
           "caisson/nixops4"
-          "caisson/darwin"
+          "caisson/nix-darwin"
           "caisson/terranix"
           "caisson/system-manager"
-          "caisson/treefmt"
+          "caisson/treefmt-nix"
           "caisson/nvf"
           "caisson/nixvim"
           "caisson/nemacs"
-          "caisson/topology"
+          "caisson/nix-topology"
           "caisson/kubenix"
           "caisson/nixidy"
           "caisson/structural"
@@ -1696,14 +1696,14 @@ let
       "caisson-nixops4-composite"
       "caisson-nixops4-resource"
       "nixops4"
-      "darwin"
+      "nix-darwin"
       "terranix"
       "system-manager"
-      "treefmt"
+      "treefmt-nix"
       "nvf"
       "nixvim"
       "nemacs"
-      "topology"
+      "nix-topology"
       "kubenix"
       "nixidy"
     ];
@@ -2021,10 +2021,10 @@ let
           ];
           darwin = [
             "top: inline/2"
-            "system aarch64-darwin / darwin probe: inline/3"
-            "system aarch64-darwin / darwin family: inline/3"
-            "system aarch64-darwin / darwin family / system aarch64-darwin / home-manager probe: inline/4"
-            "system aarch64-darwin / darwin family / system aarch64-darwin / hjem probe: inline/6"
+            "system aarch64-darwin / nix-darwin probe: inline/3"
+            "system aarch64-darwin / nix-darwin family: inline/3"
+            "system aarch64-darwin / nix-darwin family / system aarch64-darwin / home-manager probe: inline/4"
+            "system aarch64-darwin / nix-darwin family / system aarch64-darwin / hjem probe: inline/6"
           ];
           hjem = [
             "top: inline/2"
@@ -2096,11 +2096,11 @@ let
             "caisson-facter"
             "terranix"
             "system-manager"
-            "treefmt"
+            "treefmt-nix"
             "nvf"
             "nixvim"
             "nemacs"
-            "topology"
+            "nix-topology"
             "kubenix"
             "nixidy"
             "nixos-test"
@@ -3005,7 +3005,7 @@ let
     # parent configuration, so their integrations declare no `top`.
     onlyAnIntegrationDeclaringTopHasMkTopConfiguration =
       hiveLib.caisson.nixos ? mkTopConfiguration
-      && hiveLib.caisson.darwin ? mkTopConfiguration
+      && hiveLib.caisson.nix-darwin ? mkTopConfiguration
       && hiveLib.caisson.home-manager ? mkTopConfiguration
       && hiveLib.caisson.hjem ? mkTopConfiguration
       && hiveLib.caisson.structural ? mkTopConfiguration
@@ -5478,7 +5478,7 @@ let
       && named.nixosConfigurations.nas-1.config.networking.hostName == "nas-1"
       && renamed.nixosConfigurations.nas-1.config.networking.hostName == "storage";
 
-    # A darwin configuration evaluates for aarch64-darwin whatever the
+    # A nix-darwin configuration evaluates for aarch64-darwin whatever the
     # system of the machine that evaluates it, and
     # builds the system nix-darwin's `darwinSystem` builds from the same
     # module and the same package set. It is published as
@@ -5518,20 +5518,20 @@ let
           pkgs = darwinPkgs;
         };
         probeArgs.configModule = probe.baseModule;
-        alone = probe.lib.caisson.darwin.mkTopConfiguration probeArgs;
+        alone = probe.lib.caisson.nix-darwin.mkTopConfiguration probeArgs;
         insideStructural =
           (probe.lib.caisson.structural.mkTopConfiguration {
             moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
-                caisson.darwin.configurations.probe = lib.caisson.darwin.mkConfiguration probeArgs;
+                caisson.nix-darwin.configurations.probe = lib.caisson.nix-darwin.mkConfiguration probeArgs;
               };
           }).darwinConfigurations.probe;
       in
       insideStructural.system.drvPath == alone.system.drvPath;
 
-    # The darwin integration defines `nixpkgs.hostPlatform` from the
+    # The nix-darwin integration defines `nixpkgs.hostPlatform` from the
     # system the evaluation result is for. A module that sets the same
     # platform evaluates, and a module that sets another platform is a
     # conflict of definitions.
@@ -5543,7 +5543,7 @@ let
         };
         platformWith =
           platform:
-          (probe.lib.caisson.darwin.mkTopConfiguration {
+          (probe.lib.caisson.nix-darwin.mkTopConfiguration {
             configModule = {
               imports = [ probe.baseModule ];
               nixpkgs.hostPlatform = platform;
@@ -5636,7 +5636,7 @@ let
               configModule =
                 { lib, ... }:
                 {
-                  caisson.darwin.configurations.family = lib.caisson.darwin.mkConfiguration {
+                  caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
                     configModule =
                       { lib, ... }:
                       {
@@ -5652,7 +5652,7 @@ let
                 };
             };
             inside =
-              top.caisson.manifest.children.system.${probe.system}.children.darwin.family.children.system.${probe.system}.children;
+              top.caisson.manifest.children.system.${probe.system}.children.nix-darwin.family.children.system.${probe.system}.children;
           in
           {
             darwinConfig = top.darwinConfigurations.family.config;
@@ -5720,7 +5720,7 @@ let
               configModule =
                 { lib, ... }:
                 {
-                  caisson.darwin.configurations.family = lib.caisson.darwin.mkConfiguration {
+                  caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
                     configModule =
                       { lib, ... }:
                       {
@@ -5733,7 +5733,7 @@ let
           in
           {
             hjem =
-              top.caisson.manifest.children.system.${probe.system}.children.darwin.family.children.system.${probe.system}.children.hjem.guest;
+              top.caisson.manifest.children.system.${probe.system}.children.nix-darwin.family.children.system.${probe.system}.children.hjem.guest;
             darwinAssertions = top.darwinConfigurations.family.config.assertions;
           };
         refused = builtins.any (
@@ -5787,7 +5787,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.darwin.configurations.family = lib.caisson.darwin.mkConfiguration {
+              caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
@@ -5807,7 +5807,7 @@ let
         };
         config = top.darwinConfigurations.family.config;
         inside =
-          top.caisson.manifest.children.system.${probe.system}.children.darwin.family.children.system.${probe.system}.children;
+          top.caisson.manifest.children.system.${probe.system}.children.nix-darwin.family.children.system.${probe.system}.children;
         ofSystem = inside.nvf.editor.outputs;
         ofHjem = inside.hjem.probe.children.system.${probe.system}.children.nvf.hjem-editor.outputs;
         postActivation = config.system.activationScripts.postActivation.text;
@@ -6276,7 +6276,7 @@ let
       && !corrected.uefi.supported
       && corrected.hardware == plain.hardware;
 
-    # A treefmt configuration declared under the name `formatter` is
+    # A treefmt-nix configuration declared under the name `formatter` is
     # published as `formatter.<system>`, and its wrapper is the
     # derivation the `mkWrapper` of treefmt-nix builds from the same
     # module on the same package set. Its outputs include the
@@ -6284,7 +6284,7 @@ let
     # composition that knows its root, its check over the root is its
     # default check `treefmt`, of the category `format`, which the
     # caisson top gathers into `checks.<system>.treefmt` and records. A
-    # flake may declare treefmt configurations under other names beside
+    # flake may declare treefmt-nix configurations under other names beside
     # `formatter`, and those have no default check.
     treefmtIsTheFormatterTreefmtNixBuilds =
       let
@@ -6295,11 +6295,11 @@ let
         declares =
           { lib, ... }:
           {
-            caisson.treefmt.configurations.formatter = lib.caisson.treefmt.mkConfiguration {
+            caisson.treefmt-nix.configurations.formatter = lib.caisson.treefmt-nix.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.treefmt-nix;
               configModule = module;
             };
-            caisson.treefmt.configurations.docs = lib.caisson.treefmt.mkConfiguration {
+            caisson.treefmt-nix.configurations.docs = lib.caisson.treefmt-nix.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.treefmt-nix;
               configModule = {
                 projectRootFile = "book.toml";
@@ -6327,9 +6327,10 @@ let
           moduleImports = _lib: [ ];
           configModule = declares;
         };
-        children = top.caisson.manifest.children.system.x86_64-linux.children.treefmt;
+        children = top.caisson.manifest.children.system.x86_64-linux.children.treefmt-nix;
         evaluation = children.formatter;
-        rootedEvaluation = rooted.caisson.manifest.children.system.x86_64-linux.children.treefmt.formatter;
+        rootedEvaluation =
+          rooted.caisson.manifest.children.system.x86_64-linux.children.treefmt-nix.formatter;
         upstream = inputs.treefmt-nix.lib.mkWrapper pkgs module;
       in
       builtins.attrNames top.formatter == [ "x86_64-linux" ]
@@ -6353,7 +6354,7 @@ let
       &&
         builtins.head (
           builtins.map (position: position.file) rooted.caisson.manifest.checkRecord.x86_64-linux.treefmt.code
-        ) == "lib-overlays/treefmt/default.nix"
+        ) == "lib-overlays/treefmt-nix/default.nix"
       && rootedEvaluation.outputs.rootCheck.drvPath == (rootedEvaluation.outputs.check root).drvPath
       && children.docs.outputs.rootCheck == null
       && rooted.formatter.x86_64-linux.drvPath == upstream.drvPath
@@ -6669,10 +6670,10 @@ let
       )
       && builtins.elem "/nix/var/nix/profiles/caisson/nixvim/system-editor" nixosConfig.environment.profiles;
 
-    # A topology configuration that declares NixOS configurations has the
+    # A nix-topology configuration that declares NixOS configurations has the
     # nodes and the rendered diagram that nix-topology makes of those
     # NixOS configurations evaluated with its NixOS module. Its diagram
-    # shows `gamma`, which a structural group of the topology
+    # shows `gamma`, which a structural group of the nix-topology
     # configuration declares. It leaves out `inner`, which the NixOS
     # configuration `alpha` declares. Its
     # NixOS configurations get caisson's NixOS module `topology` from
@@ -6694,7 +6695,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.topology.configurations.topology = lib.caisson.topology.mkConfiguration {
+              caisson.nix-topology.configurations.topology = lib.caisson.nix-topology.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nix-topology;
                 configModule =
                   { lib, ... }:
@@ -6752,7 +6753,7 @@ let
           ];
         };
         topology = top.topology.x86_64-linux;
-        topologyManifest = top.caisson.manifest.children.system.x86_64-linux.children.topology.topology;
+        topologyManifest = top.caisson.manifest.children.system.x86_64-linux.children.nix-topology.topology;
       in
       builtins.attrNames top.nixosConfigurations == [
         "alpha"
@@ -6771,8 +6772,8 @@ let
       && builtins.attrNames topology.config.nodes == builtins.attrNames upstream.config.nodes
       && builtins.elem "alpha" (builtins.attrNames topology.config.nodes)
       && topology.config.output.drvPath == upstream.config.output.drvPath
-      # The topology configuration records the nix-topology it selects.
-      # Each NixOS configuration nested in the topology configuration
+      # The nix-topology configuration records the nix-topology it selects.
+      # Each NixOS configuration nested in the nix-topology configuration
       # records the module collection of the composition.
       &&
         topologyManifest.ecosystems.nix-topology == {
@@ -8207,7 +8208,7 @@ let
     # The nvf, nixvim, nemacs, topology, kubenix and nixidy integrations
     # declare their default checks, each of the category `build`: the
     # activation package of an nvf, nixvim or nemacs configuration as
-    # `activation`, the diagram of a topology configuration as `output`,
+    # `activation`, the diagram of a nix-topology configuration as `output`,
     # the resources file of a kubenix configuration as `result`, and the
     # rendered manifests of a nixidy configuration as `environment`. The
     # registered world declares a home-manager, an nvf, a nixvim and a
@@ -8223,7 +8224,7 @@ let
           "nvf/registered/activation" = children.nvf.registered.outputs.activationPackage;
           "nixvim/registered/activation" = children.nixvim.registered.outputs.activationPackage;
           "nemacs/registered/activation" = children.nemacs.registered.outputs.activationPackage;
-          output = children.topology.registered.outputs.output;
+          output = children.nix-topology.registered.outputs.output;
           result = children.kubenix.registered.outputs.result;
           environment = children.nixidy.registered.outputs.environmentPackage;
         };
@@ -8469,7 +8470,7 @@ let
       && manifest.derivation.drvPath == top.caisson.manifest.outputs.manifestFile.drvPath
       && builtins.map (position: position.file) manifest.code == [ "lib-overlays/hjem/default.nix" ];
 
-    # The darwin integration declares `toplevel`, the system closure
+    # The nix-darwin integration declares `toplevel`, the system closure
     # `darwin-rebuild` builds for a nix-darwin configuration.
     darwinConfigurationChecksItsToplevel =
       let
@@ -8482,7 +8483,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.darwin.configurations.family = lib.caisson.darwin.mkConfiguration {
+              caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
                 configModule = probe.baseModule;
               };
             };

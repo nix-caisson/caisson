@@ -463,7 +463,7 @@ in
         );
 
       # The checks for aarch64-darwin: a nix-darwin configuration
-      # declared through the darwin integration, built, which is the
+      # declared through the nix-darwin integration, built, which is the
       # system `darwin-rebuild` would build for it. The pinned-world
       # suite evaluates the same nix-darwin configuration on a Linux or
       # macOS machine; building it needs a darwin builder, so the

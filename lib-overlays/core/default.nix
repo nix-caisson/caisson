@@ -18,7 +18,6 @@
     "caisson-nixops4-composite"
     "caisson-nixops4-resource"
     "colmena"
-    "darwin"
     "disko"
     "flake-parts"
     "framework"
@@ -29,6 +28,8 @@
     "kubenix"
     "microvm"
     "nemacs"
+    "nix-darwin"
+    "nix-topology"
     "nix-unit"
     "nixidy"
     "nixops4"
@@ -42,8 +43,7 @@
     "structural"
     "system-manager"
     "terranix"
-    "topology"
-    "treefmt"
+    "treefmt-nix"
   ];
 
   overlay = _final: _prev: { };

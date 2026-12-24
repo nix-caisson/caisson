@@ -27,7 +27,7 @@ flags=("$@")
 namespaces=(
   nixos
   nixos-minimal
-  darwin
+  nix-darwin
   hjem
   home-manager
   home-manager-minimal
@@ -39,11 +39,11 @@ namespaces=(
   caisson-facter
   terranix
   system-manager
-  treefmt
+  treefmt-nix
   nvf
   nixvim
   nemacs
-  topology
+  nix-topology
   kubenix
   nixidy
 )

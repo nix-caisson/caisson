@@ -9,8 +9,8 @@
 # the nix-darwin configuration runs. caisson does not use that
 # nix-darwin module.
 #
-# A darwin configuration adds this module to the modules that the
-# home-manager configurations nested in that darwin configuration
+# A nix-darwin configuration adds this module to the modules that the
+# home-manager configurations nested in that nix-darwin configuration
 # import by default.
 # caisson's `default` darwin module does that, through
 # `caisson.forChildren`. A home-manager configuration that passes
@@ -30,7 +30,7 @@ let
   # home-manager configuration. They come from the result of the
   # childless evaluation of the nix-darwin configuration, which leaves
   # out the configurations nested in the nix-darwin configuration.
-  parentConfig = lib.caisson.evalManifest.nearest.darwin.value.config;
+  parentConfig = lib.caisson.evalManifest.nearest.nix-darwin.value.config;
 
   # The account of the user of the home-manager configuration, when the
   # nix-darwin configuration declares one.
@@ -83,7 +83,7 @@ in
     # activation module refuses that home-manager configuration.
     (lib.mkIf (missing != null) {
       home.homeDirectory = lib.mkDefault (
-        throw "caisson: the home-manager configuration of `${config.home.username}` is nested in a darwin configuration that ${missing}."
+        throw "caisson: the home-manager configuration of `${config.home.username}` is nested in a nix-darwin configuration that ${missing}."
       );
     })
 

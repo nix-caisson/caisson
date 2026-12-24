@@ -153,7 +153,7 @@ let
   # configuration.
   systemConfigurationTypes = [
     "nixos"
-    "darwin"
+    "nix-darwin"
     "system-manager"
   ];
 

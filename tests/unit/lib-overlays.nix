@@ -140,7 +140,7 @@ let
     "nixos-minimal"
     "nixos-test"
     "nix-unit"
-    "darwin"
+    "nix-darwin"
     "hjem"
     "home-manager"
     "home-manager-minimal"
@@ -156,11 +156,11 @@ let
     "caisson-nixops4-resource"
     "terranix"
     "system-manager"
-    "treefmt"
+    "treefmt-nix"
     "nvf"
     "nixvim"
     "nemacs"
-    "topology"
+    "nix-topology"
     "kubenix"
     "nixidy"
   ];
@@ -950,7 +950,7 @@ in
           };
           nearestOf = lib.caisson.integrations.nearestOf [
             "nixos"
-            "darwin"
+            "nix-darwin"
           ];
         in
         {
@@ -958,17 +958,17 @@ in
             (nearestOf {
               nearest = {
                 nixos = outer;
-                darwin = inner;
+                nix-darwin = inner;
               };
             }).name;
           nearerFirst =
             (nearestOf {
               nearest = {
                 nixos = inner;
-                darwin = outer;
+                nix-darwin = outer;
               };
             }).name;
-          one = (nearestOf { nearest.darwin = outer; }).name;
+          one = (nearestOf { nearest.nix-darwin = outer; }).name;
           other = nearestOf { nearest.structural = inner; };
         };
       expected = {
@@ -3715,7 +3715,7 @@ in
                     name = system;
                   }
                   {
-                    type = "treefmt";
+                    type = "treefmt-nix";
                     inherit name;
                   }
                 ];
@@ -3763,9 +3763,9 @@ in
 
       # The entries of an output keyed by system are named from the
       # paths of every system together, so an entry has the same name
-      # under each system. The treefmt configuration `a` inside the
+      # under each system. The treefmt-nix configuration `a` inside the
       # structural configuration `lab`, evaluated for both systems,
-      # collides under x86_64-linux with the treefmt configuration `a`
+      # collides under x86_64-linux with the treefmt-nix configuration `a`
       # declared at the caisson top, and is `lab/a` under both.
       "test: an output keyed by system names an entry the same under every system" = {
         expr =
@@ -3791,7 +3791,7 @@ in
               name = "lab";
             };
             a = {
-              type = "treefmt";
+              type = "treefmt-nix";
               name = "a";
             };
           in
@@ -7210,7 +7210,7 @@ in
                     "nixos-minimal"
                     "nixos-test"
                     "nix-unit"
-                    "darwin"
+                    "nix-darwin"
                     "hjem"
                     "home-manager"
                     "home-manager-minimal"
@@ -7221,11 +7221,11 @@ in
                     "microvm"
                     "caisson-nixops4-composite"
                     "caisson-nixops4-resource"
-                    "treefmt"
+                    "treefmt-nix"
                     "nvf"
                     "nixvim"
                     "nemacs"
-                    "topology"
+                    "nix-topology"
                     "kubenix"
                     "nixidy"
                   ];

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
-# The treefmt integration: it owns the `treefmt` class, the class of
-# treefmt-nix's modules. A treefmt configuration is the formatters of a
+# The treefmt-nix integration: it owns the `treefmt` class, the class of
+# treefmt-nix's modules. A treefmt-nix configuration is the formatters of a
 # source tree: `programs.<name>.enable` and `settings`, as treefmt-nix writes
 # them. It is evaluated per system, once for each system its parent evaluates
 # its children for, on the package set selected for it.
@@ -44,13 +44,13 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.treefmt.mkConfiguration";
+      context = "lib.caisson.treefmt-nix.mkConfiguration";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
       ecosystem = {
         name = "treefmt-nix";
-        context = "caisson.treefmt";
+        context = "caisson.treefmt-nix";
       };
 
       # A treefmt-nix source: the treefmt-nix flake or source tree, whose
@@ -80,9 +80,9 @@
           inherit (manifest) system;
           what =
             if name != null then
-              "the treefmt configuration `${name}` for ${system}"
+              "the treefmt-nix configuration `${name}` for ${system}"
             else
-              "this treefmt configuration for ${system}";
+              "this treefmt-nix configuration for ${system}";
 
           pkgSets = selection.pkgSetsForSystem { inherit context what; } manifest system;
           pkgs = selection.pkgSetOf { inherit context what; } manifest pkgSets;
@@ -93,10 +93,10 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/treefmt/<name>`), else none.
+          # (`configs/treefmt-nix/<name>`), else none.
           configModule = selection.configModuleOf {
             inherit lib name;
-            integration = "treefmt";
+            integration = "treefmt-nix";
             configModule = args.configModule or null;
           };
 
@@ -122,7 +122,7 @@
             {
               class = "treefmt";
               specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.treefmt.mkConfigurationWithEcosystemArgs";
+                context = "lib.caisson.treefmt-nix.mkConfigurationWithEcosystemArgs";
               } (upstreamSpecialArgs // { inherit lib; }) args;
               modules = treefmt.submodule-modules ++ moduleList;
             }
@@ -180,8 +180,8 @@
             class = "treefmt";
             inherit args;
           };
-          type = "treefmt";
-          # A treefmt configuration is evaluated per system: it has an
+          type = "treefmt-nix";
+          # A treefmt-nix configuration is evaluated per system: it has an
           # evaluation result for each system its parent evaluates its
           # children for.
           perSystem = true;
@@ -199,28 +199,28 @@
                 treefmt = {
                   derivation = outputs.rootCheck;
                   category = "format";
-                  description = "the source tree of the caisson top is formatted as the treefmt configuration `formatter` formats it";
+                  description = "the source tree of the caisson top is formatted as the treefmt-nix configuration `formatter` formats it";
                 };
               };
           evaluate = evaluate args;
         };
 
       integration = final.caisson.integrations.mkIntegration {
-        name = "treefmt";
+        name = "treefmt-nix";
         class = "treefmt";
-        # A treefmt configuration that is a caisson top, as a tool reads it: the
+        # A treefmt-nix configuration that is a caisson top, as a tool reads it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
         top = final.caisson.integrations.topValue;
         # What these return is a configuration, a function of
         # `{ name, parent }`: a parent that declares it under
-        # `caisson.treefmt.configurations.<name>` finalizes it, and
+        # `caisson.treefmt-nix.configurations.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top.
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.treefmt.<name>`), if any. Further
+            # (`lib.caisson.configs.treefmt-nix.<name>`), if any. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
@@ -262,7 +262,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        treefmt = integration.namespace;
+        treefmt-nix = integration.namespace;
       };
     };
 

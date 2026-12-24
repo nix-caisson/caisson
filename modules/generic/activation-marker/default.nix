@@ -69,10 +69,10 @@ let
   hasEtc = options ? environment && options.environment ? etc;
 
   # The core module of the class of this configuration, which declares
-  # `caisson.exports`.
+  # `caisson.exports`, looked up by the type of the configuration.
   coreModule =
     {
-      darwin = closure-lib.caisson.modules.darwin.core;
+      nix-darwin = closure-lib.caisson.modules.darwin.core;
       system-manager = closure-lib.caisson.modules.systemManager.core;
     }
     .${evalManifest.type or "nixos"} or closure-lib.caisson.modules.nixos.core;
