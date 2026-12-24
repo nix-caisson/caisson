@@ -348,6 +348,38 @@
         else
           null;
 
+      # A selection of modules of `class` applied to `lib`, the lib of
+      # the configuration it selects for. A selection is a function of
+      # that lib that returns a list of registered modules. `name` is
+      # the argument or the option that gives the selection, and
+      # `context` names where it is given, for the message of a
+      # selection that is not a function or returns no list.
+      appliedSelection =
+        {
+          context,
+          name,
+          class,
+        }:
+        lib: selection:
+        let
+          shape = "`${name} = lib: [ lib.caisson.modules.${class}.<name> ];`";
+          selected = selection lib;
+        in
+        if !final.isFunction selection then
+          throw ''
+            ${context}: `${name}` is a function that receives the lib of the
+            configuration and returns a list of registered modules, ${shape},
+            but got a ${builtins.typeOf selection}.
+          ''
+        else if !builtins.isList selected then
+          throw ''
+            ${context}: `${name}` is a function that receives the lib of the
+            configuration and returns a list of registered modules, ${shape},
+            but it returned a ${builtins.typeOf selected}.
+          ''
+        else
+          selected;
+
       # The default selection of `class` for a configuration, by the
       # rule of `moduleImportsOf`, as `{ module; entry; }` pairs: each
       # entry of `registry` named `default`, with a null `entry`, then
@@ -403,14 +435,22 @@
         ) (builtins.filter (named "default") (builtins.attrNames registry))
         ++ builtins.concatMap (
           entry:
-          builtins.map (
-            module:
-            checked
-              "added by ${levelOf entry} through `${containerOf entry}.extraDefaultModuleImports.${class}` in ${fileOf entry}"
-              {
-                inherit module entry;
-              }
-          ) (entry.select lib)
+          builtins.map
+            (
+              module:
+              checked
+                "added by ${levelOf entry} through `${containerOf entry}.extraDefaultModuleImports.${class}` in ${fileOf entry}"
+                {
+                  inherit module entry;
+                }
+            )
+            (
+              appliedSelection {
+                context = "${levelOf entry}, in ${fileOf entry}";
+                name = "${containerOf entry}.extraDefaultModuleImports.${class}";
+                inherit class;
+              } lib entry.select
+            )
         ) (manifest.defaultModuleImports.${class} or [ ]);
 
       # `modules` as an integration returns it for its `declaration`
@@ -726,14 +766,27 @@
         let
           given = args.moduleImports or null;
           extra = args.extraModuleImports or null;
+          applied =
+            name:
+            let
+              position = builtins.unsafeGetAttrPos name args;
+            in
+            appliedSelection {
+              context =
+                if position == null then
+                  "a ${class} configuration"
+                else
+                  "a ${class} configuration, in `${inSource position.file}` at line number ${toString position.line}";
+              inherit name class;
+            } lib;
         in
         (
           if given != null then
-            given lib
+            applied "moduleImports" given
           else
             builtins.map (pair: pair.module) (defaultSelectionOf class { inherit lib manifest; } registry)
         )
-        ++ (if extra == null then [ ] else extra lib);
+        ++ (if extra == null then [ ] else applied "extraModuleImports" extra);
 
       # The package sets available to a configuration, by package config
       # name: the package configs its manifest holds, each projected to
@@ -847,41 +900,40 @@
       # The additions to the default selections that a container of
       # options gives, `caisson.forChildren` or
       # `caisson.forNearestChildren`, as caisson-core takes them: by
-      # class, a list holding an entry for each module that defines the
-      # class, in the order of the definitions, with the selection that
-      # module defines and its file. `containerOptions` are the options
-      # of the container and `containerConfig` its values.
+      # class, a list holding an entry for each definition of the class
+      # that the value of the option is merged from, with the selection
+      # it defines and its file. The definitions are those the module
+      # system merges: `mkIf` and `mkMerge` are discharged, the
+      # definitions of the highest priority (`mkOverride`, `mkDefault`,
+      # `mkForce`) are kept, and they are sorted by `mkOrder`.
+      # `containerOptions` are the options of the container and
+      # `containerConfig` its values.
       additionsOf =
         containerOptions: containerConfig:
         let
-          # The selections a value of the class holds: the value, or the
-          # content of the `mkIf`, `mkMerge`, `mkOverride` or `mkOrder`
-          # it is written with, none where an `mkIf` is false.
-          selectionsIn =
-            value:
-            if (value._type or null) == "if" then
-              (if value.condition then selectionsIn value.content else [ ])
-            else if (value._type or null) == "merge" then
-              builtins.concatMap selectionsIn value.contents
-            else if
-              builtins.elem (value._type or null) [
-                "override"
-                "order"
-              ]
-            then
-              selectionsIn value.content
-            else
-              [ value ];
+          option = containerOptions.extraDefaultModuleImports;
         in
         builtins.mapAttrs (
           class: _selection:
-          builtins.concatMap (
-            definition:
-            builtins.map (select: {
-              inherit select;
+          builtins.map
+            (definition: {
+              select = definition.value;
               file = inSource definition.file;
-            }) (if definition.value ? ${class} then selectionsIn definition.value.${class} else [ ])
-          ) containerOptions.extraDefaultModuleImports.definitionsWithLocations
+            })
+            (final.modules.mergeDefinitions (option.loc ++ [ class ]) option.type.nestedTypes.elemType (
+              builtins.concatMap (
+                definition:
+                if definition.value ? ${class} then
+                  [
+                    {
+                      inherit (definition) file;
+                      value = definition.value.${class};
+                    }
+                  ]
+                else
+                  [ ]
+              ) option.definitionsWithLocations
+            )).defsFinal
         ) containerConfig.extraDefaultModuleImports;
 
       # The names of the namespaces of the lib a configuration runs on, as
