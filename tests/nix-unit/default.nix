@@ -56,7 +56,36 @@ let
   };
 
   failing = pkgs.testers.testBuildFailure top.checks.${system}."failing/unit";
+
+  # The caisson top that `import dependencies.<name>` returns is a value
+  # with no source tree. Evaluating the check of a nix-unit
+  # configuration refuses such a project. The sandbox evaluates each
+  # project again from its source tree.
+  importedProjectLib = core.mkLib {
+    name = "nix-unit";
+    dependencies = {
+      inherit (inputs) nixpkgs flake-parts;
+    };
+    systems = [ "x86_64-linux" ];
+    projects = _dependencies: {
+      caisson = inputs.caisson;
+      imported = import ../unit/fixtures/pins-projects/project;
+    };
+    defaultEcosystemSrc = dependencies: {
+      nixpkgs-lib = dependencies.nixpkgs;
+    };
+    inherit (inputs.caisson.lib.caisson.conventions ./.) configs;
+    pkgSets = lib: {
+      default = lib.caisson.nixpkgs.mkConfiguration { };
+    };
+  };
+
+  importedProjectCheck =
+    (importedProjectLib.caisson.flake-parts.mkTopConfiguration { }).checks.${system}."passing/unit";
 in
+assert
+  !(builtins.tryEval importedProjectCheck.drvPath).success
+  || throw "the check of a nix-unit configuration whose library imports a project evaluated";
 assert
   categories == {
     x86_64-linux = expectedCategories;
