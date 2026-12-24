@@ -2889,10 +2889,11 @@ let
     # `hjem standalone switch` with the manifest and the packages of the
     # hjem configuration, and then activates the profile nested in the
     # hjem configuration, without a check. The NixOS configuration writes
-    # its marker for it. hjem's CLI serializes the published value, and
-    # the activation stays out of what it reads. A hjem configuration
-    # that is a caisson top has the same activation, which checks
-    # nothing.
+    # its marker for it. The standalone activation runs the activation
+    # of the hjem configuration after the check. hjem's CLI serializes
+    # the published value, and the activation stays out of what it
+    # reads. A hjem configuration that is a caisson top publishes its
+    # activation, which checks nothing.
     aHjemConfigurationHasAStandaloneActivation =
       let
         probe = import ../hjem-system { inherit inputs pkgs; };
@@ -2925,13 +2926,16 @@ let
         hjem =
           top.caisson.manifest.children.system.x86_64-linux.children.nixos.probe-nixos.children.system.x86_64-linux.children.hjem.probe;
         editor = hjem.children.system.x86_64-linux.children.nvf.editor;
-        activate = published.caisson.activationPackage.text;
+        check = published.caisson.activationPackage.activate.text;
+        activate = hjem.outputs.activationPackage.text;
         discard = builtins.unsafeDiscardStringContext;
-        has = needle: pkgs.lib.hasInfix (discard needle) (discard activate);
-        standalone = probe.standalone.caisson.activationPackage.text;
+        hasIn = text: needle: pkgs.lib.hasInfix (discard needle) (discard text);
+        has = hasIn activate;
+        standalone = probe.standalone.caisson.activationPackage;
       in
       published.caisson.activationPackage.drvPath == hjem.outputs.standaloneActivationPackage.drvPath
-      && has "/etc/caisson/marker.json"
+      && hasIn check "/etc/caisson/marker.json"
+      && hasIn check "exec ${hjem.outputs.activationPackage}/activate"
       && has "standalone switch --config"
       && has "${editor.outputs.activationPackage}/activate"
       && !(has "${editor.outputs.standaloneActivationPackage}/activate")
@@ -2940,8 +2944,8 @@ let
         builtins.getContext (builtins.toJSON published)
           ? ${discard published.caisson.activationPackage.drvPath}
       )
-      && pkgs.lib.hasInfix "standalone switch --config" standalone
-      && !(pkgs.lib.hasInfix "_caissonMarker" standalone);
+      && standalone.drvPath == probe.standalone.caisson.manifest.outputs.activationPackage.drvPath
+      && pkgs.lib.hasInfix "standalone switch --config" standalone.text;
 
     # An nvf, a nixvim, and a nemacs configuration nested in a NixOS
     # configuration are each published with the standalone activation of
@@ -3002,6 +3006,53 @@ let
       && topIsPublished (hiveLib.caisson.nvf.mkTopConfiguration nvfArgs)
       && topIsPublished (hiveLib.caisson.nixvim.mkTopConfiguration nixvimArgs)
       && topIsPublished (hiveLib.caisson.nemacs.mkTopConfiguration nemacsArgs);
+
+    # A configuration that the caisson top does not publish can only be
+    # activated by an activation that starts above it, so it checks for
+    # no drift, and its parent writes no marker for it. A NixOS
+    # configuration that is the caisson top publishes none of the
+    # configurations nested in it: here a home-manager, a hjem, and an
+    # nvf configuration. Their standalone activations are their
+    # activations, and the NixOS configuration writes no marker. The
+    # same configurations under a structural caisson top are published,
+    # check for drift, and get the marker
+    # (`aNixosConfigurationRecordsWhatItsHomeManagerConfigurationsCompareAgainst`,
+    # `aHjemConfigurationHasAStandaloneActivation`,
+    # `aProfileIsPublishedWithItsStandaloneActivation`).
+    aConfigurationTheTopDoesNotPublishChecksForNoDrift =
+      let
+        probe = import ../hjem-system { inherit inputs pkgs; };
+        nixosTop = probe.lib.caisson.nixos.mkTopConfiguration {
+          configModule =
+            { lib, ... }:
+            {
+              imports = [ probe.baseModule ];
+              caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.home-manager;
+                configModule.home.stateVersion = "25.05";
+              };
+              caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+                configModule = probe.user;
+              };
+              caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.nvf;
+                configModule.vim.viAlias = true;
+              };
+            };
+        };
+        inherit (nixosTop) config;
+        childOf = integration: name: config.caisson.${integration}.configurations.${name}.x86_64-linux;
+        checksNothing =
+          manifest:
+          hiveLib.caisson.integrations.checkedAncestorsOf manifest == [ ]
+          &&
+            manifest.outputs.standaloneActivationPackage.drvPath == manifest.outputs.activationPackage.drvPath;
+      in
+      !(config.environment.etc ? "caisson/marker.json")
+      && config.systemd.services ? home-manager-probe
+      && checksNothing (childOf "home-manager" "probe")
+      && checksNothing (childOf "nvf" "editor")
+      && checksNothing (childOf "hjem" "probe");
 
     # A NixOS configuration can be evaluated alone, with
     # `mkTopConfiguration`, or nested in a parent configuration under

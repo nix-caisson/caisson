@@ -288,16 +288,21 @@
             }
           '';
 
-          # The standalone activation of the hjem configuration: the
-          # drift check against the configurations above
-          # (`driftCheckOf`), then `hjem standalone switch`, then, for a
-          # hjem configuration nested in a configuration with an
-          # activation, the activation of each profile nested in the hjem
-          # configuration, which the configuration above activates after
-          # the hjem configuration when it is activated itself. A hjem
-          # configuration with no such configuration above it activates
-          # its profiles with the units in its files (the hjem module
-          # `profile-activation`).
+          # The activation of the hjem configuration runs
+          # `hjem standalone switch`, then, for a hjem configuration
+          # nested in a configuration with an activation, the activation
+          # of each profile nested in the hjem configuration, which the
+          # configuration above activates after the hjem configuration
+          # when it is activated itself. A hjem configuration with no
+          # such configuration above it activates its profiles with the
+          # units in its files (the hjem module `profile-activation`).
+          #
+          # The configuration above does not run this activation: it
+          # activates the hjem configuration with the units of its
+          # module `hjem-activation`, which run `hjem internal
+          # activate`. The standalone activation is this activation
+          # after the drift check against the configurations above
+          # (`standaloneActivationOf`).
           check =
             if config.caisson.drift.warn or true then
               selection.driftCheckOf {
@@ -311,17 +316,20 @@
               [ ]
             else
               selection.profilesActivatedBy manifest config.caisson.exports.configurations;
-          standaloneActivationPackage = pkgs.writeTextFile {
-            name = "hjem-${config.user}-standalone-activation";
+          activationPackage = pkgs.writeTextFile {
+            name = "hjem-${config.user}-activation";
             destination = "/activate";
             executable = true;
             text = ''
               #!${pkgs.runtimeShell}
               set -eu
-              ${check}
               ${lib.getExe cli} standalone switch --config ${standaloneConfig} "$@"
             ''
             + lib.concatMapStrings (entry: "${entry.manifest.outputs.activationPackage}/activate\n") profiles;
+          };
+          standaloneActivationPackage = selection.standaloneActivationOf {
+            inherit pkgs check;
+            package = activationPackage;
           };
         in
         {
@@ -354,6 +362,7 @@
               # hjem's CLI, which applies a manifest, built from the hjem
               # source the configuration was evaluated with.
               cli
+              activationPackage
               standaloneActivationPackage
               ;
           };
