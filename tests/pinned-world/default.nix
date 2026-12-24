@@ -985,6 +985,46 @@ let
           };
       };
 
+  # A NixOS configuration that imports caisson's `default` NixOS
+  # module and the NixOS module `gaming` (tests/pinned-world/added-defaults),
+  # each of which adds a home-manager module to the defaults of its
+  # child home-manager configuration.
+  nixosConfigurationWithTwoAdditions =
+    (core.mkLib (
+      hiveLibArgs
+      // {
+        name = "added-defaults";
+        modules = lib: lib.caisson-core.mkModules ./added-defaults;
+      }
+    )).caisson.structural.mkTopConfiguration
+      {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+              ecosystemSrc = dependencies: dependencies.nixpkgs;
+              extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
+              configModule =
+                { lib, ... }:
+                {
+                  imports = [ minimalNixosBase ];
+                  users.users.declared = {
+                    isNormalUser = true;
+                    home = "/home/declared";
+                    uid = 1001;
+                  };
+                  caisson.home-manager.configurations.declared = lib.caisson.home-manager.mkConfiguration {
+                    ecosystemSrc = dependencies: dependencies.home-manager;
+                    configModule = {
+                      home.stateVersion = "25.05";
+                    };
+                  };
+                };
+            };
+          };
+      };
+
   # The same NixOS configuration, with home-manager configurations that
   # set `caisson.useUserPackages`: a home-manager configuration for the
   # account the NixOS configuration declares, another for the user
@@ -2165,6 +2205,41 @@ let
               }
             ];
             file = "tests/pinned-world/aspect/nixos/gaming";
+          }
+        ];
+
+    # Each module that adds to the default of a class is recorded with
+    # its own file: `nixos-parent` with the file of caisson's `default`
+    # NixOS module that adds it, and `gaming` with the file of the
+    # NixOS module `gaming`.
+    eachAdditionRecordsTheFileThatAddsIt =
+      let
+        top = nixosConfigurationWithTwoAdditions;
+        probe = top.caisson.manifest.children.system.x86_64-linux.children.nixos.probe;
+        declared = probe.children.system.x86_64-linux.children.home-manager.declared;
+        level = [
+          {
+            type = "system";
+            name = "x86_64-linux";
+          }
+          {
+            type = "nixos";
+            name = "probe";
+          }
+        ];
+      in
+      top.homeConfigurations."declared@probe".config.home.file.gaming.text == "from gaming"
+      &&
+        builtins.tail declared.moduleImports.default == [
+          {
+            key = "modules.homeManager.nixos-parent";
+            inherit level;
+            file = "modules/nixos/default/caisson";
+          }
+          {
+            key = "modules.homeManager.gaming";
+            inherit level;
+            file = "tests/pinned-world/added-defaults/nixos/gaming";
           }
         ];
 
