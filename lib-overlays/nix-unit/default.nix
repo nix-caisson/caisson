@@ -359,6 +359,17 @@
             import ${./sandbox.nix} { data = ${data}; }
           '';
 
+          # The projects of the library that are values with no source
+          # tree, which the sandbox cannot evaluate again. They are
+          # refused before the check is instantiated.
+          projectsWithoutSource = builtins.filter (
+            name:
+            let
+              project = lib.caisson-core.libManifest.projects.${name};
+            in
+            builtins.isAttrs project && !(project ? outPath)
+          ) (builtins.attrNames (lib.caisson-core.libManifest.projects or { }));
+
           # nix-unit opens a Nix store, and the build sandbox has no
           # daemon to connect to. `NIX_REMOTE` names a local store
           # under the build directory whose store directory is
@@ -366,18 +377,30 @@
           # are the paths the sandbox holds, as in nix-unit's flake-parts
           # module.
           run =
-            pkgs.runCommand derivationName
-              {
-                nativeBuildInputs = [ config.package ];
-              }
+            if projectsWithoutSource != [ ] then
+              throw ''
+                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                again from its record, and the project `${builtins.head projectsWithoutSource}` is a value with
+                no `outPath`, such as the caisson top that `import dependencies.<name>`
+                returns, not a source tree. The sandbox evaluates each project again from its
+                source tree, as a flake or as the tree itself, and it cannot evaluate a caisson
+                top that fetches the sources it pins. Select the project from the dependencies
+                of a flake pin reader (`pins.flake` or `pins.flake-compat`), which hands over
+                the flake with its source tree.
               ''
-                export HOME="$(realpath .)"
-                unset NIX_STORE
-                export NIX_STORE_DIR=${builtins.storeDir}
-                export NIX_REMOTE="$HOME/storedata"
-                nix-unit --show-trace --extra-experimental-features "flakes pipe-operators" ${expression}
-                touch $out
-              '';
+            else
+              pkgs.runCommand derivationName
+                {
+                  nativeBuildInputs = [ config.package ];
+                }
+                ''
+                  export HOME="$(realpath .)"
+                  unset NIX_STORE
+                  export NIX_STORE_DIR=${builtins.storeDir}
+                  export NIX_REMOTE="$HOME/storedata"
+                  nix-unit --show-trace --extra-experimental-features "flakes pipe-operators" ${expression}
+                  touch $out
+                '';
         in
         {
           inherit value;
