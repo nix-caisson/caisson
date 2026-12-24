@@ -43,7 +43,7 @@ let
       nixpkgs-lib = dependencies.nixpkgs;
       nixos = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./configs;
+    inherit (inputs.caisson.lib.caisson.conventions ./.) configs;
     pkgSets = _lib: {
       default =
         { name, parent }:
