@@ -522,7 +522,10 @@
           # `import ./. { system = "aarch64-linux"; }` calls it.
           # `builtins.currentSystem` is the legacy default and absent in
           # pure evaluation, where the result is the functor alone and
-          # a caller passes `system`. `overlays` are applied over the
+          # a caller passes `system`. The result is the functor alone
+          # as well where the package config builds no set for the
+          # current system, so a call for a system it builds a set for
+          # still gives that set. `overlays` are applied over the
           # config's selection with the set's `appendOverlays`; a
           # `config` is refused, since the config is the package
           # config's module. Nothing beyond `__functor` is added: the
@@ -567,7 +570,11 @@
                   setAt system
                 else
                   (setAt system).appendOverlays overlays;
-              current = if builtins ? currentSystem then setAt builtins.currentSystem else { };
+              current =
+                if builtins ? currentSystem && sets ? ${builtins.currentSystem} then
+                  sets.${builtins.currentSystem}.value
+                else
+                  { };
             in
             current // { __functor = _self: call; };
 

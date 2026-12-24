@@ -393,6 +393,27 @@ in
                   --impure --extra-experimental-features nix-command
                 touch $out
               '';
+          # What an impure evaluation gets from caisson, and the trees
+          # the pin readers fetch from local git repositories that the
+          # script makes, read by the real evaluator. It runs as the
+          # argument-error check does, on the same library.
+          impure-evaluation =
+            pkgs.runCommand "impure-evaluation"
+              {
+                nativeBuildInputs = [
+                  pkgs.nix
+                  pkgs.git
+                ];
+              }
+              ''
+                export HOME="$(realpath .)"
+                unset NIX_STORE
+                export NIX_STORE_DIR=${builtins.storeDir}
+                export NIX_REMOTE="$HOME/storedata"
+                bash ${self.outPath}/tests/impure-evaluation/check.sh ${lib.escapeShellArg argumentErrorsLib} \
+                  --impure --extra-experimental-features nix-command
+                touch $out
+              '';
           minimal-consumer-all-outputs = builtins.seq minimalConsumerOutputs.flakeModule (
             builtins.seq minimalConsumerOutputs.lib (
               pkgs.runCommand "minimal-consumer-all-outputs" { } "touch $out"

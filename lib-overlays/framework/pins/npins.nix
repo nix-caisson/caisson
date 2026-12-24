@@ -38,6 +38,22 @@ let
     else
       builtins.throw "caisson:pins.npins: pin `${name}` names a repository of type `${repository.type}`, which is not supported";
 
+  # The store name npins' generated default.nix gives a git fetch: the
+  # last path segment of the repository URL, and the first seven
+  # characters of a hexadecimal revision after a dash. The segment
+  # keeps a `.git` suffix, since npins' pattern matches it greedily.
+  # The other fetches pass no name and take the default name of the
+  # builtin fetcher: `source` for a tarball, the last segment of the
+  # URL for a file.
+  gitName =
+    url: rev:
+    let
+      matched = builtins.match "^.*/([^/]*)(\\.git)?$" url;
+      short = builtins.substring 0 7 rev;
+      appendShort = if builtins.match "[a-f0-9]*" rev != null then "-${short}" else "";
+    in
+    "${if matched == null then "source" else builtins.head matched}${appendShort}";
+
   # One descriptor per pin:
   #
   #   type      the npins pin type
@@ -92,7 +108,7 @@ let
                 inherit url submodules;
                 rev = spec.revision;
                 narHash = spec.hash;
-                name = "source";
+                name = gitName url spec.revision;
               };
             }
         )
@@ -157,9 +173,7 @@ let
     else if how ? git then
       builtins.fetchGit how.git
     else
-      {
-        outPath = builtins.fetchurl (how.file // { name = "source"; });
-      };
+      { outPath = builtins.fetchurl how.file; };
 
 in
 {

@@ -156,11 +156,11 @@
 
           # The package set `perSystem` runs on, its `pkgs`: the package
           # set selection that applies to the flake, applied to the package
-          # sets available for each system. A package config that builds
-          # no set for a system is not among the sets there, and a
-          # flake with no package sets for a system keeps the `pkgs`
-          # flake-parts provides. Every available set stays reachable
-          # by name, as the `pkgSets` argument of perSystem.
+          # sets of every package config for each system. Selecting a
+          # package config that builds no set for a system fails with
+          # a message that names it. A flake whose package configs
+          # build no set for a system keeps the `pkgs` flake-parts
+          # provides.
           pkgSetModule = selection.caissonModule {
             key = "caisson.flake.pkgSet";
             file = "caisson-flake-parts:pkgSet";
@@ -169,19 +169,18 @@
               perSystem =
                 { system, lib, ... }:
                 let
-                  available = builtins.mapAttrs (_: packageConfig: packageConfig.children.nixpkgs.${system}.value) (
-                    lib.filterAttrs (_: packageConfig: packageConfig.children.nixpkgs ? ${system}) (
-                      manifest.pkgSets or { }
-                    )
+                  messages = {
+                    context = "lib.caisson.flake-parts.mkConfiguration";
+                    what = "the flake for ${system}";
+                  };
+                  anyBuilt = builtins.any (packageConfig: packageConfig.children.nixpkgs ? ${system}) (
+                    builtins.attrValues (manifest.pkgSets or { })
                   );
                 in
                 {
-                  _module.args.pkgs = lib.mkIf (available != { }) (
+                  _module.args.pkgs = lib.mkIf anyBuilt (
                     lib.mkDefault (
-                      selection.pkgSetOf {
-                        context = "lib.caisson.flake-parts.mkConfiguration";
-                        what = "the flake for ${system}";
-                      } manifest available
+                      selection.pkgSetOf messages manifest (selection.pkgSetsForSystem messages manifest system)
                     )
                   );
                 };

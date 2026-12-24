@@ -13,8 +13,10 @@
 # - `system`, the system `perSystem` is evaluated for;
 # - `pkgSets`, the package set of every package config of the tree
 #   that builds one for that system, by the name of the package config;
-# - `pkgs`, the set of `pkgSets` that the selection of the
-#   configuration picks, as `defaultPkgs` selects it.
+# - `pkgs`, the set that the selection of the configuration picks, as
+#   `defaultPkgs` selects it, from the sets of every package config of
+#   the tree for that system. Picking a package config that builds no
+#   set for that system fails with a message that names it.
 { lib, ... }:
 let
   integrations = lib.caisson.integrations;
@@ -33,12 +35,16 @@ let
   # The module arguments of `perSystem` for `system`.
   argumentsFor = system: {
     _file = "caisson-structural:perSystem";
-    _module.args = rec {
+    _module.args = {
       pkgSets = pkgSetsFor system;
-      pkgs = integrations.pkgSetOf {
-        context = "perSystem";
-        what = "the structural configuration for ${system}";
-      } manifest pkgSets;
+      pkgs =
+        let
+          messages = {
+            context = "perSystem";
+            what = "the structural configuration for ${system}";
+          };
+        in
+        integrations.pkgSetOf messages manifest (integrations.pkgSetsForSystem messages manifest system);
     };
   };
 

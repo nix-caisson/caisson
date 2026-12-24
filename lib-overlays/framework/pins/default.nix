@@ -294,19 +294,56 @@ let
       dependencies = builtins.mapAttrs sourceOf (npins.describe "pins.npins" data);
     };
 
-  # The root of a flakeless caisson top whose tree is a git working tree. It
-  # needs an impure evaluation, as `nix-build` of a default.nix is,
-  # since the working tree is not locked. A directory that is not a git
-  # working tree has no revision to name, and its root is the directory.
+  # The git working tree that holds `dir`: the nearest of `dir` and the
+  # directories above it with a `.git` (a directory, or the file of a
+  # linked worktree or a submodule), as { top; below; }, `below` being
+  # the path of `dir` under `top` ("" for `dir` itself, "/sub" below
+  # it). Null where none of them has one.
+  workingTreeOf =
+    dir:
+    let
+      up =
+        path: below:
+        if builtins.pathExists (path + "/.git") then
+          {
+            top = path;
+            inherit below;
+          }
+        else if builtins.dirOf path == path then
+          null
+        else
+          up (builtins.dirOf path) ("/" + builtins.baseNameOf path + below);
+    in
+    up dir "";
+
+  # The root of a flakeless caisson top whose tree is in a git working
+  # tree, at the top of it or in a directory below. It needs an impure
+  # evaluation, as `nix-build` of a default.nix is, since the working
+  # tree is not locked. The whole working tree is fetched, as git
+  # tracks it, and the revision and the other fields are those of the
+  # working tree, as the `self` of a flake in a subdirectory carries
+  # them; `outPath` is the directory in the fetched tree. A directory
+  # that is in no git working tree has no revision to name, and its
+  # root is the directory.
   gitRoot =
     dir:
-    if builtins.pathExists (dir + "/.git") then
-      let
-        fetched = builtins.fetchGit dir;
-        zeros = "0000000000000000000000000000000000000000";
-        clean = fetched ? rev && fetched.rev != zeros;
-      in
-      mkRoot fetched.outPath (!clean) (
+    let
+      tree = workingTreeOf dir;
+      fetched = builtins.fetchGit tree.top;
+      outPath = fetched.outPath + tree.below;
+      zeros = "0000000000000000000000000000000000000000";
+      clean = fetched ? rev && fetched.rev != zeros;
+    in
+    if tree == null then
+      mkRoot dir false { }
+    else if !builtins.pathExists outPath then
+      builtins.throw ''
+        caisson:pins.gitRoot reads `${builtins.toString dir}`, which is in the git
+        working tree `${builtins.toString tree.top}` and holds no file git tracks
+        there. Add its files to git (`git add`).
+      ''
+    else
+      mkRoot outPath (!clean) (
         if clean then
           fetched
         else
@@ -314,9 +351,7 @@ let
             "rev"
             "shortRev"
           ]
-      )
-    else
-      mkRoot dir false { };
+      );
 
 in
 {
