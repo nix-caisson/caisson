@@ -315,26 +315,61 @@ let
     "pkgSets"
   ];
 
+  # The package configs of a composition. Where `pkgSets` is left out,
+  # or returns an empty attribute set, the composition has the package
+  # config `default`, `lib.caisson.nixpkgs.mkConfiguration { }`: the
+  # source resolved under the `nixpkgs` key, built for the systems of
+  # the mkLib call, with the default selections of the `nixpkgsConfig`
+  # class and of the package overlays. A composition that composes no
+  # nixpkgs integration, resolves no `nixpkgs` source or declares no
+  # `systems` has no package configs.
+  withImpliedPkgSet =
+    declared: lib:
+    let
+      sets = declared lib;
+      nixpkgs = (lib.caisson or { }).nixpkgs or null;
+    in
+    if
+      sets == { }
+      && nixpkgs != null
+      && lib.caisson-core.ecosystemSrc "nixpkgs" != null
+      && (lib.caisson-core.libManifest.systems or null) != null
+    then
+      { default = nixpkgs.mkConfiguration { }; }
+    else
+      sets;
+
   mkLibIn =
     lib: args:
     lib.caisson-core.mkLib (
       if !builtins.isAttrs args then
         args
       else
-        args
-        // builtins.listToAttrs (
-          builtins.concatMap (
-            name:
-            if builtins.isFunction (args.${name} or null) then
-              [
-                {
-                  inherit name;
-                  value = given: args.${name} (present given);
-                }
-              ]
-            else
-              [ ]
-          ) libraryArguments
+        let
+          presented =
+            args
+            // builtins.listToAttrs (
+              builtins.concatMap (
+                name:
+                if builtins.isFunction (args.${name} or null) then
+                  [
+                    {
+                      inherit name;
+                      value = given: args.${name} (present given);
+                    }
+                  ]
+                else
+                  [ ]
+              ) libraryArguments
+            );
+          declaredPkgSets = presented.pkgSets or (_: { });
+        in
+        presented
+        // (
+          if builtins.isFunction declaredPkgSets then
+            { pkgSets = withImpliedPkgSet declaredPkgSets; }
+          else
+            { }
         )
     );
 
