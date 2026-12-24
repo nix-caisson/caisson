@@ -1665,9 +1665,10 @@ in
 
     "test: ecosystemArgs special arguments may not name one caisson supplies" = {
       expr =
-        lib.caisson.integrations.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; } {
-          ecosystemArgs.specialArgs.lib = "other";
-        };
+        lib.caisson.integrations.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; }
+          {
+            ecosystemArgs.specialArgs.lib = "other";
+          };
       expectedError = {
         type = "ThrownError";
         msg = "probe: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
@@ -2366,9 +2367,10 @@ in
               unused = _: null;
             };
           };
-          withEcosystemArgs = (myLib.caisson-core.finalizeTop (
-            myLib.caisson.nixos.mkConfigurationWithEcosystemArgs withEcosystemArgsArgs
-          )).x86_64-linux;
+          withEcosystemArgs =
+            (myLib.caisson-core.finalizeTop (
+              myLib.caisson.nixos.mkConfigurationWithEcosystemArgs withEcosystemArgsArgs
+            )).x86_64-linux;
         in
         {
           expr = {

@@ -148,14 +148,18 @@
           value = nvfLib.evalModules (
             {
               class = "nvf";
-              specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.nvf.mkConfigurationWithEcosystemArgs";
-              } {
-                inherit inputs;
-                self = src;
-                modulesPath = toString "${src}/modules";
-                lib = nvfLib;
-              } args;
+              specialArgs =
+                selection.ecosystemSpecialArgs
+                  {
+                    context = "lib.caisson.nvf.mkConfigurationWithEcosystemArgs";
+                  }
+                  {
+                    inherit inputs;
+                    self = src;
+                    modulesPath = toString "${src}/modules";
+                    lib = nvfLib;
+                  }
+                  args;
               modules = nvfModuleList;
             }
             // selection.ecosystemArgsBeside { } args

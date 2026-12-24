@@ -301,7 +301,9 @@
           }
           {
             ecosystemSrc = settings.ecosystemSrc or null;
-            specialArgs = (if (settings.ecosystemArgs or null) != null then settings.ecosystemArgs else { }).specialArgs or { };
+            specialArgs =
+              (if (settings.ecosystemArgs or null) != null then settings.ecosystemArgs else { }).specialArgs
+                or { };
             cacheableOutputs = settings.cacheableOutputs or { };
           }
           [ ];

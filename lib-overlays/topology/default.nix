@@ -153,12 +153,16 @@
             {
               class = "topology";
               prefix = [ "topology" ];
-              specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.topology.mkConfigurationWithEcosystemArgs";
-              } {
-                inherit lib pkgs;
-                modulesPath = toString "${src}/topology";
-              } args;
+              specialArgs =
+                selection.ecosystemSpecialArgs
+                  {
+                    context = "lib.caisson.topology.mkConfigurationWithEcosystemArgs";
+                  }
+                  {
+                    inherit lib pkgs;
+                    modulesPath = toString "${src}/topology";
+                  }
+                  args;
               modules = moduleList;
             }
             // selection.ecosystemArgsBeside { } args

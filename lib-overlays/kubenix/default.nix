@@ -135,20 +135,24 @@
           value = kubenixLib.evalModules (
             {
               class = "kubenix";
-              specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.kubenix.mkConfigurationWithEcosystemArgs";
-              } {
-                inherit pkgs;
-                lib = kubenixLib;
-                kubenix = {
-                  lib = import "${src}/lib" {
+              specialArgs =
+                selection.ecosystemSpecialArgs
+                  {
+                    context = "lib.caisson.kubenix.mkConfigurationWithEcosystemArgs";
+                  }
+                  {
                     inherit pkgs;
-                    inherit (pkgs) lib;
-                  };
-                  evalModules = import "${src}/lib/eval-modules.nix" { inherit pkgs; };
-                  modules = import "${src}/modules";
-                };
-              } args;
+                    lib = kubenixLib;
+                    kubenix = {
+                      lib = import "${src}/lib" {
+                        inherit pkgs;
+                        inherit (pkgs) lib;
+                      };
+                      evalModules = import "${src}/lib/eval-modules.nix" { inherit pkgs; };
+                      modules = import "${src}/modules";
+                    };
+                  }
+                  args;
               modules = moduleList;
             }
             // selection.ecosystemArgsBeside { } args

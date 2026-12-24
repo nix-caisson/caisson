@@ -137,12 +137,16 @@
           value = nixvimLib.evalModules (
             {
               class = "nixvim";
-              specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.nixvim.mkConfigurationWithEcosystemArgs";
-              } {
-                lib = nixvimLib;
-                modulesPath = "${src}/modules";
-              } args;
+              specialArgs =
+                selection.ecosystemSpecialArgs
+                  {
+                    context = "lib.caisson.nixvim.mkConfigurationWithEcosystemArgs";
+                  }
+                  {
+                    lib = nixvimLib;
+                    modulesPath = "${src}/modules";
+                  }
+                  args;
               modules = moduleList;
             }
             // selection.ecosystemArgsBeside { } args

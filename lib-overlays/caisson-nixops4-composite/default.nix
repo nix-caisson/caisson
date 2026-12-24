@@ -244,12 +244,16 @@
                 lib.evalModules (
                   {
                     inherit class modules;
-                    specialArgs = selection.ecosystemSpecialArgs {
-                      context = "lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs";
-                    } {
-                      inherit lib;
-                      inherit (args) resourceProviderSystem;
-                    } settings;
+                    specialArgs =
+                      selection.ecosystemSpecialArgs
+                        {
+                          context = "lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs";
+                        }
+                        {
+                          inherit lib;
+                          inherit (args) resourceProviderSystem;
+                        }
+                        settings;
                   }
                   // selection.ecosystemArgsBeside { } settings
                 );

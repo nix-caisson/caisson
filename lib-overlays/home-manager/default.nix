@@ -312,36 +312,40 @@
           # it names extraSpecialArgs, joined by those the
           # `WithEcosystemArgs` variant gives in
           # `ecosystemArgs.extraSpecialArgs`.
-          extraSpecialArgs = integrations.ecosystemSpecialArgs {
-            inherit context;
-            attr = "extraSpecialArgs";
-          } (
-          {
-            inherit osConfig;
-          }
-          # home-manager also hands a home-manager configuration inside
-          # a system configuration the class of that configuration, as
-          # `osClass`. A home-manager configuration declared inside none
-          # gets no such argument from home-manager, so none is added
-          # here. home-manager's nix-darwin module also hands a
-          # home-manager configuration the evaluated options of the
-          # nix-darwin configuration as `darwinConfig`.
-          #
-          # home-manager's legacy argument `nixosConfig` is left at
-          # null, the value home-manager gives it in a home-manager
-          # configuration declared inside no system configuration.
-          # home-manager's fontconfig module reads
-          # `nixosConfig.home-manager`, an option that only
-          # home-manager's NixOS module declares, and caisson does not
-          # use that module.
-          // (if systemConfiguration != null then { osClass = systemConfiguration.type; } else { })
-          // (
-            if systemConfiguration != null && systemConfiguration.type == "darwin" then
-              { darwinConfig = osConfig; }
-            else
-              { }
-          )
-          ) args;
+          extraSpecialArgs =
+            integrations.ecosystemSpecialArgs
+              {
+                inherit context;
+                attr = "extraSpecialArgs";
+              }
+              (
+                {
+                  inherit osConfig;
+                }
+                # home-manager also hands a home-manager configuration inside
+                # a system configuration the class of that configuration, as
+                # `osClass`. A home-manager configuration declared inside none
+                # gets no such argument from home-manager, so none is added
+                # here. home-manager's nix-darwin module also hands a
+                # home-manager configuration the evaluated options of the
+                # nix-darwin configuration as `darwinConfig`.
+                #
+                # home-manager's legacy argument `nixosConfig` is left at
+                # null, the value home-manager gives it in a home-manager
+                # configuration declared inside no system configuration.
+                # home-manager's fontconfig module reads
+                # `nixosConfig.home-manager`, an option that only
+                # home-manager's NixOS module declares, and caisson does not
+                # use that module.
+                // (if systemConfiguration != null then { osClass = systemConfiguration.type; } else { })
+                // (
+                  if systemConfiguration != null && systemConfiguration.type == "darwin" then
+                    { darwinConfig = osConfig; }
+                  else
+                    { }
+                )
+              )
+              args;
           # The module tree the evaluation reads: home-manager's
           # module list, its module files and the `modulesPath` special
           # argument its news entries interpolate.
