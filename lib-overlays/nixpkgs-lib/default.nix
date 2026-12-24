@@ -59,11 +59,11 @@
       root =
         if src == null then
           builtins.throw ''
-            caisson: the `nixpkgs-lib` entry has no source. Declare
-            `defaultEcosystemSrc.nixpkgs-lib` in the mkLib call (the nixpkgs.lib
-            mirror, or a nixpkgs checkout: `defaultEcosystemSrc = dependencies:
-            { nixpkgs-lib = dependencies.nixpkgs; };`), or pin a source named
-            exactly `nixpkgs-lib` in the `dependencies` passed to mkLib.
+            caisson: the `nixpkgs-lib` entry has no source. Pin a source named
+            exactly `nixpkgs-lib` in the `dependencies` passed to mkLib: the
+            nixpkgs.lib mirror (`inputs.nixpkgs-lib.url =
+            "github:nix-community/nixpkgs.lib";`), or the nixpkgs checkout of
+            the flake (`inputs.nixpkgs-lib.follows = "nixpkgs";`).
           ''
         else
           "${src}";

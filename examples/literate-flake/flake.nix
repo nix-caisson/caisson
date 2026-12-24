@@ -24,6 +24,7 @@
           caisson.url = "github:nix-caisson/caisson";
           nixpkgs.url  = "github:NixOS/nixpkgs/nixos-unstable";
           flake-parts.url = "github:hercules-ci/flake-parts";
+          nixpkgs-lib.follows = "nixpkgs";
     */
     deps.url = "path:../../tests/dependencies";
 
@@ -31,6 +32,11 @@
 
     nixpkgs.follows = "deps/nixpkgs";
     flake-parts.follows = "deps/flake-parts";
+
+    # caisson takes the library the composition runs on from the input
+    # named nixpkgs-lib. This input follows the nixpkgs input, so the
+    # library is the `lib` of the same nixpkgs checkout.
+    nixpkgs-lib.follows = "nixpkgs";
   };
 
   outputs =
@@ -88,11 +94,6 @@
         # The flake pin reader: the inputs as the pinned dependencies of
         # the composition, and the root from `self`.
         inherit (caisson.lib.caisson.pins.flake inputs) dependencies root;
-
-        # The library the composition runs on: the `lib` of the
-        # nixpkgs input, selected under the `nixpkgs-lib` key since
-        # this flake names no separate nixpkgs.lib mirror.
-        defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
 
         # The project's name, which this flake holds and which is the
         # namespace it contributes to the composed library: the `lib`
