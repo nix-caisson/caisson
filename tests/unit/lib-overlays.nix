@@ -2412,8 +2412,9 @@ in
       # composition, for the system the composition declares: the set
       # the `defaultPkgs` argument selects from the available sets, and
       # the set named `default` when nothing selects. Each available
-      # set stays readable in the modules by config name, from
-      # `lib.caisson.nixpkgs.pkgSets`, whichever is selected.
+      # set stays readable in the modules by config name, from the
+      # manifest of the lib (`lib.caisson.nixpkgs.pkgSets` where the
+      # nixpkgs integration is registered), whichever is selected.
       "test: a nixos configuration selects its package set when it is constructed" = {
         expr =
           let
@@ -2427,7 +2428,7 @@ in
                     imports = [ probeModule ];
                     config.seenLib.byName = builtins.mapAttrs (
                       _: config: config.children.nixpkgs.x86_64-linux.value.marker
-                    ) lib.caisson.nixpkgs.pkgSets;
+                    ) lib.caisson-core.libManifest.pkgSets;
                   };
               }).config;
             other = selecting (pkgSets: pkgSets.other);
