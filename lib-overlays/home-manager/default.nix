@@ -270,8 +270,9 @@
           # home-manager hands a home-manager configuration the
           # evaluated options of that system configuration as the
           # module argument `osConfig`, and null when the home-manager
-          # configuration is nested in none. An `osConfig` passed
-          # to the constructor takes the place of those options.
+          # configuration is nested in no system configuration. An
+          # `osConfig` passed to the constructor takes the place of
+          # those options.
           osConfig =
             if (args.osConfig or null) != null then
               args.osConfig
@@ -323,8 +324,9 @@
                 }
                 # home-manager also hands a home-manager configuration nested
                 # in a system configuration the class of that configuration,
-                # as `osClass`. A home-manager configuration nested in none
-                # gets no such argument from home-manager, so none is added
+                # as `osClass`. A home-manager configuration nested in no
+                # system configuration gets no such argument from
+                # home-manager, so none is added
                 # here. home-manager's nix-darwin module also hands a
                 # home-manager configuration the evaluated options of the
                 # nix-darwin configuration as `darwinConfig`.

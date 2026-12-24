@@ -130,9 +130,9 @@
             configModule = args.configModule or null;
           };
 
-          # The system configuration the hjem configuration is declared
-          # inside, when there is one: the result of the childless
-          # evaluation of the nearest NixOS, nix-darwin or
+          # The system configuration the hjem configuration is nested
+          # in, when there is one: the result of the childless
+          # evaluation of the nearest NixOS, nix-darwin, or
           # system-manager configuration above it, whose evaluated
           # options hjem's modules receive as `osConfig`. The evaluation
           # result of a system-manager configuration is its system, with

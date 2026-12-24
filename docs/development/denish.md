@@ -119,6 +119,5 @@ project, since the aspect reads them through `closure-lib`.
   the part through `caisson.forChildren` or
   `caisson.forNearestChildren`.
 - **Attributes, pipes and policies** (`den.attributes`,
-  `den.policies`). A value that several configurations read is a lib
-  overlay entry or an option of the configuration they are declared
-  inside.
+  `den.policies`). A value that configurations share is a lib overlay
+  entry, or an option of the configuration they are nested in.

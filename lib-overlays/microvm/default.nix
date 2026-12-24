@@ -132,8 +132,8 @@
           # configurations nested in the guest.
           type = "nixos";
           # A guest is evaluated per system, as a NixOS configuration
-          # is: for the system of the configuration it is declared
-          # inside.
+          # is: for the system of the NixOS configuration that runs
+          # it.
           perSystem = true;
           defaultPkgs = args.defaultPkgs or null;
           inherit (nixos) exportsTo;

@@ -1137,8 +1137,8 @@
       # configuration, so its default checks carry the first position
       # alone. Each configuration records in `childrenCode` the
       # positions of the definitions that declare its child
-      # configurations, by integration and then name, and a configuration
-      # reads its position there in the result of the childless
+      # configurations, by integration and then name. A configuration
+      # gets its position there, in the result of the childless
       # evaluation of its parent.
       #
       # A caisson top also carries the check `registries`
@@ -1876,8 +1876,9 @@
             if manifest == null then
               throw ''
                 ${what childName} is declared in a module evaluation that carries no manifest
-                (`lib.caisson-core.evalManifest` is null there), so that module evaluation
-                cannot finalize a child configuration.
+                (`lib.caisson-core.evalManifest` is null there). A child configuration is
+                finalized with the manifest of its parent, so the module evaluation that
+                declares `${childName}` cannot finalize it.
               ''
             else if manifest.childless then
               throw ''
@@ -1885,10 +1886,10 @@
                 configuration. Its child configurations get the result of that evaluation. The childless evaluation
                 leaves out the child configurations of the ${manifest.type}
                 configuration, so `${childName}` has no value there. A child configuration
-                read `${childName}` through its parent, or it read a value of the
+                got `${childName}` through its parent, or it got a value of the
                 ${manifest.type} configuration whose definition reads `${childName}`.
                 Guard such a definition with `!lib.caisson-core.evalManifest.childless`.
-                The child configurations then read the value without that definition.
+                The child configurations then get the value without that definition.
               ''
             else
               finalized;
@@ -2508,7 +2509,7 @@
       # `definitionCodeOf` gives for that name in
       # `caisson.<integration>.configurations`. Reading the definitions
       # finalizes no configuration, so the childless evaluation records
-      # them too, and the child configurations read them there.
+      # them too, and the child configurations get them there.
       childrenCodeOf =
         options:
         genAttrs (integrationsDeclaringIn options) (
@@ -3047,8 +3048,8 @@
       # evaluated per system inside their systems included, each with
       # its attribute name and its path from `manifest`. The entry of
       # a deferred configuration is left out, since nothing in a
-      # deferred configuration is evaluated before its args are given, and so is a
-      # package config, whose sets are not checks.
+      # deferred configuration is evaluated before its args are given.
+      # A package config is left out too, since its sets are not checks.
       checkChildrenOf =
         manifest:
         let
@@ -3086,8 +3087,8 @@
 
       # The configurations whose checks a configuration gathers: the
       # configuration of `manifest` and the configurations nested in
-      # that configuration, at any depth, whatever the `exported` selectors pass
-      # up. Each comes with `namePath`, its path from `manifest` by
+      # that configuration, at any depth, whatever the `exported` selectors
+      # export. Each comes with `namePath`, its path from `manifest` by
       # attribute names, a list of `{ type, name }` segments
       # whose `type` is the integration, with the system of an
       # evaluation result above its name.
@@ -3482,7 +3483,8 @@
               builtins.map (entryOf level declared prefix manifest) (exportsOf manifest)
               # The entry of a deferred child is published as its
               # `exportsTo` says, and none of its child configurations is
-              # evaluated at flake time, so it passes nothing else up.
+              # evaluated at flake time, so it exports nothing else to its
+              # parent.
               ++ (
                 if final.caisson-core.isDeferred manifest then
                   [ ]

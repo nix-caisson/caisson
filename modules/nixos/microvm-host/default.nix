@@ -10,8 +10,8 @@
 # caisson-microvm configurations and the NixOS configurations of the
 # microvm integration nested in the host. This module tells those from
 # other NixOS configurations by their output `runner`. A guest belongs
-# to the host when no other NixOS configuration sits between the two
-# (`lib.caisson.integrations.belongsHere`), so a guest nested in
+# to the host when no other NixOS configuration is between the guest and
+# the host (`lib.caisson.integrations.belongsHere`), so a guest nested in
 # another guest belongs to that other guest. Each guest is read from
 # the configurations the host exports, so the host's
 # `caisson.<integration>.exported` selectors decide which guests it
@@ -106,7 +106,7 @@ let
     if repeated != [ ] then
       throw ''
         caisson's `microvm-host` NixOS module names each guest after its attribute
-        name in its parent, and several guests of this host are declared as
+        name in its parent, and more than one guest of this host is declared as
         ${lib.concatMapStringsSep ", " (name: "`${name}`") repeated}.
       ''
     else

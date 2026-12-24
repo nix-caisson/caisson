@@ -1446,7 +1446,7 @@ let
   # A structural caisson top with the NixOS configuration `nas-1`, whose
   # host name is `nas-one`. `nas-1` declares the nixos-test
   # configuration `smoke`. The test names itself after the host name of
-  # `nas-1`, read from its manifest.
+  # `nas-1`, which it gets through `nearest.nixos` of its manifest.
   nixosTestInsideNixos = checksLib.caisson.structural.mkTopConfiguration {
     moduleImports = _lib: [ ];
     configModule =
@@ -5384,10 +5384,10 @@ let
     # configuration, a host on a disk layout is a node, and the guests
     # of that host are not nodes: neither a NixOS configuration of its
     # caisson-microvm configuration nor its microvm configuration has
-    # colmena's deployment options or the file systems of the layout,
-    # which are added to the nearest NixOS configurations declared
-    # inside the colmena configuration and the layout, the host. The host still runs both
-    # guests.
+    # colmena's deployment options or the file systems of the layout.
+    # Those are added to the nearest NixOS configurations nested in the
+    # colmena configuration and the layout, which here is the host. The
+    # host still runs its guests.
     microvmGuestsAreNoNodes =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
@@ -5880,7 +5880,8 @@ let
 
     # hjem evaluates a user only inside its NixOS and nix-darwin
     # modules, which hand it `osConfig` and `osOptions`. A hjem
-    # configuration nested in a NixOS configuration gets both, and a hjem
+    # configuration nested in a NixOS configuration gets `osConfig` and
+    # `osOptions`, and a hjem
     # configuration with no system configuration above it, and no name,
     # gets neither, and gets the default `name` of hjem's user module.
     hjemGetsTheSystemConfigurationOnlyInsideOne =
@@ -6668,10 +6669,10 @@ let
       )
       && builtins.elem "/nix/var/nix/profiles/caisson/nixvim/system-editor" nixosConfig.environment.profiles;
 
-    # A topology configuration that declares NixOS configurations reads
-    # them as nix-topology reads NixOS configurations evaluated with its
-    # NixOS module: the same nodes, and the same rendered diagram. It
-    # reads `gamma`, which a structural group of the topology
+    # A topology configuration that declares NixOS configurations has the
+    # nodes and the rendered diagram that nix-topology makes of those
+    # NixOS configurations evaluated with its NixOS module. Its diagram
+    # shows `gamma`, which a structural group of the topology
     # configuration declares. It leaves out `inner`, which the NixOS
     # configuration `alpha` declares. Its
     # NixOS configurations get caisson's NixOS module `topology` from

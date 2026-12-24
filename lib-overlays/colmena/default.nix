@@ -172,8 +172,9 @@
           # each evaluated, from the result of the full evaluation of
           # this configuration. A node gets that evaluation result through
           # `unsafeCrossChildReferences`, set below, which records this
-          # on each node; it is the configuration this module runs
-          # in, so its manifest here holds the same children.
+          # on each node. That evaluation result is the configuration
+          # this module runs in, so its manifest here holds the same
+          # children.
           full = lib.caisson-core.evalManifest;
           nodes =
             builtins.foldl'

@@ -418,8 +418,8 @@ in
               # composed lib, since the raw scenario's flake-parts is
               # built over the plain nixpkgs lib and is not shared,
               # and the evaluation of the structural configuration
-              # that the caisson top of caisson's flake declares, which reading
-              # caisson's outputs pays.
+              # that the caisson top of caisson's flake declares, which a
+              # consumer pays for when it reads caisson's outputs.
               {
                 name = "caisson-overhead";
                 minuend = "minimal-consumer";

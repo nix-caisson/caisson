@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
-# A NixOS module for a NixOS configuration that a topology configuration
-# reads, which is a NixOS configuration nested in the topology
+# A NixOS module for a NixOS configuration in the diagram of a topology
+# configuration, which is a NixOS configuration nested in the topology
 # configuration. It imports the NixOS
 # module of nix-topology from the nix-topology source the topology
 # configuration resolved, read through

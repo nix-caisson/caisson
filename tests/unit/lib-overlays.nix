@@ -979,10 +979,10 @@ in
       };
     };
 
-    # An entry belongs to the configuration that passes it up, as a
+    # An entry belongs to the configuration whose exports hold it, as a
     # reader of the configurations of an integration, when no
-    # configuration of that integration sits between the two on the
-    # path of the entry. Systems and the configurations of other
+    # configuration of that integration is between the entry and that
+    # configuration on the path of the entry. Systems and the configurations of other
     # integrations on the path do not count. The last segment is the
     # entry itself.
     "test: belongsHere stops at the nearest configuration of its integration" = {
@@ -3206,8 +3206,8 @@ in
       # A configuration adds registered modules to the default selection
       # of a class for its child configurations. A configuration of that
       # class that passes no `moduleImports` gets the additions when it
-      # is nested in the configuration that adds them, also several
-      # levels down and through levels of other integrations. The
+      # is nested in the configuration that adds them, at any depth and
+      # through levels of other integrations. The
       # configuration that adds them does not get them. A nested level
       # adds after the levels above it. The module registry is the
       # registry of the composition at each level.
@@ -5856,14 +5856,14 @@ in
       # A configuration and its child configurations share a library,
       # so they have the same registries. The same entry is therefore
       # given to a configuration twice: from the configuration itself,
-      # and exported by a child configuration. The two are the same
-      # entry, and the export has the entry once.
+      # and exported by a child configuration. Those definitions are the
+      # same entry, and the export has the entry once.
       #
       # The library below registers lib overlays, a NixOS module, and a
       # package overlay. `laptop` is a NixOS configuration that declares
       # the home-manager configuration `alice`. The
-      # home-manager configuration passes all three registries up to
-      # `laptop`, and `laptop` exports each entry once.
+      # home-manager configuration exports the entries of those
+      # registries to `laptop`, and `laptop` exports each entry once.
       "test: a registry entry passed up from inside a configuration is exported once" = {
         expr =
           let

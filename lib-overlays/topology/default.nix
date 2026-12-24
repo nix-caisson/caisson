@@ -18,8 +18,8 @@
 # those it exports with no NixOS configuration between them and the
 # topology configuration (`lib.caisson.integrations.belongsHere`). A
 # NixOS configuration nested in a structural group of the topology
-# configuration is read. A NixOS configuration nested in another NixOS
-# configuration is not. The default module of the class adds caisson's
+# configuration is in the diagram. A NixOS configuration nested in
+# another NixOS configuration is not. The default module of the class adds caisson's
 # NixOS module `topology`, which imports the NixOS module of
 # nix-topology, to the nearest NixOS configurations nested in the
 # topology configuration.

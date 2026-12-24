@@ -38,7 +38,7 @@ let
   # NixOS or system-manager configuration. That result leaves out the
   # configurations nested in the NixOS or system-manager configuration.
   # The home-manager configuration is one of those nested configurations,
-  # so it cannot read an evaluation result that includes it.
+  # so it cannot get an evaluation result that includes it.
   parentConfig =
     (lib.caisson.integrations.nearestOf [
       "nixos"

@@ -9,8 +9,10 @@
 # module `nixos-parent` to the modules that a home-manager configuration
 # nested in this system-manager configuration imports by default. It
 # adds the hjem module `nixos-parent` to the default modules of a hjem
-# configuration nested in this system-manager configuration. Both modules read a NixOS or a system-manager
-# configuration. Each sets the options that come from the system-manager
+# configuration nested in this system-manager configuration. The
+# `nixos-parent` modules get the settings of the nearest NixOS or
+# system-manager configuration above the configuration that imports
+# them. Each sets the options that come from the system-manager
 # configuration: the home directory from the account of the user that
 # the system-manager configuration declares in `users.users`, and for a
 # home-manager configuration the user ID and the Nix of the

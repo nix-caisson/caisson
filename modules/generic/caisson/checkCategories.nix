@@ -26,8 +26,8 @@ in
       The categories of checks this configuration declares, by name.
       A category declared by the caisson top or by any configuration
       nested in the caisson top is declared for every check the caisson
-      top gathers. A name that several
-      configurations declare has the same `description` and `volatile`
+      top gathers. A name that more than one
+      configuration declares has the same `description` and `volatile`
       in each.
       caisson declares `build`, `eval`, `unit`, `vm`, `qemu` and `format`.
     '';

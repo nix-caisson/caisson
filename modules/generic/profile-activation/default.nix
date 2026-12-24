@@ -77,8 +77,8 @@ let
   ofSystem = selection.profilesActivatedBy evalManifest exported;
 
   # The hjem configurations this configuration activates, each with the
-  # profiles nested in that hjem configuration. This configuration passes
-  # those profiles up as well. On
+  # profiles nested in that hjem configuration. This configuration exports
+  # those profiles as well. On
   # system-manager the unit that applies the files of a hjem user also
   # activates these profiles (the module `hjem-activation`), so this
   # module writes no unit for them there.
