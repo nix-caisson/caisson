@@ -253,6 +253,15 @@ in
           # tests/dependencies, so the check evaluates caisson
           # against the committed world. The drift workflow builds
           # this check alone over advanced pins.
+          #
+          # The suite is forced through an attribute of the
+          # derivation, so instantiating the derivation forces it.
+          # Reading the checks of one system evaluates every check of
+          # every system to its attribute set, including this one, and
+          # the suite reads the pin of every integration. A suite
+          # forced with the attribute set would fetch and evaluate all
+          # of those pins for a check such as
+          # `checks.aarch64-darwin.darwin-system`.
           pinned-world =
             let
               suite = import (self.outPath + "/tests/pinned-world") {
@@ -260,7 +269,9 @@ in
                 pkgs = testPkgs;
               };
             in
-            builtins.seq suite.summary (pkgs.runCommand "pinned-world" { } "touch $out");
+            pkgs.runCommand "pinned-world" {
+              summary = builtins.seq suite.summary "";
+            } "touch $out";
           # The manifest file of a hjem configuration inside a NixOS
           # configuration and the units that activate it, built.
           # Building the manifest file checks it against the schema
