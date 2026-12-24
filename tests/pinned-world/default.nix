@@ -5026,7 +5026,9 @@ let
       refused "forChildren"
       && refused "forNearestChildren"
       && refused "forDirectChildren"
-      && builtins.isString (toplevelOf "forChildren" (modules: [ modules."caisson/default" ]));
+      && builtins.isString (
+        toplevelOf "forChildren" (lib: [ lib.caisson.modules.nixos."caisson/default" ])
+      );
 
     # A host that selects caisson's `microvm-host` NixOS module runs
     # the guests of its caisson-microvm configuration, `a`, `b` and
