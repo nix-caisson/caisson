@@ -101,7 +101,7 @@
           selection = lib.caisson.integrations;
           src = assertHjemSrc (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           });
 
           name = manifest.name or null;
@@ -251,7 +251,7 @@
           # Where hjem came from, as `src` was resolved.
           ecosystems.hjem = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
           # What evalModules received: hjem's user module, the module
           # that sets the user's name, hjem's systemd module where the

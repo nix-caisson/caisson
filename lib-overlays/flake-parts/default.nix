@@ -64,10 +64,16 @@
       defaultManifest = final.caisson-core.libManifest or { };
       # The composition's declared flake-parts, instantiated per
       # composed library and shared by every configuration that passes
-      # no `ecosystemSrc`.
+      # no `ecosystemSrc` while the composition declares one.
       flakePartsDefault = flakePartsOf (resolveEcosystemSrc {
         manifest = defaultManifest;
       });
+      declaresFlakeParts =
+        final.caisson-core.resolve {
+          name = ecosystem.name;
+          defaults = defaultManifest.defaultEcosystemSrc or { };
+          dependencies = defaultManifest.dependencies or { };
+        } != null;
 
       # The evaluator's call, on the lib the configuration is evaluated with:
       # the flake's `inputs` from the manifest's dependencies, the special
@@ -81,19 +87,21 @@
         let
           selection = lib.caisson.integrations;
 
-          # The flake-parts the configuration runs on. A configuration
-          # that selects a source with `ecosystemSrc` selects it from
-          # the dependencies of the lib manifest of the configuration. A
-          # configuration that selects none runs on the declared
-          # flake-parts.
+          # The flake-parts the configuration runs on, resolved from
+          # the manifest of the configuration: a configuration that
+          # selects a source with `ecosystemSrc` selects it from the
+          # dependencies that manifest records. A configuration that
+          # selects none runs on the declared flake-parts, and the
+          # manifest resolves to the same source whenever the
+          # composition declares one, since a dependency of the caisson
+          # top wins over one a configuration adds.
           explicit = args.ecosystemSrc or null;
           flakeParts =
-            if explicit == null then
+            if explicit == null && declaresFlakeParts then
               flakePartsDefault
             else
               flakePartsOf (resolveEcosystemSrc {
-                inherit explicit;
-                manifest = lib.caisson-core.libManifest or { };
+                inherit explicit manifest;
               });
 
           # The flake class of the registry, the same source every
@@ -241,14 +249,9 @@
         {
           value = evaluated;
           # Where flake-parts came from, as `flakeParts` was resolved.
-          ecosystems.flake-parts =
-            if explicit == null then
-              ecosystemAccountOf { manifest = defaultManifest; }
-            else
-              ecosystemAccountOf {
-                inherit explicit;
-                manifest = lib.caisson-core.libManifest or { };
-              };
+          ecosystems.flake-parts = ecosystemAccountOf {
+            inherit explicit manifest;
+          };
           # What `evalFlakeModule` received, element by element of the
           # module it was handed: the modules of flake-parts, its module
           # list and the two core modules imported here, as the single
@@ -358,7 +361,9 @@
             # returns them: `inherit (lib.caisson.pins.flake-compat
             # ../../../tests/dependencies) dependencies;`. The flake's
             # `inputs` are then both, for this configuration and the
-            # configurations nested in it. A name the
+            # configurations nested in it, and every integration
+            # resolves the ecosystem sources of those configurations
+            # from both. A name the
             # configuration above already pins keeps the dependency of
             # that configuration, and the manifest records the added
             # dependency of that name as shadowed. A configuration that

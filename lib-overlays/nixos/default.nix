@@ -61,13 +61,13 @@
         // {
           src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = given.lib.caisson-core.libManifest or { };
+            inherit (given) manifest;
           };
           # Where the module collection came from, as `src` was
           # resolved, which the manifest records as `ecosystems.nixos`.
           srcAccount = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = given.lib.caisson-core.libManifest or { };
+            inherit (given) manifest;
           };
         };
 

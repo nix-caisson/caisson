@@ -173,7 +173,7 @@
           selection = lib.caisson.integrations;
           src = assertSystemManagerEcosystemSrc (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           });
 
           name = manifest.name or null;
@@ -192,7 +192,7 @@
 
           nixpkgsSrc = resolveNixpkgsSrc {
             explicit = null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
 
           # `makeSystemConfig` from system-manager's `nix/lib.nix`, called
@@ -289,11 +289,11 @@
           ecosystems = {
             system-manager = ecosystemAccountOf {
               explicit = args.ecosystemSrc or null;
-              manifest = lib.caisson-core.libManifest or { };
+              inherit manifest;
             };
             nixos = nixosAccountOf {
               explicit = null;
-              manifest = lib.caisson-core.libManifest or { };
+              inherit manifest;
             };
           };
           # What `makeSystemConfig` received: system-manager's module
