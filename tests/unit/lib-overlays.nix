@@ -7660,4 +7660,108 @@ in
         expected = "from the home-manager part";
       };
     };
+
+  # An integration that a project adds to `lib.caisson` from its
+  # library overlay, in the way `mkIntegration` documents. A library
+  # that lists the project composes the overlay, and every configuration
+  # evaluated over that library has the option
+  # `caisson.greeter.configurations` from the core module of caisson,
+  # with no module of the project that imports `configurationsModule`.
+  # A configuration of the integration holds the options of caisson
+  # from `frameworkModules`, though caisson registers no `core` for its
+  # class.
+  outsideIntegration =
+    let
+      # The library overlay of the project, which sets
+      # `lib.caisson.greeter`.
+      greeterOverlay = mkLibOverlay (
+        { ... }:
+        {
+          overlay =
+            final: prev:
+            let
+              configuration =
+                args:
+                final.caisson.integrations.mkModuleConfiguration {
+                  type = "greeter";
+                  evaluate =
+                    { lib, ... }:
+                    let
+                      # caisson registers no `core` for the class
+                      # `greeter`, so the framework modules are the
+                      # options of caisson and its checks.
+                      modules =
+                        lib.caisson.integrations.frameworkModules "greeter" (lib.caisson.modules.greeter or { })
+                        ++ [
+                          {
+                            options.greeting = lib.mkOption { type = lib.types.str; };
+                          }
+                          args.configModule
+                        ];
+                    in
+                    {
+                      value = lib.evalModules {
+                        specialArgs = { inherit lib; };
+                        inherit modules;
+                      };
+                      inherit modules;
+                    };
+                };
+              integration = final.caisson.integrations.mkIntegration {
+                name = "greeter";
+                class = "greeter";
+                mkConfiguration = { configModule }@args: configuration args;
+                mkConfigurationWithEcosystemArgs =
+                  {
+                    configModule,
+                    ecosystemArgs ? null,
+                  }@args:
+                  configuration args;
+              };
+            in
+            {
+              caisson = (prev.caisson or { }) // {
+                greeter = integration.namespace;
+              };
+            };
+        }
+      );
+      # A project that is not a caisson top is listed as the attribute
+      # set of the entries it exports.
+      listingLib = caisson.mkLib {
+        dependencies = mockDependencies;
+        projects = {
+          greeter-project = {
+            libOverlays.default = greeterOverlay;
+          };
+        };
+      };
+      top = listingLib.caisson.structural.mkTopConfiguration {
+        moduleImports = _modules: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.greeter.configurations.hello = lib.caisson.greeter.mkConfiguration {
+              configModule.greeting = "hello from greeter-project";
+            };
+          };
+      };
+    in
+    {
+      "test: an integration added by a listed project has its configurations option" = {
+        expr = {
+          integrations = builtins.filter (name: name == "greeter" || name == "structural") (
+            listingLib.caisson.integrations.integrationsOfLib listingLib
+          );
+          greeting = top.caisson.manifest.children.greeter.hello.value.config.greeting;
+        };
+        expected = {
+          integrations = [
+            "greeter"
+            "structural"
+          ];
+          greeting = "hello from greeter-project";
+        };
+      };
+    };
 }

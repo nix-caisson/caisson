@@ -217,13 +217,25 @@
       # The framework module of `class`, over the registry of the
       # class in the composition an evaluation runs in. The core of
       # caisson itself is read from the closure, so it is there
-      # however the integration was registered.
+      # however the integration was registered. A class that caisson
+      # registers no `core` for, such as the class of an integration
+      # that a project adds to `lib.caisson`, gets the options of
+      # caisson and the checks at the top level of its options, as the
+      # `core` of the `nixos` class imports them.
       frameworkModules =
         class: registry:
         [
           {
             key = "caisson.${class}";
-            imports = [ closure-lib.caisson.modules.${class}.core ];
+            imports = [
+              (closure-lib.caisson.modules.${class}.core or {
+                imports = [
+                  closure-lib.caisson.modules.generic.caisson
+                  closure-lib.caisson.modules.generic.top-level-checks
+                ];
+              }
+              )
+            ];
           }
         ]
         ++ select "core" registry;
@@ -1798,15 +1810,16 @@
       # its parent from where it is declared, so the option finalizes
       # each entry when it is read, with the attribute it is declared
       # under and the manifest of the childless evaluation of the
-      # configuration it is declared inside. caisson's
-      # core module imports this module for each integration of
-      # caisson. An integration written outside caisson registers a
-      # module that imports it where its configurations may be declared.
+      # configuration it is declared inside. The core module of caisson
+      # declares these options for every integration of the composed
+      # library (`configurationsModuleOfLib`), whichever project added
+      # it to `lib.caisson`, so a configuration evaluated over that
+      # library imports this module beside it only to declare the
+      # options twice.
       configurationsModuleOf = name: configurationsModuleFor [ name ];
 
       # The module that declares the options `configurationsModuleOf`
-      # declares, for several integrations at once. The core module of
-      # caisson imports it once, for all the integrations of caisson.
+      # declares, for several integrations at once.
       configurationsModuleFor = names: {
         key = "caisson-configurations:${builtins.concatStringsSep "," names}";
         imports = [
@@ -1921,6 +1934,45 @@
             '';
           };
         };
+
+      # The integrations of a composed library that own their
+      # configurations: the names under `lib.caisson` whose value has the
+      # `configurationsModule` that `mkIntegration` publishes. An alt
+      # integration has none, since its configurations are declared
+      # under the integration it evaluates the class of. The registries
+      # are left out, since reading `lib.caisson.configs` checks the
+      # registry against the integrations of the library. A project adds
+      # an integration with a library overlay that sets
+      # `lib.caisson.<name>` to the `namespace` of `mkIntegration`.
+      integrationsOfLib =
+        lib:
+        let
+          registries = [
+            "modules"
+            "configs"
+            "libOverlays"
+            "pkgOverlays"
+          ];
+        in
+        builtins.filter (
+          name:
+          !(builtins.elem name registries)
+          && (
+            let
+              value = lib.caisson.${name};
+            in
+            builtins.isAttrs value && value ? configurationsModule
+          )
+        ) (builtins.attrNames lib.caisson);
+
+      # The module that declares the configurations options of every
+      # integration of this library, which the core module of caisson
+      # imports in every configuration evaluated over the library. It is
+      # a value of the library, so the integrations are found once for
+      # each composed library and not once for each evaluation, and it
+      # is one module for all of them, as one module costs the module
+      # system less than a module for each.
+      configurationsModuleOfLib = configurationsModuleFor (integrationsOfLib final);
 
       # The integrations whose configurations can be declared inside a
       # configuration: those whose `configurationsModule` its modules
@@ -3697,6 +3749,8 @@
             entriesOf
             positionOf
             configurationsModuleFor
+            integrationsOfLib
+            configurationsModuleOfLib
             integrationsIn
             integrationsDeclaringIn
             nearestOf
