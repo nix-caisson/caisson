@@ -4775,6 +4775,55 @@ in
           };
         };
 
+      "test: a configuration passed up whose imports read an added dependency evaluates when the root of the caisson top is read from its outputs" =
+        {
+          expr =
+            let
+              # The root a flake's `self` gives: reading its out path
+              # forces the outputs of the caisson top, which publish
+              # the configuration passed up.
+              selfLib = caisson.mkLib {
+                dependencies = mockDependencies;
+                root.outPath = builtins.seq top "/src";
+                systems = [ "x86_64-linux" ];
+              };
+              top = selfLib.caisson.flake-parts.mkTopConfiguration {
+                moduleImports = _modules: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
+                      dependencies = added // {
+                        extra = added.extra // {
+                          flakeModule = {
+                            flake.seen = "imported";
+                          };
+                        };
+                      };
+                      moduleImports = _modules: [ ];
+                      configModule =
+                        { inputs, ... }:
+                        {
+                          imports = [ inputs.extra.flakeModule ];
+                        };
+                    };
+                  };
+              };
+              child = top.caisson.manifest.children.flake-parts.checks;
+            in
+            {
+              seen = child.outputs.flake.seen;
+              files = child.dependencies.extra.pin.files;
+            };
+          expected = {
+            seen = "imported";
+            files = {
+              refs = "tests/dependencies/flake.nix";
+              revisions = "tests/dependencies/flake.lock";
+            };
+          };
+        };
+
       "test: dependencies given to the configuration at the caisson top are refused" = {
         expr =
           builtins.attrNames
