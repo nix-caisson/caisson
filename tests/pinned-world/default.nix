@@ -3463,11 +3463,12 @@ let
       activationOf insideStructural == activationOf alone
       && insideNixos.config.home.activationPackage.drvPath == activationOf alone;
 
-    # The same for a structural configuration, which builds nothing.
-    # A structural configuration evaluated alone and the same
-    # configuration nested in a parent structural configuration export
-    # the same registry entries.
-    aStructuralConfigurationInsideAParentExportsTheSame =
+    # A structural configuration, which builds nothing, exports the
+    # registry entries its selectors choose when it is evaluated alone.
+    # Nested in a parent structural configuration, it exports none of
+    # them to the parent, which exports the registry entries its own
+    # selectors choose.
+    aStructuralConfigurationInsideAParentExportsNoRegistryEntry =
       let
         selects = {
           caisson.libOverlays.exported = overlays: { inherit (overlays) "caisson/structural"; };
@@ -3489,8 +3490,7 @@ let
             };
         };
       in
-      builtins.attrNames alone.libOverlays == [ "caisson/structural" ]
-      && builtins.attrNames parent.libOverlays == builtins.attrNames alone.libOverlays;
+      builtins.attrNames alone.libOverlays == [ "caisson/structural" ] && parent.libOverlays == { };
 
     # The same for a flake. A flake-parts configuration can be the
     # caisson top of a flake, or it can be nested in a parent

@@ -3,11 +3,8 @@
 # What caisson exports: every registered lib overlay, which the
 # default selector of `caisson.libOverlays.exported` gives, and the
 # modules listed below. The flake-parts caisson top and the structural
-# caisson top each declare this configuration as
-# `caisson.structural.configurations.impl` and merge in what it
-# exports.
-{ ... }:
-{ ... }:
+# caisson top each import this module, since the registry selectors of
+# the caisson top decide what a project exports.
 {
 
   caisson = {
