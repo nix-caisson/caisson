@@ -1579,6 +1579,233 @@ let
       };
   };
 
+  # A caisson top of the registered world with the NixOS configuration
+  # `good` and, beside it, a configuration of each integration whose
+  # module misspells an option, `bogusOption`. Each takes the module
+  # registered for its integration. A configuration published in an
+  # output that holds a single value takes the name of that output.
+  misspelledInEveryIntegrationTop = registeredLib.caisson.structural.mkTopConfiguration {
+    moduleImports = _lib: [ ];
+    configModule =
+      { lib, ... }:
+      let
+        misspelled =
+          integration: module:
+          lib.caisson.${integration}.mkConfiguration {
+            configModule = {
+              imports = [ module ];
+              bogusOption.x = 1;
+            };
+          };
+        registered = integration: misspelled integration lib.caisson.configs.${integration}.registered;
+        refused = {
+          assertion = false;
+          message = "refused";
+        };
+        # A configuration of `integration` with its registered module and
+        # a module that fails an assertion, under `path` of `assertions`.
+        refusing =
+          integration: path:
+          lib.caisson.${integration}.mkConfiguration {
+            configModule = {
+              imports = [ lib.caisson.configs.${integration}.registered ];
+            }
+            // lib.setAttrByPath path [ refused ];
+          };
+      in
+      {
+        caisson.nixos.configurations = {
+          good = lib.caisson.nixos.mkConfiguration { configModule = minimalNixosBase; };
+          misspelled-nixos = registered "nixos";
+          misspelled-nixos-minimal = misspelled "nixos-minimal" minimalNixosBase;
+        };
+        caisson.home-manager.configurations = {
+          misspelled-home-manager = registered "home-manager";
+          misspelled-home-manager-minimal = misspelled "home-manager-minimal" lib.caisson.configs.home-manager.registered;
+        };
+        caisson.hjem.configurations = {
+          misspelled-hjem = registered "hjem";
+          refusing-hjem = refusing "hjem" [ "assertions" ];
+        };
+        caisson.structural.configurations.misspelled-structural = registered "structural";
+        caisson.flake-parts.configurations.misspelled-flake-parts = registered "flake-parts";
+        caisson.caisson-colmena.configurations.colmenaHive = registered "caisson-colmena";
+        caisson.caisson-disko.configurations = {
+          misspelled-caisson-disko = registered "caisson-disko";
+          refusing-caisson-disko = refusing "caisson-disko" [ "assertions" ];
+        };
+        caisson.disko.configurations.misspelled-disko = registered "disko";
+        caisson.caisson-facter.configurations.misspelled-caisson-facter = registered "caisson-facter";
+        caisson.terranix.configurations.misspelled-terranix = registered "terranix";
+        caisson.system-manager.configurations.misspelled-system-manager = registered "system-manager";
+        caisson.treefmt-nix.configurations.formatter = registered "treefmt-nix";
+        caisson.nvf.configurations.misspelled-nvf = registered "nvf";
+        caisson.nixvim.configurations = {
+          misspelled-nixvim = registered "nixvim";
+          refusing-nixvim = refusing "nixvim" [ "assertions" ];
+        };
+        caisson.nemacs.configurations.misspelled-nemacs = registered "nemacs";
+        caisson.nix-topology.configurations.topology = registered "nix-topology";
+        caisson.kubenix.configurations.misspelled-kubenix = registered "kubenix";
+        caisson.nixidy.configurations = {
+          misspelled-nixidy = registered "nixidy";
+          refusing-nixidy = refusing "nixidy" [
+            "nixidy"
+            "assertions"
+          ];
+        };
+        caisson.nixos-test.configurations.misspelled-nixos-test = registered "nixos-test";
+        caisson.nix-unit.configurations.misspelled-nix-unit = misspelled "nix-unit" {
+          tests = ./misspelled/nix-unit-tests.nix;
+        };
+        # A NixOS host, which misspells nothing, holding a caisson-microvm
+        # configuration and a microvm configuration that each misspell an
+        # option.
+        caisson.nixos.configurations.microvm-host = lib.caisson.nixos.mkConfiguration {
+          extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-host" ];
+          configModule =
+            { lib, ... }:
+            {
+              imports = [ minimalNixosBase ];
+              caisson.caisson-microvm.configurations.misspelled-caisson-microvm =
+                lib.caisson.caisson-microvm.mkConfiguration
+                  {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        bogusOption.x = 1;
+                        caisson.nixos.configurations.guest = lib.caisson.nixos.mkConfiguration {
+                          configModule = cloudHypervisorGuest;
+                        };
+                      };
+                  };
+              caisson.nixos.configurations.misspelled-microvm = misspelled "microvm" upstreamMicrovmGuest;
+            };
+        };
+      };
+  };
+
+  # The NixOS configuration `good` on the package set `default`, beside
+  # the NixOS configuration `on-refusing` on the set of the package
+  # config `refusing`, whose assertion fails. The options of a package
+  # config are those of nixpkgs' `config.nix`, which takes any name,
+  # so a package config has no misspelled option.
+  refusingPackageConfigTop =
+    let
+      lib = core.mkLib (
+        hiveLibArgs
+        // {
+          pkgSets =
+            lib:
+            declaresPkgs.pkgSets lib
+            // {
+              refusing = lib.caisson.nixpkgs.mkConfiguration {
+                configModule.assertions = [
+                  {
+                    assertion = false;
+                    message = "the package config is refused";
+                  }
+                ];
+              };
+            };
+        }
+      );
+    in
+    lib.caisson.structural.mkTopConfiguration {
+      moduleImports = _lib: [ ];
+      configModule =
+        { lib, ... }:
+        {
+          caisson.nixos.configurations = {
+            good = lib.caisson.nixos.mkConfiguration { configModule = minimalNixosBase; };
+            on-refusing = lib.caisson.nixos.mkConfiguration {
+              defaultPkgs = sets: sets.refusing;
+              configModule = minimalNixosBase;
+            };
+          };
+        };
+    };
+
+  # The nix-darwin configuration `good` beside a nix-darwin configuration
+  # that misspells an option and one whose assertion fails, over the
+  # composition of tests/darwin-system.
+  failingDarwinTop =
+    let
+      probe = import ../darwin-system {
+        inherit inputs;
+        pkgs = darwinPkgs;
+      };
+    in
+    probe.lib.caisson.structural.mkTopConfiguration {
+      moduleImports = _lib: [ ];
+      configModule =
+        { lib, ... }:
+        {
+          caisson.nix-darwin.configurations = {
+            good = lib.caisson.nix-darwin.mkConfiguration { configModule = probe.baseModule; };
+            misspelled = lib.caisson.nix-darwin.mkConfiguration {
+              configModule = {
+                imports = [ probe.baseModule ];
+                bogusOption.x = 1;
+              };
+            };
+            refusing = lib.caisson.nix-darwin.mkConfiguration {
+              configModule = {
+                imports = [ probe.baseModule ];
+                assertions = [
+                  {
+                    assertion = false;
+                    message = "refused";
+                  }
+                ];
+              };
+            };
+          };
+        };
+    };
+
+  # The NixOS configuration `good` beside an upstream colmena hive, as
+  # the colmena integration takes it, whose node misspells an option.
+  misspelledUpstreamHiveTop = hiveLib.caisson.structural.mkTopConfiguration {
+    moduleImports = _lib: [ ];
+    configModule =
+      { lib, ... }:
+      {
+        caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+          configModule = minimalNixosBase;
+        };
+        caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+          hive = {
+            meta.nixpkgs = pkgs;
+            alpha = {
+              imports = [ minimalNixosBase ];
+              bogusOption.x = 1;
+            };
+          };
+        };
+      };
+  };
+
+  # The NixOS configuration `good` beside a NixOps4 deployment, as the
+  # nixops4 integration takes it, whose member `address` misspells an
+  # option.
+  misspelledNixops4Top = hiveLib.caisson.structural.mkTopConfiguration {
+    moduleImports = _lib: [ ];
+    configModule =
+      { lib, ... }:
+      {
+        caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+          configModule = minimalNixosBase;
+        };
+        caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration {
+          configModule.imports = [
+            nixops4UpstreamRoot
+            { members.address.bogusOption.x = 1; }
+          ];
+        };
+      };
+  };
+
   results = {
 
     # Each NixOS module caisson registers evaluates with what it
@@ -7954,7 +8181,118 @@ let
         "box/toplevel"
       ]
       && top.nixosConfigurations.good.config.system.stateVersion == "25.05"
-      && builtins.isString top.nixosConfigurations.good.config.system.build.toplevel.drvPath;
+      && builtins.isString top.nixosConfigurations.good.config.system.build.toplevel.drvPath
+      # The same for a configuration of each integration that misspells
+      # an option or fails an assertion.
+      && (
+        let
+          top = misspelledInEveryIntegrationTop;
+          bySystem = attrset: builtins.attrNames top.${attrset}.x86_64-linux;
+        in
+        builtins.attrNames top.nixosConfigurations == [
+          "good"
+          "guest"
+          "microvm-host"
+          "misspelled-microvm"
+          "misspelled-nixos"
+          "misspelled-nixos-minimal"
+        ]
+        &&
+          builtins.attrNames top.homeConfigurations == [
+            "misspelled-home-manager"
+            "misspelled-home-manager-minimal"
+            "registered@misspelled-nixos"
+          ]
+        &&
+          builtins.attrNames top.hjemConfigurations == [
+            "misspelled-hjem"
+            "refusing-hjem"
+          ]
+        &&
+          builtins.attrNames top.diskoConfigurations == [
+            "misspelled-caisson-disko"
+            "misspelled-disko"
+            "refusing-caisson-disko"
+          ]
+        && builtins.attrNames top.systemConfigs == [ "misspelled-system-manager" ]
+        && builtins.attrNames top.terranixConfigurations == [ "misspelled-terranix" ]
+        && bySystem "kubenixConfigurations" == [ "misspelled-kubenix" ]
+        && bySystem "nemacsConfigurations" == [ "misspelled-nemacs" ]
+        &&
+          bySystem "nixidyEnvs" == [
+            "misspelled-nixidy"
+            "refusing-nixidy"
+          ]
+        &&
+          bySystem "nixvimConfigurations" == [
+            "misspelled-nixvim"
+            "refusing-nixvim"
+          ]
+        && bySystem "nvfConfigurations" == [ "misspelled-nvf" ]
+        && top ? colmenaHive
+        && top.formatter ? x86_64-linux
+        && top.topology ? x86_64-linux
+        &&
+          builtins.attrNames top.checks.x86_64-linux == [
+            "default-package"
+            "good/toplevel"
+            "json"
+            "microvm-host/misspelled-caisson-microvm/toplevel"
+            "microvm-host/toplevel"
+            "misspelled-caisson-disko/format"
+            "misspelled-disko/format"
+            "misspelled-hjem/manifest"
+            "misspelled-home-manager-minimal/activation"
+            "misspelled-home-manager/activation"
+            "misspelled-nemacs/activation"
+            "misspelled-nixidy/environment"
+            "misspelled-nixos/activation"
+            "misspelled-nixos/toplevel"
+            "misspelled-nixvim/activation"
+            "misspelled-nvf/activation"
+            "misspelled-system-manager/toplevel"
+            "output"
+            "refusing-caisson-disko/format"
+            "refusing-hjem/manifest"
+            "refusing-nixidy/environment"
+            "refusing-nixvim/activation"
+            "registries"
+            "result"
+            "runner"
+            "test"
+            "unit"
+          ]
+        && builtins.isString top.nixosConfigurations.good.config.system.build.toplevel.drvPath
+        && top.nixosConfigurations.microvm-host.config.system.stateVersion == "25.05"
+      )
+      && builtins.attrNames misspelledUpstreamHiveTop.colmenaHive.nodes == [ "alpha" ]
+      && builtins.isString misspelledUpstreamHiveTop.nixosConfigurations.good.config.system.build.toplevel.drvPath
+      && builtins.attrNames misspelledNixops4Top.nixosConfigurations == [ "good" ]
+      && (
+        let
+          export = nixops4Export misspelledNixops4Top.nixops4;
+        in
+        builtins.attrNames export.members == [
+          "address"
+          "group"
+          "probe"
+        ]
+        && builtins.isAttrs (builtins.deepSeq export.members.group.members.inner.resource.inputs { })
+      )
+      && builtins.isString misspelledNixops4Top.nixosConfigurations.good.config.system.build.toplevel.drvPath
+      &&
+        builtins.attrNames refusingPackageConfigTop.nixosConfigurations == [
+          "good"
+          "on-refusing"
+        ]
+      && builtins.isString refusingPackageConfigTop.nixosConfigurations.good.config.system.build.toplevel.drvPath
+      &&
+        builtins.attrNames failingDarwinTop.darwinConfigurations == [
+          "good"
+          "misspelled"
+          "refusing"
+        ]
+      && builtins.isString failingDarwinTop.darwinConfigurations.good.system.drvPath;
 
     # The configuration that fails still fails where its value is
     # read: a NixOS configuration with a misspelled option where its
@@ -7972,7 +8310,57 @@ let
       && fails typo.options.system.stateVersion.value
       && fails (typo.extendModules { modules = [ ]; }).config.system.stateVersion
       && fails top.homeConfigurations."bob@refusing".activationPackage.drvPath
-      && fails top.systemConfigs.box.drvPath;
+      && fails top.systemConfigs.box.drvPath
+      # A configuration of each integration that misspells an option or
+      # fails an assertion fails where its value or its checks are read.
+      # The NixOS host `microvm-host` runs the guests that misspell an
+      # option, so its system reads them and fails. Its guest `guest`
+      # misspells nothing, and nor does `good`. The check `registries`
+      # reads the records of the configurations, which hold no option
+      # values. The check `unit` of the nix-unit configuration records
+      # every source of the composition before it reads the
+      # configuration, and the sources of this composition nest deeper
+      # than the call depth of Nix allows under `nix flake check`, so
+      # the test reads its name alone.
+      && (
+        let
+          top = misspelledInEveryIntegrationTop;
+          systems = attrset: top.${attrset}.x86_64-linux;
+          evaluating = [
+            "good/toplevel"
+            "microvm-host/misspelled-caisson-microvm/toplevel"
+            "registries"
+          ];
+        in
+        builtins.all (name: fails top.checks.x86_64-linux.${name}.drvPath) (
+          builtins.filter (name: !(builtins.elem name (evaluating ++ [ "unit" ]))) (
+            builtins.attrNames top.checks.x86_64-linux
+          )
+        )
+        && builtins.all (name: !(fails top.checks.x86_64-linux.${name}.drvPath)) evaluating
+        && fails top.nixosConfigurations.misspelled-nixos.config.system.stateVersion
+        && fails top.nixosConfigurations.misspelled-nixos-minimal.config.system.stateVersion
+        && fails top.nixosConfigurations.misspelled-microvm.config.system.stateVersion
+        && fails top.homeConfigurations.misspelled-home-manager.activationPackage.drvPath
+        && fails top.homeConfigurations.misspelled-home-manager-minimal.activationPackage.drvPath
+        && fails top.hjemConfigurations.misspelled-hjem.manifest.drvPath
+        && fails top.hjemConfigurations.refusing-hjem.manifest.drvPath
+        && fails top.diskoConfigurations.misspelled-disko.disko
+        && fails top.systemConfigs.misspelled-system-manager.drvPath
+        && fails top.terranixConfigurations.misspelled-terranix.drvPath
+        && fails (systems "kubenixConfigurations").misspelled-kubenix.config
+        && fails (systems "nemacsConfigurations").misspelled-nemacs.activationPackage.drvPath
+        && fails (systems "nixidyEnvs").misspelled-nixidy.environmentPackage.drvPath
+        && fails (systems "nixidyEnvs").refusing-nixidy.environmentPackage.drvPath
+        && fails (systems "nvfConfigurations").misspelled-nvf.activationPackage.drvPath
+        && fails top.formatter.x86_64-linux.drvPath
+        && fails top.topology.x86_64-linux.config
+      )
+      && fails misspelledUpstreamHiveTop.colmenaHive.nodes.alpha.config.system.stateVersion
+      && fails (nixops4Export misspelledNixops4Top.nixops4).members.address
+      && fails refusingPackageConfigTop.nixosConfigurations.on-refusing.config.system.build.toplevel.drvPath
+      && fails failingDarwinTop.darwinConfigurations.misspelled.system.drvPath
+      && fails failingDarwinTop.darwinConfigurations.refusing.system.drvPath;
 
     # A system-manager configuration activates the home-manager
     # configuration, the hjem configuration, and the nvf configurations

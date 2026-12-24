@@ -127,20 +127,33 @@
             ++ (if configModule == null then [ ] else [ configModule ])
             ++ [ metaModule ];
 
-          callArgs = {
-            inherit pkgs;
-            modules = moduleList;
-            # terranix names the special arguments `extraArgs`.
-            extraArgs = selection.ecosystemSpecialArgs {
-              context = "lib.caisson.terranix.mkConfigurationWithEcosystemArgs";
-              attr = "extraArgs";
-            } { inherit lib; } args;
-          }
-          // selection.ecosystemArgsBeside { attr = "extraArgs"; } args;
+          callArgsWith =
+            extra:
+            {
+              inherit pkgs;
+              modules = moduleList ++ extra;
+              # terranix names the special arguments `extraArgs`.
+              extraArgs = selection.ecosystemSpecialArgs {
+                context = "lib.caisson.terranix.mkConfigurationWithEcosystemArgs";
+                attr = "extraArgs";
+              } { inherit lib; } args;
+            }
+            // selection.ecosystemArgsBeside { attr = "extraArgs"; } args;
+          callArgs = callArgsWith [ ];
 
           # The result of the core, `{ config; _meta; }`: the
-          # configuration Terraform reads and terranix's metadata.
-          core = import "${src}/core/default.nix" callArgs;
+          # configuration Terraform reads and terranix's metadata. The
+          # core returns what it reads from the `config` of its
+          # evaluation, which checks the definitions of the modules on
+          # every read, and not the evaluation. `core` is what it
+          # returns for the modules of the configuration, and caisson
+          # reads its options from `_meta` of what it returns with the
+          # check off (`deferOptionCheckOf`). A misspelled option fails
+          # `value` where it is read.
+          deferred = selection.deferOptionCheckOf manifest (
+            extra: import "${src}/core/default.nix" (callArgsWith extra)
+          );
+          core = deferred.checked;
 
           # The `config.tf.json` file, written on the package set of the
           # call as `terranixConfiguration` writes it, with the result
@@ -171,7 +184,7 @@
           # caisson's options, from `_meta`. terranix keeps the evaluated
           # options to itself, so a terranix configuration cannot
           # have child configurations.
-          config.caisson = value._meta.caisson;
+          config.caisson = deferred.unchecked._meta.caisson;
           options = { };
         };
 

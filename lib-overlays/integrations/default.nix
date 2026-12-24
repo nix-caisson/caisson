@@ -2099,6 +2099,46 @@
           genAttrs (integrationsDeclaringIn options) (name: config.caisson.${name}.configurations)
         );
 
+      # True when `manifest` is the manifest of a caisson top, or of an
+      # evaluation result of a caisson top evaluated per system: a
+      # configuration with no configuration above it.
+      isCaissonTop =
+        manifest:
+        let
+          parent = manifest.parent or null;
+          above = if (parent.type or null) == "system" then parent.parent or null else parent;
+        in
+        above == null || (above.type or "lib") == "lib";
+
+      # The module that turns off the check of definitions of options
+      # that do not exist (`_module.check`) in the evaluation it is
+      # added to.
+      uncheckedModule = {
+        _file = "caisson:deferOptionCheck";
+        _module.check = final.mkOverride 0 false;
+      };
+
+      # `deferOptionCheck` for an integration whose upstream entry point
+      # returns a result built from its module evaluation, but not the
+      # evaluation, so the evaluation cannot be extended. `evaluate` is
+      # a function from a list of modules to what the entry point
+      # returns for the modules of the configuration with those
+      # added. The result holds `checked`, what the entry point returns
+      # with none added, which the integration publishes, and
+      # `unchecked`, what it returns with `uncheckedModule` added,
+      # which the integration reads the options of caisson from. Each
+      # is evaluated when it is read. A caisson top gets `checked` as
+      # both, as in `deferOptionCheck`.
+      deferOptionCheckOf =
+        manifest: evaluate:
+        let
+          checked = evaluate [ ];
+        in
+        {
+          inherit checked;
+          unchecked = if isCaissonTop manifest then checked else evaluate [ uncheckedModule ];
+        };
+
       # A module evaluation that checks for definitions of options that
       # do not exist when its value is read, and not when caisson reads
       # the configurations it declares, its exports or its checks.
@@ -2142,16 +2182,9 @@
       deferOptionCheck =
         manifest: evaluation:
         let
-          parent = manifest.parent or null;
-          above = if (parent.type or null) == "system" then parent.parent or null else parent;
-          isTop = above == null || (above.type or "lib") == "lib";
+          isTop = isCaissonTop manifest;
           unchecked = evaluation.extendModules {
-            modules = [
-              {
-                _file = "caisson:deferOptionCheck";
-                _module.check = final.mkOverride 0 false;
-              }
-            ];
+            modules = [ uncheckedModule ];
           };
           afterCheck = builtins.seq evaluation._module;
           kept = [
@@ -4158,6 +4191,9 @@
             checksOutputOf
             childrenOf
             deferOptionCheck
+            deferOptionCheckOf
+            isCaissonTop
+            uncheckedModule
             definitionCodeOf
             showCode
             displayName
