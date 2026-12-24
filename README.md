@@ -45,13 +45,17 @@ integrations share classes; configurations are named by integration,
 because a configuration for nixos-minimal is not a configuration for
 nixos, though both are of the class `nixos`.
 
+The example below is a flake. caisson does not require flakes:
+[Getting started](https://nix-caisson.github.io/docs/getting-started.html#without-flakes)
+sets up a project whose dependencies are pinned with npins.
+
 ```nix
 {
   inputs = {
     caisson.url = "github:nix-caisson/caisson";
-    # The ecosystems this flake composes with, declared here and
-    # found by name: nixpkgs (its lib is the nixpkgs-lib part of the
-    # composed library) and flake-parts (the flake evaluation).
+    # The ecosystems this flake composes with: nixpkgs, and
+    # flake-parts for the flake evaluation, found by the names of
+    # the inputs.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
     flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
@@ -73,6 +77,16 @@ nixos, though both are of the class `nixos`.
         # which no parent declares, and the namespace this flake
         # contributes to the composed library.
         name = "my-flake";
+
+        # The systems the configurations are evaluated for.
+        systems = [ "x86_64-linux" ];
+
+        # The library of the composition comes from the nixpkgs input.
+        # caisson resolves the library under the key `nixpkgs-lib`, and
+        # this flake has no input of that name. A flake with NixOS
+        # configurations names its module collection under `nixos` as
+        # well (`nixos = dependencies.nixpkgs;`).
+        defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
 
         # Consume caisson as a project: its integrations and its
         # exported modules join the registries under `caisson/<name>`.
@@ -121,18 +135,19 @@ nixos, though both are of the class `nixos`.
 ## Integrations
 
 caisson ships integrations that carry its benefits throughout the Nix
-ecosystem. Each integration wraps one ecosystem, and one ecosystem may
-be wrapped by several integrations: `nixos` and `nixpkgs` both wrap
-nixpkgs. The ecosystem column is the name an integration resolves its
-source by.
+ecosystem. Several integrations may read the same source tree: `nixpkgs`
+reads the package set of a nixpkgs checkout, under the key `nixpkgs`,
+and `nixos` reads its NixOS module collection, under the key `nixos`.
+The ecosystem column lists the keys an integration resolves its sources
+by.
 
 | Integration | Ecosystem | for |
 | --- | --- | --- |
 | `flake-parts` | `flake-parts` | flake outputs |
 | `nixpkgs` | `nixpkgs` | package sets and overlays |
-| `nixos` | `nixpkgs` | NixOS configurations |
-| `darwin` | `nix-darwin` | nix-darwin configurations of macOS systems, evaluated with nix-darwin and published as the `darwinConfigurations` that `darwin-rebuild` reads; they activate the home-manager configurations and hjem configurations declared inside them |
-| `nixos-minimal` | `nixpkgs` | the `nixos` class under the minimal evaluator (no NixOS base modules); a second integration over the class `nixos` owns |
+| `nixos` | `nixos` | NixOS configurations |
+| `darwin` | `nix-darwin`, and `nixpkgs` for `nixpkgs.source` | nix-darwin configurations of macOS systems, evaluated with nix-darwin and published as the `darwinConfigurations` that `darwin-rebuild` reads; they activate the home-manager configurations and hjem configurations declared inside them |
+| `nixos-minimal` | `nixos` | the `nixos` class under the minimal evaluator (no NixOS base modules); a second integration over the class `nixos` owns |
 | `nixos-test` | `nixos` | NixOS VM tests, the test modules that `pkgs.testers.runNixOSTest` takes, evaluated with `evalTest` of nixpkgs for each system and published in no output: each test is the check `test`, the run of the test driver, of the category `vm`; a test declared inside a NixOS configuration reads that NixOS configuration through its manifest |
 | `nix-unit` | none | unit tests of Nix code, run with nix-unit. Each nix-unit configuration names a file of test cases and is evaluated for each system. Its check `unit`, of the category `unit`, runs nix-unit over the file in the build sandbox. The file receives the library of the configuration that declares the nix-unit configuration, which the check composes again in the sandbox from its record. |
 | `home-manager` | `home-manager` | Home Manager configurations |
@@ -145,7 +160,7 @@ source by.
 | `disko` | `disko` | a standalone disk layout, written as disko reads it and published as the `diskoConfigurations.<name>` that disko's command formats and mounts; a NixOS configuration that carries its layout, as `disko-install` and disko's image builder expect, is a NixOS configuration that selects caisson's `disko` NixOS module |
 | `caisson-facter` | none | the hardware of a machine, a nixos-facter report checked against the report versions caisson knows and extended with a project's options, with the NixOS configurations and disk layouts on it declared inside it; each value in the report file is a default that a module replaces by defining it, and a list is replaced whole; such a NixOS configuration gets the resulting report through nixpkgs' `hardware.facter`, and such a layout gets it as `facter.report`. A NixOS configuration evaluated without a caisson-facter configuration above it reads a report by setting nixpkgs' `hardware.facter.reportPath` |
 | `caisson-microvm` | `microvm` | microvm.nix guests declared inside the NixOS configuration that runs them, each guest a NixOS configuration declared inside it that sets its `microvm.*` options and gets microvm.nix's guest module by default; the NixOS configuration that runs them selects caisson's `microvm-host` NixOS module, which defines microvm.nix's `microvm.vms.<guest>` from them; the microvm integration we recommend for new configurations |
-| `microvm` | `microvm` | a microvm.nix guest written as microvm.nix reads it, a NixOS configuration that sets its `microvm.*` options itself, declared inside the NixOS configuration that runs it; its check `runner` builds the runner microvm.nix builds for it; for porting an existing guest |
+| `microvm` | `microvm`, and `nixos` for the NixOS module collection of the guest | a microvm.nix guest written as microvm.nix reads it, a NixOS configuration that sets its `microvm.*` options itself, declared inside the NixOS configuration that runs it; its check `runner` builds the runner microvm.nix builds for it; for porting an existing guest |
 | `caisson-nixops4-composite` | `nixops4` | a composite of a NixOps4 deployment, evaluated when NixOps4 deploys, with its members, composites and resources declared inside it; it declares providers and reads the outputs of its members; the composite declared under the name `nixops4` where no composite holds it is the root, published as the `nixops4` output the NixOps4 command reads; the NixOps4 integration we recommend for new configurations |
 | `caisson-nixops4-resource` | `nixops4` | a resource of a NixOps4 deployment, evaluated when NixOps4 deploys, holding the caisson configurations it deploys; a NixOS configuration declared inside it is deployed over SSH as nixops4-nixos deploys one |
 | `nixops4` | `nixops4` | the root modules of a NixOps4 deployment, written as NixOps4 users write them for `mkRoot`, each component evaluated by caisson and each NixOS configuration that nixops4-nixos deploys a caisson NixOS configuration; the configuration named `nixops4` is published as the `nixops4` output; for porting an existing deployment |
@@ -156,7 +171,7 @@ source by.
 | `topology` | `nix-topology` | the diagram of the NixOS configurations declared inside it, directly or inside a structural group, as nix-topology renders it; those NixOS configurations get the NixOS module of nix-topology by default; the configuration named `topology` is published as `topology.<system>`; its check `output` builds the diagram |
 | `kubenix` | `kubenix` | Kubernetes resources written as kubenix modules, published as `kubenixConfigurations.<system>.<name>`, the evaluation result, whose `config.kubernetes.result` is the JSON `kubectl apply -f` reads; its check `result` builds that JSON file |
 | `nixidy` | `nixidy` | an Argo CD environment written as nixidy modules, evaluated with nixidy's `mkEnv` and published as the `nixidyEnvs.<system>.<name>` the nixidy CLI reads; its check `environment` builds the rendered manifests |
-| `system-manager` | `system-manager` | the systems of machines running another Linux distribution, published as the `systemConfigs` that `system-manager switch` reads; they activate the home-manager configurations and hjem configurations declared inside them, and the profiles of the nvf and nixvim configurations declared inside them |
+| `system-manager` | `system-manager`, and `nixos` for its NixOS modules | the systems of machines running another Linux distribution, published as the `systemConfigs` that `system-manager switch` reads; they activate the home-manager configurations and hjem configurations declared inside them, and the profiles of the nvf and nixvim configurations declared inside them |
 | `structural` | none | a configuration that only exports and holds the configurations declared inside it: the caisson top of a repository whose point is what it exports, such as caisson itself, or a layer declared inside another configuration |
 
 Each integration finds its ecosystem in this order: the `ecosystemSrc`

@@ -61,9 +61,9 @@
           builtins.throw ''
             caisson: the `nixpkgs-lib` entry has no source. Declare
             `defaultEcosystemSrc.nixpkgs-lib` in the mkLib call (the nixpkgs.lib
-            mirror, or a nixpkgs checkout: `defaultEcosystemSrc.nixpkgs-lib =
-            inputs.nixpkgs;`), or pin a source named exactly `nixpkgs-lib` in the
-            `dependencies` passed to mkLib.
+            mirror, or a nixpkgs checkout: `defaultEcosystemSrc = dependencies:
+            { nixpkgs-lib = dependencies.nixpkgs; };`), or pin a source named
+            exactly `nixpkgs-lib` in the `dependencies` passed to mkLib.
           ''
         else
           "${src}";
