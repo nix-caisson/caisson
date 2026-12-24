@@ -188,11 +188,10 @@
       # The package set `colmena eval` hands the expression it
       # evaluates as `pkgs`: the set the package set selection that
       # applies to the colmena configuration picks, for the system of
-      # the colmena configuration. A colmena configuration nested in a
-      # configuration evaluated per system has that system. A
-      # colmena configuration declared at a flake has no system, and
-      # takes the system of the evaluating machine,
-      # `builtins.currentSystem`, which `colmena eval --impure` provides.
+      # the colmena configuration: the `system` it is constructed with.
+      # A colmena configuration constructed without one takes the
+      # system of the evaluating machine, `builtins.currentSystem`,
+      # which `colmena eval --impure` provides.
       # `manifest` is the manifest of the colmena configuration.
       introspectPkgsOf =
         manifest:
@@ -200,10 +199,9 @@
           system =
             manifest.system or builtins.currentSystem or (throw ''
               lib.caisson.caisson-colmena: `colmena eval` reads the package set of the colmena
-              configuration for the system evaluating it, since no configuration it is
-              nested in confers a system, and pure evaluation has no current system.
-              Run `colmena eval --impure`, or nest the colmena configuration in a
-              configuration evaluated for a single system.
+              configuration for the system evaluating it, since the colmena configuration
+              states no `system`, and pure evaluation has no current system.
+              Construct the colmena configuration with `system`, or run `colmena eval --impure`.
             '');
           messages = {
             context = "lib.caisson.caisson-colmena";
@@ -342,6 +340,7 @@
             inherit args;
           };
           type = "caisson-colmena";
+          system = args.system or null;
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
           evaluate = evaluate args;
@@ -363,6 +362,15 @@
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
+            # The system the colmena configuration is evaluated for,
+            # `"x86_64-linux"`, from the systems in force where it is
+            # declared, or null for none. `colmena eval` hands its
+            # expression the package set for this system, and the NixOS
+            # configurations nested in it are evaluated for it. A
+            # colmena configuration without one takes the system of the
+            # evaluating machine for `colmena eval`, which needs
+            # `--impure`.
+            system ? null,
             # The package set the configurations nested in this
             # configuration run on: a function that receives the package sets available
             # to each, by package config name, and returns the set to
@@ -392,6 +400,7 @@
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
+            system ? null,
             defaultPkgs ? null,
             ecosystemSrc ? null,
             moduleImports ? null,

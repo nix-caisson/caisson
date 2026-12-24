@@ -1234,10 +1234,16 @@
       # the fields of the manifest, and its value is read when those
       # fields are read, so a configuration whose manifest nothing reads
       # reads no pin file.
+      #
+      # `system` is the system a configuration that is not evaluated
+      # per system is evaluated for, null for none. caisson-core records
+      # it as the `system` of the manifest, and the per-system
+      # configurations nested in the configuration are evaluated for it.
       mkModuleConfiguration =
         args@{
           type,
           perSystem ? false,
+          system ? null,
           defaultPkgs ? null,
           exportsTo ? null,
           activation ? null,
@@ -1264,7 +1270,7 @@
           }) checkCategories;
         in
         final.caisson-core.mkConfiguration {
-          inherit type perSystem;
+          inherit type perSystem system;
           # The class of the configuration, where the additions for the
           # nearest children of that class connect.
           class = if selection == null then null else selection.class;
