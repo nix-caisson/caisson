@@ -3330,7 +3330,7 @@ in
           };
           top = inlineLib.caisson-core.finalizeTop (
             inlineLib.caisson.structural.mkConfiguration {
-              moduleImports = _modules: [ ];
+              moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
                 {
