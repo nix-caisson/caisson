@@ -2841,7 +2841,11 @@
       # declaration with a `derivation` under the name of a default
       # check, a declaration without a `derivation` that has no default check to
       # annotate, and a check with no category are refused, each when
-      # its entry is read.
+      # the `derivation` or the `category` of its entry is read. Listing
+      # the checks that are gathered evaluates none of their derivations.
+      # Nothing reads the derivation of a check that is not
+      # gathered, so a refused entry with `enable = false` is refused when
+      # its `enable` is read.
       #
       # A declaration with a `top` declares the checks of a test caisson
       # top for `system`, the system of the evaluation result
@@ -2864,23 +2868,44 @@
               default = defaults.${name} or null;
               declaration = declarations.${name} or null;
               option = "`caisson.checks.${name}` of ${what}, defined at ${showCode declaration.code},";
+              # The message that refuses the entry, null for an entry
+              # that is not refused.
+              refusal =
+                if default == null then
+                  if declaration.derivation == null then
+                    ''
+                      caisson: ${option} annotates the check `${name}`, and the configuration
+                      has no check of that name: the ${type} integration declares no default
+                      check `${name}`${
+                        if type == "flake-parts" then ", and no module defines `checks.${name}` for the system" else ""
+                      }. Give the entry a `derivation` and a `category` to declare a check.
+                    ''
+                  else if declaration.category == null then
+                    ''
+                      caisson: ${option} declares a check and names no `category`. Name a
+                      category declared in `caisson.checkCategories`, such as `build` or `eval`.
+                    ''
+                  else
+                    null
+                else if declaration != null && declaration.derivation != null then
+                  ''
+                    caisson: ${option} sets a `derivation`, and the ${type} integration declares a
+                    default check named `${name}`. Declare the check under another name, or
+                    leave `derivation` out to annotate the default check.
+                  ''
+                else
+                  null;
+              refused = value: if refusal == null then value else throw refusal;
+              enable = declaration.enable || refused false;
             in
             if default == null then
-              if declaration.derivation == null then
-                throw ''
-                  caisson: ${option} annotates the check `${name}`, and the configuration
-                  has no check of that name: the ${type} integration declares no default
-                  check `${name}`${
-                    if type == "flake-parts" then ", and no module defines `checks.${name}` for the system" else ""
-                  }. Give the entry a `derivation` and a `category` to declare a check.
-                ''
-              else if declaration.category == null then
-                throw ''
-                  caisson: ${option} declares a check and names no `category`. Name a
-                  category declared in `caisson.checkCategories`, such as `build` or `eval`.
-                ''
-              else
-                declaration // { top = null; }
+              declaration
+              // {
+                derivation = refused declaration.derivation;
+                category = refused declaration.category;
+                inherit enable;
+                top = null;
+              }
             else if declaration == null then
               {
                 inherit (default)
@@ -2892,19 +2917,15 @@
                 enable = true;
                 top = null;
               }
-            else if declaration.derivation != null then
-              throw ''
-                caisson: ${option} sets a `derivation`, and the ${type} integration declares a
-                default check named `${name}`. Declare the check under another name, or
-                leave `derivation` out to annotate the default check.
-              ''
             else
               {
-                inherit (default) derivation;
-                category = if declaration.category != null then declaration.category else default.category;
+                derivation = refused default.derivation;
+                category = refused (
+                  if declaration.category != null then declaration.category else default.category
+                );
                 description =
                   if declaration.description != null then declaration.description else default.description;
-                inherit (declaration) enable;
+                inherit enable;
                 code = default.code ++ declaration.code;
                 top = null;
               };

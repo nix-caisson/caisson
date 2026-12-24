@@ -4105,7 +4105,69 @@ in
         };
       };
 
-      "test: a check that names no category is refused" = {
+      "test: listing the checks evaluates none of their derivations" = {
+        expr =
+          let
+            top = topWith (
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                  caisson.checks.smoke = {
+                    derivation = throw "the derivation of `smoke` is evaluated";
+                    category = "eval";
+                  };
+                };
+              }
+            );
+          in
+          {
+            checks = names top;
+            record = builtins.mapAttrs (_: builtins.attrNames) top.caisson.manifest.checkRecord;
+          };
+        expected = {
+          checks.x86_64-linux = [
+            "registries"
+            "smoke"
+            "toplevel"
+          ];
+          record.x86_64-linux = [
+            "registries"
+            "smoke"
+            "toplevel"
+          ];
+        };
+      };
+
+      "test: a check that names no category is listed and refused when its derivation or category is read" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                    caisson.checks.smoke.derivation = check "smoke";
+                  };
+                }
+              );
+            in
+            {
+              names = builtins.attrNames top.checks.x86_64-linux;
+              derivation = (builtins.tryEval top.checks.x86_64-linux.smoke.drvPath).success;
+              category = (builtins.tryEval top.caisson.manifest.checkRecord.x86_64-linux.smoke.category).success;
+            };
+          expected = {
+            names = [
+              "registries"
+              "smoke"
+              "toplevel"
+            ];
+            derivation = false;
+            category = false;
+          };
+        };
+
+      "test: a check that names no category is refused with its file" = {
         expr =
           let
             top = topWith (
@@ -4117,12 +4179,42 @@ in
               }
             );
           in
-          builtins.attrNames top.checks.x86_64-linux;
+          top.checks.x86_64-linux.smoke.drvPath;
         expectedError = {
           type = "ThrownError";
           msg = "`caisson\\.checks\\.smoke` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+, declares a check and names no `category`";
         };
       };
+
+      "test: an annotation with no check to annotate is listed and refused when its derivation or category is read" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                    caisson.checks.missing.description = "a check nothing declares";
+                  };
+                }
+              );
+            in
+            {
+              names = builtins.attrNames top.checks.x86_64-linux;
+              derivation = (builtins.tryEval top.checks.x86_64-linux.missing.drvPath).success;
+              category =
+                (builtins.tryEval top.caisson.manifest.checkRecord.x86_64-linux.missing.category).success;
+            };
+          expected = {
+            names = [
+              "missing"
+              "registries"
+              "toplevel"
+            ];
+            derivation = false;
+            category = false;
+          };
+        };
 
       "test: an annotation with no check to annotate is refused" = {
         expr =
@@ -4131,15 +4223,89 @@ in
               { lib, ... }:
               {
                 caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
-                  caisson.checks.missing.enable = false;
+                  caisson.checks.missing.description = "a check nothing declares";
                 };
               }
             );
           in
-          builtins.attrNames top.checks.x86_64-linux;
+          top.checks.x86_64-linux.missing.drvPath;
         expectedError = {
           type = "ThrownError";
           msg = "annotates the check `missing`, and the configuration\\s+has no check of that name";
+        };
+      };
+
+      "test: an annotation with `enable = false` and no check to annotate is refused when the checks are listed" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                    caisson.checks.missing.enable = false;
+                  };
+                }
+              );
+            in
+            builtins.attrNames top.checks.x86_64-linux;
+          expectedError = {
+            type = "ThrownError";
+            msg = "annotates the check `missing`, and the configuration\\s+has no check of that name";
+          };
+        };
+
+      "test: a check under the name of a default check is listed and refused when its derivation or category is read" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                    caisson.checks.toplevel = {
+                      derivation = check "toplevel";
+                      category = "eval";
+                    };
+                  };
+                }
+              );
+            in
+            {
+              names = builtins.attrNames top.checks.x86_64-linux;
+              derivation = (builtins.tryEval top.checks.x86_64-linux.toplevel.drvPath).success;
+              category =
+                (builtins.tryEval top.caisson.manifest.checkRecord.x86_64-linux.toplevel.category).success;
+            };
+          expected = {
+            names = [
+              "registries"
+              "toplevel"
+            ];
+            derivation = false;
+            category = false;
+          };
+        };
+
+      "test: a check under the name of a default check is refused" = {
+        expr =
+          let
+            top = topWith (
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                  caisson.checks.toplevel = {
+                    derivation = check "toplevel";
+                    category = "eval";
+                  };
+                };
+              }
+            );
+          in
+          top.checks.x86_64-linux.toplevel.drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "`caisson\\.checks\\.toplevel` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets a `derivation`, and the nixos integration declares a\\s+default check named `toplevel`";
         };
       };
 
