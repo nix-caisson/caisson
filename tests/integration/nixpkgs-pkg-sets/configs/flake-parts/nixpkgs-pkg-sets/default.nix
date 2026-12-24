@@ -24,9 +24,14 @@
       upstream = import inputs.nixpkgs { inherit system; };
       same = path: (lib.getAttrFromPath path pkgs).drvPath == (lib.getAttrFromPath path upstream).drvPath;
       pkgsManifest = pkgs.lib.caisson.pkgsManifest;
-      # The package config as the legacy readers take it. This
-      # evaluation is pure, so the result is the functor alone.
+      # The package config as the legacy readers take it. A pure
+      # evaluation has no current system, so the result is the functor
+      # alone and a call that passes no `system` fails. An impure one
+      # (`--impure`) has `builtins.currentSystem`, and the result and a
+      # call without `system` give the set for that system.
       top = lib.caisson.nixpkgs.mkTopPkgSet configs.default;
+      impure = builtins ? currentSystem;
+      forCurrent = builtins.tryEval (top { system = builtins.currentSystem; }).hello.drvPath;
       fails = value: !(builtins.tryEval value).success;
       marked = top {
         inherit system;
@@ -77,8 +82,12 @@
             inherit system;
             config.allowUnfree = true;
           }).hello.drvPath;
-        assert fails (top { }).hello.drvPath;
-        assert !(top ? hello);
+        assert
+          if impure then
+            builtins.tryEval (top { }).hello.drvPath == forCurrent
+            && builtins.tryEval top.hello.drvPath == forCurrent
+          else
+            fails (top { }).hello.drvPath && !(top ? hello);
         # A traced package is the same derivation, and records how it
         # was made. The set that is not traced records nothing.
         assert traced.hello.drvPath == pkgs.hello.drvPath;
