@@ -4135,6 +4135,63 @@ let
           }
         ];
 
+    # `unsafeCrossChildReferences.nixos = false` turns off a true that
+    # it beats. A structural configuration that sets it to false through
+    # `caisson.forChildren` beneath a caisson top that sets it to true
+    # the same way leaves its NixOS configurations without the full
+    # evaluation of the caisson top, and a NixOS configuration outside
+    # it keeps that evaluation. A false through
+    # `caisson.forDirectChildren` beats a true through
+    # `caisson.forNearestChildren`.
+    crossChildReferencesFalseTurnsOff =
+      let
+        nixosConfiguration =
+          lib:
+          lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
+            configModule = minimalNixosBase;
+          };
+        topWith =
+          module:
+          hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                imports = [ (module lib) ];
+              };
+          };
+        nearer = topWith (lib: {
+          caisson.forChildren.unsafeCrossChildReferences.nixos = true;
+          caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.forChildren.unsafeCrossChildReferences.nixos = false;
+                caisson.nixos.configurations.inside = nixosConfiguration lib;
+              };
+          };
+          caisson.nixos.configurations.outside = nixosConfiguration lib;
+        });
+        direct = topWith (lib: {
+          caisson.forNearestChildren.unsafeCrossChildReferences.nixos = true;
+          caisson.forDirectChildren.unsafeCrossChildReferences.nixos = false;
+          caisson.nixos.configurations.host = nixosConfiguration lib;
+        });
+        nearerManifest = nearer.caisson.manifest;
+        inside =
+          nearerManifest.children.structural.group.children.system.x86_64-linux.children.nixos.inside;
+        outside = nearerManifest.children.system.x86_64-linux.children.nixos.outside;
+        host = direct.caisson.manifest.children.system.x86_64-linux.children.nixos.host;
+      in
+      inside.crossChildLevel == null
+      && inside.crossChildLevelPath == null
+      && outside.crossChildLevelPath == [ ]
+      && !outside.crossChildLevel.childless
+      && host.crossChildLevel == null
+      && host.crossChildLevelPath == null;
+
     # The root composite, declared under the name `nixops4`, fills the
     # `nixops4` of the caisson top, the root NixOps4's command reads. A resource holding a
     # NixOS configuration becomes, through the NixOS adapter, an `exec`
