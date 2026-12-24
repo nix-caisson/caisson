@@ -5,9 +5,13 @@
 # registry selectors (`caisson.libOverlays`, `caisson.pkgOverlays`,
 # `caisson.modules.<class>`),
 # `caisson.exports`, what the selectors chose, which a caisson top returns and
-# a parent passes up, and, through the module of each integration of
-# caisson, the configurations declared inside a configuration
-# (`caisson.<integration>.configurations`). Registered under the
+# a parent passes up, and, through `configurationsModuleOfLib` of the
+# composed library, the configurations declared inside a configuration
+# (`caisson.<integration>.configurations`). The integrations are those
+# of `lib`, so an integration that a project
+# adds to `lib.caisson` from its library overlay gets the option in
+# every configuration whose library composes that overlay, the same as
+# the integrations of caisson. Registered under the
 # class-free `generic` class
 # (flake-parts' name for a module any class may import). The `core`
 # module of every class imports this entry; those of `structural` and
@@ -19,7 +23,7 @@
 # to an evaluator that runs on a library of its making, as
 # home-manager's NixOS module does for the home-manager configurations
 # it embeds.
-{ closure-lib, ... }:
+{ ... }:
 { lib, ... }:
 {
   imports =
@@ -37,36 +41,10 @@
         ./libOverlays.nix
         ./modules.nix
         ./pkgOverlays.nix
-        (closure-lib.caisson.integrations.configurationsModuleFor [
-          "caisson-colmena"
-          "caisson-disko"
-          "caisson-facter"
-          "caisson-microvm"
-          "caisson-nixops4-composite"
-          "caisson-nixops4-resource"
-          "colmena"
-          "darwin"
-          "disko"
-          "flake-parts"
-          "hjem"
-          "home-manager"
-          "kubenix"
-          "nemacs"
-          "nix-unit"
-          "nixidy"
-          "nixops4"
-          "nixos"
-          "nixos-test"
-          "nixpkgs"
-          "nixvim"
-          "nvf"
-          "structural"
-          "system-manager"
-          "terranix"
-          "topology"
-          "treefmt"
-        ])
       ]
+      ++ (
+        if lib.caisson ? integrations then [ lib.caisson.integrations.configurationsModuleOfLib ] else [ ]
+      )
     else
       [ ];
 }
