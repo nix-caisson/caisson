@@ -4581,11 +4581,12 @@ in
       };
     };
 
-  # The dependencies a flake-parts configuration declared inside a
-  # caisson top adds to those of the caisson top: the flake's `inputs`
-  # inside it hold both, a name the caisson top pins keeps the
-  # dependency of the caisson top, and the manifest records the added
-  # dependencies with their pin files relative to the root.
+  # The dependencies that a flake-parts configuration nested in a
+  # caisson top adds to those of the caisson top. The `inputs` of the
+  # nested flake have the dependencies of the caisson top and the added
+  # dependencies. A name the caisson top pins keeps the dependency of
+  # the caisson top. The manifest records the added dependencies with
+  # their pin files relative to the root.
   nestedDependencies =
     let
       pin = dir: {
