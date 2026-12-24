@@ -3315,6 +3315,38 @@ let
       && registered.pkgSets == [ "probe" ]
       && byConventions.fromConventions;
 
+    # A registered NixOS configuration written without the closure
+    # layer (`{ config, lib, ... }: { … }`) is refused with a `throw`
+    # when the caisson top that declares it is read, and not with
+    # Nix's missing-argument error, which `nix eval` reports as an
+    # attribute the flake does not provide and `builtins.tryEval`
+    # does not catch. The same configuration with the closure layer,
+    # `closed`, evaluates.
+    configWithoutTheClosureLayerIsRefused =
+      let
+        lib = core.mkLib (
+          hiveLibArgs
+          // {
+            name = "no-closure";
+            configs = lib: lib.caisson-core.mkModules ./no-closure;
+          }
+        );
+        topWith =
+          name:
+          lib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.${name} = lib.caisson.nixos.mkConfiguration { };
+              };
+          };
+        evaluates = top: (builtins.tryEval (builtins.deepSeq (builtins.attrNames top) true)).success;
+      in
+      !(evaluates (topWith "plain"))
+      && evaluates (topWith "closed")
+      && (topWith "closed").nixosConfigurations.closed.config.system.stateVersion == "25.05";
+
     # Where configs/nixpkgs registers nothing, the `pkgSets` of
     # `conventions` gives the empty set, and the mkLib call has the
     # package config `default`, with the package overlays named
