@@ -2,9 +2,10 @@
 # What caisson gives an impure evaluation, and the trees its pin
 # readers fetch from local repositories: `pins.gitRoot` in the
 # top-level directory of a git working tree and in a directory below
-# it, clean and dirty. nix-unit evaluates purely and cannot make a git
-# repository, so this makes the repositories and runs the real
-# evaluator on each case.
+# it, clean and dirty; and `pins.npins` fetching each pin under the
+# store name npins' generated default.nix gives it. nix-unit evaluates
+# purely and cannot make a git repository, so this makes the
+# repositories and runs the real evaluator on each case.
 #
 #   check.sh LIB_EXPR [nix eval flag...]
 #
@@ -91,6 +92,43 @@ printf 'x\n' > "$repo/untracked/file"
 refuses "gitRoot of a directory git does not track is refused" \
   "($gitRoot (/. + \"$repo/untracked\")).outPath" \
   "which is in the git"
+
+# npins pins of a file and of the git repository, as npins writes them.
+printf 'hello\n' > "$work/hello-1.0.txt"
+fileHash="$(nix hash file --extra-experimental-features nix-command "$work/hello-1.0.txt")"
+treeHash="$(nix eval "${flags[@]}" --raw --expr "(builtins.fetchGit { url = \"file://$repo\"; rev = \"$rev\"; }).narHash")"
+mkdir "$work/npins"
+cat > "$work/npins/sources.json" <<EOF
+{
+  "pins": {
+    "file": {
+      "type": "Url",
+      "url": "file://$work/hello-1.0.txt",
+      "unpack": false,
+      "hash": "$fileHash"
+    },
+    "repo": {
+      "type": "Git",
+      "repository": { "type": "Git", "url": "file://$repo" },
+      "branch": "main",
+      "submodules": false,
+      "revision": "$rev",
+      "url": null,
+      "hash": "$treeHash"
+    }
+  },
+  "version": 8
+}
+EOF
+
+holds "npins fetches a file under the last segment of its URL" \
+  "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
+     lib.hasSuffix \"-hello-1.0.txt\" d.file.outPath
+     && builtins.readFile d.file.outPath == \"hello\n\""
+
+holds "npins fetches a git pin under the name npins gives it" \
+  "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
+     lib.hasSuffix \"-repo-${rev:0:7}\" d.repo.outPath"
 
 # The working tree, dirty.
 printf 'two\n' > "$repo/sub/file"

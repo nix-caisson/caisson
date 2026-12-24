@@ -428,19 +428,28 @@ let
           sha256 = "sha256-GITHUB";
         };
       }
-      # Submodules take the git fetch, as npins does.
+      # Submodules take the git fetch, as npins does, under the store
+      # name npins' generated default.nix gives it.
       &&
         d.plain-git.fetch.git == {
           url = "https://example.com/plain.git";
           submodules = true;
           rev = "6666666666666666666666666666666666666666";
           narHash = "sha256-PLAIN";
-          name = "source";
+          name = "plain.git-6666666";
         }
       && d.channel.narHash == "sha256-CHANNEL"
       && !(d.channel ? rev)
-      # A file that is not unpacked has a flat hash, no narHash.
-      && d.file.fetch ? file
+      # A file that is not unpacked has a flat hash, no narHash, and is
+      # fetched with no name, so its store name is the last segment of
+      # its URL, as npins fetches it.
+      &&
+        d.file.fetch == {
+          file = {
+            url = "https://example.com/file.txt";
+            sha256 = "sha256-FILE";
+          };
+        }
       && !(d.file ? narHash);
 
     pinsNpinsSourceRecord =

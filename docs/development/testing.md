@@ -104,7 +104,8 @@ plumbing works.
 - **Scope:** What an impure evaluation gets from caisson, and the trees
   the pin readers fetch from local repositories: `pins.gitRoot` in the
   top-level directory of a git working tree and in a directory below
-  it, clean and dirty.
+  it, clean and dirty, and `pins.npins` fetching each pin under the
+  store name npins' generated default.nix gives it.
 - **Location:** `tests/impure-evaluation/check.sh`
 - **Mechanism:** nix-unit evaluates purely and cannot make a git
   repository, so the script makes the repositories and runs `nix eval
