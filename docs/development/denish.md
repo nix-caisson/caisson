@@ -58,7 +58,7 @@ NixOS configuration selects the aspect like any NixOS module:
 
 ```nix
 lib.caisson.nixos.mkConfiguration {
-  extraModuleImports = modules: [ modules.gaming ];
+  extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
 }
 ```
 
@@ -84,7 +84,7 @@ project, since the aspect reads them through `closure-lib`.
 | den | caisson with `denish` |
 |---|---|
 | An aspect, `den.aspects.<name>`, with a module per class (`nixos`, `darwin`, `homeManager`, `hjem`, ...) | `mkAspect` with a part per class, registered under the name in each parent class, with the home-manager and hjem parts registered under the name in their classes. |
-| An entry of `den.hosts` includes an aspect (`den.aspects.<name>.includes`) | A NixOS configuration selects the aspect: `extraModuleImports = modules: [ modules.gaming ]`. |
+| An entry of `den.hosts` includes an aspect (`den.aspects.<name>.includes`) | A NixOS configuration selects the aspect: `extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ]`. |
 | An entry of `den.hosts` gives the `homeManager` part of an aspect to its users | The aspect adds the part through `caisson.forChildren.extraDefaultModuleImports.homeManager`. |
 | `includes` between aspects | A part imports another registered module or aspect through `imports`, read from `closure-lib.caisson.modules`. |
 | `den.default` and `den.schema.<kind>.includes`, aspects that every entry of `den.hosts` or user takes | A level adds the aspect to the default of a class with `caisson.forChildren.extraDefaultModuleImports.<class>`, or with `caisson.forNearestChildren` for the nearest configurations of the class. The `default` module of a class that a project registers adds it for every consumer. |
