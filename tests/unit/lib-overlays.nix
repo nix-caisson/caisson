@@ -101,24 +101,29 @@ let
 
   # Package configs for a composition whose package sets are stand-in
   # values: `pkgSets` on mkLib, declaring a config per name whose set
-  # for x86_64-linux is the value given.
-  stubPkgSets =
+  # for each system is the value given under that system.
+  stubPkgSetsBySystem =
     sets: _lib:
     builtins.mapAttrs (
-      _: pkgs:
+      _: bySystem:
       { name, parent }:
       {
         _type = "caisson-manifest";
         type = "nixpkgs";
         inherit name parent;
-        children.nixpkgs.x86_64-linux = {
+        children.nixpkgs = builtins.mapAttrs (system: pkgs: {
           _type = "caisson-manifest";
           type = "nixpkgs";
-          name = "x86_64-linux";
+          name = system;
           value = pkgs;
-        };
+        }) bySystem;
       }
     ) sets;
+
+  # The same, with each config building a set for x86_64-linux alone,
+  # the value given.
+  stubPkgSets =
+    sets: stubPkgSetsBySystem (builtins.mapAttrs (_: pkgs: { x86_64-linux = pkgs; }) sets);
 
   # The value of an option of the type `type` that a single module defines
   # as `value`.
@@ -2265,6 +2270,57 @@ in
       minimalConfiguration = myLib.caisson.nixos-minimal.mkTopConfiguration {
         configModule = probeModule;
       };
+      # The marker of the set the perSystem of a flake runs on, in a
+      # composition with `default` for x86_64-linux alone and `arm` for
+      # aarch64-linux alone, or with `swapped`, `default` for
+      # aarch64-linux alone and `other` for x86_64-linux alone. The
+      # flake is evaluated for x86_64-linux.
+      splitSystemsMarker =
+        {
+          swapped ? false,
+          defaultPkgs ? null,
+        }:
+        let
+          x86.x86_64-linux.marker = "the x86 set";
+          arm.aarch64-linux.marker = "the arm set";
+          composition = caisson.mkLib {
+            dependencies = mockDependencies;
+            name = "split-systems";
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSetsBySystem (
+              if swapped then
+                {
+                  default = arm;
+                  other = x86;
+                }
+              else
+                {
+                  default = x86;
+                  inherit arm;
+                }
+            );
+          };
+        in
+        (composition.caisson-core.finalizeTop (
+          composition.caisson.flake-parts.mkConfiguration {
+            inherit defaultPkgs;
+            moduleImports = _lib: [ ];
+            configModule = {
+              systems = [ "x86_64-linux" ];
+              perSystem =
+                { pkgs, ... }:
+                {
+                  legacyPackages.marker = pkgs.marker;
+                };
+            };
+          }
+        )).outputs.flake.legacyPackages.x86_64-linux.marker;
+      # The error of a flake for x86_64-linux that runs on the package
+      # config `name`, which builds no set for it.
+      splitSystemsRefusal = name: {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.flake-parts\\.mkConfiguration: the package config `${name}` builds no set for x86_64-linux,\\s+which the flake for x86_64-linux needs";
+      };
     in
     {
       # The proof that the composed library is passed to the modules of
@@ -2777,6 +2833,67 @@ in
           other = "the other set";
         };
       };
+
+      # A package config that builds no set for a system stays among the
+      # sets a selection receives there, so selecting it, or running on
+      # `default` where `default` is that package config, fails with a
+      # message that names the package config and the system.
+      "test: a flake that selects a package config with no set for its system is refused with its name" =
+        {
+          expr = splitSystemsMarker { defaultPkgs = pkgSets: pkgSets.arm; };
+          expectedError = splitSystemsRefusal "arm";
+        };
+
+      "test: a flake that runs on a default package config with no set for its system is refused with its name" =
+        {
+          expr = splitSystemsMarker { swapped = true; };
+          expectedError = splitSystemsRefusal "default";
+        };
+
+      "test: a flake runs on a package config with a set for its system beside one without" = {
+        expr = splitSystemsMarker {
+          swapped = true;
+          defaultPkgs = pkgSets: pkgSets.other;
+        };
+        expected = "the x86 set";
+      };
+
+      # The same holds for the `pkgs` of the `perSystem` of a structural
+      # configuration.
+      "test: a structural configuration that runs on a package config with no set for its system is refused with its name" =
+        {
+          expr =
+            let
+              composition = caisson.mkLib {
+                dependencies = mockDependencies;
+                name = "split-systems";
+                systems = [ "x86_64-linux" ];
+                pkgSets = stubPkgSetsBySystem {
+                  default.x86_64-linux.marker = "the x86 set";
+                  arm.aarch64-linux.marker = "the arm set";
+                };
+              };
+              top = composition.caisson-core.finalizeTop (
+                composition.caisson.structural.mkConfiguration {
+                  defaultPkgs = pkgSets: pkgSets.arm;
+                  moduleImports = _lib: [ ];
+                  configModule = {
+                    perSystem =
+                      { pkgs, lib, ... }:
+                      {
+                        options.marker = lib.mkOption { type = lib.types.raw; };
+                        config.marker = pkgs.marker;
+                      };
+                  };
+                }
+              );
+            in
+            top.value.config.allSystems.x86_64-linux.marker;
+          expectedError = {
+            type = "ThrownError";
+            msg = "perSystem: the package config `arm` builds no set for x86_64-linux,\\s+which the structural configuration for x86_64-linux needs";
+          };
+        };
 
       # A NixOS configuration declared at the caisson top has an evaluation
       # result for each system the composition declares: finalizing it
