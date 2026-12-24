@@ -7794,5 +7794,72 @@ in
           greeting = "hello from greeter-project";
         };
       };
+
+      # The core module of caisson declares
+      # `caisson.greeter.configurations`, as it declares the
+      # configurations options of the integrations of caisson. A
+      # registry entry that defines the option is held to the rule of
+      # the check `registries` for every option under `caisson`: the
+      # entry `undeclared` imports no module that declares the option,
+      # and the check refuses it with the option and the file that
+      # declares it. The entry `declared` imports the core module of
+      # caisson for its class, and the check passes.
+      "test: the check registries holds the configurations option of an integration from a project to the core module" =
+        let
+          # The core module of caisson for the class `structural`. The
+          # library of the entries lists no caisson, so the entries
+          # read it from the library of this file.
+          structuralCore = lib.caisson.modules.structural.core;
+          greeting = lib: {
+            caisson.greeter.configurations.hello = lib.caisson.greeter.mkConfiguration {
+              configModule.greeting = "hello from an entry";
+            };
+          };
+          entriesLib = caisson.mkLib {
+            dependencies = mockDependencies;
+            systems = [ "x86_64-linux" ];
+            projects = _dependencies: {
+              greeter-project = {
+                libOverlays.default = greeterOverlay;
+              };
+            };
+            modules = _lib: {
+              structural.undeclared = { lib, ... }: greeting lib;
+              structural.declared =
+                { lib, ... }:
+                {
+                  imports = [ structuralCore ];
+                }
+                // greeting lib;
+            };
+          };
+          # The message of the check `registries` of a caisson top whose
+          # structural configuration `child` selects the entry.
+          messageOf =
+            entry:
+            (entriesLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.structural.configurations.child = lib.caisson.structural.mkConfiguration {
+                    moduleImports = lib: [ lib.caisson.modules.structural.${entry} ];
+                    configModule = { };
+                  };
+                };
+            }).caisson.manifest.checks.x86_64-linux.registries.derivation.message;
+        in
+        {
+          expr = {
+            refused = lib.hasInfix "defines `caisson.greeter.configurations` in <unknown-file>, declared in modules/generic/caisson" (
+              messageOf "undeclared"
+            );
+            accepted = messageOf "declared";
+          };
+          expected = {
+            refused = true;
+            accepted = "";
+          };
+        };
     };
 }
