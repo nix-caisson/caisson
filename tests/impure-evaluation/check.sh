@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# What caisson gives an impure evaluation, and the trees its pin
+# readers fetch from local repositories: `pins.gitRoot` in the
+# top-level directory of a git working tree and in a directory below
+# it, clean and dirty. nix-unit evaluates purely and cannot make a git
+# repository, so this makes the repositories and runs the real
+# evaluator on each case.
+#
+#   check.sh LIB_EXPR [nix eval flag...]
+#
+# LIB_EXPR is a Nix expression for the composed library; the flags
+# follow `nix eval` and must include `--impure`. From a checkout,
+# against the flake's library:
+#
+#   tests/impure-evaluation/check.sh \
+#     'let f = builtins.getFlake "path:'"$PWD"'"; in f.lib' --impure
+#
+# The flake check composes the library from store paths, as the check
+# of tests/argument-errors does.
+set -euo pipefail
+
+lib_expr="$1"
+shift
+flags=("$@")
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+export GIT_AUTHOR_NAME=caisson GIT_AUTHOR_EMAIL=caisson@example.invalid
+export GIT_COMMITTER_NAME=caisson GIT_COMMITTER_EMAIL=caisson@example.invalid
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+
+failures=0
+
+# A case whose expression must evaluate to true.
+holds() {
+  local name="$1" expr="$2" out
+  if out="$(nix eval "${flags[@]}" --expr "let lib = $lib_expr; in $expr" 2>"$work/stderr")" \
+    && [ "$out" = true ]; then
+    printf 'ok   %s\n' "$name"
+  else
+    printf 'FAIL %s: evaluated to %s\n%s\n\n' "$name" "${out:-nothing}" "$(cat "$work/stderr")"
+    failures=$((failures + 1))
+  fi
+}
+
+# A case whose expression must fail with an error that contains
+# `message` as written.
+refuses() {
+  local name="$1" expr="$2" message="$3" out
+  if out="$(nix eval "${flags[@]}" --expr "let lib = $lib_expr; in builtins.deepSeq ($expr) true" 2>&1)"; then
+    printf 'FAIL %s: evaluated without an error:\n%s\n\n' "$name" "$out"
+    failures=$((failures + 1))
+  elif grep -qF -- "$message" <<< "$out"; then
+    printf 'ok   %s\n' "$name"
+  else
+    printf 'FAIL %s: the error does not contain\n  %s\n%s\n\n' "$name" "$message" "$out"
+    failures=$((failures + 1))
+  fi
+}
+
+# A git repository with the file `top` in its top-level directory and
+# the file `sub/file` below it.
+repo="$work/repo"
+mkdir -p "$repo/sub"
+printf 'top\n' > "$repo/top"
+printf 'one\n' > "$repo/sub/file"
+git -C "$repo" init -q
+git -C "$repo" add top sub/file
+git -C "$repo" commit -q -m init
+rev="$(git -C "$repo" rev-parse HEAD)"
+
+gitRoot="lib.caisson.pins.gitRoot"
+
+holds "gitRoot in the top-level directory of a clean working tree has its revision" \
+  "let r = $gitRoot (/. + \"$repo\"); in
+     r.rev == \"$rev\" && !r.dirty && r.dirtyRev == null
+     && builtins.readFile (r.outPath + \"/top\") == \"top\n\""
+
+holds "gitRoot below the top-level directory of a clean working tree has its revision and the directory" \
+  "let r = $gitRoot (/. + \"$repo/sub\"); in
+     r.rev == \"$rev\" && !r.dirty && r.dirtyRev == null
+     && builtins.readFile (r.outPath + \"/file\") == \"one\n\""
+
+holds "gitRoot of a directory in no working tree is the directory" \
+  "let r = $gitRoot (/. + \"$work\"); in
+     r.rev == null && !r.dirty && r.outPath == /. + \"$work\""
+
+mkdir "$repo/untracked"
+printf 'x\n' > "$repo/untracked/file"
+refuses "gitRoot of a directory git does not track is refused" \
+  "($gitRoot (/. + \"$repo/untracked\")).outPath" \
+  "which is in the git"
+
+# The working tree, dirty.
+printf 'two\n' > "$repo/sub/file"
+
+holds "gitRoot below the top-level directory of a dirty working tree is marked dirty and holds the change" \
+  "let r = $gitRoot (/. + \"$repo/sub\"); in
+     r.rev == null && r.dirty && r.dirtyRev == \"$rev-dirty\"
+     && builtins.readFile (r.outPath + \"/file\") == \"two\n\""
+
+if [ "$failures" -ne 0 ]; then
+  printf '%d case(s) failed\n' "$failures"
+  exit 1
+fi

@@ -99,6 +99,23 @@ plumbing works.
     <path of the NixOps4 source> --impure
   ```
 
+## Impure Evaluation (Local Repositories)
+
+- **Scope:** What an impure evaluation gets from caisson, and the trees
+  the pin readers fetch from local repositories: `pins.gitRoot` in the
+  top-level directory of a git working tree and in a directory below
+  it, clean and dirty.
+- **Location:** `tests/impure-evaluation/check.sh`
+- **Mechanism:** nix-unit evaluates purely and cannot make a git
+  repository, so the script makes the repositories and runs `nix eval
+  --impure` on each case. The `impure-evaluation` check runs it in the
+  sandbox over the library of the `argument-errors` check.
+- **Execution against the flake's library, from a checkout:**
+  ```bash
+  tests/impure-evaluation/check.sh \
+    'let f = builtins.getFlake "path:'"$PWD"'"; in f.lib' --impure
+  ```
+
 ## Volatile Checks (Builds in the Local Store)
 
 - **Scope:** The derivation `lib.caisson.mkVolatileCheck` returns, built:
