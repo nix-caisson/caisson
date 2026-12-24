@@ -3,10 +3,13 @@
 # The caisson-facter integration, the native facter integration: it
 # owns the `caisson-facter` class. A facter configuration is the
 # hardware of a machine: a module of that class with `facter.report`,
-# the hardware report nixos-facter writes, as data. It declares the
-# NixOS configurations that run on that hardware the way any
-# configuration declares NixOS configurations, under
-# `caisson.nixos.configurations`.
+# the hardware report nixos-facter writes, as data. The values in the
+# file `facter.reportPath` names are defaults of `facter.report`, each
+# at its attribute path, so a module corrects one value of the report
+# by defining it. It declares the NixOS configurations that run on
+# that hardware the way any configuration declares NixOS
+# configurations, under `caisson.nixos.configurations`, and the disk
+# layouts on it under `caisson.caisson-disko.configurations`.
 #
 # The evaluation is an `evalModules` call of caisson over the report
 # options, the assertions, the framework modules, the selection and the
@@ -18,10 +21,13 @@
 # with the messages of the assertions that do not hold.
 #
 # The default module of the class adds caisson's `caisson-facter-hardware`
-# NixOS module to the NixOS configurations declared inside it. That
-# module hands the report to nixpkgs' `hardware.facter` module, which
-# turns it into the NixOS settings of the hardware: kernel modules,
-# firmware, microcode, graphics, networking.
+# NixOS module to the nearest NixOS configurations declared inside it.
+# That module hands the report to nixpkgs' `hardware.facter` module,
+# which turns it into the NixOS settings of the hardware: kernel
+# modules, firmware, microcode, graphics, networking. It adds caisson's
+# `caisson-facter-hardware` caisson-disko module to the nearest disk
+# layouts declared inside it, which gives a layout the report as its
+# `facter.report`.
 #
 # A facter configuration is published under no output attribute set:
 # no tool reads a facter configuration from a flake. Its outputs are on
@@ -53,7 +59,12 @@
       supportedReportVersions = [ 1 ];
 
       # The report options of the class: the report as data, and the
-      # file nixos-facter writes, which the report defaults to.
+      # file nixos-facter writes. Each value in the file is a default
+      # of the report at the same attribute path, at the priority of an
+      # option default. A module that defines
+      # `facter.report.uefi.supported` replaces that value and keeps
+      # the rest of the file. A definition of a list replaces the list
+      # in the file whole.
       reportOptions =
         { config, lib, ... }:
         {
@@ -62,21 +73,29 @@
               type = lib.types.nullOr lib.types.path;
               default = null;
               description = ''
-                The hardware report nixos-facter writes, `facter.json`.
-                `facter.report` defaults to its content.
+                The hardware report nixos-facter writes, `facter.json`. Each
+                value in it is a default of `facter.report`, under the same
+                attribute path, so a definition of one attribute of
+                `facter.report` replaces that value and keeps the others. A
+                list is replaced whole.
               '';
             };
             report = lib.mkOption {
               type = lib.types.attrsOf lib.types.anything;
-              default =
-                if config.facter.reportPath == null then
-                  { }
-                else
-                  builtins.fromJSON (builtins.readFile config.facter.reportPath);
-              defaultText = lib.literalMD "the content of `facter.reportPath`, or `{ }`";
-              description = "The hardware report nixos-facter writes, as data.";
+              default = { };
+              defaultText = lib.literalMD "the values in `facter.reportPath`, each a default, or `{ }`";
+              description = ''
+                The hardware report nixos-facter writes, as data: the values
+                in `facter.reportPath`, with what the modules of the
+                configuration define over them.
+              '';
             };
           };
+          config.facter.report = lib.mkIf (config.facter.reportPath != null) (
+            lib.mapAttrsRecursive (_path: lib.mkOptionDefault) (
+              builtins.fromJSON (builtins.readFile config.facter.reportPath)
+            )
+          );
         };
 
       # The assertions of the class: a module of the class adds one to

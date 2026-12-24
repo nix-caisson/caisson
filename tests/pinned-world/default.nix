@@ -75,7 +75,6 @@ let
       registered."caisson/caisson-disko"
       registered."caisson/disko"
       registered."caisson/caisson-facter"
-      registered."caisson/facter"
       registered."caisson/caisson-microvm"
       registered."caisson/microvm"
       registered."caisson/caisson-nixops4-composite"
@@ -120,7 +119,6 @@ let
     "elide"
     "eval-weight"
     "evalManifest"
-    "facter"
     "finalizeTop"
     "flake-parts"
     "hjem"
@@ -1311,6 +1309,32 @@ let
       };
   };
 
+  # A NixOS module that evaluates with no hardware settings beside a
+  # facter report: no boot loader and a root file system in memory.
+  facterNixosModule = {
+    boot.loader.grub.enable = false;
+    fileSystems."/" = {
+      device = "none";
+      fsType = "tmpfs";
+    };
+    system.stateVersion = "25.05";
+  };
+
+  # The outputs of the caisson-facter configuration `probe` of a
+  # structural caisson top, with `configModule` as its module.
+  facterHardwareOf =
+    configModule:
+    (hiveLib.caisson.structural.mkTopConfiguration {
+      moduleImports = _modules: [ ];
+      configModule =
+        { lib, ... }:
+        {
+          caisson.caisson-facter.configurations.probe = lib.caisson.caisson-facter.mkConfiguration {
+            inherit configModule;
+          };
+        };
+    }).caisson.manifest.children.caisson-facter.probe.outputs;
+
   results = {
 
     # Each NixOS module caisson registers evaluates with what it
@@ -1391,7 +1415,6 @@ let
           "caisson/caisson-disko"
           "caisson/disko"
           "caisson/caisson-facter"
-          "caisson/facter"
           "caisson/caisson-microvm"
           "caisson/microvm"
           "caisson/caisson-nixops4-resource"
@@ -1505,7 +1528,6 @@ let
       "caisson-disko"
       "disko"
       "caisson-facter"
-      "facter"
       "caisson-microvm"
       "microvm"
       "caisson-nixops4-composite"
@@ -1909,7 +1931,6 @@ let
             "caisson-disko"
             "disko"
             "caisson-facter"
-            "facter"
             "terranix"
             "system-manager"
             "treefmt"
@@ -5611,29 +5632,20 @@ let
       )
       && builtins.attrNames probe.top.hjemConfigurations == [ "probe" ];
 
-    # A NixOS configuration inside a caisson-facter configuration and a
-    # NixOS configuration inside a facter configuration, from the report
-    # of nixpkgs' facter test, get
-    # from nixpkgs' `hardware.facter` module what a NixOS configuration
-    # that sets `hardware.facter.reportPath` itself gets: the same
-    # report and the same kernel modules for the initrd. The
-    # caisson-facter configuration refuses a report of a version it does
-    # not know, and a hardware an assertion refuses.
+    # A NixOS configuration inside a caisson-facter configuration that
+    # names the report of nixpkgs' facter test gets from nixpkgs'
+    # `hardware.facter` module what a NixOS configuration that sets
+    # `hardware.facter.reportPath` itself gets: the same report and
+    # the same kernel modules for the initrd. The caisson-facter
+    # configuration refuses a report of a version it does not know, and
+    # a hardware an assertion refuses.
     facterHandsTheReportToNixpkgs =
       let
         reportPath = "${inputs.nixpkgs}/nixos/tests/facter/facter.json";
-        nixosModule = {
-          boot.loader.grub.enable = false;
-          fileSystems."/" = {
-            device = "none";
-            fsType = "tmpfs";
-          };
-          system.stateVersion = "25.05";
-        };
         upstream = import "${inputs.nixpkgs}/nixos/lib/eval-config.nix" {
           system = "x86_64-linux";
           modules = [
-            nixosModule
+            facterNixosModule
             { hardware.facter.reportPath = reportPath; }
           ];
         };
@@ -5648,55 +5660,25 @@ let
                   {
                     facter.reportPath = reportPath;
                     caisson.nixos.configurations.native = lib.caisson.nixos.mkConfiguration {
-                      configModule = nixosModule;
-                    };
-                  };
-              };
-              caisson.facter.configurations.upstream = lib.caisson.facter.mkConfiguration {
-                configModule =
-                  { lib, ... }:
-                  {
-                    inherit reportPath;
-                    caisson.nixos.configurations.upstream = lib.caisson.nixos.mkConfiguration {
-                      configModule = nixosModule;
+                      configModule = facterNixosModule;
                     };
                   };
               };
             };
         };
         native = top.nixosConfigurations.native.config;
-        compatible = top.nixosConfigurations.upstream.config;
         kernelModules = config: builtins.sort builtins.lessThan config.boot.initrd.availableKernelModules;
-        hardwareOf =
-          configModule:
-          (hiveLib.caisson.structural.mkTopConfiguration {
-            moduleImports = _modules: [ ];
-            configModule =
-              { lib, ... }:
-              {
-                caisson.caisson-facter.configurations.probe = lib.caisson.caisson-facter.mkConfiguration {
-                  inherit configModule;
-                };
-              };
-          }).caisson.manifest.children.caisson-facter.probe.outputs;
         throws = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
       in
       builtins.toJSON native.hardware.facter.report
       == builtins.toJSON upstream.config.hardware.facter.report
-      && compatible.hardware.facter.reportPath == upstream.config.hardware.facter.reportPath
       && kernelModules upstream.config != [ ]
       && kernelModules native == kernelModules upstream.config
-      && kernelModules compatible == kernelModules upstream.config
-      &&
-        builtins.attrNames top.nixosConfigurations == [
-          "native"
-          "upstream"
-        ]
-      && (hardwareOf { facter.reportPath = reportPath; }).report.version == 1
-      && throws (hardwareOf { facter.report.version = 99; }).report
+      && (facterHardwareOf { facter.reportPath = reportPath; }).report.version == 1
+      && throws (facterHardwareOf { facter.report.version = 99; }).report
       &&
         throws
-          (hardwareOf {
+          (facterHardwareOf {
             facter.reportPath = reportPath;
             assertions = [
               {
@@ -5705,6 +5687,121 @@ let
               }
             ];
           }).hash;
+
+    # Each value in the file `facter.reportPath` names is a default of
+    # `facter.report` at its attribute path. A module that defines one
+    # value of the report replaces that value, or adds it, and the other
+    # values of the file stay. A definition of a list replaces the list
+    # whole.
+    facterReportValuesAreDefaults =
+      let
+        reportPath = "${inputs.nixpkgs}/nixos/tests/facter/facter.json";
+        file = builtins.fromJSON (builtins.readFile reportPath);
+        corrected =
+          (facterHardwareOf {
+            facter.reportPath = reportPath;
+            facter.report.virtualisation = "none";
+            facter.report.uefi.supported = true;
+            facter.report.hardware.monitor = [ ];
+          }).report;
+      in
+      file.virtualisation == "kvm"
+      && builtins.length file.hardware.monitor == 1
+      && corrected.virtualisation == "none"
+      && corrected.uefi.supported
+      && corrected.hardware.monitor == [ ]
+      && corrected.hardware.cpu == file.hardware.cpu
+      && corrected.hardware.graphics_card == file.hardware.graphics_card
+      && corrected.smbios == file.smbios
+      && corrected.version == file.version
+      && corrected.system == file.system;
+
+    # A NixOS configuration inside a caisson-facter configuration gets
+    # the report the caisson-facter configuration results in, the
+    # values its modules define over the file included, and nixpkgs'
+    # `hardware.facter` module computes its `detected` options from
+    # that report. A module of the NixOS configuration that defines one
+    # value of `hardware.facter.report` replaces that value and keeps
+    # the others.
+    facterNixosChildReadsTheCorrectedReport =
+      let
+        reportPath = "${inputs.nixpkgs}/nixos/tests/facter/facter.json";
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _modules: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.caisson-facter.configurations.hardware = lib.caisson.caisson-facter.mkConfiguration {
+                configModule =
+                  { lib, ... }:
+                  {
+                    facter.reportPath = reportPath;
+                    facter.report.virtualisation = "none";
+                    facter.report.uefi.supported = true;
+                    caisson.nixos.configurations.plain = lib.caisson.nixos.mkConfiguration {
+                      configModule = facterNixosModule;
+                    };
+                    caisson.nixos.configurations.corrected = lib.caisson.nixos.mkConfiguration {
+                      configModule = facterNixosModule // {
+                        hardware.facter.report.virtualisation = "kvm";
+                      };
+                    };
+                  };
+              };
+            };
+        };
+        plain = top.nixosConfigurations.plain.config.hardware.facter;
+        corrected = top.nixosConfigurations.corrected.config.hardware.facter;
+      in
+      plain.report.virtualisation == "none"
+      && plain.detected.virtualisation.none.enable
+      && !plain.detected.virtualisation.qemu.enable
+      && plain.detected.uefi.supported
+      && plain.detected.graphics.enable
+      && corrected.report.virtualisation == "kvm"
+      && corrected.detected.virtualisation.qemu.enable
+      && !corrected.detected.virtualisation.none.enable
+      && corrected.detected.uefi.supported
+      && corrected.report.hardware.cpu == plain.report.hardware.cpu;
+
+    # A disk layout inside a caisson-facter configuration gets the
+    # report the caisson-facter configuration results in as its
+    # `facter.report`, and a module of the layout can read it. A module
+    # of the layout that defines one value of the report replaces that
+    # value and keeps the others.
+    facterDiskoChildReadsTheReport =
+      let
+        reportPath = "${inputs.nixpkgs}/nixos/tests/facter/facter.json";
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _modules: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.caisson-facter.configurations.hardware = lib.caisson.caisson-facter.mkConfiguration {
+                configModule =
+                  { lib, ... }:
+                  {
+                    facter.reportPath = reportPath;
+                    facter.report.uefi.supported = true;
+                    caisson.caisson-disko.configurations.plain = lib.caisson.caisson-disko.mkConfiguration { };
+                    caisson.caisson-disko.configurations.corrected = lib.caisson.caisson-disko.mkConfiguration {
+                      configModule = {
+                        facter.report.uefi.supported = false;
+                      };
+                    };
+                  };
+              };
+            };
+        };
+        layouts = top.caisson.manifest.children.caisson-facter.hardware.children.caisson-disko;
+        plain = layouts.plain.value.config.facter.report;
+        corrected = layouts.corrected.value.config.facter.report;
+      in
+      plain.uefi.supported
+      && plain.virtualisation == "kvm"
+      && plain.version == 1
+      && !corrected.uefi.supported
+      && corrected.hardware == plain.hardware;
 
     # A treefmt configuration declared under the name `formatter` is
     # published as `formatter.<system>`, and its wrapper is the

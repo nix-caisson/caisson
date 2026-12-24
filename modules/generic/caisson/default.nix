@@ -47,7 +47,6 @@
           "colmena"
           "darwin"
           "disko"
-          "facter"
           "flake-parts"
           "hjem"
           "home-manager"

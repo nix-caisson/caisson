@@ -25,7 +25,6 @@
   caisson.caisson-disko.configurations.registered = lib.caisson.caisson-disko.mkConfiguration { };
   caisson.disko.configurations.registered = lib.caisson.disko.mkConfiguration { };
   caisson.caisson-facter.configurations.registered = lib.caisson.caisson-facter.mkConfiguration { };
-  caisson.facter.configurations.registered = lib.caisson.facter.mkConfiguration { };
   caisson.terranix.configurations.registered = lib.caisson.terranix.mkConfiguration { };
   caisson.system-manager.configurations.registered = lib.caisson.system-manager.mkConfiguration { };
   caisson.treefmt.configurations.registered = lib.caisson.treefmt.mkConfiguration { };

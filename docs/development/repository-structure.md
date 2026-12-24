@@ -27,7 +27,7 @@ without nixpkgs can depend on it directly.
 The layer users reach for: the integrations (`structural`,
 `flake-parts`, `nixpkgs`, `nixos`, `nixos-minimal`, `nixos-test`, `nix-unit`, `home-manager`,
 `home-manager-minimal`, `darwin`, `hjem`, `caisson-colmena`, `colmena`,
-`caisson-disko`, `disko`, `caisson-facter`, `facter`,
+`caisson-disko`, `disko`, `caisson-facter`,
 `caisson-microvm`, `microvm`, `caisson-nixops4-composite`,
 `caisson-nixops4-resource`, `nixops4`,
 `terranix`, `system-manager`, `treefmt`,
