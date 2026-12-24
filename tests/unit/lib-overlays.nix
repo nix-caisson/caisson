@@ -7667,9 +7667,11 @@ in
   # evaluated over that library has the option
   # `caisson.greeter.configurations` from the core module of caisson,
   # with no module of the project that imports `configurationsModule`.
+  # A configuration of the integration holds the options of caisson
+  # from `frameworkModules`, though caisson registers no `core` for its
+  # class.
   outsideIntegration =
     let
-      caissonModule = lib.caisson.modules.generic.caisson;
       # The library overlay of the project, which sets
       # `lib.caisson.greeter`.
       greeterOverlay = mkLibOverlay (
@@ -7685,15 +7687,17 @@ in
                   evaluate =
                     { lib, ... }:
                     let
-                      modules = [
-                        # The options of caisson, which every
-                        # configuration holds.
-                        caissonModule
-                        {
-                          options.greeting = lib.mkOption { type = lib.types.str; };
-                        }
-                        args.configModule
-                      ];
+                      # caisson registers no `core` for the class
+                      # `greeter`, so the framework modules are the
+                      # options of caisson and its checks.
+                      modules =
+                        lib.caisson.integrations.frameworkModules "greeter" (lib.caisson.modules.greeter or { })
+                        ++ [
+                          {
+                            options.greeting = lib.mkOption { type = lib.types.str; };
+                          }
+                          args.configModule
+                        ];
                     in
                     {
                       value = lib.evalModules {

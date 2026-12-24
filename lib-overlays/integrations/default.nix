@@ -217,13 +217,25 @@
       # The framework module of `class`, over the registry of the
       # class in the composition an evaluation runs in. The core of
       # caisson itself is read from the closure, so it is there
-      # however the integration was registered.
+      # however the integration was registered. A class that caisson
+      # registers no `core` for, such as the class of an integration
+      # that a project adds to `lib.caisson`, gets the options of
+      # caisson and the checks at the top level of its options, as the
+      # `core` of the `nixos` class imports them.
       frameworkModules =
         class: registry:
         [
           {
             key = "caisson.${class}";
-            imports = [ closure-lib.caisson.modules.${class}.core ];
+            imports = [
+              (closure-lib.caisson.modules.${class}.core or {
+                imports = [
+                  closure-lib.caisson.modules.generic.caisson
+                  closure-lib.caisson.modules.generic.top-level-checks
+                ];
+              }
+              )
+            ];
           }
         ]
         ++ select "core" registry;
