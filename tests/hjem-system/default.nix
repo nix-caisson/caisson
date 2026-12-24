@@ -95,7 +95,7 @@ let
   };
 
   top = lib.caisson.structural.mkTopConfiguration {
-    moduleImports = _modules: [ ];
+    moduleImports = _lib: [ ];
     configModule =
       { lib, ... }:
       {

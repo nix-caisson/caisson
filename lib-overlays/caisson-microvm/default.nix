@@ -112,8 +112,8 @@
 
       # The evaluator's call, on the lib the configuration is evaluated with:
       # the start options, the framework modules of the class, the
-      # selection and the configuration's module, with the composition's
-      # dependencies as the `inputs` special argument. `ecosystemArgs`,
+      # selection and the configuration's module, with the composed
+      # library as the `lib` special argument. `ecosystemArgs`,
       # which only the pattern of the `WithEcosystemArgs` variant admits,
       # is merged over the call last.
       evaluate =
@@ -153,15 +153,12 @@
           evaluated = lib.evalModules (
             {
               class = "caisson-microvm";
-              specialArgs = {
-                inherit lib;
-                inputs = manifest.dependencies;
-              }
-              // (if (args.pkgSets or null) != null then { inherit (args) pkgSets; } else { })
-              // (if (args.specialArgs or null) != null then args.specialArgs else { });
+              specialArgs = selection.ecosystemSpecialArgs {
+                context = "lib.caisson.caisson-microvm.mkConfigurationWithEcosystemArgs";
+              } { inherit lib; } args;
               modules = moduleList;
             }
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { })
+            // selection.ecosystemArgsBeside { } args
           );
           inherit (evaluated) config;
         in
@@ -215,9 +212,6 @@
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
-            # The package sets, handed to the modules as the `pkgSets`
-            # special argument.
-            pkgSets ? null,
             # The package set the guests run on: a function that
             # receives the package sets available to each, by package
             # config name, and returns the set to run on.
@@ -232,22 +226,19 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies.
-            specialArgs ? null,
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` join the special argument caisson supplies,
+        # `lib`, which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
-            pkgSets ? null,
             defaultPkgs ? null,
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;

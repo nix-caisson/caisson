@@ -49,7 +49,7 @@ let
   topWith =
     { rootState }:
     hiveLib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         let

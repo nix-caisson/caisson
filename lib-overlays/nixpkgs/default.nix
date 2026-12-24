@@ -329,8 +329,15 @@
           });
           registry = lib.caisson.modules.nixpkgsConfig or { };
           pkgOverlayRegistry = parent.pkgOverlays or { };
+          # The selection over the registry: `moduleImports` and
+          # `extraModuleImports` are functions of the lib the config is
+          # declared under, and the default is every entry named
+          # `default`.
           moduleImports =
-            if (args.moduleImports or null) == null then selection.defaultModuleImports else args.moduleImports;
+            if (args.moduleImports or null) == null then
+              selection.defaultModuleImports registry
+            else
+              args.moduleImports lib;
           # The config's module: the module passed, else the configuration
           # registered under the config's name
           # (`configs/nixpkgs/<name>`), else none.
@@ -350,8 +357,8 @@
               (caissonConfigModule { inherit parent pkgOverlayRegistry; })
             ]
             ++ selection.coreModules registry
-            ++ moduleImports registry
-            ++ (if (args.extraModuleImports or null) == null then [ ] else args.extraModuleImports registry)
+            ++ moduleImports
+            ++ (if (args.extraModuleImports or null) == null then [ ] else args.extraModuleImports lib)
             ++ (if configModule == null then [ ] else [ configModule ]);
           };
           caissonConfig = configEval.config.caisson.nixpkgs;

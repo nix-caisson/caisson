@@ -30,8 +30,7 @@
 # would then change nothing, so a configuration that sets them is
 # refused, as one whose `nixpkgs.hostPlatform` differs from the system
 # of the selected set is; package configs and package overlays are
-# declared on `mkLib`. The package sets of the composition for the
-# system reach the modules as the `pkgSets` argument.
+# declared on `mkLib`.
 {
   mkLibOverlay,
   ...
@@ -272,17 +271,15 @@
                   # entry of `_module.args`, so `pkgs` and `userborn`
                   # here are the values every module receives, and the
                   # default of the read-only `nixpkgs.pkgs`.
-                  specialArgs = {
+                  specialArgs = selection.ecosystemSpecialArgs { inherit context; } {
                     inherit
                       lib
-                      pkgSets
                       pkgs
                       userborn
                       ;
-                  }
-                  // (if (args.specialArgs or null) != null then args.specialArgs else { });
+                  } args;
                 }
-                // ecosystemArgs
+                // selection.ecosystemArgsBeside { } args
               );
         in
         {
@@ -391,13 +388,12 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies.
-            specialArgs ? null,
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` join the special arguments caisson supplies,
+        # which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -405,7 +401,6 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;

@@ -190,35 +190,41 @@
           value = lib.evalModules (
             {
               class = "hjem";
-              specialArgs = {
-                inherit
-                  lib
-                  pkgs
-                  pkgSets
-                  ;
-                hjem-lib = hjemLib;
-              }
-              # The name of the user, which hjem's OS modules hand a user
-              # as the name of its entry in `hjem.users`. A configuration
-              # without a name gets the default of hjem's user module,
-              # `_module.args.name`.
-              // lib.optionalAttrs (name != null) { inherit name; }
-              # hjem's OS modules hand a user the evaluated options of the
-              # system configuration as `osConfig` and their declarations
-              # as `osOptions`, and the NixOS module also hands it `utils`.
-              # hjem evaluates a user nowhere else, so a hjem configuration
-              # with no system configuration above it gets neither.
-              // lib.optionalAttrs (systemConfiguration != null) {
-                osConfig = systemConfiguration.value.config;
-                osOptions = systemConfiguration.value.options;
-              }
-              // lib.optionalAttrs nixosUser {
-                inherit (systemConfigurationArgs) utils;
-              }
-              // (if (args.specialArgs or null) != null then args.specialArgs else { });
+              specialArgs =
+                selection.ecosystemSpecialArgs
+                  {
+                    context = "lib.caisson.hjem.mkConfigurationWithEcosystemArgs";
+                  }
+                  (
+                    {
+                      inherit
+                        lib
+                        pkgs
+                        ;
+                      hjem-lib = hjemLib;
+                    }
+                    # The name of the user, which hjem's OS modules hand a user
+                    # as the name of its entry in `hjem.users`. A configuration
+                    # without a name gets the default of hjem's user module,
+                    # `_module.args.name`.
+                    // lib.optionalAttrs (name != null) { inherit name; }
+                    # hjem's OS modules hand a user the evaluated options of the
+                    # system configuration as `osConfig` and their declarations
+                    # as `osOptions`, and the NixOS module also hands it `utils`.
+                    # hjem evaluates a user nowhere else, so a hjem configuration
+                    # with no system configuration above it gets neither.
+                    // lib.optionalAttrs (systemConfiguration != null) {
+                      osConfig = systemConfiguration.value.config;
+                      osOptions = systemConfiguration.value.options;
+                    }
+                    // lib.optionalAttrs nixosUser {
+                      inherit (systemConfigurationArgs) utils;
+                    }
+                  )
+                  args;
               modules = moduleList;
             }
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { })
+            // selection.ecosystemArgsBeside { } args
           );
           inherit (value) config;
 
@@ -393,13 +399,12 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies.
-            specialArgs ? null,
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` join the special arguments caisson supplies,
+        # which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -407,7 +412,6 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;

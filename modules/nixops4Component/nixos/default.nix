@@ -41,9 +41,9 @@ in
 {
   _file = "caisson:nixops4Component/nixos";
   config = lib.optionalAttrs usesNixos {
-    caisson.nixos.configurations.${manifest.name} = lib.caisson.nixos.mkConfiguration {
+    caisson.nixos.configurations.${manifest.name} = lib.caisson.nixos.mkConfigurationWithEcosystemArgs {
       configModule = config.nixos.module;
-      specialArgs = config.nixos.specialArgs;
+      ecosystemArgs.specialArgs = config.nixos.specialArgs;
     };
     # nixops4-nixos builds `nixos.configuration` with this call.
     nixpkgs = lib.mkForce {

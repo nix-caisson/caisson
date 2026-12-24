@@ -55,7 +55,7 @@
             # other evaluator argument.
             lib = common.lib;
           }
-          // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { });
+          // final.caisson.integrations.ecosystemArgsBeside { } args;
         in
         {
           value =
@@ -106,7 +106,6 @@
               defaultPkgs ? null,
               moduleImports ? null,
               extraModuleImports ? null,
-              specialArgs ? null,
               # The `prefix` of evalModules, the option path the
               # evaluation sits at.
               prefix ? null,
@@ -119,7 +118,6 @@
               defaultPkgs ? null,
               moduleImports ? null,
               extraModuleImports ? null,
-              specialArgs ? null,
               prefix ? null,
               ecosystemArgs ? null,
             }@args:

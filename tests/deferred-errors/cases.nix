@@ -62,7 +62,7 @@ let
   topWith =
     module:
     lib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
@@ -75,7 +75,7 @@ let
   upstreamTopWith =
     modules:
     lib.caisson.structural.mkTopConfiguration {
-      moduleImports = _modules: [ ];
+      moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
         {
@@ -277,7 +277,7 @@ in
   twoRoots = {
     value =
       (lib.caisson.structural.mkTopConfiguration {
-        moduleImports = _modules: [ ];
+        moduleImports = _lib: [ ];
         configModule =
           { lib, ... }:
           {
@@ -294,7 +294,7 @@ in
   rootNamedOtherwise = {
     value =
       (lib.caisson.structural.mkTopConfiguration {
-        moduleImports = _modules: [ ];
+        moduleImports = _lib: [ ];
         configModule =
           { lib, ... }:
           {

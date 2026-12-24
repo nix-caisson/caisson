@@ -55,7 +55,6 @@
               defaultPkgs ? null,
               moduleImports ? null,
               extraModuleImports ? null,
-              specialArgs ? null,
               osConfig ? null,
               check ? null,
             }@args:
@@ -67,7 +66,6 @@
               defaultPkgs ? null,
               moduleImports ? null,
               extraModuleImports ? null,
-              specialArgs ? null,
               osConfig ? null,
               check ? null,
               ecosystemArgs ? null,

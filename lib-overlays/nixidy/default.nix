@@ -98,15 +98,15 @@
             {
               inherit pkgs lib;
               modules = moduleList;
-              extraSpecialArgs = {
-                inherit pkgSets;
-              }
-              // (if (args.specialArgs or null) != null then args.specialArgs else { });
+              extraSpecialArgs = selection.ecosystemSpecialArgs {
+                context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
+                attr = "extraSpecialArgs";
+              } { } args;
               # The namespaces of the composed library that nixidy's
               # library does not have.
               libOverlay = _self: super: builtins.removeAttrs lib (builtins.attrNames super);
             }
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { })
+            // selection.ecosystemArgsBeside { attr = "extraSpecialArgs"; } args
           );
         in
         {
@@ -206,13 +206,12 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies; nixidy names these `extraSpecialArgs`.
-            specialArgs ? null,
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `extraSpecialArgs` are the special arguments nixidy hands
+        # the modules.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -220,7 +219,6 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;

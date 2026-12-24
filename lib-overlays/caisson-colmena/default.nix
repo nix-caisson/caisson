@@ -184,9 +184,38 @@
             }. A node name is non-empty, does not start with `@` (a tag) and contains no `,` (a separator).
           '';
 
+      # The package set `colmena eval` hands the expression it
+      # evaluates as `pkgs`: the set the package set selection that
+      # applies to the colmena configuration picks, for the system of
+      # the colmena configuration. A colmena configuration declared
+      # inside a configuration evaluated per system has that system. A
+      # colmena configuration declared at a flake has no system, and
+      # takes the system of the evaluating machine,
+      # `builtins.currentSystem`, which `colmena eval --impure` provides.
+      # `manifest` is the manifest of the colmena configuration.
+      introspectPkgsOf =
+        manifest:
+        let
+          system =
+            manifest.system or builtins.currentSystem or (throw ''
+              lib.caisson.caisson-colmena: `colmena eval` reads the package set of the colmena
+              configuration for the system evaluating it, since no configuration it is
+              declared inside confers a system, and pure evaluation has no current system.
+              Run `colmena eval --impure`, or declare the colmena configuration inside a
+              configuration evaluated for a single system.
+            '');
+          messages = {
+            context = "lib.caisson.caisson-colmena";
+            what = "`colmena eval` of the colmena configuration for ${system}";
+          };
+          pkgSets = final.caisson.integrations.pkgSetsForSystem messages manifest system;
+        in
+        final.caisson.integrations.pkgSetOf messages manifest pkgSets;
+
       # The hive: the attributes colmena's command reads, under the
       # schema version it asserts. A `targetHost` left at `null` is the
-      # node's name.
+      # node's name. `pkgs` is the package set `colmena eval` hands its
+      # expression, read only by `introspect`.
       hiveOf =
         {
           src,
@@ -221,21 +250,16 @@
               f:
               f {
                 lib = final;
-                pkgs =
-                  if pkgs != null then
-                    pkgs
-                  else
-                    throw "lib.caisson.caisson-colmena: `colmena eval` needs a package set; pass `pkgSets.pkgs` to mkConfiguration.";
-                inherit nodes;
+                inherit pkgs nodes;
               };
           };
 
       # The evaluator's call, on the lib the configuration is evaluated with:
       # the options of the class, the framework modules of the class, the
-      # selection and the configuration's module, with the composition's
-      # dependencies as the `inputs` special argument. `ecosystemArgs`,
-      # which only the pattern of the `WithEcosystemArgs` variant admits,
-      # is merged over the call last.
+      # selection and the configuration's module, with the composed
+      # library as the `lib` special argument. `ecosystemArgs`, which
+      # only the pattern of the `WithEcosystemArgs` variant admits, is
+      # merged over the call last.
       evaluate =
         args:
         { lib, manifest }:
@@ -273,15 +297,12 @@
           evaluated = lib.evalModules (
             {
               class = "caisson-colmena";
-              specialArgs = {
-                inherit lib;
-                inputs = manifest.dependencies;
-              }
-              // (if (args.pkgSets or null) != null then { inherit (args) pkgSets; } else { })
-              // (if (args.specialArgs or null) != null then args.specialArgs else { });
+              specialArgs = selection.ecosystemSpecialArgs {
+                context = "lib.caisson.caisson-colmena.mkConfigurationWithEcosystemArgs";
+              } { inherit lib; } args;
               modules = moduleList;
             }
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { })
+            // selection.ecosystemArgsBeside { } args
           );
         in
         {
@@ -300,7 +321,7 @@
           outputs.hive = hiveOf {
             inherit src;
             inherit (evaluated) config;
-            pkgs = (args.pkgSets or { }).pkgs or null;
+            pkgs = introspectPkgsOf manifest;
           };
         };
 
@@ -341,14 +362,11 @@
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
-            # The package sets, handed to the modules as the `pkgSets`
-            # special argument; `colmena eval` needs `pkgSets.pkgs`
-            # and reports the miss.
-            pkgSets ? null,
             # The package set the configurations declared inside this
             # configuration run on: a function that receives the package sets available
             # to each, by package config name, and returns the set to
-            # run on.
+            # run on. `colmena eval` hands its expression the set this
+            # selects for the system of the colmena configuration.
             defaultPkgs ? null,
             # The colmena flake: a function of the dependencies passed
             # to mkLib that returns it, `dependencies:
@@ -364,22 +382,19 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Extra module arguments, merged over those the framework
-            # supplies.
-            specialArgs ? null,
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` join the special argument caisson supplies,
+        # `lib`, which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
-            pkgSets ? null,
             defaultPkgs ? null,
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
-            specialArgs ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
@@ -393,6 +408,9 @@
           # `config`, the colmena source and the package set of
           # `colmena eval`.
           inherit hiveOf;
+          # The package set of `colmena eval` for a colmena
+          # configuration, from its manifest.
+          inherit introspectPkgsOf;
           # How a colmena configuration is published: as `colmenaHive`.
           inherit exportsTo;
           # The colmena source of a configuration: `explicit` when given,

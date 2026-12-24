@@ -115,25 +115,11 @@
             };
           };
 
-          # The package sets for the system of the test, by the name of
-          # the package config, as the module argument `pkgSets`.
-          # `evalTest` takes no special arguments, so the argument is a
-          # module argument.
-          pkgSetsModule = selection.caissonModule {
-            key = "caisson.nixosTest.pkgSets";
-            file = "caisson-nixos-test:pkgSets";
-            module = {
-              _file = "caisson-nixos-test:pkgSets";
-              _module.args.pkgSets = pkgSets;
-            };
-          };
-
           moduleList =
             frameworkModules
             ++ moduleImports registry
             ++ (if configModule == null then [ ] else [ configModule ])
-            ++ (if name == null then [ ] else [ nameModule ])
-            ++ [ pkgSetsModule ];
+            ++ (if name == null then [ ] else [ nameModule ]);
 
           # The library the test and its nodes are evaluated with.
           # `evalTest` calls `evalModules` of the library it is given

@@ -148,7 +148,6 @@
             {
               lib,
               options,
-              inputs,
               resourceProviderSystem,
               ...
             }:
@@ -157,11 +156,7 @@
               declared = options.members.type.merge options.members.loc options.members.definitionsWithLocations;
               kinds = builtins.mapAttrs (kindOf {
                 inherit lib src path;
-                specialArgs = {
-                  inherit inputs;
-                }
-                // ctx.specialArgs
-                // {
+                specialArgs = ctx.specialArgs // {
                   inherit lib resourceProviderSystem;
                 };
               }) declared;
@@ -232,10 +227,13 @@
 
       # The arguments the native constructors receive for a component
       # with `modules`.
-      componentArgs = ctx: modules: {
-        configModule = modulesModule modules;
-        inherit (ctx) ecosystemSrc specialArgs;
-      };
+      componentArgs =
+        ctx: modules:
+        {
+          configModule = modulesModule modules;
+          inherit (ctx) ecosystemSrc;
+        }
+        // (if ctx.specialArgs == { } then { } else { ecosystemArgs.specialArgs = ctx.specialArgs; });
 
       # An upstream composite of the integration `type`: NixOps4's class
       # and options, `members` declared and its definitions declared
@@ -303,7 +301,9 @@
           }
           {
             ecosystemSrc = settings.ecosystemSrc or null;
-            specialArgs = if (settings.specialArgs or null) != null then settings.specialArgs else { };
+            specialArgs =
+              (if (settings.ecosystemArgs or null) != null then settings.ecosystemArgs else { }).specialArgs
+                or { };
             cacheableOutputs = settings.cacheableOutputs or { };
           }
           [ ];
@@ -323,9 +323,6 @@
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # Special arguments of every component, as `mkRoot` takes
-            # them for the root.
-            specialArgs ? null,
             # The outputs a tool that evaluates the deployment ahead of
             # time may cache, by member path, the names from the root
             # joined with `.`: `{ "web.address" = [ "stdout" ]; }`.
@@ -348,11 +345,13 @@
           }@settings:
           configuration settings;
         # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last.
+        # arguments merged over the composed call last. Its
+        # `specialArgs` are those of every component, as `mkRoot`
+        # takes them for the root, beside the special arguments caisson
+        # supplies, which it may not name.
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
-            specialArgs ? null,
             cacheableOutputs ? { },
             defaultPkgs ? null,
             ecosystemSrc ? null,

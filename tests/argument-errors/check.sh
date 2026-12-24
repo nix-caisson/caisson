@@ -22,7 +22,7 @@ flags=("$@")
 
 # Every entry point takes `configModule` and requires nothing: each
 # finds the configuration registered under the name of the
-# configuration. None takes `pkgSets`; the configurations take their
+# configuration. None takes `pkgSets`: the configurations take their
 # package sets from the composition.
 namespaces=(
   nixos
@@ -112,25 +112,21 @@ for ns in "${namespaces[@]}"; do
   check "$ns.mkConfiguration { ecosystemArgs, ... }" \
     "lib.caisson.$ns.mkConfiguration { $given ecosystemArgs = { }; }" \
     "function '[^']*mkConfiguration' called with unexpected argument 'ecosystemArgs'"
+  # Special arguments go in `ecosystemArgs`, so neither entry point
+  # takes `specialArgs` or `pkgSets`.
+  for fn in mkConfiguration mkConfigurationWithEcosystemArgs; do
+    for arg in specialArgs pkgSets; do
+      check "$ns.$fn { $arg, ... }" \
+        "lib.caisson.$ns.$fn { $given $arg = { }; }" \
+        "function '[^']*$fn' called with unexpected argument '$arg'"
+    done
+  done
 done
 
 # shellcheck disable=SC2059
 check "nixos.mkConfigurationFull { bogus, configModule }" \
   "lib.caisson.nixos.mkConfigurationFull { bogus = 1; configModule = { }; }" \
   "$(printf "$unexpected" mkConfigurationFull)"
-# A nixos entry point takes no package sets.
-check "nixos.mkConfiguration { pkgSets, ... }" \
-  "lib.caisson.nixos.mkConfiguration { configModule = { }; pkgSets.pkgs = { }; }" \
-  "function '[^']*mkConfiguration' called with unexpected argument 'pkgSets'"
-# Nor does a home-manager entry point.
-check "home-manager.mkConfiguration { pkgSets, ... }" \
-  "lib.caisson.home-manager.mkConfiguration { configModule = { }; pkgSets.pkgs = { }; }" \
-  "function '[^']*mkConfiguration' called with unexpected argument 'pkgSets'"
-for ns in terranix system-manager; do
-  check "$ns.mkConfiguration { pkgSets, ... }" \
-    "lib.caisson.$ns.mkConfiguration { configModule = { }; pkgSets.pkgs = { }; }" \
-    "function '[^']*mkConfiguration' called with unexpected argument 'pkgSets'"
-done
 
 # The upstream-compatible colmena entry points take the hive in place of
 # `configModule`, and require it.

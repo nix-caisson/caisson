@@ -3,7 +3,7 @@
 # The composition the nixos integration's entry points share, and the
 # nixos-minimal integration reads through `lib.caisson.nixos.compose`:
 # the definition of the library, the module list, the special
-# arguments, the system and the package set, so the evaluators of the
+# argument `lib`, the system and the package set, so the evaluators of the
 # class cannot express different NixOS configurations from the same
 # arguments.
 #
@@ -86,18 +86,13 @@ in
     ++ moduleImports registry
     ++ (if configModule == null then [ ] else [ configModule ])
     ++ [ pkgSetModule ];
-  # Framework defaults first; the caller's win on conflict, as is
-  # normal in the Nix ecosystem.
-  specialArgs = {
-    # The package sets for the configuration's system, by config name.
-    inherit pkgSets;
-    # The `lib` argument every module receives. `evalModules` builds
-    # that argument from the `lib` its `lib/modules.nix` closed
-    # over, which is the fixpoint the `nixpkgs-lib` entry read rather
-    # than the library this composition built, and `// specialArgs` in
-    # that file is where a caller says otherwise. Naming it here is
-    # what puts the composed library in front of the modules.
-    inherit lib;
-  }
-  // (if (args.specialArgs or null) != null then args.specialArgs else { });
+  # The special arguments: the `lib` argument every module receives,
+  # joined by those the `WithEcosystemArgs` variant gives in
+  # `ecosystemArgs.specialArgs`. `evalModules` builds the `lib`
+  # argument from the `lib` its `lib/modules.nix` closed over, which is
+  # the fixpoint the `nixpkgs-lib` entry read rather than the library
+  # this composition built, and `// specialArgs` in that file is where
+  # a caller says otherwise. Naming it here is what puts the composed
+  # library in front of the modules.
+  specialArgs = selection.ecosystemSpecialArgs { inherit context; } { inherit lib; } args;
 }
