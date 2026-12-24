@@ -380,10 +380,10 @@
             if projectsWithoutSource != [ ] then
               throw ''
                 caisson: ${what} runs nix-unit in the build sandbox over the library composed
-                again from its record, and the project `${builtins.head projectsWithoutSource}` is a value with
-                no `outPath`, such as the caisson top that `import dependencies.<name>`
-                returns, not a source tree. The sandbox evaluates each project again from its
-                source tree, as a flake or as the tree itself, and it cannot evaluate a caisson
+                again from its record. The project `${builtins.head projectsWithoutSource}` is a value with
+                no `outPath`, not a source tree. The caisson top that `import dependencies.<name>`
+                returns is such a value. The sandbox evaluates each project again from its
+                source tree, as a flake or as the tree itself. It cannot evaluate a caisson
                 top that fetches the sources it pins. Select the project from the dependencies
                 of a flake pin reader (`pins.flake` or `pins.flake-compat`), which hands over
                 the flake with its source tree.

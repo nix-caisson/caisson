@@ -57,10 +57,10 @@ let
 
   failing = pkgs.testers.testBuildFailure top.checks.${system}."failing/unit";
 
-  # A project that is a value with no source tree, the caisson top that
-  # `import dependencies.<name>` returns, is refused when the check of a
-  # nix-unit configuration is evaluated, since the sandbox evaluates
-  # each project again from its source tree.
+  # The caisson top that `import dependencies.<name>` returns is a value
+  # with no source tree. Evaluating the check of a nix-unit
+  # configuration refuses such a project. The sandbox evaluates each
+  # project again from its source tree.
   importedProjectLib = core.mkLib {
     name = "nix-unit";
     dependencies = {
