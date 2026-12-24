@@ -244,7 +244,7 @@ module composition behave as expected from a consumer's perspective.
 Each integration test is a standalone flake under `tests/integration/<name>/` that:
 
 1. Takes `parent` (caisson's evaluated outputs, from the pool) as an input
-2. Calls `parent.lib.caisson-core.mkLib { inherit (parent.lib.caisson-core.pins.flake inputs) dependencies root; ... }` to bootstrap
+2. Calls `parent.lib.caisson.mkLib { inherit (parent.lib.caisson.pins.flake inputs) dependencies root; ... }` to bootstrap
 3. Uses `lib.caisson.flake-parts.mkTopConfiguration` to compose a flake
 4. Defines a `checks.<system>.<name>` derivation that succeeds if composition
    worked
