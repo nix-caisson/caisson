@@ -34,8 +34,11 @@
 # packages are those the NixOS configuration applied.
 #
 # The check is `lib.caisson.integrations.driftCheckOf`. A home-manager
-# configuration with no configuration with an activation above it has
-# nothing to check, and its standalone activation is its activation.
+# configuration with no configuration with an activation above it, or
+# one the caisson top does not publish, such as a home-manager
+# configuration nested in a NixOS configuration that is the caisson top,
+# has nothing to check, and its standalone activation is its activation
+# (`lib.caisson.integrations.activatedApartOf`).
 #
 # caisson's `default` home-manager module imports this module.
 { ... }:

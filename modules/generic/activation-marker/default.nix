@@ -53,7 +53,13 @@
 # module of each imports it. The file is written only when a
 # configuration nested in this configuration checks the file
 # (`lib.caisson.integrations.checksMarkerOf`), because computing the
-# identity runs the childless evaluation. It is
+# identity runs the childless evaluation. A nested configuration checks
+# it when the caisson top publishes that configuration, with its
+# standalone activation, as a structural or flake-parts caisson top does
+# (`lib.caisson.integrations.activatedApartOf`). A configuration the
+# caisson top does not publish is activated only by an activation that
+# starts above it, which activates it in the version it was built with,
+# so this configuration writes no file for it. It is
 # not written in the childless evaluation, and not in a configuration
 # without `environment.etc`, which the nixos-minimal integration can
 # produce.

@@ -2320,8 +2320,10 @@
       # configuration, which is applied on the computer it describes;
       # what is above that one is applied on another computer.
       #
-      # Empty for a configuration that has no activation or stands
-      # alone.
+      # Empty for a configuration that has no activation, stands alone,
+      # or cannot be activated apart from the configurations above it
+      # (`activatedApartOf`): then only an activation that starts above
+      # it activates it, and there is nothing to check.
       checkedAncestorsOf =
         manifest:
         let
@@ -2341,10 +2343,51 @@
                 if nearest.activation.standsAlone or false then [ ] else upToStandingAlone (builtins.tail ancestors)
               );
         in
-        if (manifest.activation or null) == null || (manifest.activation.standsAlone or false) then
+        if
+          (manifest.activation or null) == null
+          || (manifest.activation.standsAlone or false)
+          || !(activatedApartOf manifest)
+        then
           [ ]
         else
           upToStandingAlone activating;
+
+      # True when the configuration of `manifest` can be activated apart
+      # from the configurations above it: the caisson top publishes it,
+      # and with it its standalone activation, which every integration
+      # with an activation publishes beside what it publishes of the
+      # configuration (`homeConfigurations.<name>.activationPackage`,
+      # `hjemConfigurations.<name>.caisson.activationPackage`, and
+      # `activationPackage` of an nvf, nixvim, or nemacs configuration).
+      #
+      # The configuration is published under a name (`exportsOf`), and
+      # the caisson top publishes the configurations exported to it. A
+      # caisson top does so when it is not published under a name
+      # itself, as a structural or flake-parts configuration. A caisson
+      # top that is, such as a NixOS or a hjem configuration, publishes
+      # its evaluated configuration and none of the configurations
+      # nested in it.
+      #
+      # The `exported` selectors of the configurations above are not
+      # read here, so a configuration that a selector leaves out on the
+      # way up counts as published.
+      activatedApartOf =
+        manifest:
+        let
+          # The configurations above, from the caisson top down: the
+          # ancestors without the manifest of the library and the nodes
+          # of the systems.
+          configurations = builtins.filter (
+            ancestor:
+            !(builtins.elem (ancestor.type or "lib") [
+              "lib"
+              "system"
+            ])
+          ) (manifest.ancestors or [ ]);
+        in
+        configurations != [ ]
+        && exportsOf manifest != [ ]
+        && exportsOf (builtins.head configurations) == [ ];
 
       # True when `entry`, an entry of `caisson.exports.configurations`
       # of the configuration of `manifest`, checks the marker of that
@@ -4076,6 +4119,7 @@
             markerOf
             activatedByOf
             checkedAncestorsOf
+            activatedApartOf
             checksMarkerOf
             driftCheckOf
             standaloneActivationOf
