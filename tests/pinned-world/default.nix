@@ -274,6 +274,16 @@ let
       system.stateVersion = "25.05";
     };
 
+  # What `nixosSystem` of the nixpkgs flake adds to a NixOS
+  # configuration, read from that flake: its store path as
+  # `nixpkgs.flake.source`, and the version suffix and revision its
+  # library carries.
+  nixosSystemFlakeModule = {
+    nixpkgs.flake.source = inputs.nixpkgs.outPath;
+    system.nixos.versionSuffix = inputs.nixpkgs.lib.trivial.versionSuffix;
+    system.nixos.revision = inputs.nixpkgs.lib.trivial.revisionWithDefault null;
+  };
+
   # The colmena and disko probes compose with declared ecosystems: a
   # node resolves the colmena source, a layout resolves the disko
   # source, and the package set, the library and the NixOS module
@@ -361,13 +371,13 @@ let
     system.stateVersion = "25.05";
   };
 
-  # The NixOS configuration that NixOS evaluates from the NixOS module
-  # of disko, the layout and `diskoNixosBase`, with no caisson
-  # involved. Its host name is `nas-1`, the host name caisson gives the
+  # The NixOS configuration that `nixosSystem` of the nixpkgs flake
+  # evaluates from the NixOS module of disko, the layout and
+  # `diskoNixosBase`, with no caisson involved. Its host name is `nas-1`, the host name caisson gives the
   # NixOS configuration declared as `nas-1`.
   upstreamDiskoNixosConfiguration =
     layout:
-    import "${inputs.nixpkgs}/nixos/lib/eval-config.nix" {
+    inputs.nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
         "${inputs.disko}/module.nix"
@@ -1627,6 +1637,90 @@ let
         }
       && builtins.isString evaluated.config.system.build.toplevel.drvPath;
 
+    # A NixOS configuration whose module collection comes from the
+    # nixpkgs flake gets what `nixosSystem` of that flake adds: the
+    # version and revision of the flake, `nixpkgs` in the flake
+    # registry and `nixpkgs=flake:nixpkgs` in `nix.nixPath`. It builds
+    # the system `nixosSystem` builds from the same module. A guest of
+    # the microvm integration and a guest nested in a caisson-microvm
+    # configuration get the same version and registry.
+    aNixosConfigurationFromAFlakeGetsWhatNixosSystemAdds =
+      let
+        module = {
+          imports = [ minimalNixosBase ];
+          networking.hostName = "probe";
+        };
+        configured =
+          (hiveLib.caisson.nixos.mkTopConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
+            configModule = module;
+          }).config;
+        upstream =
+          (inputs.nixpkgs.lib.nixosSystem {
+            system = "x86_64-linux";
+            modules = [ module ];
+          }).config;
+        settingsOf = config: {
+          inherit (config.system.nixos) version revision;
+          registry = config.nix.registry.nixpkgs.to;
+          inherit (config.nix) nixPath;
+          source = config.nixpkgs.flake.source;
+        };
+        guests = builtins.map (name: microvmHostTop.nixosConfigurations.${name}.config) [
+          "upstream"
+          "a"
+        ];
+      in
+      settingsOf configured == settingsOf upstream
+      && upstream.system.nixos.revision == inputs.nixpkgs.rev
+      && builtins.elem "nixpkgs=flake:nixpkgs" configured.nix.nixPath
+      && configured.system.build.toplevel.drvPath == upstream.system.build.toplevel.drvPath
+      && builtins.all (
+        guest:
+        guest.system.nixos.version == upstream.system.nixos.version
+        && guest.nix.registry.nixpkgs.to == upstream.nix.registry.nixpkgs.to
+      ) guests;
+
+    # A NixOS configuration whose module collection comes from a source
+    # that is not a flake, a fetched tree as npins hands one over or a
+    # store path, gets nothing `nixosSystem` adds from a flake: it is
+    # the configuration eval-config evaluates from the same module, with
+    # no revision, no flake registry entry and the `nix.nixPath` of
+    # channels.
+    aNixosConfigurationFromASourceThatIsNotAFlakeGetsNothingFromAFlake =
+      let
+        module = {
+          imports = [ minimalNixosBase ];
+          networking.hostName = "probe";
+        };
+        configuredFrom =
+          ecosystemSrc:
+          (hiveLib.caisson.nixos.mkTopConfiguration {
+            inherit ecosystemSrc;
+            configModule = module;
+          }).config;
+        upstream =
+          (import "${inputs.nixpkgs}/nixos/lib/eval-config.nix" {
+            system = "x86_64-linux";
+            modules = [ module ];
+          }).config;
+        sameAsUpstream =
+          config:
+          config.nixpkgs.flake.source == null
+          && config.system.nixos.revision == null
+          && !(config.nix.registry ? nixpkgs)
+          && config.nix.nixPath == upstream.nix.nixPath
+          && config.system.nixos.version == upstream.system.nixos.version
+          && config.system.build.toplevel.drvPath == upstream.system.build.toplevel.drvPath;
+      in
+      upstream.nixpkgs.flake.source == null
+      && sameAsUpstream (
+        configuredFrom (dependencies: {
+          inherit (dependencies.nixpkgs) outPath;
+        })
+      )
+      && sameAsUpstream (configuredFrom (dependencies: dependencies.nixpkgs.outPath));
+
     composesTheCaissonLibrary =
       builtins.attrNames composed.lib.caisson == expectedCaissonNames
       && includesAll expectedCoreNames (builtins.attrNames composed.lib.caisson-core)
@@ -2006,8 +2100,9 @@ let
     # received, as `declaration` events of its manifest: NixOS' module
     # list as a single event, the framework module of caisson, the
     # modules selected from the registry by their registry keys, the
-    # module of the configuration, and the module that hands it the
-    # package set. The history of a home-manager configuration nested
+    # module of the configuration, the module that hands it the
+    # package set, and the module that adds what `nixosSystem` adds
+    # from the nixpkgs flake. The history of a home-manager configuration nested
     # in it begins with the history of the manifest of the result of the
     # childless evaluation of the NixOS configuration.
     aNixosConfigurationRecordsWhatItsEvaluatorReceived =
@@ -2043,9 +2138,10 @@ let
         "modules.nixos.caisson/default"
         "inline/4"
         "caisson.nixos.pkgSet"
+        "caisson.nixos.flakeSource"
       ]
       && builtins.all (event: event.operation == "declaration" && event.type == "nixos") ofProbe
-      && builtins.map (event: event.index) ofProbe == pkgs.lib.range 0 5
+      && builtins.map (event: event.index) ofProbe == pkgs.lib.range 0 6
       &&
         (builtins.head ofProbe).origin == {
           project = "nixpkgs";
@@ -4449,8 +4545,9 @@ let
 
     # A member that imports nixops4-nixos gets its `nixos.module`
     # evaluated as a caisson NixOS configuration nested in the member, with the
-    # `bin/apply` NixOps4 runs, and builds the system NixOS builds from
-    # the same module and the `apply` module nixops4-nixos adds, named
+    # `bin/apply` NixOps4 runs, and builds the system `nixosSystem`
+    # builds from the same module and the `apply` module nixops4-nixos
+    # adds, as nixops4-nixos calls `nixosSystem`, named
     # for the member as caisson names it. The shell comes from the
     # package set caisson selects.
     nixops4UpstreamNixosIsACaissonConfiguration =
@@ -4459,8 +4556,7 @@ let
         probe = (nixops4Export top.nixops4).members.probe.resource;
         member = (nixops4RootManifest top).children.caisson-nixops4-resource.probe;
         nixosManifest = member.children.system.x86_64-linux.children.nixos.probe;
-        upstream = import "${inputs.nixpkgs}/nixos/lib/eval-config.nix" {
-          system = null;
+        upstream = inputs.nixpkgs.lib.nixosSystem {
           modules = [
             minimalNixosBase
             inputs.nixops4-nixos.modules.nixos.apply
@@ -5092,10 +5188,21 @@ let
       && (nixops4Export top.nixops4).members.g.members.reader.resource.inputs.args == [ "stub" ];
 
     # A node of the upstream-compatible integration builds the same
-    # system as colmena builds from the same hive.
+    # system as colmena builds from the same hive, with what
+    # `nixosSystem` adds from the nixpkgs flake, the source of its
+    # NixOS module collection. colmena evaluates a node with
+    # eval-config, which adds none of it.
     colmenaUpstreamHiveBuildsWhatColmenaBuilds =
       let
-        upstream = inputs.colmena.lib.makeHive upstreamHive;
+        upstream = inputs.colmena.lib.makeHive (
+          upstreamHive
+          // {
+            defaults.imports = [
+              upstreamHive.defaults
+              nixosSystemFlakeModule
+            ];
+          }
+        );
         hive = upstreamHiveTop.colmenaHive;
       in
       hive.toplevel.alpha.drvPath == upstream.toplevel.alpha.drvPath
@@ -6077,6 +6184,56 @@ let
       && probe.toplevel.drvPath == upstream.system.drvPath
       && probe.configuration.config.nixpkgs.hostPlatform.system == "aarch64-darwin"
       && probe.configuration.pkgs.hello.drvPath == probe.pkgs.hello.drvPath;
+
+    # A nix-darwin configuration gets what `darwinSystem` adds from a
+    # flake only from a source that is a flake. From the nix-darwin and
+    # nixpkgs flakes, its version holds the revision of nix-darwin and
+    # `nixpkgs.flake.source` is the store path of nixpkgs. From the
+    # same trees fetched as npins hands them over, neither is set, and
+    # the version suffix and revision are those nix-darwin gives a
+    # source with no revision.
+    darwinAddsWhatDarwinSystemAddsFromAFlakeAlone =
+      let
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
+        fromFlakes = probe.configuration.config;
+        treeOf = flake: { inherit (flake) outPath; };
+        fromTrees =
+          (core.mkLib {
+            dependencies = {
+              nixpkgs = treeOf inputs.nixpkgs;
+              nix-darwin = treeOf inputs.nix-darwin;
+            };
+            systems = [ probe.system ];
+            projects = _dependencies: { caisson = inputs.caisson; };
+            defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
+            pkgSets = _lib: {
+              default =
+                { name, parent }:
+                {
+                  _type = "caisson-manifest";
+                  type = "nixpkgs";
+                  inherit name parent;
+                  children.nixpkgs.${probe.system} = {
+                    _type = "caisson-manifest";
+                    type = "nixpkgs";
+                    name = probe.system;
+                    value = darwinPkgs;
+                  };
+                };
+            };
+          }).caisson.nix-darwin.mkTopConfiguration
+            { configModule = probe.baseModule; };
+      in
+      fromFlakes.system.darwinRevision == inputs.nix-darwin.rev
+      && fromFlakes.system.darwinVersionSuffix == ".${inputs.nix-darwin.shortRev}"
+      && fromFlakes.nixpkgs.flake.source == inputs.nixpkgs.outPath
+      && fromTrees.config.system.darwinRevision == null
+      && fromTrees.config.system.darwinVersionSuffix == ""
+      && fromTrees.config.nixpkgs.flake.source == null
+      && builtins.isString fromTrees.config.system.build.toplevel.drvPath;
 
     # A nix-darwin configuration evaluated alone, as a caisson top, and
     # the same nix-darwin configuration nested in a structural

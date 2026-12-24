@@ -164,6 +164,17 @@
             to mkLib.
           '';
 
+      # `src` when it is a flake, as Nix hands a flake input over and as
+      # `pins.flake-compat` makes one, and null for any other source: a
+      # path, a `flake = false` input, or a tree another pin system
+      # fetched. A flake carries the source info of its tree beside
+      # `outPath`: `rev` and `shortRev` for a clean git tree,
+      # `dirtyRev` and `dirtyShortRev` for a dirty one, and
+      # `lastModifiedDate`. The evaluators of the nixos and darwin
+      # classes read it to add what `nixosSystem` and `darwinSystem`
+      # add from the flake they are called from.
+      flakeSourceOf = src: if builtins.isAttrs src && (src._type or null) == "flake" then src else null;
+
       # How a configuration came by the source of the ecosystem `name`, as
       # its manifest records it under `ecosystems.<name>`. It takes the
       # arguments `resolveEcosystemSrc` takes and follows the same
@@ -4136,6 +4147,7 @@
             topValue
             resolveEcosystemSrc
             selectedEcosystemSrc
+            flakeSourceOf
             ecosystemAccountOf
             pkgSetAccountOf
             namespacesOf

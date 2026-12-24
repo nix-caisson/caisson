@@ -38,6 +38,41 @@
 
       composeNixos = import ./compose.nix;
 
+      # What `nixosSystem` of the nixpkgs flake adds to a configuration
+      # from the flake it is called from, here from `src`, the source
+      # of the module collection, when that source is a flake: the
+      # store path of the flake as `nixpkgs.flake.source`, which pins
+      # `nixpkgs` in the flake registry and in `nix.nixPath`, and the
+      # version suffix and revision the library of the flake carries
+      # (lib/flake-version-info.nix of nixpkgs). Each is a default,
+      # which a module of the configuration may replace. A source that
+      # is not a flake gets none of them, as with eval-config.
+      flakeSourceModule =
+        src:
+        let
+          flake = final.caisson.integrations.flakeSourceOf src;
+        in
+        final.caisson.integrations.caissonModule {
+          key = "caisson.nixos.flakeSource";
+          file = "caisson-nixos:flakeSource";
+          module =
+            { lib, ... }:
+            {
+              _file = "caisson-nixos:flakeSource";
+              config =
+                if flake == null then
+                  { }
+                else
+                  {
+                    nixpkgs.flake.source = lib.mkDefault flake.outPath;
+                    system.nixos.versionSuffix = lib.mkDefault ".${
+                      builtins.substring 0 8 (flake.lastModifiedDate or "19700101")
+                    }.${flake.shortRev or "dirty"}";
+                    system.nixos.revision = lib.mkDefault (flake.rev or null);
+                  };
+            };
+        };
+
       # The composition of the class, on the lib and manifest the configuration is evaluated with: the
       # module list, the special arguments, the system, the package
       # sets and the resolved nixpkgs source, from the caisson
@@ -57,12 +92,21 @@
           integration ? "nixos",
         }:
         given: args:
-        composeNixos { inherit context nixpkgsModule integration; } given args
-        // {
+        let
+          composed = composeNixos { inherit context nixpkgsModule integration; } given args;
           src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit (given) manifest;
           };
+        in
+        composed
+        // {
+          inherit src;
+          # An evaluation with NixOS' module list gets what
+          # `nixosSystem` adds when the module collection comes from a
+          # flake. Without that list, the options it sets are not
+          # declared.
+          modules = composed.modules ++ (if nixpkgsModule then [ (flakeSourceModule src) ] else [ ]);
           # Where the module collection came from, as `src` was
           # resolved, which the manifest records as `ecosystems.nixos`.
           srcAccount = ecosystemAccountOf {
