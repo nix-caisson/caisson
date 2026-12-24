@@ -33,7 +33,18 @@ let
       lib.caisson-core.mkLib args
     else
       lib.caisson-core.mkLib (
-        args
+        {
+          # Every registered entry that is not an entry of caisson-core,
+          # where the default is the entries named `default`: the test
+          # compositions register the integrations they use under their
+          # names and compose them all.
+          libOverlayImports =
+            coreLib:
+            builtins.filter (entry: entry.project != "caisson-core") (
+              builtins.attrValues coreLib.caisson-core.libManifest.libOverlays
+            );
+        }
+        // args
         // {
           libOverlays =
             coreLib:
@@ -1398,6 +1409,7 @@ in
         let
           myLib = lib.caisson-core.mkLib {
             dependencies = { };
+            libOverlayImports = coreLib: [ coreLib.caisson-core.libManifest.libOverlays.integrations ];
             libOverlays = coreLib: {
               integrations = coreLib.caisson-core.mkLibOverlay (
                 inputs.parent.outPath + "/lib-overlays/integrations"
@@ -1440,6 +1452,10 @@ in
           };
           myLib = lib.caisson.mkLib {
             dependencies = mockDependencies;
+            libOverlayImports = given: [
+              given.caisson-core.libManifest.libOverlays.probe
+              given.caisson-core.libManifest.libOverlays.integrations
+            ];
             libOverlays = given: {
               probe = given.caisson.mkLibOverlay (
                 { ... }:
@@ -7482,4 +7498,5 @@ in
         };
       };
     };
+
 }

@@ -103,6 +103,9 @@ sets up a project whose dependencies are pinned with npins.
         # configuration in configs/nixpkgs/<name>. A directory that does
         # not exist registers nothing, and with no configuration in
         # configs/nixpkgs the flake has the package config `default`.
+        # The library overlays named `default` compose without a
+        # selection (this flake's `default` and `caisson/default`), and
+        # the `core` entries compose regardless.
         inherit (caisson.lib.caisson.conventions ./.)
           modules configs libOverlays pkgOverlays pkgSets;
 

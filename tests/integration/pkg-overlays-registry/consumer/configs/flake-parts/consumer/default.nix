@@ -34,6 +34,9 @@ in
         assert !(pkgs ? producerExtra);
         assert pkgSets.withExtra.producerExtra;
         assert !(pkgSets.withExtra ? producerDefault);
+        # The core entry applies whatever a package config selects.
+        assert pkgs.producerCore == "ok";
+        assert pkgSets.withExtra.producerCore == "ok";
         # `extraOverlays` adds to the default selection, which
         # `overlays` replaces.
         assert pkgSets.withAdded.producerExtra;
