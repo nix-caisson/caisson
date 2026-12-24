@@ -132,7 +132,9 @@
               })
             ];
 
-          value = kubenixLib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = kubenixLib.evalModules (
             {
               class = "kubenix";
               specialArgs =
@@ -159,7 +161,12 @@
           );
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where kubenix came from, as `src` was resolved.
           ecosystems.kubenix = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;

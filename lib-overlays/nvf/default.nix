@@ -150,7 +150,9 @@
             }
             ++ moduleList;
 
-          value = nvfLib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = nvfLib.evalModules (
             {
               class = "nvf";
               specialArgs =
@@ -178,7 +180,12 @@
           };
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where nvf came from, as `src` was resolved.
           ecosystems.nvf = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;

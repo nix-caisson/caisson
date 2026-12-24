@@ -154,7 +154,9 @@
           }
           // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { });
 
-          value = (import "${src}/nixos/lib" { lib = testLib; }).evalTest testModule;
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = (import "${src}/nixos/lib" { lib = testLib; }).evalTest testModule;
 
           # The modules each node is given, as the definitions of
           # `nodes` in the modules of the test hold them, by the name of
@@ -186,10 +188,15 @@
                 )
               ]
             ) definition.value
-          ) { } value.options.nodes.definitionsWithLocations;
+          ) { } deferred.options.nodes.definitionsWithLocations;
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where the test framework came from, as `src` was resolved.
           ecosystems.nixos = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;

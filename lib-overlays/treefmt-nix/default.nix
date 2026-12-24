@@ -118,7 +118,9 @@
           ++ moduleImports registry
           ++ (if configModule == null then [ ] else [ configModule ]);
 
-          value = lib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = lib.evalModules (
             {
               class = "treefmt";
               specialArgs = selection.ecosystemSpecialArgs {
@@ -131,7 +133,12 @@
           inherit (value.config) build;
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where treefmt-nix came from, as `treefmt` was resolved.
           ecosystems.treefmt-nix = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;

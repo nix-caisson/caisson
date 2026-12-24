@@ -150,7 +150,9 @@
           ++ moduleImports registry
           ++ (if configModule == null then [ ] else [ configModule ]);
 
-          evaluated = lib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          evaluated = deferred.value;
+          evaluation = lib.evalModules (
             {
               class = "caisson-microvm";
               specialArgs = selection.ecosystemSpecialArgs {
@@ -163,7 +165,12 @@
           inherit (evaluated) config;
         in
         {
-          value = evaluated;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where microvm.nix came from, as `src` was resolved.
           ecosystems.microvm = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;

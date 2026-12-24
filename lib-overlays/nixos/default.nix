@@ -100,10 +100,18 @@
               { }
           )
           // final.caisson.integrations.ecosystemArgsBeside { } args;
-          value = import "${common.src}/nixos/lib/eval-config.nix" callArgs;
+          deferred = final.caisson.integrations.deferOptionCheck given.manifest (
+            import "${common.src}/nixos/lib/eval-config.nix" callArgs
+          );
+          inherit (deferred) value;
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where the module collection came from, as `src` was resolved.
           ecosystems.nixos = common.srcAccount;
           # What eval-config received: NixOS' module list, then the

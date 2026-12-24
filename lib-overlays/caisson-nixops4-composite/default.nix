@@ -198,7 +198,7 @@
               # each entry comes from the evaluation result, so the
               # module of the composite may read `members` wherever it
               # does not decide which members there are.
-              declared = memberEntriesOf path evaluated.config;
+              declared = memberEntriesOf path deferred.config;
               entries = builtins.mapAttrs (member: _: declared.${member}) (memberEntriesOf path naming.config);
               # The members, each finalized once with its part of the
               # composite's args, in the full evaluation. The childless
@@ -270,7 +270,8 @@
                       ;
                   };
               };
-              evaluated = evaluationOf moduleList;
+              deferred = final.caisson.integrations.deferOptionCheck manifest (evaluationOf moduleList);
+              evaluated = deferred.value;
               # The evaluation result that decides which members there are. The
               # members and their outputs fail there when they are read,
               # with an error that names the composite, since the names
@@ -302,7 +303,12 @@
               );
             in
             {
-              value = evaluated;
+              inherit (deferred)
+                value
+                config
+                options
+                graph
+                ;
               ecosystems.nixops4 = resources.ecosystemAccountOf {
                 explicit = settings.ecosystemSrc or null;
                 inherit manifest;

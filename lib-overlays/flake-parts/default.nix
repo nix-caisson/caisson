@@ -241,12 +241,19 @@
                   root.outPath;
             };
 
-          evaluated = flakeParts.lib.evalFlakeModule (callArgs // { inherit inputs; }) module;
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          evaluated = deferred.value;
+          evaluation = flakeParts.lib.evalFlakeModule (callArgs // { inherit inputs; }) module;
           # What flake-parts' `mkFlake` returns from the evaluation.
           outputs = evaluated.config.processedFlake or evaluated.config.flake;
         in
         {
-          value = evaluated;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where flake-parts came from, as `flakeParts` was resolved.
           ecosystems.flake-parts = ecosystemAccountOf {
             inherit explicit manifest;
@@ -270,8 +277,8 @@
           # The checks the flake declares for each system of its
           # `systems`, as the core module of the flake class reads them
           # under `perSystem` (modules/flake/core/perSystem.nix).
-          checkDeclarations = lib.genAttrs evaluated.config.systems (
-            system: evaluated.config.allSystems.${system}.caisson.checkDeclarations
+          checkDeclarations = lib.genAttrs deferred.config.systems (
+            system: deferred.config.allSystems.${system}.caisson.checkDeclarations
           );
         };
 

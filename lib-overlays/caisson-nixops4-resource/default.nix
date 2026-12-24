@@ -315,7 +315,8 @@
               # output NixOps4 has not passed fails when it is read,
               # naming itself.
               moduleList = modulesWith args.outputValues;
-              evaluated = evaluationOf moduleList;
+              deferred = final.caisson.integrations.deferOptionCheck manifest (evaluationOf moduleList);
+              evaluated = deferred.value;
               # The evaluation result that names the outputs, for `argsNeeded`.
               # Reading an output fails there with an error that names
               # the resource, since NixOps4 needs the names of the
@@ -330,7 +331,12 @@
               cacheableOutputs = evaluated.config.cacheableOutputs or [ ];
             in
             {
-              value = evaluated;
+              inherit (deferred)
+                value
+                config
+                options
+                graph
+                ;
               ecosystems.nixops4 = ecosystemAccountOf {
                 explicit = settings.ecosystemSrc or null;
                 inherit manifest;

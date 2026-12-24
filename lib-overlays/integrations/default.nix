@@ -2085,6 +2085,80 @@
           genAttrs (integrationsDeclaringIn options) (name: config.caisson.${name}.configurations)
         );
 
+      # A module evaluation that checks for definitions of options that
+      # do not exist when its value is read, and not when caisson reads
+      # the configurations it declares, its exports or its checks.
+      # `evaluation` is what `evalModules` returns, or a result built on
+      # it that keeps its `extendModules`, such as the result of NixOS'
+      # eval-config.
+      #
+      # The module system checks the definitions of an evaluation on
+      # every read of its `config` or `options`. caisson reads those of
+      # every configuration to find the outputs of a flake, so without
+      # this one misspelled option in one configuration fails every
+      # output. Here the modules are evaluated once more with the check
+      # off (`_module.check`), and that evaluation is read throughout:
+      #
+      # - `value` is `evaluation` with each attribute read from the
+      #   evaluation with the check off, after the check of `evaluation`
+      #   passes. `extendModules`, `type`, `class` and `_type` are those
+      #   of `evaluation`, so an extension of `value` is checked. An
+      #   attribute the extension does not carry, which a wrapper of
+      #   `evalModules` may add to its result alone, is that of
+      #   `evaluation`.
+      # - `config`, `options` and `graph` are those of the evaluation
+      #   with the check off, which `mkModuleConfiguration` reads. The
+      #   import graph holds no option values, so `value` holds it
+      #   without the check too.
+      #
+      # The check of `evaluation` merges its option tree and reads no
+      # option value. Nothing else of `evaluation` is evaluated.
+      #
+      # `manifest` is the manifest of the configuration. A caisson top
+      # has nothing beside it to keep from failing, since every output is
+      # read from it, so the evaluation of a caisson top is returned as
+      # it is and evaluated once.
+      deferOptionCheck =
+        manifest: evaluation:
+        let
+          parent = manifest.parent or null;
+          above = if (parent.type or null) == "system" then parent.parent or null else parent;
+          isTop = above == null || (above.type or "lib") == "lib";
+          unchecked = evaluation.extendModules {
+            modules = [
+              {
+                _file = "caisson:deferOptionCheck";
+                _module.check = final.mkOverride 0 false;
+              }
+            ];
+          };
+          afterCheck = builtins.seq evaluation._module;
+          kept = [
+            "_type"
+            "class"
+            "extendModules"
+            "type"
+          ];
+        in
+        if isTop then
+          {
+            value = evaluation;
+            inherit (evaluation) config options graph;
+          }
+        else
+          {
+            value = builtins.mapAttrs (
+              name: original:
+              if builtins.elem name kept then
+                original
+              else if name == "graph" then
+                unchecked.graph
+              else
+                afterCheck (unchecked.${name} or original)
+            ) evaluation;
+            inherit (unchecked) config options graph;
+          };
+
       # True when `entry`, an entry of `caisson.exports.configurations`
       # of a configuration, belongs to that configuration as a reader of
       # the configurations of the integration `type`: no configuration
@@ -3978,6 +4052,7 @@
             checksOf
             checksOutputOf
             childrenOf
+            deferOptionCheck
             definitionCodeOf
             showCode
             displayName

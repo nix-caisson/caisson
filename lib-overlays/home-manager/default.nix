@@ -420,8 +420,14 @@
       # `nixpkgs.config` and `nixpkgs.overlays` of the home-manager
       # configuration, and the config and the overlays of the package
       # config would be left out.
+      #
+      # The result is the evaluation as the upstream entry point returns
+      # it, as `value`, beside the `config`, `options` and `graph` that
+      # caisson reads (`deferOptionCheck`). The value checks the
+      # assertions and the option definitions when it is read; those
+      # three check neither.
       evaluate =
-        _composed:
+        manifest:
         {
           configuration,
           pkgs,
@@ -508,8 +514,16 @@
 
               extendModules = args: withExtraAttrs (rawModule'.extendModules args);
             };
+          deferred = final.caisson.integrations.deferOptionCheck manifest rawModule;
         in
-        withExtraAttrs rawModule;
+        {
+          value = withExtraAttrs deferred.value;
+          inherit (deferred)
+            config
+            options
+            graph
+            ;
+        };
 
       # The evaluator step of a home-manager configuration, on the lib
       # and manifest it is evaluated with: the evaluation over the composition, with the
@@ -525,10 +539,16 @@
           ecosystemArgs =
             composed.ecosystemArgs
             // final.caisson.integrations.ecosystemArgsBeside { attr = "extraSpecialArgs"; } args;
-          value = evaluate composed ecosystemArgs;
+          evaluated = evaluate given.manifest ecosystemArgs;
+          inherit (evaluated) value;
         in
         {
-          inherit value;
+          inherit (evaluated)
+            value
+            config
+            options
+            graph
+            ;
           # Where home-manager came from, as `resolveSrc` resolved it.
           ecosystems.home-manager = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;

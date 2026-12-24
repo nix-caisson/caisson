@@ -149,7 +149,9 @@
           ++ moduleImports registry
           ++ (if configModule == null then [ ] else [ configModule ]);
 
-          value = lib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = lib.evalModules (
             {
               class = "topology";
               prefix = [ "topology" ];
@@ -169,7 +171,12 @@
           );
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where nix-topology came from, as `src` was resolved.
           ecosystems.nix-topology = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
