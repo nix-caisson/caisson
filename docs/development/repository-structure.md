@@ -34,10 +34,9 @@ The layer users reach for: the integrations (`structural`,
 `nvf`, `nixvim`, `nemacs`, `topology`, `kubenix`, `nixidy`), each
 a library overlay
 contributing its `lib.caisson` namespace, registering its module
-class where it has a class (`nixos-minimal` and `home-manager-minimal`
-each evaluate a class another integration
-owns and carry constructors only, and `microvm` evaluates the `nixos`
-class as configurations of a separate type), and taking its ecosystem as an `ecosystemSrc` argument
+class where it has a class (`nixos-minimal`, `microvm` and
+`home-manager-minimal` each evaluate a class another integration
+owns and carry constructors only), and taking its ecosystem as an `ecosystemSrc` argument
 resolved from the declarations of the mkLib call that composes it
 (including flake-parts: the integration calls the consumer's flake-parts source
 with the composed library as its `nixpkgs-lib`, and carries the

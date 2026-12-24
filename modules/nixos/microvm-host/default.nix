@@ -4,15 +4,17 @@
 # inside it. A host selects it by name, as `microvm-host`, or as
 # `caisson/microvm-host` in a flake that lists caisson in `projects`.
 #
-# It imports microvm.nix's host module and defines
-# `microvm.vms.<guest>` for every guest that belongs to the host. The
-# guests are the NixOS configurations declared inside the host's
-# caisson-microvm configurations and the host's microvm
-# configurations. A guest belongs to the host when no other NixOS
-# configuration or microvm configuration sits between the two
-# (`lib.caisson.integrations.belongsHere`), so a guest declared inside
-# a guest belongs to that guest. Each guest is read from the
-# configurations the host passes up, so the host's
+# It imports microvm.nix's `host` module and defines
+# `microvm.vms.<guest>` for every guest that belongs to the NixOS
+# configuration that selects it. The guests are the NixOS
+# configurations declared inside its caisson-microvm configurations and
+# the NixOS configurations of the microvm integration declared inside
+# it, which this module tells from other NixOS configurations by their
+# output `runner`. A guest belongs to the NixOS configuration when no
+# other NixOS configuration sits between the two
+# (`lib.caisson.integrations.belongsHere`), so a guest declared inside a
+# guest belongs to that guest. Each guest is read from the
+# configurations the NixOS configuration passes up, so its
 # `caisson.<integration>.exported` selectors decide which guests it
 # runs. A guest is named in `microvm.vms` after the name it is
 # declared under.
@@ -20,8 +22,8 @@
 # For each guest, `evaluatedConfig` is caisson's evaluation of the
 # guest, the configuration published as `nixosConfigurations.<guest>`.
 # A guest of a caisson-microvm configuration gets `autostart` and
-# `restartIfChanged` from that configuration. A microvm configuration
-# keeps the default `autostart` of microvm.nix and gets
+# `restartIfChanged` from that configuration. A guest of the microvm
+# integration keeps the default `autostart` of microvm.nix and gets
 # `restartIfChanged` true. These are at `mkDefault` priority, so a host
 # module that sets them replaces them. The host refuses microvm.nix's
 # `config` and `flake` forms for these names, since each evaluates the
@@ -55,34 +57,34 @@ let
     else
       lib.caisson.caisson-microvm.assertMicrovmEcosystemSrc "caisson's `microvm-host` NixOS module" found;
 
-  # Whether a configuration passed up through the host is a guest of
-  # the host, evaluated for the system of the host.
+  # Whether a configuration passed up through this NixOS configuration
+  # is inside one of its caisson-microvm configurations.
+  inCaissonMicrovm =
+    entry: builtins.any (segment: segment.type == "caisson-microvm") (lib.init entry.path);
+
+  # Whether a configuration passed up through this NixOS configuration
+  # is a guest of it, evaluated for its system: a NixOS configuration
+  # inside one of its caisson-microvm configurations, or a NixOS
+  # configuration the microvm integration evaluated, the only kind that
+  # publishes a `runner`.
   isGuest =
     entry:
-    let
-      type = entry.manifest.type or null;
-    in
     entry.attrset == "nixosConfigurations"
+    && (entry.manifest.type or null) == "nixos"
     && (entry.system or null) == (manifest.system or null)
     && integrations.belongsHere "nixos" entry
-    && integrations.belongsHere "microvm" entry
-    && (
-      type == "microvm"
-      || (
-        type == "nixos" && builtins.any (segment: segment.type == "caisson-microvm") (lib.init entry.path)
-      )
-    );
+    && (inCaissonMicrovm entry || entry.manifest.outputs ? runner);
 
   # How the host starts a guest.
   startOf =
     entry:
-    if entry.manifest.type == "microvm" then
+    if inCaissonMicrovm entry then
+      entry.manifest.nearest.caisson-microvm.outputs.start
+    else
       {
         autostart = null;
         restartIfChanged = true;
-      }
-    else
-      entry.manifest.nearest.caisson-microvm.outputs.start;
+      };
 
   entries =
     if manifest == null || manifest.childless then

@@ -1983,10 +1983,18 @@ in
       # A minimal terranix "ecosystem": the adapter only needs
       # lib.terranixConfiguration, so a stub shows which source
       # resolution chose.
-      terranixStub = probe: {
-        lib.terranixConfiguration = evaluatorArgs: {
-          stubbed = probe;
-          inherit evaluatorArgs;
+      # A terranix source tree whose core records the tree's name,
+      # one of `declared`, `explicit` and `input`.
+      terranixStub = probe: ./terranix-stub + "/${probe}";
+      # The package set of the compositions below: the JSON writer
+      # alone, returning a record of what it wrote, with
+      # `overrideAttrs` merging the passthru the integration adds.
+      writerPkgs = {
+        formats.json = _: {
+          generate = name: value: {
+            inherit name value;
+            overrideAttrs = attrs: attrs;
+          };
         };
       };
       # Test compositions register caisson's real terranix integration
@@ -2001,6 +2009,7 @@ in
           {
             dependencies = mockDependencies;
             systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = writerPkgs; };
             libOverlays = _lib: {
               terranix = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/terranix");
             };
@@ -2018,7 +2027,7 @@ in
           in
           (myLib.caisson.terranix.mkTopConfiguration {
             configModule = { };
-          }).stubbed;
+          }).passthru.stubbed;
         expected = "declared";
       };
 
@@ -2032,7 +2041,7 @@ in
           (myLib.caisson.terranix.mkTopConfiguration {
             ecosystemSrc = dependencies: terranixStub "explicit";
             configModule = { };
-          }).stubbed;
+          }).passthru.stubbed;
         expected = "explicit";
       };
 
@@ -2045,9 +2054,11 @@ in
             myLib = mkResolutionLib { };
           in
           (myLib.caisson.terranix.mkTopConfiguration {
-            ecosystemSrc = terranixStub "explicit";
+            ecosystemSrc = {
+              outPath = terranixStub "explicit";
+            };
             configModule = { };
-          }).stubbed;
+          }).passthru.stubbed;
         expectedError = {
           type = "ThrownError";
           msg = "caisson\\.terranix: `ecosystemSrc` is a function of the dependencies passed to mkLib that\\s+returns the source to use, `ecosystemSrc = dependencies: dependencies\\.<name>;`,\\s+but got a set\\.";
@@ -2065,7 +2076,7 @@ in
           in
           (myLib.caisson.terranix.mkTopConfiguration {
             configModule = { };
-          }).stubbed;
+          }).passthru.stubbed;
         expected = "input";
       };
 
@@ -2081,7 +2092,7 @@ in
           in
           (myLib.caisson.terranix.mkTopConfiguration {
             configModule = { };
-          }).stubbed;
+          }).passthru.stubbed;
         expected = "declared";
       };
 
@@ -2090,7 +2101,7 @@ in
           builtins.tryEval
             ((mkResolutionLib { }).caisson.terranix.mkTopConfiguration {
               configModule = { };
-            }).stubbed;
+            }).passthru.stubbed;
         expected = {
           success = false;
           value = false;
@@ -2104,8 +2115,8 @@ in
               defaultEcosystemSrc = dependencies: { terranix = terranixStub "declared"; };
             };
           in
-          (myLib.caisson-core.libManifest.defaultEcosystemSrc.terranix.lib.terranixConfiguration { }).stubbed;
-        expected = "declared";
+          myLib.caisson-core.libManifest.defaultEcosystemSrc.terranix;
+        expected = terranixStub "declared";
       };
     };
 
@@ -3320,6 +3331,53 @@ in
           sameRegistryInside = true;
         };
       };
+
+      # A default selection holds registry entries alone. A module with
+      # no registry key, an inline module, added to the default of the
+      # configurations declared inside a level is refused when a
+      # configuration that keeps its default is evaluated, and the
+      # message names the class, the level, the container and the file
+      # of the addition.
+      "test: a default selection refuses an inline module" =
+        let
+          inlineLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "inline-default";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = inlineLib.caisson-core.finalizeTop (
+            inlineLib.caisson.structural.mkConfiguration {
+              moduleImports = _modules: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forChildren.extraDefaultModuleImports.nixos = _lib: [ { } ];
+                        caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                          configModule = { ... }: { };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          host = top.children.structural.rack.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The default selection of the nixos class holds a module with no registry key,\\s+added by the configuration `structural rack` through `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` in `[^`]*`";
+          };
+        };
 
       # A configuration is passed up to the caisson top through each level
       # above it, whatever their integrations: each level passes up what

@@ -766,7 +766,7 @@ let
                     };
                   };
               };
-              caisson.microvm.configurations.upstream = lib.caisson.microvm.mkConfiguration {
+              caisson.nixos.configurations.upstream = lib.caisson.microvm.mkConfiguration {
                 configModule = upstreamMicrovmGuest;
               };
             };
@@ -779,6 +779,11 @@ let
   # per-node special arguments, `defaults` that read the node's name, a
   # node as a single module and a node as a list of modules, and a node
   # that reads another through `nodes`.
+  # nixvim's library section as nixvim builds it outside a flake, from
+  # its public entry point `lib/overlay.nix`, whose `evalNixvim` leaves
+  # the option `flake` unset.
+  nixvimOutsideAFlake = (pkgs.lib.extend (import "${inputs.nixvim}/lib/overlay.nix")).nixvim;
+
   upstreamHive = {
     meta = {
       nixpkgs = pkgs;
@@ -1877,7 +1882,7 @@ let
             "system x86_64-linux / nixos host / caisson-microvm pool / system x86_64-linux / nixos a: inline/5"
             "system x86_64-linux / nixos host / caisson-microvm pool / system x86_64-linux / nixos b: inline/5"
             "system x86_64-linux / nixos host / caisson-microvm pool / system x86_64-linux / nixos c: inline/4"
-            "system x86_64-linux / nixos host / system x86_64-linux / microvm upstream: inline/4"
+            "system x86_64-linux / nixos host / system x86_64-linux / nixos upstream: inline/4"
           ];
         };
         recorded = {
@@ -3006,6 +3011,26 @@ let
           environment.etc.group-name.text = groupName;
           deployment.tags = [ groupName ];
         };
+        # The module of each group, registered as `group-first` and
+        # `group-second`, since a default holds registry entries alone.
+        groupsLib = core.mkLib (
+          hiveLibArgs
+          // {
+            modules = lib: {
+              nixos = builtins.listToAttrs (
+                builtins.map
+                  (groupName: {
+                    name = "group-${groupName}";
+                    value = lib.caisson-core.mkModule "nixos" ({ ... }: groupModule groupName);
+                  })
+                  [
+                    "first"
+                    "second"
+                  ]
+              );
+            };
+          }
+        );
         group =
           lib: groupName: hostNames:
           lib.caisson.structural.mkConfiguration {
@@ -3013,7 +3038,9 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.forChildren.extraDefaultModuleImports.nixos = _lib: [ (groupModule groupName) ];
+                caisson.forChildren.extraDefaultModuleImports.nixos = lib: [
+                  lib.caisson.modules.nixos."group-${groupName}"
+                ];
                 caisson.nixos.configurations = lib.genAttrs hostNames (
                   hostName:
                   lib.caisson.nixos.mkConfiguration {
@@ -3026,7 +3053,7 @@ let
               };
           };
         hive =
-          (hiveLib.caisson.structural.mkTopConfiguration {
+          (groupsLib.caisson.structural.mkTopConfiguration {
             moduleImports = _modules: [ ];
             configModule =
               { lib, ... }:
@@ -4668,6 +4695,26 @@ let
         marker = name: {
           environment.etc.${name}.text = name;
         };
+        # The markers, registered as `nearest` and `every`, since a
+        # default holds registry entries alone.
+        markersLib = core.mkLib (
+          hiveLibArgs
+          // {
+            modules = lib: {
+              nixos = builtins.listToAttrs (
+                builtins.map
+                  (name: {
+                    inherit name;
+                    value = lib.caisson-core.mkModule "nixos" ({ ... }: marker name);
+                  })
+                  [
+                    "nearest"
+                    "every"
+                  ]
+              );
+            };
+          }
+        );
         nixosConfiguration =
           lib: hostName: base: inner:
           lib.caisson.nixos.mkConfiguration {
@@ -4686,13 +4733,15 @@ let
                   }
               );
           };
-        top = hiveLib.caisson.structural.mkTopConfiguration {
+        top = markersLib.caisson.structural.mkTopConfiguration {
           moduleImports = _modules: [ ];
           configModule =
             { lib, ... }:
             {
-              caisson.forNearestChildren.extraDefaultModuleImports.nixos = _lib: [ (marker "nearest") ];
-              caisson.forChildren.extraDefaultModuleImports.nixos = _lib: [ (marker "every") ];
+              caisson.forNearestChildren.extraDefaultModuleImports.nixos = lib: [
+                lib.caisson.modules.nixos.nearest
+              ];
+              caisson.forChildren.extraDefaultModuleImports.nixos = lib: [ lib.caisson.modules.nixos.every ];
               caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
                 moduleImports = _modules: [ ];
                 configModule =
@@ -4787,6 +4836,41 @@ let
           }
         ];
 
+    # A default selection holds registry entries alone: an inline module
+    # that a level adds to the default of the NixOS configurations
+    # declared inside it, through `caisson.forChildren`,
+    # `caisson.forNearestChildren` or `caisson.forDirectChildren`, is
+    # refused when such a configuration that keeps its default is
+    # evaluated. A configuration that replaces its default with
+    # `moduleImports` selects its modules itself and is not refused.
+    inlineModulesInADefaultAreRefused =
+      let
+        topWith =
+          container: moduleImports:
+          hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _modules: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.${container}.extraDefaultModuleImports.nixos = _lib: [ { } ];
+                caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration (
+                  {
+                    configModule = minimalNixosBase;
+                  }
+                  // (if moduleImports == null then { } else { inherit moduleImports; })
+                );
+              };
+          };
+        toplevelOf =
+          container: moduleImports:
+          (topWith container moduleImports).nixosConfigurations.host.config.system.build.toplevel.drvPath;
+        refused = container: !(builtins.tryEval (toplevelOf container null)).success;
+      in
+      refused "forChildren"
+      && refused "forNearestChildren"
+      && refused "forDirectChildren"
+      && builtins.isString (toplevelOf "forChildren" (modules: [ modules."caisson/default" ]));
+
     # A host that selects caisson's `microvm-host` NixOS module runs
     # the guests of its caisson-microvm configuration, `a`, `b` and
     # `c`, and its microvm configuration `upstream`. Each is a
@@ -4857,10 +4941,11 @@ let
     # A microvm configuration declared inside a host is the guest
     # itself: the host's `microvm.vms.upstream` has the evaluation
     # result of the microvm configuration as its `evaluatedConfig`, with
-    # the
-    # microvm options the module of the guest sets. The host starts it at
-    # boot, as microvm.nix does by default, and restarts it when it
-    # changes. The microvm configuration records microvm.nix's guest
+    # the microvm options the module of the guest sets. The NixOS
+    # configuration `host` starts it at boot, as microvm.nix does by default, and restarts it when
+    # it changes. The microvm configuration is a NixOS configuration,
+    # the manifest type `nixos`, declared under
+    # `caisson.nixos.configurations`, and it records microvm.nix's guest
     # module as one declaration of the source `microvm`.
     microvmConfigurationIsTheGuest =
       let
@@ -4868,7 +4953,7 @@ let
         vm = top.nixosConfigurations.host.config.microvm.vms.upstream;
         evaluated = vm.evaluatedConfig.config;
         manifest =
-          top.caisson.manifest.children.system.x86_64-linux.children.nixos.host.children.system.x86_64-linux.children.microvm.upstream;
+          top.caisson.manifest.children.system.x86_64-linux.children.nixos.host.children.system.x86_64-linux.children.nixos.upstream;
       in
       evaluated.system.build.toplevel.drvPath
       == top.nixosConfigurations.upstream.config.system.build.toplevel.drvPath
@@ -4877,7 +4962,7 @@ let
       && builtins.map (share: share.proto) evaluated.microvm.shares == [ "9p" ]
       && vm.autostart
       && vm.restartIfChanged
-      && manifest.type == "microvm"
+      && manifest.type == "nixos"
       && manifest.outputs.runner.drvPath == evaluated.microvm.declaredRunner.drvPath
       &&
         builtins.map (event: event.origin) (
@@ -4995,7 +5080,7 @@ let
                                       };
                                     };
                                 };
-                                caisson.microvm.configurations.upstream = lib.caisson.microvm.mkConfiguration {
+                                caisson.nixos.configurations.upstream = lib.caisson.microvm.mkConfiguration {
                                   configModule = upstreamMicrovmGuest;
                                 };
                               };
@@ -6054,8 +6139,8 @@ let
 
     # A nixvim configuration is published as
     # `nixvimConfigurations.<system>.<name>`, and its package is the
-    # package the `evalNixvim` of nixvim builds from the same module on the same
-    # package set.
+    # package the `evalNixvim` of nixvim builds from the same module on
+    # the same package set, outside a flake.
     nixvimIsTheNeovimNixvimBuilds =
       let
         module = {
@@ -6073,7 +6158,7 @@ let
               };
             };
         };
-        upstream = inputs.nixvim.lib.evalNixvim {
+        upstream = nixvimOutsideAFlake.evalNixvim {
           modules = [
             module
             { nixpkgs.pkgs = pkgs; }
@@ -6090,6 +6175,39 @@ let
           from = "ecosystemSrc";
           source = "nixvim";
         };
+
+    # The nixvim integration reads the nixvim source tree alone and
+    # does not evaluate the nixvim flake, so the nixpkgs and the other
+    # inputs that flake pins take no part in a nixvim configuration, and
+    # nixvim's `flake` option is left unset. A source whose flake
+    # outputs and inputs throw when read gives the same Neovim as the
+    # nixvim flake.
+    nixvimReadsTheSourceTreeAlone =
+      let
+        module = {
+          opts.number = true;
+        };
+        editorFrom =
+          ecosystemSrc:
+          hiveLib.caisson.nixvim.mkTopConfiguration {
+            inherit ecosystemSrc;
+            configModule = module;
+          };
+        tree =
+          dependencies:
+          {
+            inherit (dependencies.nixvim) outPath;
+          }
+          // builtins.mapAttrs (name: _: throw "the nixvim flake's `${name}` was read") {
+            inputs = null;
+            outputs = null;
+            lib = null;
+          };
+        fromTree = editorFrom tree;
+      in
+      fromTree.config.build.package.drvPath == (editorFrom (dependencies: dependencies.nixvim))
+      .config.build.package.drvPath
+      && !fromTree.options.flake.isDefined;
 
     # A nemacs configuration is published as
     # `nemacsConfigurations.<system>.<name>`, and its editor is the one
@@ -6190,7 +6308,7 @@ let
               };
             };
         };
-        upstream = inputs.nixvim.lib.evalNixvim {
+        upstream = nixvimOutsideAFlake.evalNixvim {
           modules = [
             module
             { nixpkgs.pkgs = pkgs; }
@@ -6663,6 +6781,35 @@ let
           from = "ecosystemSrc";
           source = "terranix";
         };
+
+    # The terranix integration reads the terranix source tree alone and
+    # does not evaluate the terranix flake, so the nixpkgs and the other
+    # inputs that flake pins take no part in a terranix configuration. A
+    # source whose flake outputs and inputs throw when read gives the
+    # same `config.tf.json` file as the terranix flake.
+    terranixReadsTheSourceTreeAlone =
+      let
+        module = {
+          config.terraform.required_version = ">= 1.0";
+        };
+        fileFrom =
+          ecosystemSrc:
+          hiveLib.caisson.terranix.mkTopConfiguration {
+            inherit ecosystemSrc;
+            configModule = module;
+          };
+        tree =
+          dependencies:
+          {
+            inherit (dependencies.terranix) outPath;
+          }
+          // builtins.mapAttrs (name: _: throw "the terranix flake's `${name}` was read") {
+            inputs = null;
+            outputs = null;
+            lib = null;
+          };
+      in
+      (fileFrom tree).drvPath == (fileFrom (dependencies: dependencies.terranix)).drvPath;
 
     # A system-manager configuration that is a caisson top is its system, built
     # for the system it is evaluated for, and its modules get the composed
@@ -7755,7 +7902,7 @@ let
       let
         record = microvmHostTop.caisson.manifest.checkRecord.x86_64-linux;
         guest =
-          microvmHostTop.caisson.manifest.children.system.x86_64-linux.children.nixos.host.children.system.x86_64-linux.children.microvm.upstream;
+          microvmHostTop.caisson.manifest.children.system.x86_64-linux.children.nixos.host.children.system.x86_64-linux.children.nixos.upstream;
         names = builtins.filter (name: pkgs.lib.hasSuffix "runner" name) (builtins.attrNames record);
       in
       names == [ "runner" ]

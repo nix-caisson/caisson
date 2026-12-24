@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: MIT
 #
 # The terranix integration: it owns the `terranix` class and
-# evaluates it with `terranixConfiguration` from the terranix flake. A
+# evaluates it with terranix's core, `core/default.nix` of the terranix
+# source tree, which it imports, as the terranix flake's
+# `terranixConfiguration` does. It does not evaluate the terranix flake,
+# so the nixpkgs and the other inputs that flake pins take no part in
+# the evaluation. A
 # terranix configuration is a Terraform configuration written as
 # modules, evaluated per system, once for each system its parent evaluates its children for,
 # on the package set selected for it.
 #
 # Its output is `json`, the `config.tf.json` file Terraform reads,
-# which is also the value: `terranixConfiguration` returns that file
-# with the evaluated `config` in its `passthru`. A configuration is
+# which is also the value: the integration writes that file as
+# `terranixConfiguration` writes it, with the result of the core in its
+# `passthru`. A configuration is
 # published as `terranixConfigurations.<name>`, the name terranix's
 # flake-parts module gives its configurations.
 #
@@ -47,19 +52,25 @@
         context = "caisson.terranix";
       };
 
+      # A terranix source: the terranix flake or source tree, either of
+      # which holds terranix's core at `core/default.nix`. Only the tree
+      # is read.
       assertTerranixEcosystemSrc =
         ecosystemSrc:
-        if ecosystemSrc ? lib && ecosystemSrc.lib ? terranixConfiguration then
-          ecosystemSrc
+        let
+          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
+        in
+        if path != null && builtins.pathExists "${path}/core/default.nix" then
+          path
         else
-          throw "${context} requires `ecosystemSrc.lib.terranixConfiguration`.";
+          throw "${context} requires `ecosystemSrc` to be the terranix flake or source tree, holding core/default.nix.";
 
       # The evaluator's call, on the lib and manifest the configuration is evaluated with:
-      # `terranixConfiguration` over the framework modules, the
-      # selection and the configuration's module, on the package set
-      # selected for the configuration. `ecosystemArgs`, which only the
-      # pattern of the `WithEcosystemArgs` variant admits, is merged over the call last; everything
-      # `terranixConfiguration` takes (`pkgs`, `modules`, `extraArgs`,
+      # terranix's core over the framework modules, the selection and
+      # the configuration's module, on the package set selected for the
+      # configuration. `ecosystemArgs`, which only the pattern of the
+      # `WithEcosystemArgs` variant admits, is merged over the call
+      # last; everything the core takes (`pkgs`, `modules`, `extraArgs`,
       # `strip_nulls`) can be set or replaced there.
       evaluate =
         args:
@@ -116,18 +127,27 @@
             ++ (if configModule == null then [ ] else [ configModule ])
             ++ [ metaModule ];
 
-          value = src.lib.terranixConfiguration (
-            {
-              inherit pkgs;
-              modules = moduleList;
-              # terranix names the special arguments `extraArgs`.
-              extraArgs = {
-                inherit lib pkgSets;
-              }
-              // (if (args.specialArgs or null) != null then args.specialArgs else { });
+          callArgs = {
+            inherit pkgs;
+            modules = moduleList;
+            # terranix names the special arguments `extraArgs`.
+            extraArgs = {
+              inherit lib pkgSets;
             }
-            // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { })
-          );
+            // (if (args.specialArgs or null) != null then args.specialArgs else { });
+          }
+          // (if (args.ecosystemArgs or null) != null then args.ecosystemArgs else { });
+
+          # The result of the core, `{ config; _meta; }`: the
+          # configuration Terraform reads and terranix's metadata.
+          core = import "${src}/core/default.nix" callArgs;
+
+          # The `config.tf.json` file, written on the package set of the
+          # call as `terranixConfiguration` writes it, with the result
+          # of the core in its `passthru`.
+          value = ((callArgs.pkgs.formats.json { }).generate "config.tf.json" core.config).overrideAttrs {
+            passthru = core;
+          };
         in
         {
           inherit value;
@@ -136,13 +156,13 @@
             explicit = args.ecosystemSrc or null;
             manifest = lib.caisson-core.libManifest or { };
           };
-          # What `terranixConfiguration` received: terranix's module
-          # list, then the modules of the composition.
+          # What terranix's core received: terranix's module list, then
+          # the modules of the composition.
           modules = [
             (final.caisson.integrations.ecosystemUnit {
               key = "terranix";
               project = "terranix";
-              file = null;
+              file = "core/default.nix";
             })
           ]
           ++ moduleList;
@@ -210,8 +230,8 @@
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # The terranix flake; resolved from the composition's
-            # declarations when absent.
+            # The terranix flake or source tree; resolved from the
+            # composition's declarations when absent.
             ecosystemSrc ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is

@@ -51,7 +51,6 @@
           "hjem"
           "home-manager"
           "kubenix"
-          "microvm"
           "nemacs"
           "nix-unit"
           "nixidy"
