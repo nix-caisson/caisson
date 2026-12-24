@@ -1847,6 +1847,46 @@ let
       && hasTheProgram declared
       && hasTheProgram undeclared;
 
+    # A home-manager configuration whose user has no account in
+    # `users.users` and that sets its home directory itself is refused
+    # when the NixOS configuration does not list the user in
+    # `caisson.home-manager.activation.usersDeclaredElsewhere`. The
+    # home-manager configuration evaluates, and the refusal is an
+    # assertion of the NixOS configuration that names the option.
+    homeManagerConfigurationsWithoutAnAccountNeedTheListing =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.nixpkgs;
+                configModule =
+                  { lib, ... }:
+                  {
+                    imports = [ minimalNixosBase ];
+                    caisson.home-manager.configurations.unlisted = lib.caisson.home-manager.mkConfiguration {
+                      ecosystemSrc = dependencies: dependencies.home-manager;
+                      configModule = {
+                        home.stateVersion = "25.05";
+                        home.homeDirectory = "/home/unlisted";
+                      };
+                    };
+                  };
+              };
+            };
+        };
+        refused = builtins.filter (
+          assertion: !assertion.assertion
+        ) top.nixosConfigurations.probe.config.assertions;
+        message = (builtins.head refused).message;
+      in
+      builtins.isString top.homeConfigurations."unlisted@probe".activationPackage.drvPath
+      && builtins.length refused == 1
+      && pkgs.lib.hasInfix "the home-manager configuration `unlisted` is for the user `unlisted`" message
+      && pkgs.lib.hasInfix "caisson.home-manager.activation.usersDeclaredElsewhere" message;
+
     # The manifest a caisson top publishes holds the export record, an entry
     # for each name the caisson top publishes, keyed as the outputs are. The
     # name path of an entry, followed from that manifest through
@@ -3470,6 +3510,55 @@ let
       && hive.metaConfig.allowApplyAll == false
       && hive.nodes.alpha.pkgs.hello.drvPath == pkgs.hello.drvPath
       && top.nixosConfigurations.beta.config.networking.hostName == "beta";
+
+    # A NixOS host name has no dots, and colmena takes node names with
+    # dots. The host name of a node named with dots defaults to the
+    # first label of the name, and its domain to the rest.
+    # `deployment.targetHost` still defaults to the whole name. A node
+    # that sets its host name and domain keeps them, and a node named
+    # without dots has the name as its host name and no domain.
+    colmenaUpstreamHiveSplitsDottedNodeNames =
+      let
+        hive =
+          (hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+                  hive = {
+                    meta.nixpkgs = pkgs;
+                    defaults.imports = [ minimalNixosBase ];
+                    "db.example.org" = { };
+                    "web.example.org" = {
+                      networking.hostName = "www";
+                      networking.domain = "example.net";
+                    };
+                    cache = { };
+                  };
+                };
+              };
+          }).colmenaHive;
+        networking = node: {
+          inherit (hive.nodes.${node}.config.networking) hostName domain;
+        };
+      in
+      networking "db.example.org" == {
+        hostName = "db";
+        domain = "example.org";
+      }
+      &&
+        networking "web.example.org" == {
+          hostName = "www";
+          domain = "example.net";
+        }
+      &&
+        networking "cache" == {
+          hostName = "cache";
+          domain = null;
+        }
+      && hive.deploymentConfig."db.example.org".targetHost == "db.example.org"
+      && builtins.isString hive.toplevel."db.example.org".drvPath;
 
     # `nodes` is the nodes themselves: the NixOS configurations nested
     # in the colmena configuration, read from the evaluation result
@@ -5477,6 +5566,29 @@ let
       builtins.attrNames named.nixosConfigurations == [ "nas-1" ]
       && named.nixosConfigurations.nas-1.config.networking.hostName == "nas-1"
       && renamed.nixosConfigurations.nas-1.config.networking.hostName == "storage";
+
+    # A NixOS configuration declared under a name with dots has the
+    # first label of the name as its host name and the rest as its
+    # domain, since a NixOS host name has no dots.
+    nixosConfigurationsNamedWithDotsSplitTheName =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nixos.configurations."web.example.org" = lib.caisson.nixos.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.nixpkgs;
+                configModule = minimalNixosBase;
+              };
+            };
+        };
+        inherit (top.nixosConfigurations."web.example.org") config;
+      in
+      config.networking.hostName == "web"
+      && config.networking.domain == "example.org"
+      && config.networking.fqdn == "web.example.org"
+      && builtins.isString config.system.build.toplevel.drvPath;
 
     # A nix-darwin configuration evaluates for aarch64-darwin whatever the
     # system of the machine that evaluates it, and

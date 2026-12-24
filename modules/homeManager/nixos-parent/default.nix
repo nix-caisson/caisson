@@ -127,7 +127,10 @@ in
     # The home directory and the user ID come from the account, when
     # the NixOS configuration declares the account. A home-manager
     # configuration whose account the NixOS configuration does not
-    # declare sets its home directory itself.
+    # declare sets its home directory itself. The NixOS configuration
+    # refuses such a home-manager configuration unless it lists the
+    # user in `caisson.home-manager.activation.usersDeclaredElsewhere`
+    # (caisson's `home-manager-activation` module).
     (lib.mkIf (account != null) {
       home.homeDirectory = account.home;
       home.uid = lib.mkIf (account.uid != null) account.uid;
