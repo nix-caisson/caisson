@@ -1847,6 +1847,46 @@ let
       && hasTheProgram declared
       && hasTheProgram undeclared;
 
+    # A home-manager configuration whose user has no account in
+    # `users.users` and that sets its home directory itself is refused
+    # when the NixOS configuration does not list the user in
+    # `caisson.home-manager.activation.usersDeclaredElsewhere`. The
+    # home-manager configuration evaluates, and the refusal is an
+    # assertion of the NixOS configuration that names the option.
+    homeManagerConfigurationsWithoutAnAccountNeedTheListing =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.nixpkgs;
+                configModule =
+                  { lib, ... }:
+                  {
+                    imports = [ minimalNixosBase ];
+                    caisson.home-manager.configurations.unlisted = lib.caisson.home-manager.mkConfiguration {
+                      ecosystemSrc = dependencies: dependencies.home-manager;
+                      configModule = {
+                        home.stateVersion = "25.05";
+                        home.homeDirectory = "/home/unlisted";
+                      };
+                    };
+                  };
+              };
+            };
+        };
+        refused = builtins.filter (
+          assertion: !assertion.assertion
+        ) top.nixosConfigurations.probe.config.assertions;
+        message = (builtins.head refused).message;
+      in
+      builtins.isString top.homeConfigurations."unlisted@probe".activationPackage.drvPath
+      && builtins.length refused == 1
+      && pkgs.lib.hasInfix "the home-manager configuration `unlisted` is for the user `unlisted`" message
+      && pkgs.lib.hasInfix "caisson.home-manager.activation.usersDeclaredElsewhere" message;
+
     # The manifest a caisson top publishes holds the export record, an entry
     # for each name the caisson top publishes, keyed as the outputs are. The
     # name path of an entry, followed from that manifest through
