@@ -441,13 +441,13 @@ let
       && d.channel.narHash == "sha256-CHANNEL"
       && !(d.channel ? rev)
       # A file that is not unpacked has a flat hash, no narHash, and is
-      # fetched with no name, so its store name is the last segment of
-      # its URL, as npins fetches it.
+      # fetched under the name `source`, as npins fetches it.
       &&
         d.file.fetch == {
           file = {
             url = "https://example.com/file.txt";
             sha256 = "sha256-FILE";
+            name = "source";
           };
         }
       && !(d.file ? narHash);
