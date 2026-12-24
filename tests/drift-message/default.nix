@@ -13,6 +13,13 @@
 # with the warning the drift check is written to print. The names in
 # the warning are in backticks, which the shell must print and not
 # run.
+#
+# The hjem configuration `probe` inside the NixOS configuration
+# `probe-nixos` of the composition (`probe.top`) checks, when it is
+# activated on its own, the marker of the NixOS configuration before it
+# runs `hjem standalone switch`. The check runs `activate` of its
+# standalone activation in the build sandbox in the same way, and the
+# switch, which needs a Nix daemon, fails after the warning.
 { probe }:
 let
   inherit (probe) pkgs system;
@@ -33,6 +40,16 @@ let
 
   editor = top.caisson.manifest.children.system.${system}.children.nvf.editor.outputs;
 
+  hjem = probe.top.hjemConfigurations.probe.caisson.activationPackage;
+
+  expectedHjem = pkgs.writeText "expected-hjem" ''
+    WARNING: /etc/caisson/marker.json does not exist.
+      the hjem configuration `probe` is nested in the nixos configuration `probe-nixos`,
+      and the activation of the nixos configuration `probe-nixos` has not recorded what it applied.
+      Activate the nixos configuration `probe-nixos` as this configuration was built with it,
+      or set `caisson.drift.warn` to false in the hjem configuration `probe`.
+  '';
+
   expected = pkgs.writeText "expected" ''
     WARNING: /home/probe/.local/state/caisson/markers/hjem-default.json does not exist.
       the nvf configuration `editor` is nested in the hjem configuration `(unnamed)`,
@@ -47,5 +64,8 @@ pkgs.runCommand "drift-message" { } ''
   ${editor.standaloneActivationPackage}/activate 2> stderr || true
   head -n 5 stderr > warning
   diff -u ${expected} warning
+  ${hjem}/activate 2> stderr || true
+  head -n 5 stderr > warning
+  diff -u ${expectedHjem} warning
   touch $out
 ''

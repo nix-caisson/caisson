@@ -11,12 +11,16 @@
 #   system-manager configuration above activates the profile;
 # - `activation-marker`, which records what the hjem configuration
 #   applied, for the configurations nested in the hjem configuration to
-#   check.
+#   check;
+# - the `generic` registry entry `drift-warning`, which declares
+#   `caisson.drift.warn`, with which the standalone activation of the
+#   hjem configuration checks for no drift.
 { closure-lib, ... }:
 { ... }:
 {
   imports = [
     closure-lib.caisson.modules.hjem.profile-activation
     closure-lib.caisson.modules.hjem.activation-marker
+    closure-lib.caisson.modules.generic.drift-warning
   ];
 }
