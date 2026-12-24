@@ -320,7 +320,7 @@ let
   ];
 
   # The package configs of a composition. Where `pkgSets` is left out,
-  # or returns an empty attribute set, the composition has the package
+  # is null, or returns an empty attribute set, the composition has the package
   # config `default`, `lib.caisson.nixpkgs.mkConfiguration { }`: the
   # source resolved under the `nixpkgs` key, built for the systems of
   # the mkLib call, with the default selections of the `nixpkgsConfig`
@@ -366,7 +366,7 @@ let
                   [ ]
               ) libraryArguments
             );
-          declaredPkgSets = presented.pkgSets or (_: { });
+          declaredPkgSets = if (presented.pkgSets or null) == null then _: { } else presented.pkgSets;
         in
         presented
         // (
