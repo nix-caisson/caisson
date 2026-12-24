@@ -2456,6 +2456,51 @@ let
         reached.value.config.system.build.toplevel.drvPath
         == flake.nixosConfigurations.probe.config.system.build.toplevel.drvPath;
 
+    # A `lib.caisson.mkLib` call that declares no package configs has
+    # the package config `default`, built from the source resolved
+    # under the `nixpkgs` key with the package overlays named `default`
+    # applied. A NixOS configuration runs on its set, and so does the
+    # `perSystem` of a flake-parts configuration. A call that resolves
+    # no `nixpkgs` source has no package configs.
+    aMkLibCallWithoutPackageConfigsHasTheDefault =
+      let
+        lib = inputs.caisson.lib.caisson.mkLib {
+          dependencies = { inherit (inputs) nixpkgs flake-parts; };
+          name = "implied";
+          systems = [ "x86_64-linux" ];
+          projects.caisson = inputs.caisson;
+          defaultEcosystemSrc = dependencies: {
+            nixpkgs-lib = dependencies.nixpkgs;
+            nixos = dependencies.nixpkgs;
+          };
+          pkgOverlays = _lib: {
+            default.overlay = _final: _prev: { pinnedWorldProbe = "the set of the implied config"; };
+          };
+        };
+        flake = lib.caisson.flake-parts.mkTopConfiguration {
+          configModule =
+            { lib, ... }:
+            {
+              perSystem =
+                { pkgs, ... }:
+                {
+                  legacyPackages.probe = pkgs.pinnedWorldProbe;
+                };
+              caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                configModule = minimalNixosBase;
+              };
+            };
+        };
+        withoutNixpkgs = inputs.caisson.lib.caisson.mkLib {
+          dependencies = { inherit (inputs) nixpkgs-lib; };
+          projects.caisson = inputs.caisson;
+        };
+      in
+      builtins.attrNames lib.caisson-core.libManifest.pkgSets == [ "default" ]
+      && flake.legacyPackages.x86_64-linux.probe == "the set of the implied config"
+      && flake.nixosConfigurations.probe.pkgs.pinnedWorldProbe == "the set of the implied config"
+      && withoutNixpkgs.caisson-core.libManifest.pkgSets == { };
+
     # The NixOS integration records what `nixos-rebuild` reads from a
     # configuration: the system, the VM, the VM with a boot loader,
     # and the images. Each is a reference into `config.system.build`
