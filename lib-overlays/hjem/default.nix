@@ -24,6 +24,16 @@
 # `hjem standalone switch --flake` reads. A failed assertion of the
 # user fails every output.
 #
+# `standaloneActivationPackage` activates the configuration on its own.
+# Its `activate` checks for drift against the configurations above it
+# (`lib.caisson.integrations.driftCheckOf`), runs
+# `hjem standalone switch` with the manifest and the packages, and then
+# activates the profiles nested in the configuration. It is published as
+# `caisson.activationPackage` beside `manifest` and `packages`.
+# `hjem standalone switch --flake` run directly checks for no drift:
+# hjem's manifest is a list of files, and the CLI runs no step that the
+# configuration could add.
+#
 # A NixOS configuration activates its child hjem configurations
 # with caisson's `hjem-activation` NixOS module, and gives
 # them the home directory of the user's account with the hjem module
@@ -245,6 +255,72 @@
               lib.foldr (warning: lib.warn "${what}: ${warning}") output config.warnings;
 
           manifestValue = checked (manifestOf hjemLib config);
+
+          manifestFile = pkgs.writeTextFile {
+            name = "manifest-${config.user}.json";
+            text = builtins.toJSON manifestValue;
+            checkPhase = ''
+              set -e
+              export CUE_CACHE_DIR=$(pwd)/.cache
+              export CUE_CONFIG_DIR=$(pwd)/.config
+              ${lib.getExe pkgs.cue} vet -c ${src + "/manifest/v3.cue"} $target
+            '';
+          };
+          packages = checked config.packages;
+          cli = pkgs.callPackage "${src}/cli/package.nix" { };
+
+          # The input of `hjem standalone switch --config`: the manifest,
+          # read from the manifest file, and the store paths of the
+          # packages, the value `hjemConfigurations.<name>` gives
+          # `hjem standalone switch --flake`. The text that
+          # `builtins.readFile` returns carries the references of the
+          # manifest file as string context, which `builtins.fromJSON`
+          # refuses, so the file drops that context. The store paths the manifest and the packages
+          # name are in the closure of this file, and with it of the
+          # standalone activation.
+          standaloneConfig = pkgs.writeText "hjem-${config.user}-standalone.nix" ''
+            {
+              manifest = builtins.fromJSON (builtins.unsafeDiscardStringContext (builtins.readFile ${manifestFile}));
+              packages = [
+            ${lib.concatMapStrings (package: "    \"${package}\"\n") packages}  ];
+            }
+          '';
+
+          # The standalone activation of the hjem configuration: the
+          # drift check against the configurations above
+          # (`driftCheckOf`), then `hjem standalone switch`, then, for a
+          # hjem configuration nested in a configuration with an
+          # activation, the activation of each profile nested in the hjem
+          # configuration, which the configuration above activates after
+          # the hjem configuration when it is activated itself. A hjem
+          # configuration with no such configuration above it activates
+          # its profiles with the units in its files (the hjem module
+          # `profile-activation`).
+          check =
+            if config.caisson.drift.warn or true then
+              selection.driftCheckOf {
+                jq = "${pkgs.jq}/bin/jq";
+                optionText = "`caisson.drift.warn`";
+              } manifest
+            else
+              "";
+          profiles =
+            if selection.activatingAncestorOf manifest == null then
+              [ ]
+            else
+              selection.profilesActivatedBy manifest config.caisson.exports.configurations;
+          standaloneActivationPackage = pkgs.writeTextFile {
+            name = "hjem-${config.user}-standalone-activation";
+            destination = "/activate";
+            executable = true;
+            text = ''
+              #!${pkgs.runtimeShell}
+              set -eu
+              ${check}
+              ${lib.getExe cli} standalone switch --config ${standaloneConfig} "$@"
+            ''
+            + lib.concatMapStrings (entry: "${entry.manifest.outputs.activationPackage}/activate\n") profiles;
+          };
         in
         {
           inherit value;
@@ -265,45 +341,54 @@
           } moduleList;
           outputs = {
             manifest = manifestValue;
-            manifestFile = pkgs.writeTextFile {
-              name = "manifest-${config.user}.json";
-              text = builtins.toJSON manifestValue;
-              checkPhase = ''
-                set -e
-                export CUE_CACHE_DIR=$(pwd)/.cache
-                export CUE_CONFIG_DIR=$(pwd)/.config
-                ${lib.getExe pkgs.cue} vet -c ${src + "/manifest/v3.cue"} $target
-              '';
-            };
-            packages = checked config.packages;
-            # hjem's CLI, which applies a manifest, built from the hjem
-            # source the configuration was evaluated with.
-            cli = pkgs.callPackage "${src}/cli/package.nix" { };
+            inherit
+              manifestFile
+              packages
+              # hjem's CLI, which applies a manifest, built from the hjem
+              # source the configuration was evaluated with.
+              cli
+              standaloneActivationPackage
+              ;
           };
         };
 
       # A hjem configuration is published as
       # `hjemConfigurations.<name>`, with `manifest` and `packages`,
-      # which is what `hjem standalone switch --flake` reads.
+      # which is what `hjem standalone switch --flake` reads, and with
+      # the standalone activation of the hjem configuration as
+      # `caisson.activationPackage`. Its `activate` checks for drift
+      # against the configurations above, then runs
+      # `hjem standalone switch` with the same manifest and packages, then
+      # activates the profiles nested in the hjem configuration.
+      # `hjem standalone switch --flake` run directly checks for no
+      # drift and activates no profile.
+      #
+      # hjem's CLI serializes the whole value with `nix eval --json`, and
+      # builds what the result refers to. An attribute set with `outPath`
+      # is serialized as that string, so the activation stays out of
+      # what the CLI reads and builds.
       exportsTo = {
         attrset = "hjemConfigurations";
         value = manifest: {
           inherit (manifest.outputs) manifest packages;
+          caisson = {
+            outPath = "caisson: read caisson.activationPackage";
+            activationPackage = manifest.outputs.standaloneActivationPackage;
+          };
         };
       };
 
       # What a reader of a file gets from a hjem configuration that is
       # a caisson top: `manifest` and `packages`, which `hjem standalone switch
-      # --config` reads, and the manifest of the configuration under
-      # `caisson.manifest`. hjem's CLI serializes the whole value with
-      # `nix eval --json`, and an attribute set with `outPath` is
-      # serialized as that string, so the live manifest stays out of
-      # what the CLI reads.
+      # --config` reads, and under `caisson` the manifest of the
+      # configuration and its standalone activation, out of what the CLI
+      # reads, as for `exportsTo`.
       topOf = manifest: {
         inherit (manifest.outputs) manifest packages;
         caisson = {
           outPath = "caisson manifest: read caisson.manifest";
           inherit manifest;
+          activationPackage = manifest.outputs.standaloneActivationPackage;
         };
       };
 

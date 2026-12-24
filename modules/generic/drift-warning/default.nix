@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: MIT
 #
-# The module that the `default` modules of the `nvf`, `nixvim` and
-# `nemacs` classes import. A configuration of any of the three classes
+# The module that the `default` modules of the `hjem`, `nvf`, `nixvim`
+# and `nemacs` classes import. A configuration of any of these classes
 # imports every registered module named `default` unless it passes
 # `moduleImports`.
 #
-# It declares `caisson.drift.warn`. The configuration is kept in a
-# separate Nix profile. The `activate` of its standalone activation
-# checks for drift against the configurations above it, as the
-# standalone activation of a home-manager configuration does
-# (`lib.caisson.integrations.profileOf`). The option turns the warning
-# off.
+# It declares `caisson.drift.warn`. The `activate` of the standalone
+# activation of the configuration checks for drift against the
+# configurations above it, as the standalone activation of a
+# home-manager configuration does: for a hjem configuration, before it
+# runs `hjem standalone switch`, and for an nvf, nixvim, or nemacs
+# configuration, which is kept in a separate Nix profile, before it
+# points the profile at the program (`lib.caisson.integrations.profileOf`).
+# The option turns the warning off.
 { ... }:
 { lib, ... }:
 {

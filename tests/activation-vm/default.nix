@@ -41,8 +41,9 @@
 # systemd of `bob` reads the units in the files of `bob`, starts that systemd
 # again as a login does, and then switches to v2, rolls back with
 # `hjem standalone rollback`, changes the profile by hand and switches
-# to v1, switches to v2 from a Nix file with `--config`, and switches
-# to v1 from a flake with `--flake`. After each step it checks the
+# to v1, switches to v2 from a Nix file with `--config`, switches to v1
+# from a flake with `--flake`, and switches to v2 with the standalone
+# activation of the hjem configuration. After each step it checks the
 # profile and the file of `bob`.
 #
 # The NixOS test framework evaluates its nodes itself, with the
@@ -291,6 +292,7 @@ let
             "caisson/manifest-bob-v2.json".source = bobManifest "v2";
             "caisson/hjem-bob-v2.nix".source = bobNix "v2";
             "caisson/hjem-bob-v1-flake".source = bobFlake "v1";
+            "caisson/hjem-bob-v2-activation".source = (bobOf "v2").outputs.standaloneActivationPackage;
             "caisson/home-frank-v1".source = frankOf "v1";
             "caisson/home-frank-v2".source = frankOf "v2";
           };
@@ -509,6 +511,13 @@ pkgs.testers.runNixOSTest {
       as_user("bob", "hjem standalone switch --flake path:/home/bob/hjem-flake")
       holds("${bobProfile}", "v1")
       has_file("bob", "v1")
+
+      # The standalone activation caisson publishes for the hjem
+      # configuration runs `hjem standalone switch` with its manifest and
+      # packages.
+      as_user("bob", "/etc/caisson/hjem-bob-v2-activation/activate")
+      holds("${bobProfile}", "v2")
+      has_file("bob", "v2")
 
       # The home-manager configuration of `frank` is a caisson top, activated as
       # `home-manager switch` activates it, by its activation package, as

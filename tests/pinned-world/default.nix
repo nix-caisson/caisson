@@ -2812,6 +2812,66 @@ let
       && alice.value.config.home.activation ? caissonActivationMarker
       && !(outer.value.config.environment.etc ? "caisson/marker.json");
 
+    # A hjem configuration nested in a NixOS configuration is published
+    # with its standalone activation as `caisson.activationPackage`. Its
+    # `activate` checks the marker of the NixOS configuration, runs
+    # `hjem standalone switch` with the manifest and the packages of the
+    # hjem configuration, and then activates the profile nested in the
+    # hjem configuration, without a check. The NixOS configuration writes
+    # its marker for it. hjem's CLI serializes the published value, and
+    # the activation stays out of what it reads. A hjem configuration
+    # that is a caisson top has the same activation, which checks
+    # nothing.
+    aHjemConfigurationHasAStandaloneActivation =
+      let
+        probe = import ../hjem-system { inherit inputs pkgs; };
+        top = probe.lib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.probe-nixos = lib.caisson.nixos.mkConfiguration {
+                configModule =
+                  { lib, ... }:
+                  {
+                    imports = [ probe.baseModule ];
+                    caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+                      configModule =
+                        { lib, ... }:
+                        {
+                          imports = [ probe.user ];
+                          caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                            ecosystemSrc = dependencies: dependencies.nvf;
+                            configModule.vim.viAlias = true;
+                          };
+                        };
+                    };
+                  };
+              };
+            };
+        };
+        published = top.hjemConfigurations.probe;
+        hjem =
+          top.caisson.manifest.children.system.x86_64-linux.children.nixos.probe-nixos.children.system.x86_64-linux.children.hjem.probe;
+        editor = hjem.children.system.x86_64-linux.children.nvf.editor;
+        activate = published.caisson.activationPackage.text;
+        discard = builtins.unsafeDiscardStringContext;
+        has = needle: pkgs.lib.hasInfix (discard needle) (discard activate);
+        standalone = probe.standalone.caisson.activationPackage.text;
+      in
+      published.caisson.activationPackage.drvPath == hjem.outputs.standaloneActivationPackage.drvPath
+      && has "/etc/caisson/marker.json"
+      && has "standalone switch --config"
+      && has "${editor.outputs.activationPackage}/activate"
+      && !(has "${editor.outputs.standaloneActivationPackage}/activate")
+      && top.nixosConfigurations.probe-nixos.config.environment.etc ? "caisson/marker.json"
+      && !(
+        builtins.getContext (builtins.toJSON published)
+          ? ${discard published.caisson.activationPackage.drvPath}
+      )
+      && pkgs.lib.hasInfix "standalone switch --config" standalone
+      && !(pkgs.lib.hasInfix "_caissonMarker" standalone);
+
     # A NixOS configuration can be evaluated alone, with
     # `mkTopConfiguration`, or nested in a parent configuration under
     # `caisson.nixos.configurations`. The parent here gives the
