@@ -19,13 +19,17 @@
 # The output is `package`, the Neovim, `config.build.package`. A
 # configuration is published as `nixvimConfigurations.<system>.<name>`,
 # the evaluated configuration, under the output name the nixvim flake
-# uses for nixvim configurations.
+# uses for nixvim configurations, with `activationPackage` and `profile`
+# beside it, as a caisson top is.
 #
 # A nixvim configuration is kept in a separate Nix profile, as an nvf
 # configuration is (`lib.caisson.integrations.profileOf`): its output
 # `activationPackage` holds `activate`. The parent configuration, such
 # as a home-manager configuration, activates it with the module
-# `profile-activation` of its class.
+# `profile-activation` of its class. The published `activationPackage`
+# is the standalone activation of the profile
+# (`standaloneActivationPackage` of the outputs), which checks for drift
+# against the configurations above first.
 {
   mkLibOverlay,
   ...
@@ -182,11 +186,18 @@
 
       # A nixvim configuration is published as
       # `nixvimConfigurations.<system>.<name>`, the evaluated
-      # configuration.
+      # configuration, with the standalone activation of its profile as
+      # `activationPackage` and the profile as `profile`.
       exportsTo = {
         attrset = "nixvimConfigurations";
         bySystem = true;
-        value = manifest: manifest.value;
+        value =
+          manifest:
+          manifest.value
+          // {
+            activationPackage = manifest.outputs.standaloneActivationPackage;
+            inherit (manifest.outputs) profile;
+          };
       };
 
       configuration =
@@ -230,7 +241,7 @@
         # A nixvim configuration that is a caisson top, as a tool reads it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
-        top = final.caisson.integrations.topValue;
+        top = final.caisson.integrations.profileTopValue;
         # What these return is a configuration, a function of
         # `{ name, parent }`: a parent that declares it under
         # `caisson.nixvim.configurations.<name>` finalizes it, and
