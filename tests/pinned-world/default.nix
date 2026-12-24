@@ -5174,8 +5174,8 @@ let
         ];
 
     # A default selection holds registry entries alone: an inline module
-    # that a level adds to the default of the NixOS configurations
-    # declared inside it, through `caisson.forChildren`,
+    # that a parent configuration adds to the default of its nested
+    # NixOS configurations, through `caisson.forChildren`,
     # `caisson.forNearestChildren` or `caisson.forDirectChildren`, is
     # refused when such a configuration that keeps its default is
     # evaluated. A configuration that replaces its default with

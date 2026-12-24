@@ -129,7 +129,7 @@
           # configuration of the integration that owns the class: it
           # is declared under `caisson.nixos.configurations`, published
           # where NixOS configurations are, and `nearest.nixos` for the
-          # configurations declared inside it.
+          # configurations nested in the guest.
           type = "nixos";
           # A guest is evaluated per system, as a NixOS configuration
           # is: for the system of the configuration it is declared

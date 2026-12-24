@@ -3326,8 +3326,9 @@ in
       };
 
       # A default selection holds registry entries alone. A module with
-      # no registry key, an inline module, added to the default of the
-      # configurations declared inside a level is refused when a
+      # no registry key, an inline module, added by a parent
+      # configuration to the default of its child configurations is
+      # refused when a
       # configuration that keeps its default is evaluated, and the
       # message names the class, the level, the container and the file
       # of the addition.

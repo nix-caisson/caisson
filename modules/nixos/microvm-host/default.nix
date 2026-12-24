@@ -57,13 +57,15 @@ let
       lib.caisson.caisson-microvm.assertMicrovmEcosystemSrc "caisson's `microvm-host` NixOS module" found;
 
   # Whether a configuration passed up through this NixOS configuration
-  # is inside one of its caisson-microvm configurations.
+  # is nested in a caisson-microvm configuration of this NixOS
+  # configuration.
   inCaissonMicrovm =
     entry: builtins.any (segment: segment.type == "caisson-microvm") (lib.init entry.path);
 
   # Whether a configuration passed up through this NixOS configuration
   # is a guest of it, evaluated for its system: a NixOS configuration
-  # inside one of its caisson-microvm configurations, or a NixOS
+  # nested in a caisson-microvm configuration of this NixOS
+  # configuration, or a NixOS
   # configuration the microvm integration evaluated, the only kind that
   # publishes a `runner`.
   isGuest =
