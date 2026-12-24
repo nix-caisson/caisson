@@ -95,9 +95,14 @@ refuses "gitRoot of a directory git does not track is refused" \
   "($gitRoot (/. + \"$repo/untracked\")).outPath" \
   "which is in the git"
 
-# npins pins of a file and of the git repository, as npins writes them.
+# npins pins of a file, a PyPI package, a tarball and the git
+# repository, as npins writes them.
 printf 'hello\n' > "$work/hello-1.0.txt"
 fileHash="$(nix hash file --extra-experimental-features nix-command "$work/hello-1.0.txt")"
+mkdir "$work/tarball"
+printf 'hello\n' > "$work/tarball/file"
+tar -C "$work" -czf "$work/hello-1.0.tar.gz" tarball
+tarballHash="$(nix hash path --extra-experimental-features nix-command "$work/tarball")"
 treeHash="$(nix eval "${flags[@]}" --raw --expr "(builtins.fetchGit { url = \"file://$repo\"; rev = \"$rev\"; }).narHash")"
 mkdir "$work/npins"
 cat > "$work/npins/sources.json" <<EOF
@@ -108,6 +113,19 @@ cat > "$work/npins/sources.json" <<EOF
       "url": "file://$work/hello-1.0.txt",
       "unpack": false,
       "hash": "$fileHash"
+    },
+    "package": {
+      "type": "PyPi",
+      "name": "hello",
+      "version": "1.0",
+      "url": "file://$work/hello-1.0.txt",
+      "hash": "$fileHash"
+    },
+    "tarball": {
+      "type": "Url",
+      "url": "file://$work/hello-1.0.tar.gz",
+      "unpack": true,
+      "hash": "$tarballHash"
     },
     "repo": {
       "type": "Git",
@@ -123,10 +141,20 @@ cat > "$work/npins/sources.json" <<EOF
 }
 EOF
 
-holds "npins fetches a file under the last segment of its URL" \
+holds "npins fetches a file under the name source" \
   "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
-     lib.hasSuffix \"-hello-1.0.txt\" d.file.outPath
+     lib.hasSuffix \"-source\" d.file.outPath
      && builtins.readFile d.file.outPath == \"hello\n\""
+
+holds "npins fetches a PyPI package under the name source" \
+  "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
+     lib.hasSuffix \"-source\" d.package.outPath
+     && builtins.readFile d.package.outPath == \"hello\n\""
+
+holds "npins fetches a tarball under the name source" \
+  "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
+     lib.hasSuffix \"-source\" d.tarball.outPath
+     && builtins.readFile (d.tarball.outPath + \"/file\") == \"hello\n\""
 
 holds "npins fetches a git pin under the name npins gives it" \
   "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in

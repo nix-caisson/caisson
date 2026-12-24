@@ -33,6 +33,7 @@ let
   hjemUsers =
     builtins.map
       (entry: {
+        inherit (entry) manifest;
         inherit (entry.manifest.value.config) user;
         profiles = selection.profilesActivatedBy entry.manifest exported;
       })
@@ -58,6 +59,17 @@ in
   imports = [ closure-lib.caisson.modules.darwin.core ];
 
   config = lib.mkIf (!evalManifest.childless && steps != [ ]) {
+    # The configuration refuses profiles that share a path, among those
+    # of the system and among those of each hjem user.
+    assertions = [
+      (selection.profileClashAssertionOf evalManifest "this nix-darwin configuration" ofSystem)
+    ]
+    ++ builtins.map (
+      hjem:
+      selection.profileClashAssertionOf hjem.manifest
+        "the hjem configuration of `${hjem.user}` in this nix-darwin configuration"
+        hjem.profiles
+    ) hjemUsers;
     system.activationScripts.postActivation.text = lib.mkAfter (lib.concatStrings steps);
     environment.profiles = builtins.map (entry: entry.manifest.outputs.profile.path) ofSystem;
   };

@@ -42,9 +42,9 @@ let
   # last path segment of the repository URL, and the first seven
   # characters of a hexadecimal revision after a dash. The segment
   # keeps a `.git` suffix, since npins' pattern matches it greedily.
-  # The other fetches pass no name and take the default name of the
-  # builtin fetcher: `source` for a tarball, the last segment of the
-  # URL for a file.
+  # A tarball fetch passes no name and takes the default name of
+  # `builtins.fetchTarball`, `source`. A file fetch passes the name
+  # `source`.
   gitName =
     url: rev:
     let
@@ -64,7 +64,7 @@ let
   #             tree (every pin but a file that is not unpacked)
   #   fetch     what `fetch` does: { tarball = { url; sha256; }; },
   #             { git = { url; rev; narHash; submodules; name; }; } or
-  #             { file = { url; sha256; }; }
+  #             { file = { url; sha256; name; }; }
   describePin =
     name: spec:
     let
@@ -77,6 +77,7 @@ let
         fetch.file = {
           inherit url;
           sha256 = spec.hash;
+          name = "source";
         };
       };
     in

@@ -7353,6 +7353,134 @@ let
     # switch, and installs the program with which a shell chooses the
     # profile. The unit runs `activate` of the activation package of the
     # profile, and the caisson top publishes the configuration with the others.
+    # Two nvf, nixvim, or nemacs configurations of the same name, nested
+    # at different places under a NixOS configuration or a home-manager
+    # configuration, would share one profile path and one unit. The
+    # configuration that activates them refuses them with an assertion
+    # that names the path and both places. Configurations with different
+    # names each get a unit. A home-manager configuration checks its
+    # assertions when it is read, so the test reads whether it
+    # evaluates.
+    profilesThatShareAPathAreRefused =
+      let
+        configurationOf =
+          lib: kind:
+          {
+            nvf = lib.caisson.nvf.mkConfiguration {
+              ecosystemSrc = dependencies: dependencies.nvf;
+              configModule.vim.viAlias = true;
+            };
+            nixvim = lib.caisson.nixvim.mkConfiguration {
+              ecosystemSrc = dependencies: dependencies.nixvim;
+              configModule.opts.number = true;
+            };
+            nemacs = lib.caisson.nemacs.mkConfiguration {
+              configModule.bundles.hello.enable = true;
+            };
+          }
+          .${kind};
+        # Two structural configurations `a` and `b`, each with a
+        # configuration of `kind` named `editor` or, when `distinct`,
+        # `a-editor` and `b-editor`.
+        placesOf =
+          lib: kind: distinct:
+          builtins.listToAttrs (
+            builtins.map
+              (place: {
+                name = place;
+                value = lib.caisson.structural.mkConfiguration {
+                  configModule =
+                    { lib, ... }:
+                    {
+                      caisson.${kind}.configurations.${if distinct then "${place}-editor" else "editor"} =
+                        configurationOf lib kind;
+                    };
+                };
+              })
+              [
+                "a"
+                "b"
+              ]
+          );
+        nixosOf =
+          kind: distinct:
+          (hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.workstation = lib.caisson.nixos.mkConfiguration {
+                  configModule =
+                    { lib, ... }:
+                    {
+                      imports = [ minimalNixosBase ];
+                      caisson.structural.configurations = placesOf lib kind distinct;
+                    };
+                };
+              };
+          }).nixosConfigurations.workstation.config;
+        homeOf =
+          distinct:
+          (hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+                  ecosystemSrc = dependencies: dependencies.home-manager;
+                  configModule =
+                    { lib, ... }:
+                    {
+                      home.homeDirectory = "/home/alice";
+                      home.stateVersion = "25.05";
+                      caisson.structural.configurations = placesOf lib "nvf" distinct;
+                    };
+                };
+              };
+          }).homeConfigurations.alice;
+        failedOf =
+          config:
+          builtins.map (assertion: assertion.message) (
+            builtins.filter (assertion: !assertion.assertion) config.assertions
+          );
+        refuses =
+          config: path: kind:
+          builtins.any (
+            message:
+            pkgs.lib.hasInfix "${path}: structural a / ${kind} editor, structural b / ${kind} editor" message
+          ) (failedOf config);
+        unitsOf =
+          config:
+          builtins.filter (name: pkgs.lib.hasPrefix "caisson-profile-" name) (
+            builtins.attrNames config.systemd.services
+          );
+        refusedUnderNixos =
+          kind: refuses (nixosOf kind false) "/nix/var/nix/profiles/caisson/${kind}/editor" kind;
+        distinctUnderNixos =
+          kind:
+          let
+            config = nixosOf kind true;
+          in
+          failedOf config == [ ]
+          &&
+            unitsOf config == [
+              "caisson-profile-${kind}-a-editor"
+              "caisson-profile-${kind}-b-editor"
+            ];
+      in
+      builtins.all refusedUnderNixos [
+        "nvf"
+        "nixvim"
+        "nemacs"
+      ]
+      && builtins.all distinctUnderNixos [
+        "nvf"
+        "nixvim"
+        "nemacs"
+      ]
+      && !(builtins.tryEval (homeOf false).activationPackage.drvPath).success
+      && builtins.isString (homeOf true).activationPackage.drvPath;
+
     nixvimProfilesInsideANixosConfigurationAreActivated =
       let
         module = {
