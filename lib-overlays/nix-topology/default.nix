@@ -191,12 +191,13 @@
           };
         };
 
-      # The configuration named `topology`, for the output it fills, is
-      # published as `topology.<system>`, the evaluation result.
+      # Only the configuration named `topology`, for the output it fills,
+      # is published: as `topology.<system>`, the evaluation result.
       exportsTo = {
         attrset = "topology";
         single = true;
         bySystem = true;
+        only = manifest: (manifest.name or null) == "topology";
         value = manifest: manifest.value;
       };
 

@@ -2545,7 +2545,7 @@
       # caisson imports the framework module into every evaluation it
       # makes, so a missing import changes nothing there. A consumer
       # who evaluates the entry outside caisson, with
-      # `nixpkgs.lib.nixosSystem` over the `nixosModules` output of a
+      # `nixpkgs.lib.nixosSystem` over the `modules.nixos` output of a
       # flake, gets no framework module, and the definition fails as a
       # definition of an option that no module declares. An entry
       # declares that dependence by importing the module that declares
@@ -2795,7 +2795,7 @@
             caisson imports the framework module of the class into every evaluation it
             makes, so the definitions work inside caisson. A configuration evaluated outside
             caisson, such as a NixOS configuration built with `nixpkgs.lib.nixosSystem` from
-            the `nixosModules` output of this flake, does not import it, and each of these
+            the `modules.nixos` output of this flake, does not import it, and each of these
             definitions fails there as a definition of an undeclared option. Import the
             module that declares each option into the entry. Most of these options are
             declared by the core module of caisson for the class, the registry entry

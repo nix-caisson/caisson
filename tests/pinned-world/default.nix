@@ -6679,7 +6679,9 @@ let
     # NixOS configurations get caisson's NixOS module `topology` from
     # the default of the topology class, and `inner` does not. It is
     # published as `topology.<system>` under the name `topology`, and its
-    # NixOS configurations as `nixosConfigurations`.
+    # NixOS configurations as `nixosConfigurations`. A nix-topology
+    # configuration declared under another name beside it is evaluated
+    # and is not published as `topology.<system>`.
     topologyReadsTheNixosConfigurationsDeclaredInside =
       let
         nixosModule = {
@@ -6724,6 +6726,9 @@ let
                     };
                   };
               };
+              caisson.nix-topology.configurations.lab = lib.caisson.nix-topology.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.nix-topology;
+              };
             };
         };
         nixosChildren = topologyManifest.children.system.x86_64-linux.children.nixos;
@@ -6753,14 +6758,18 @@ let
           ];
         };
         topology = top.topology.x86_64-linux;
-        topologyManifest = top.caisson.manifest.children.system.x86_64-linux.children.nix-topology.topology;
+        topologyChildren = top.caisson.manifest.children.system.x86_64-linux.children.nix-topology;
+        topologyManifest = topologyChildren.topology;
       in
-      builtins.attrNames top.nixosConfigurations == [
-        "alpha"
-        "beta"
-        "gamma"
-        "inner"
-      ]
+      builtins.attrNames top.topology == [ "x86_64-linux" ]
+      && builtins.attrNames topologyChildren.lab.value.config.nodes == [ ]
+      &&
+        builtins.attrNames top.nixosConfigurations == [
+          "alpha"
+          "beta"
+          "gamma"
+          "inner"
+        ]
       &&
         builtins.attrNames topology.config.nixosConfigurations == [
           "alpha"
