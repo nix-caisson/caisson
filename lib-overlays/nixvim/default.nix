@@ -176,7 +176,7 @@
           } moduleList;
           outputs = {
             inherit package;
-            inherit (kept) activationPackage profile;
+            inherit (kept) activationPackage standaloneActivationPackage profile;
           };
         };
 

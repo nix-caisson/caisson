@@ -2216,11 +2216,11 @@
         );
 
       # True when `entry`, an entry of `caisson.exports.configurations`
-      # of the configuration of `manifest`, checks the marker of that
-      # configuration when it is activated: the entry has an activation,
-      # and the configuration is the nearest one above it that has an
+      # of the configuration of `manifest`, is activated by that
+      # configuration: the entry has an activation, and the
+      # configuration is the nearest one above it that has an
       # activation.
-      checksMarkerOf =
+      activatedByOf =
         manifest: entry:
         let
           ancestor = activatingAncestorOf entry.manifest;
@@ -2229,6 +2229,57 @@
         && !(entry.manifest.activation.standsAlone or false)
         && ancestor != null
         && placeOf ancestor == placeOf manifest;
+
+      # The configurations above the configuration of `manifest` that
+      # its standalone activation checks for drift, nearest first.
+      #
+      # An activation that starts at a configuration also activates the
+      # configurations nested in it, and those check nothing: they are
+      # part of the same activation. The configurations above it are not
+      # activated, and each of them can hold another version than the
+      # source this configuration was built from. A configuration reads
+      # more than its parent: `caisson.forChildren` of any configuration
+      # above it adds to it, so a configuration two levels up can change
+      # it without changing its parent. The check therefore covers each
+      # configuration with an activation above it, and not only the
+      # nearest. It stops at the first that stands alone, such as a NixOS
+      # configuration, which is applied on the computer it describes;
+      # what is above that one is applied on another computer.
+      #
+      # Empty for a configuration that has no activation or stands
+      # alone.
+      checkedAncestorsOf =
+        manifest:
+        let
+          activating = builtins.filter (ancestor: (ancestor.activation or null) != null) (
+            final.lists.reverseList (manifest.ancestors or [ ])
+          );
+          upToStandingAlone =
+            ancestors:
+            if ancestors == [ ] then
+              [ ]
+            else
+              let
+                nearest = builtins.head ancestors;
+              in
+              [ nearest ]
+              ++ (
+                if nearest.activation.standsAlone or false then [ ] else upToStandingAlone (builtins.tail ancestors)
+              );
+        in
+        if (manifest.activation or null) == null || (manifest.activation.standsAlone or false) then
+          [ ]
+        else
+          upToStandingAlone activating;
+
+      # True when `entry`, an entry of `caisson.exports.configurations`
+      # of the configuration of `manifest`, checks the marker of that
+      # configuration when it is activated on its own: the configuration
+      # is one of those the standalone activation of the entry checks
+      # (`checkedAncestorsOf`).
+      checksMarkerOf =
+        manifest: entry:
+        builtins.any (ancestor: placeOf ancestor == placeOf manifest) (checkedAncestorsOf entry.manifest);
 
       # Where a configuration is in the tree of configurations: the integration and the name
       # of each configuration from the caisson top down to it, the nodes of the
@@ -2243,23 +2294,27 @@
           (manifest.ancestors or [ ]) ++ [ manifest ]
         );
 
-      # The shell text with which the activation of the configuration of
-      # `manifest` checks for drift: it compares the marker of the
-      # nearest configuration above with an activation against the
-      # identity of that configuration as this configuration was built
-      # for it, and prints a warning to standard error when the marker is
-      # missing or names another identity. It does not stop the
-      # activation. When that configuration activates this configuration, its
-      # marker already belongs to the generation being activated, and
-      # the check prints nothing. Empty when there is no such
-      # configuration, or it has no identity. `jq` is the path of a jq
+      # The shell text with which the standalone activation of the
+      # configuration of `manifest` checks for drift: for each
+      # configuration above it that the activation does not activate
+      # (`checkedAncestorsOf`), it compares the marker of that
+      # configuration against the identity of that configuration as this
+      # configuration was built for it, and prints a warning to standard
+      # error when the marker is missing or names another identity. It
+      # does not stop the activation. Empty when there is no such
+      # configuration with an identity. `jq` is the path of a jq
       # executable, and `optionText` names the option that turns the
       # warning off, for the message.
       #
+      # The activation that a configuration above runs as part of its
+      # own activation holds no check: it activates this configuration
+      # in the version it was built with.
+      #
       # `profiles` are the profiles of this configuration that a switch
-      # of the configuration above sets (`profilesSetBySystemConfiguration`). The
-      # identity of the configuration above leaves out its child
-      # configurations, so the identity is the same when this
+      # of the configuration above sets (`profilesSetBySystemConfiguration`),
+      # the NixOS, nix-darwin, or system-manager configuration that
+      # stands alone. The identity of the configuration above leaves out
+      # its child configurations, so the identity is the same when this
       # configuration changes. For each such profile, the check also
       # compares the digest that the marker of the configuration above
       # records for this configuration with the digest of what the
@@ -2275,15 +2330,7 @@
         }:
         manifest:
         let
-          ancestor =
-            if (manifest.activation.standsAlone or false) then null else activatingAncestorOf manifest;
-          expected = if ancestor == null then null else ancestor.activation.identity ancestor;
-          marker = ancestor.activation.marker ancestor;
-          above = "the ${ancestor.type} configuration `${ancestor.name or "(unnamed)"}`";
           self = "the ${manifest.type} configuration `${manifest.name or "(unnamed)"}`";
-          # The digest of the identity, quoted for the shell. A digest is
-          # hexadecimal, so quoting it whole is enough.
-          escaped = "'${digestOf expected}'";
           # A line of the warning, quoted for the shell as it is. The
           # names in it are in backticks, which the shell would run
           # inside double quotes.
@@ -2291,49 +2338,118 @@
           # The name under which the marker of the configuration above records the
           # profiles of this configuration.
           key = markerFileName manifest;
-          profileCheck = name: digest: ''
-            _caissonProfile="$(${jq} -r --arg key ${final.escapeShellArg key} --arg name ${final.escapeShellArg name} '.profiles[$key][$name] // empty' < "$_caissonMarker")"
-            if [ "$_caissonProfile" != '${digest}' ]; then
-              ${say "WARNING: the `${name}` profile of ${self}, which ${above} sets, holds another version than this configuration was built with."}
-              ${say "  digest of what ${above} put in the profile:"}
-              echo "    ''${_caissonProfile:-unknown}" >&2
-              ${say "  digest of what this configuration puts in the profile:"}
-              echo "    ${digest}" >&2
-              ${say "  Activate ${above} with this version of ${self},"}
-              ${say "  or set ${optionText} to false in ${self}."}
-            fi
-          '';
-          # The checks of the profiles, each on separate lines after the
-          # check of the identity. A configuration without such profiles
-          # gets no text here.
-          profileChecks = final.concatStrings (
-            final.mapAttrsToList (name: digest: "\n" + profileCheck name digest) profiles
-          );
-        in
-        if expected == null then
-          ""
-        else
-          ''
-            _caissonMarker="${marker}"
-            if [ ! -f "$_caissonMarker" ]; then
-              echo "WARNING: $_caissonMarker does not exist." >&2
-              ${say "  ${self} is nested in ${above},"}
-              ${say "  and the activation of ${above} has not recorded what it applied."}
-              ${say "  Activate ${above} as this configuration was built with it,"}
-              ${say "  or set ${optionText} to false in ${self}."}
+          # The check against the marker of `ancestor`.
+          checkAgainst =
+            ancestor:
+            let
+              expected = ancestor.activation.identity ancestor;
+              marker = ancestor.activation.marker ancestor;
+              above = "the ${ancestor.type} configuration `${ancestor.name or "(unnamed)"}`";
+              # The digest of the identity, quoted for the shell. A
+              # digest is hexadecimal, so quoting it whole is enough.
+              escaped = "'${digestOf expected}'";
+              profileCheck = name: digest: ''
+                _caissonProfile="$(${jq} -r --arg key ${final.escapeShellArg key} --arg name ${final.escapeShellArg name} '.profiles[$key][$name] // empty' < "$_caissonMarker")"
+                if [ "$_caissonProfile" != '${digest}' ]; then
+                  ${say "WARNING: the `${name}` profile of ${self}, which ${above} sets, holds another version than this configuration was built with."}
+                  ${say "  digest of what ${above} put in the profile:"}
+                  echo "    ''${_caissonProfile:-unknown}" >&2
+                  ${say "  digest of what this configuration puts in the profile:"}
+                  echo "    ${digest}" >&2
+                  ${say "  Activate ${above} with this version of ${self},"}
+                  ${say "  or set ${optionText} to false in ${self}."}
+                fi
+              '';
+              # The checks of the profiles, each on separate lines after
+              # the check of the identity, against the configuration
+              # that stands alone, whose marker records them.
+              profileChecks =
+                if ancestor.activation.standsAlone or false then
+                  final.concatStrings (final.mapAttrsToList (name: digest: "\n" + profileCheck name digest) profiles)
+                else
+                  "";
+            in
+            if expected == null then
+              ""
             else
-              _caissonApplied="$(${jq} -r '.identity // empty' < "$_caissonMarker")"
-              if [ "$_caissonApplied" != ${escaped} ]; then
-                ${say "WARNING: ${self} was built for a version of ${above} that differs from the version that is applied."}
-                ${say "  digest of the version applied (its child configurations left out):"}
-                echo "    ''${_caissonApplied:-unknown}" >&2
-                ${say "  digest of the version built for (its child configurations left out):"}
-                echo "    "${escaped} >&2
-                ${say "  Activate ${above} as this configuration was built with it,"}
-                ${say "  or set ${optionText} to false in ${self}."}
-              fi${profileChecks}
-            fi
-          '';
+              ''
+                _caissonMarker="${marker}"
+                if [ ! -f "$_caissonMarker" ]; then
+                  echo "WARNING: $_caissonMarker does not exist." >&2
+                  ${say "  ${self} is nested in ${above},"}
+                  ${say "  and the activation of ${above} has not recorded what it applied."}
+                  ${say "  Activate ${above} as this configuration was built with it,"}
+                  ${say "  or set ${optionText} to false in ${self}."}
+                else
+                  _caissonApplied="$(${jq} -r '.identity // empty' < "$_caissonMarker")"
+                  if [ "$_caissonApplied" != ${escaped} ]; then
+                    ${say "WARNING: ${self} was built for a version of ${above} that differs from the version that is applied."}
+                    ${say "  digest of the version applied (its child configurations left out):"}
+                    echo "    ''${_caissonApplied:-unknown}" >&2
+                    ${say "  digest of the version built for (its child configurations left out):"}
+                    echo "    "${escaped} >&2
+                    ${say "  Activate ${above} as this configuration was built with it,"}
+                    ${say "  or set ${optionText} to false in ${self}."}
+                  fi${profileChecks}
+                fi
+              '';
+        in
+        final.concatStrings (builtins.map checkAgainst (checkedAncestorsOf manifest));
+
+      # The standalone activation of a configuration: `package`, the
+      # activation that a configuration above runs as part of its own
+      # activation, with `activate` replaced by a program that runs
+      # `check` and then `activate` of `package` with the same
+      # arguments. `check` is the text of the drift check
+      # (`driftCheckOf`). The other entries of `package` are links to
+      # those of `package`, so a tool that reads more than `activate`
+      # finds them. `package` itself when `check` is empty, so a
+      # configuration with nothing above it to check has one activation.
+      # `activate` of the standalone activation is its `passthru`
+      # attribute `activate`, whose `text` is the program.
+      #
+      # `omit` names entries of `package` the standalone activation
+      # leaves out. `arguments` is shell text that the program runs
+      # after `check` and before `activate` of `package`, which can
+      # change the arguments with `set --`.
+      standaloneActivationOf =
+        {
+          pkgs,
+          package,
+          check,
+          omit ? [ ],
+          arguments ? "",
+        }:
+        if check == "" then
+          package
+        else
+          let
+            activate = pkgs.writeTextFile {
+              name = "activate";
+              executable = true;
+              text = ''
+                #!${pkgs.runtimeShell}
+                set -eu
+                ${check}
+                ${arguments}
+                exec ${package}/activate "$@"
+              '';
+            };
+          in
+          pkgs.runCommand "${package.name}-standalone"
+            {
+              passthru = { inherit activate; };
+            }
+            ''
+              mkdir $out
+              for entry in ${package}/*; do
+                ln -s "$entry" "$out/$(basename "$entry")"
+              done
+              rm -f $out/activate ${
+                final.concatMapStringsSep " " (entry: "\"$out\"/${final.escapeShellArg entry}") omit
+              }
+              ln -s ${activate} $out/activate
+            '';
 
       # The attribute name of a configuration, with the characters
       # the shell would read inside double quotes, and the path
@@ -2348,9 +2464,7 @@
       # Neovim, kept in a separate Nix profile, the way a home-manager
       # configuration keeps its generations in the home-manager profile.
       #
-      # `activationPackage` holds `activate`, which checks for drift
-      # against the nearest configuration above with an activation
-      # (`driftCheckOf`, when `warn`), and points the profile at
+      # `activationPackage` holds `activate`, which points the profile at
       # `package` with `nix build --profile`, which also makes the
       # profile a garbage-collector root. When the profile already
       # points at `package`, it changes nothing, so activating the same
@@ -2373,6 +2487,12 @@
       # configuration above activates it each time it is activated
       # itself, so activating the configuration above puts the profile
       # back to what that configuration declares.
+      #
+      # `standaloneActivationPackage` is the activation of the profile on
+      # its own (`standaloneActivationOf`): it checks for drift against
+      # the configurations above (`driftCheckOf`, when `warn`), and
+      # then runs `activate` of `activationPackage`. The configuration
+      # above runs `activationPackage`, which checks nothing.
       #
       # `profile` is what the configuration above reads from the
       # manifest: the shell text of the path of the profile, whether it
@@ -2405,8 +2525,6 @@
               } manifest
             else
               "";
-        in
-        {
           activationPackage = pkgs.writeTextFile {
             name = "${kind}-${name}-activation";
             destination = "/activate";
@@ -2414,7 +2532,6 @@
             text = ''
               #!${pkgs.runtimeShell}
               set -eu
-              ${check}
               profile="${path}"
               ${pkgs.coreutils}/bin/mkdir -p "$(${pkgs.coreutils}/bin/dirname "$profile")"
               if [ "$(${pkgs.coreutils}/bin/readlink -f "$profile" 2>/dev/null || true)" != '${package}' ]; then
@@ -2424,6 +2541,13 @@
                 fi
               fi
             '';
+          };
+        in
+        {
+          inherit activationPackage;
+          standaloneActivationPackage = standaloneActivationOf {
+            inherit pkgs check;
+            package = activationPackage;
           };
           profile = {
             inherit
@@ -2449,7 +2573,7 @@
           entry:
           (entry.manifest.outputs or { }) ? profile
           && (entry.manifest.system or null) == (manifest.system or null)
-          && checksMarkerOf manifest entry
+          && activatedByOf manifest entry
         ) configurations;
 
       # The fontconfig directory entries for the profiles in `paths`, the
@@ -3854,8 +3978,11 @@
             systemConfigurationActivation
             markerFileName
             markerOf
+            activatedByOf
+            checkedAncestorsOf
             checksMarkerOf
             driftCheckOf
+            standaloneActivationOf
             safeName
             profileOf
             profilesActivatedBy

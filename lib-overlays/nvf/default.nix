@@ -191,7 +191,7 @@
           ++ moduleList;
           outputs = {
             inherit neovim;
-            inherit (kept) activationPackage profile;
+            inherit (kept) activationPackage standaloneActivationPackage profile;
           };
         };
 

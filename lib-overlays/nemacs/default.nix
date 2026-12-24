@@ -16,8 +16,9 @@
 # the evaluation. A configuration is published as
 # `nemacsConfigurations.<system>.<name>`: `package`, `activationPackage`,
 # `profile`, `config` and `options`, where `activationPackage` holds the
-# `activate` of the profile described next, and `profile` says where
-# that profile is.
+# `activate` of the profile described next on its own, which checks for
+# drift against the configurations above, and `profile` says where that
+# profile is.
 #
 # A nemacs configuration is kept in a separate Nix profile, the way a
 # home-manager configuration keeps its generations
@@ -120,7 +121,7 @@
           modules = moduleList;
           outputs = {
             inherit package;
-            inherit (kept) activationPackage profile;
+            inherit (kept) activationPackage standaloneActivationPackage profile;
           };
         };
 
@@ -130,7 +131,8 @@
         attrset = "nemacsConfigurations";
         bySystem = true;
         value = manifest: {
-          inherit (manifest.outputs) package activationPackage profile;
+          inherit (manifest.outputs) package profile;
+          activationPackage = manifest.outputs.standaloneActivationPackage;
           inherit (manifest.value) config options;
         };
       };

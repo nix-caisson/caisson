@@ -178,7 +178,7 @@ let
     # messages.
     name = entry.manifest.name;
     inherit (entry.value.config.home) username homeDirectory;
-    inherit (entry.value) activationPackage;
+    inherit (entry.manifest.outputs) activationPackage;
     inherit (entry.value.config.xdg) configHome;
     # Whether home-manager starts, stops and restarts the user units of
     # the home-manager configuration when it activates it.
@@ -193,7 +193,7 @@ let
         inherit (entry.value.config) home xdg;
         relativeConfigHome = lib.removePrefix "${home.homeDirectory}/" xdg.configHome;
       in
-      "${entry.value.activationPackage}/home-files/${relativeConfigHome}/systemd/user";
+      "${entry.manifest.outputs.activationPackage}/home-files/${relativeConfigHome}/systemd/user";
     # The profile that holds the packages of the home-manager
     # configuration, from its profile adapter.
     packages = (entry.manifest.activation.profileAdapter entry.manifest).profiles.packages;

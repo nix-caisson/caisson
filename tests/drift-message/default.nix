@@ -5,8 +5,9 @@
 # this check and the check `hjem-system`.
 #
 # The nvf configuration `editor` inside a hjem configuration that is a
-# caisson top checks, when it is activated, the marker of the hjem
-# configuration. The check runs its `activate` in the build sandbox,
+# caisson top checks, when it is activated on its own, the marker of the
+# hjem configuration. The check runs `activate` of its standalone
+# activation in the build sandbox,
 # where the marker does not exist, and compares what it prints to
 # standard error, up to the activation step that needs a Nix daemon,
 # with the warning the drift check is written to print. The names in
@@ -43,7 +44,7 @@ in
 pkgs.runCommand "drift-message" { } ''
   export HOME="$TMPDIR/home"
   mkdir -p "$HOME"
-  ${editor.activationPackage}/activate 2> stderr || true
+  ${editor.standaloneActivationPackage}/activate 2> stderr || true
   head -n 5 stderr > warning
   diff -u ${expected} warning
   touch $out
