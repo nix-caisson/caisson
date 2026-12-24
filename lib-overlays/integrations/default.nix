@@ -970,27 +970,32 @@
               builtins.substring (length + 1) (builtins.stringLength path) path
             else
               null;
-          relativized =
-            dependency:
+          # The root of a caisson top read from `self` forces the outputs
+          # of its flake, and those publish the configurations declared
+          # inside it. The pin is relativized inside its own value, so
+          # reading the tree of a dependency or its other attributes
+          # does not read the root.
+          relativizedPin =
+            pin:
             let
-              pin = dependency.pin or null;
               relative =
-                if pin == null || !(pin ? dir) || root == null then
-                  null
-                else
-                  relativeTo (builtins.toString root.outPath) pin.dir;
+                if !(pin ? dir) || root == null then null else relativeTo (builtins.toString root.outPath) pin.dir;
             in
             if relative == null then
-              dependency
+              pin
             else
-              dependency
+              builtins.removeAttrs pin [ "dir" ]
               // {
-                pin = builtins.removeAttrs pin [ "dir" ] // {
-                  files = builtins.mapAttrs (
-                    _: file: if relative == "" then file else relative + "/" + file
-                  ) pin.files;
-                };
+                files = builtins.mapAttrs (
+                  _: file: if relative == "" then file else relative + "/" + file
+                ) pin.files;
               };
+          relativized =
+            dependency:
+            if dependency ? pin && dependency.pin != null then
+              dependency // { pin = relativizedPin dependency.pin; }
+            else
+              dependency;
           # `upgrades` is an argument of mkLib alone, so an added
           # dependency that is an attribute set carries the default
           # updater mkLib records for a dependency `upgrades` does not
