@@ -332,7 +332,9 @@
           # argument `lib`, so the modules of the configuration receive
           # `lib.caisson`, and the `caisson` module of the `generic`
           # class reads it while the module system resolves `imports`.
-          value = lib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = lib.evalModules (
             {
               class = "nixUnit";
               specialArgs = selection.ecosystemSpecialArgs {
@@ -403,7 +405,12 @@
                 '';
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # What evalModules received, element by element.
           modules = moduleList;
           outputs = {

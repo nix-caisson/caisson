@@ -198,7 +198,9 @@
           ++ moduleImports registry
           ++ (if configModule == null then [ ] else [ configModule ]);
 
-          value = lib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = lib.evalModules (
             {
               class = "hjem";
               specialArgs =
@@ -323,7 +325,12 @@
           };
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where hjem came from, as `src` was resolved.
           ecosystems.hjem = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;

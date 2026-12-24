@@ -56,13 +56,20 @@
             lib = common.lib;
           }
           // final.caisson.integrations.ecosystemArgsBeside { } args;
-        in
-        {
-          value =
+          deferred = final.caisson.integrations.deferOptionCheck given.manifest (
             (import "${common.src}/nixos/lib" {
               inherit (callArgs) lib;
             }).evalModules
-              (builtins.removeAttrs callArgs [ "lib" ]);
+              (builtins.removeAttrs callArgs [ "lib" ])
+          );
+        in
+        {
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where the module collection came from, as `src` was resolved.
           ecosystems.nixos = common.srcAccount;
           # What evalModules received: the modules of the composition,

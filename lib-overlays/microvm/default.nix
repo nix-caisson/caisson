@@ -77,10 +77,17 @@
             inherit (common) specialArgs lib system;
           }
           // final.caisson.integrations.ecosystemArgsBeside { } args;
-          value = import "${common.src}/nixos/lib/eval-config.nix" callArgs;
+          deferred = final.caisson.integrations.deferOptionCheck given.manifest evaluation;
+          inherit (deferred) value;
+          evaluation = import "${common.src}/nixos/lib/eval-config.nix" callArgs;
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where the module collection and microvm.nix came from.
           ecosystems = {
             nixos = common.srcAccount;

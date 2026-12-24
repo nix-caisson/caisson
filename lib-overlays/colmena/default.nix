@@ -232,7 +232,9 @@
             })
           ];
 
-          evaluated = lib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          evaluated = deferred.value;
+          evaluation = lib.evalModules (
             {
               class = "colmena";
               specialArgs = selection.ecosystemSpecialArgs {
@@ -244,7 +246,12 @@
           );
         in
         {
-          value = evaluated;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where colmena came from, as `src` was resolved.
           ecosystems.colmena = native.ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;

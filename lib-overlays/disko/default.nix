@@ -89,7 +89,9 @@
           ++ moduleImports registry
           ++ (if configModule == null then [ ] else [ configModule ]);
 
-          evaluated = lib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          evaluated = deferred.value;
+          evaluation = lib.evalModules (
             {
               class = "disko";
               specialArgs = selection.ecosystemSpecialArgs {
@@ -101,7 +103,12 @@
           );
         in
         {
-          value = evaluated;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where disko came from, as `src` was resolved.
           ecosystems.disko = native.ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
@@ -121,7 +128,8 @@
             checked = args.checked or false;
           };
           checkDeclarations = native.checkDeclarationsOf {
-            inherit lib evaluated;
+            inherit lib;
+            evaluated = deferred;
             systems = builtins.attrNames pkgsBySystem;
           };
         };

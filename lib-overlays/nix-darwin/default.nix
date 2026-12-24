@@ -138,7 +138,9 @@
             ++ (if configModule == null then [ ] else [ configModule ])
             ++ [ darwinSystemModule ];
 
-          value = import "${src}/eval-config.nix" (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = import "${src}/eval-config.nix" (
             {
               inherit lib;
               modules = darwinModules;
@@ -152,7 +154,12 @@
           );
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where nix-darwin came from, as `src` was resolved, and where
           # the nixpkgs of `nixpkgs.source` came from, as `nixpkgsSrc`
           # was resolved.

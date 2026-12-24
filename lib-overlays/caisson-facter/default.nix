@@ -227,7 +227,9 @@
           ++ moduleImports registry
           ++ (if configModule == null then [ ] else [ configModule ]);
 
-          evaluated = lib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          evaluated = deferred.value;
+          evaluation = lib.evalModules (
             {
               class = "caisson-facter";
               specialArgs = selection.ecosystemSpecialArgs {
@@ -239,7 +241,12 @@
           );
         in
         {
-          value = evaluated;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # What evalModules received: the report options and the
           # assertions, the framework module of the class, the modules
           # selected from the registry and the configuration's

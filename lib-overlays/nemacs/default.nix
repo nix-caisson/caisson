@@ -99,7 +99,9 @@
           ++ moduleImports registry
           ++ (if configModule == null then [ ] else [ configModule ]);
 
-          value = lib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = lib.evalModules (
             {
               class = "nemacs";
               specialArgs = selection.ecosystemSpecialArgs {
@@ -117,7 +119,12 @@
           };
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # What evalModules received, in that order.
           modules = moduleList;
           outputs = {

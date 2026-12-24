@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
 # The system-manager integration: it owns the `systemManager`
-# class and evaluates it with `makeSystemConfig` from the
-# system-manager flake. A system-manager configuration is the system
+# class and evaluates it as `makeSystemConfig` from the
+# system-manager flake does. A system-manager configuration is the system
 # of a computer running another Linux distribution, evaluated per
 # system, once for each system its parent evaluates its children for, and
 # published as
@@ -14,10 +14,11 @@
 # integration does, and on the nixpkgs the composition declares, as a
 # NixOS configuration does. system-manager's flake publishes
 # `makeSystemConfig` from `nix/lib.nix` called with the nixpkgs it pins;
-# caisson calls the same file with the composition's nixpkgs and the
-# composed library, as the NixOS integration calls
-# `nixos/lib/eval-config.nix`, so the library, the NixOS modules
-# system-manager imports and the evaluation all come from there.
+# caisson reproduces `makeSystemConfig` against the same source tree
+# (`systemConfigOf`) with the composition's nixpkgs and the composed
+# library, as the NixOS integration calls `nixos/lib/eval-config.nix`,
+# so the library, the NixOS modules system-manager imports and the
+# evaluation all come from there.
 #
 # `makeSystemConfig` makes `pkgs` itself, as a `_module.args` entry that
 # imports its nixpkgs, and declares `nixpkgs.pkgs` read-only with that
@@ -158,8 +159,247 @@
         final.optional (!smDeclaresDisplayManager) displayManagerSinkModule
         ++ final.optional nixosNixOwnsDaemonOptions nixStubReplacementModule;
 
+      # What `makeSystemConfig` of system-manager's `nix/lib.nix` does,
+      # reproduced against the same source tree, with the evaluation it
+      # makes beside the system it returns. It takes the arguments of
+      # `makeSystemConfig` and returns `value`, the system
+      # `makeSystemConfig` returns, and the `config`, `options` and
+      # `graph` caisson reads (`deferOptionCheck`).
+      #
+      # `makeSystemConfig` returns the system alone, and checks the
+      # assertions of the configuration before it returns it, so
+      # nothing of the evaluation can be read when an assertion fails.
+      # caisson reads the evaluation of every configuration to find the
+      # outputs of a flake, so through `makeSystemConfig` one failed
+      # assertion in one configuration fails every output. Here the
+      # system fails when it is read, and the evaluation can be read
+      # either way.
+      #
+      # The system is built in a module from the `config` of that
+      # module. `makeSystemConfig` builds it from the `config` of its
+      # evaluation and sets it in a module, which would tie the
+      # evaluation `deferOptionCheck` makes to the one it is made from.
+      systemConfigOf =
+        {
+          src,
+          nixpkgsSrc,
+          lib,
+          manifest,
+          systemManagerLib,
+        }:
+        {
+          modules,
+          overlays ? [ ],
+          extraSpecialArgs ? { },
+          specialArgs ? { },
+          allowUnsupportedNixpkgs ? false,
+        }:
+        let
+          nixos = "${nixpkgsSrc}/nixos";
+          libText = builtins.readFile "${src}/nix/lib.nix";
+
+          # The nixpkgs releases this system-manager is developed
+          # against, as `nix/lib.nix` lists them.
+          supportedReleases =
+            let
+              found = builtins.filter builtins.isList (builtins.split "supportedReleases = \\[([^]]*)]" libText);
+            in
+            if found == [ ] then
+              throw "caisson: cannot read `supportedReleases` from ${src}/nix/lib.nix, which `lib.caisson.system-manager` reproduces `makeSystemConfig` from."
+            else
+              builtins.concatMap (part: if builtins.isList part then part else [ ]) (
+                builtins.split "\"([^\"]*)\"" (builtins.head (builtins.head found))
+              );
+
+          checkNixpkgsRelease =
+            value:
+            if allowUnsupportedNixpkgs || lib.elem lib.trivial.release supportedReleases then
+              value
+            else
+              throw ''
+                This version of system-manager is meant to be used with nixpkgs ${lib.concatStringsSep " or " supportedReleases}, but you are using nixpkgs ${lib.trivial.release}.
+
+                Set `allowUnsupportedNixpkgs = true;` in `ecosystemArgs` to bypass this check.
+              '';
+
+          # Module that sets additional module arguments
+          extraArgsModule =
+            {
+              lib,
+              config,
+              pkgs,
+              ...
+            }:
+            {
+              _file = "${
+                systemManagerLib.printAttrPos (builtins.unsafeGetAttrPos "a" { a = null; })
+              }: inline module";
+              _module.args = {
+                pkgs =
+                  let
+                    cfg = config.nixpkgs;
+                    systemArgs =
+                      if cfg.buildPlatform != cfg.hostPlatform then
+                        {
+                          localSystem = cfg.buildPlatform;
+                          crossSystem = cfg.hostPlatform;
+                        }
+                      else
+                        {
+                          system = cfg.hostPlatform;
+                        };
+                  in
+                  import nixpkgsSrc (
+                    {
+                      overlays = overlays ++ cfg.overlays;
+                      inherit (config.nixpkgs) config;
+                    }
+                    // systemArgs
+                  );
+                utils =
+                  let
+                    nixosUtils = import "${nixos}/lib/utils.nix" {
+                      inherit lib config pkgs;
+                    };
+                  in
+                  nixosUtils
+                  // {
+                    # Override toShellPath to use system-manager's path instead of NixOS's
+                    toShellPath =
+                      shell:
+                      if lib.types.shellPackage.check shell then
+                        "/run/system-manager/sw${shell.shellPath}"
+                      else if lib.types.package.check shell then
+                        throw "${shell} is not a shell package"
+                      else
+                        shell;
+                  };
+                # Pass the wrapped system-manager binary down
+                system-manager = pkgs.callPackage "${src}/nix/packages/wrapper.nix" {
+                  system-manager-unwrapped = pkgs.callPackage "${src}/package.nix" { };
+                };
+                userborn = src.inputs.userborn.packages.${config.nixpkgs.hostPlatform}.default;
+              };
+            };
+
+          # The system, from the `config` of the evaluation.
+          toplevelModule =
+            {
+              config,
+              options,
+              lib,
+              ...
+            }:
+            let
+              inherit (config.nixpkgs) pkgs;
+
+              # Build system-manager package for use in toplevel
+              system-manager = pkgs.callPackage "${src}/nix/packages/wrapper.nix" {
+                system-manager-unwrapped = pkgs.callPackage "${src}/package.nix" { };
+              };
+
+              servicesPath = pkgs.writeTextFile {
+                name = "services";
+                destination = "/services.json";
+                text = lib.generators.toJSON { } config.build.services;
+              };
+
+              etcPath = pkgs.writeTextFile {
+                name = "etcFiles";
+                destination = "/etcFiles.json";
+                text = lib.generators.toJSON { } { inherit (config.build.etc) entries staticEnv; };
+              };
+
+              linkFarmNestedEntryFromDrv = dirs: drv: {
+                name = lib.concatStringsSep "/" (dirs ++ [ "${drv.name}" ]);
+                path = drv;
+              };
+              linkFarmEntryFromDrv = linkFarmNestedEntryFromDrv [ ];
+              linkFarmBinEntryFromDrv = linkFarmNestedEntryFromDrv [ "bin" ];
+
+              scripts = lib.mapAttrsToList (_: script: linkFarmBinEntryFromDrv script) config.build.scripts;
+
+              # Include the engine binary directly in the profile's bin directory.
+              # The system-manager CLI wrapper invokes this engine with optional sudo.
+              engineEntry = {
+                name = "bin/system-manager-engine";
+                path = "${system-manager}/bin/system-manager-engine";
+              };
+
+              checks = lib.imap0 (i: check: {
+                name = "checks/${toString i}-${check.name}";
+                path = check;
+              }) config.system.checks;
+
+              entries = [
+                (linkFarmEntryFromDrv servicesPath)
+                (linkFarmEntryFromDrv etcPath)
+                engineEntry
+              ]
+              ++ scripts
+              ++ checks;
+            in
+            {
+              _file = "${
+                systemManagerLib.printAttrPos (builtins.unsafeGetAttrPos "a" { a = null; })
+              }: inline module";
+              build.toplevel = (pkgs.linkFarm "system-manager" entries).overrideAttrs (prevAttrs: {
+                passthru = (prevAttrs.passthru or { }) // {
+                  inherit config options;
+                };
+              });
+            };
+
+          evaluation = lib.evalModules {
+            specialArgs = {
+              nixosModulesPath = "${nixos}/modules";
+            }
+            // specialArgs
+            // extraSpecialArgs;
+            modules = [
+              extraArgsModule
+              "${src}/nix/modules"
+              toplevelModule
+              {
+                _file = "${
+                  systemManagerLib.printAttrPos (builtins.unsafeGetAttrPos "a" { a = null; })
+                }: inline module";
+                config = {
+                  assertions = [
+                    {
+                      assertion = !((extraSpecialArgs != { }) && (specialArgs != { }));
+                      message = "extraSpecialArgs cannot be used together with specialArgs, please use specialArgs only instead";
+                    }
+                  ];
+                  warnings =
+                    lib.optional (extraSpecialArgs != { })
+                      "extraSpecialArgs is deprecated and will be removed in the next release, please use specialArgs instead";
+                };
+              }
+            ]
+            ++ modules;
+          };
+
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred.value) config;
+
+          returnIfNoAssertions =
+            drv:
+            let
+              failedAssertions = map (x: x.message) (lib.filter (x: !x.assertion) config.assertions);
+            in
+            if failedAssertions != [ ] then
+              throw "\nFailed assertions:\n${lib.concatStringsSep "\n" (map (x: "- ${x}") failedAssertions)}"
+            else
+              lib.showWarnings config.warnings drv;
+        in
+        {
+          value = checkNixpkgsRelease (returnIfNoAssertions config.build.toplevel);
+          inherit (deferred) config options graph;
+        };
+
       # The evaluator's call, on the lib and manifest the configuration is evaluated with:
-      # `makeSystemConfig` over the framework modules, the selection,
+      # `makeSystemConfig`, as `systemConfigOf` reproduces it, over the framework modules, the selection,
       # the configuration's module and the bridge, for the
       # configuration's system. `ecosystemArgs`, which only the pattern
       # of the `WithEcosystemArgs` variant admits, is merged over the call last; `modules`,
@@ -195,10 +435,11 @@
             inherit manifest;
           };
 
-          # `makeSystemConfig` from system-manager's `nix/lib.nix`, called
-          # as system-manager's flake calls it, with the composition's
-          # nixpkgs and the composed library in place of the nixpkgs and
-          # library system-manager pins.
+          # system-manager's `nix/lib.nix`, called as system-manager's
+          # flake calls it, with the composition's nixpkgs and the
+          # composed library in place of the nixpkgs and library
+          # system-manager pins. `systemConfigOf` reads `printAttrPos`
+          # from it.
           systemManagerLib = import "${src}/nix/lib.nix" {
             nixpkgs = nixpkgsSrc;
             inherit lib;
@@ -259,30 +500,46 @@
             ++ [ systemModule ]
             ++ compatModulesFor { inherit src nixpkgsSrc; };
 
-          value =
+          evaluated =
             if (ecosystemArgs.overlays or [ ]) != [ ] then
               throw "${context}: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`."
             else
-              systemManagerLib.makeSystemConfig (
+              systemConfigOf
                 {
-                  modules = moduleList;
-                  # The module system takes a special argument before an
-                  # entry of `_module.args`, so `pkgs` and `userborn`
-                  # here are the values every module receives, and the
-                  # default of the read-only `nixpkgs.pkgs`.
-                  specialArgs = selection.ecosystemSpecialArgs { inherit context; } {
-                    inherit
-                      lib
-                      pkgs
-                      userborn
-                      ;
-                  } args;
+                  inherit
+                    src
+                    nixpkgsSrc
+                    lib
+                    manifest
+                    systemManagerLib
+                    ;
                 }
-                // selection.ecosystemArgsBeside { } args
-              );
+                (
+                  {
+                    modules = moduleList;
+                    # The module system takes a special argument before an
+                    # entry of `_module.args`, so `pkgs` and `userborn`
+                    # here are the values every module receives, and the
+                    # default of the read-only `nixpkgs.pkgs`.
+                    specialArgs = selection.ecosystemSpecialArgs { inherit context; } {
+                      inherit
+                        lib
+                        pkgs
+                        userborn
+                        ;
+                    } args;
+                  }
+                  // selection.ecosystemArgsBeside { } args
+                );
+          inherit (evaluated) value;
         in
         {
-          inherit value;
+          inherit (evaluated)
+            value
+            config
+            options
+            graph
+            ;
           # Where system-manager came from, as `src` was resolved, and
           # where the NixOS module collection came from, as `nixpkgsSrc`
           # was resolved.

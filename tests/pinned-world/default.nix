@@ -1498,6 +1498,77 @@ let
         };
     }).caisson.manifest.children.caisson-facter.probe.outputs;
 
+  # A structural caisson top with configurations that fail when their
+  # values are read, beside the NixOS configuration `good`:
+  #
+  # - the NixOS configuration `typo` defines `services.opensshh.enable`,
+  #   an option that does not exist, and declares the home-manager
+  #   configuration `alice`;
+  # - the NixOS configuration `refusing` declares the home-manager
+  #   configuration `bob`, whose assertion fails;
+  # - the system-manager configuration `box` has an assertion that
+  #   fails.
+  failingConfigurationsTop = hiveLib.caisson.structural.mkTopConfiguration {
+    moduleImports = _lib: [ ];
+    configModule =
+      { lib, ... }:
+      let
+        homeManagerConfiguration =
+          module:
+          lib.caisson.home-manager.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.home-manager;
+            configModule = {
+              imports = [ module ];
+              home.stateVersion = "25.05";
+            };
+          };
+        nixosConfiguration =
+          module:
+          lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
+            configModule = {
+              imports = [
+                minimalNixosBase
+                module
+              ];
+            };
+          };
+      in
+      {
+        caisson.nixos.configurations = {
+          good = nixosConfiguration { };
+          typo = nixosConfiguration {
+            services.opensshh.enable = true;
+            users.users.alice.isNormalUser = true;
+            caisson.home-manager.configurations.alice = homeManagerConfiguration { };
+          };
+          refusing = nixosConfiguration {
+            users.users.bob.isNormalUser = true;
+            caisson.home-manager.configurations.bob = homeManagerConfiguration {
+              assertions = [
+                {
+                  assertion = false;
+                  message = "bob is refused";
+                }
+              ];
+            };
+          };
+        };
+        caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+          ecosystemSrc = dependencies: dependencies.system-manager;
+          configModule = {
+            system-manager.allowAnyDistro = true;
+            assertions = [
+              {
+                assertion = false;
+                message = "box is refused";
+              }
+            ];
+          };
+        };
+      };
+  };
+
   results = {
 
     # Each NixOS module caisson registers evaluates with what it
@@ -7427,6 +7498,56 @@ let
           useUserPackages: (builtins.tryEval (topWith useUserPackages).systemConfigs.box.drvPath).success;
       in
       evaluates false && !(evaluates true);
+
+    # A configuration that fails when its value is read fails no other
+    # output: the names of the outputs evaluate, and so does the NixOS
+    # configuration beside the failing ones. A misspelled option is
+    # checked where the configuration is read, as a failed assertion
+    # is, and the module system checks it on every read of `config`
+    # and `options` of an evaluation, so caisson reads the
+    # configurations, exports and checks a configuration declares from
+    # an evaluation that does not check it.
+    failingConfigurationsLeaveTheOthers =
+      let
+        top = failingConfigurationsTop;
+      in
+      builtins.attrNames top.nixosConfigurations == [
+        "good"
+        "refusing"
+        "typo"
+      ]
+      &&
+        builtins.attrNames top.homeConfigurations == [
+          "alice@typo"
+          "bob@refusing"
+        ]
+      && builtins.attrNames top.systemConfigs == [ "box" ]
+      && builtins.all (name: top.checks.x86_64-linux ? ${name}) [
+        "good/toplevel"
+        "typo/toplevel"
+        "refusing/toplevel"
+        "box/toplevel"
+      ]
+      && top.nixosConfigurations.good.config.system.stateVersion == "25.05"
+      && builtins.isString top.nixosConfigurations.good.config.system.build.toplevel.drvPath;
+
+    # The configuration that fails still fails where its value is
+    # read: a NixOS configuration with a misspelled option where its
+    # `config`, its `options` or an extension of it is read, a
+    # home-manager configuration with a failed assertion where its
+    # activation package is read, and a system-manager configuration
+    # with a failed assertion where its system is read.
+    failingConfigurationsFailWhereRead =
+      let
+        top = failingConfigurationsTop;
+        fails = value: !(builtins.tryEval (builtins.deepSeq value value)).success;
+        typo = top.nixosConfigurations.typo;
+      in
+      fails typo.config.system.stateVersion
+      && fails typo.options.system.stateVersion.value
+      && fails (typo.extendModules { modules = [ ]; }).config.system.stateVersion
+      && fails top.homeConfigurations."bob@refusing".activationPackage.drvPath
+      && fails top.systemConfigs.box.drvPath;
 
     # A system-manager configuration activates the home-manager
     # configuration, the hjem configuration, and the nvf configurations

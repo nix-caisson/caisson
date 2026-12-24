@@ -138,7 +138,9 @@
               })
             ];
 
-          value = nixvimLib.evalModules (
+          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          inherit (deferred) value;
+          evaluation = nixvimLib.evalModules (
             {
               class = "nixvim";
               specialArgs =
@@ -163,7 +165,12 @@
           };
         in
         {
-          inherit value;
+          inherit (deferred)
+            value
+            config
+            options
+            graph
+            ;
           # Where nixvim came from, as `src` was resolved.
           ecosystems.nixvim = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
