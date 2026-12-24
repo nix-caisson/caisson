@@ -76,6 +76,12 @@
           derives it from `lib-overlays/<name>/default.nix`. Registering
           by hand stays useful for cherry-picking or renaming an
           overlay from elsewhere.
+        - `caisson.lib.caisson.defaultDirs ./.` gives these
+          functions, and `pkgOverlays` for `pkg-overlays/<name>`, each
+          reading the directory of its name under the root. It takes
+          no library, so it is called from caisson's `lib` output,
+          before this library exists. A directory that does not exist
+          registers nothing.
       */
       lib = caisson.lib.caisson.mkLib {
         # The flake pin reader: the inputs as the pinned dependencies of
@@ -98,9 +104,7 @@
           inherit caisson;
         };
 
-        modules = lib: lib.caisson.mkModules ./modules;
-        configs = lib: lib.caisson.mkModules ./configs;
-        libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
+        inherit (caisson.lib.caisson.defaultDirs ./.) modules configs libOverlays;
       };
     in
     /*

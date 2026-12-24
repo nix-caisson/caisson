@@ -78,20 +78,23 @@ nixos, though both are of the class `nixos`.
         # exported modules join the registries under `caisson/<name>`.
         projects = { inherit caisson; };
 
-        # The class-keyed modules this flake defines, read from
-        # modules/<class>/<name>/default.nix: closed over your dependencies,
-        # importable here, exportable to downstream consumers. A flake
-        # with another layout writes the registration by hand
+        # The registrations read from the directories of this flake:
+        # the class-keyed modules in modules/<class>/<name>/default.nix
+        # (closed over your dependencies, importable here, exportable to
+        # downstream consumers), the configurations in
+        # configs/<integration>/<name>/default.nix, and the library
+        # overlays in lib-overlays/<name>/default.nix. `defaultDirs`
+        # also gives `pkgOverlays`, from pkg-overlays/<name>; a
+        # directory that does not exist registers nothing.
+        inherit (caisson.lib.caisson.defaultDirs ./.) modules configs libOverlays;
+
+        # To register more, bind `dirs = caisson.lib.caisson.defaultDirs ./.;`
+        # in the `let` and append to the function it gives:
+        # libOverlays = lib: dirs.libOverlays lib // {
+        #   extra = lib.caisson.mkLibOverlay ./some/path;
+        # };
+        # A flake with another layout writes the registration by hand
         # (`modules = lib: { flake.default = lib.caisson.flake-parts.mkModule ./some/path; }`).
-        modules = lib: lib.caisson.mkModules ./modules;
-
-        # The configurations, read from configs/<integration>/<name>/default.nix.
-        configs = lib: lib.caisson.mkModules ./configs;
-
-        # The library overlays this flake registers, read from
-        # lib-overlays/<name>/default.nix. An already-built overlay (another
-        # flake's export) registers by hand, directly.
-        libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
 
         # The default updater of a dependency, plain data that
         # `topside upgrade` reads from the manifest. A dependency not

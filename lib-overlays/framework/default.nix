@@ -33,6 +33,11 @@
 #     libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
 #   };
 #
+# `defaultDirs` gives those functions for the directories under a root,
+# whatever pins it. It takes no library, so a caisson top calls it at
+# the same call site, from the library it calls `mkLib` from; a flake
+# writes `inherit (caisson.lib.caisson.defaultDirs ./.) modules libOverlays;`.
+#
 # It imports nothing and uses builtins only.
 { ... }:
 let
@@ -66,6 +71,7 @@ let
       mkLibOverlays
       mkPkgOverlay
       mkPkgOverlays
+      defaultDirs
       importApply
       pkgOverlaysFor
       # the manifests

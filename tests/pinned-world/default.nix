@@ -114,6 +114,7 @@ let
     "colmena"
     "configs"
     "darwin"
+    "defaultDirs"
     "dependencies"
     "disko"
     "ecosystemSrc"
@@ -166,6 +167,7 @@ let
   expectedCoreNames = [
     "compose"
     "coreEntries"
+    "defaultDirs"
     "ecosystemSrc"
     "evalManifest"
     "importApply"
