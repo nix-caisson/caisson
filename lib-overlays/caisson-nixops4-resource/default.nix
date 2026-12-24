@@ -3,7 +3,7 @@
 # The caisson-nixops4-resource integration: a resource of a NixOps4
 # deployment, one real thing a provider creates, updates and deletes.
 # A resource is a member of a caisson-nixops4-composite configuration,
-# declared inside it, and a deferred configuration like the composite
+# nested in the composite, and a deferred configuration like the composite
 # (caisson-core's `mkDeferredConfiguration`). Its args are
 # `outputValues`, its outputs as NixOps4 passes them, and
 # `resourceProviderSystem`, the system NixOps4 runs providers on. The
@@ -19,13 +19,14 @@
 # NixOps4 members: `members` is not an option here, and setting it is
 # refused where it is set.
 #
-# Caisson configurations may be declared inside a resource, such as a
+# Caisson configurations may be nested in a resource, such as a
 # NixOS configuration with its home-manager configurations. NixOps4
 # does not see them. A module of the class turns them into the
 # resource's inputs: the NixOS adapter, registered as `nixos` in the
 # class and selected by its default module, deploys the NixOS
-# configuration that belongs to a resource, declared inside it directly
-# or inside a structural group or a disk layout declared inside it.
+# configuration that belongs to a resource. That NixOS configuration
+# is a child of the resource, or is nested in a structural group or a
+# disk layout that the resource declares.
 #
 # The resource declares which of its outputs a tool that evaluates the
 # deployment ahead of time may keep in a cache (`cacheableOutputs`);
@@ -121,7 +122,7 @@
       # component whose parent is not a composite, which is the root,
       # else the path of the parent, the childless manifest of the
       # composite, and the name of the component. It is built from the
-      # names the components are declared under.
+      # attribute names of the components (`db` for `members.db`).
       absoluteMemberPathOf =
         manifest:
         if builtins.elem (manifest.parent.type or null) compositeTypes then
@@ -130,7 +131,7 @@
           [ ];
 
       # The NixOS configuration a resource named `resource` deploys, from
-      # the NixOS configurations declared inside it (`declared`): the
+      # the NixOS configurations nested in that resource (`declared`): the
       # only such configuration, evaluated for one system. `context` names the module
       # that asks, for the errors.
       nixosConfigurationOf =
@@ -160,7 +161,7 @@
           throw ''
             ${context}: the NixOS configuration `${builtins.head names}` of the resource
             `${resource}` is evaluated for ${builtins.concatStringsSep ", " (builtins.attrNames only)},
-            and a resource deploys a single evaluation result. Declare it inside a configuration that evaluates its children for a single system.
+            and a resource deploys a single evaluation result. Nest it in a configuration that evaluates its children for a single system.
           '';
 
       # The discovery program of a root composite for `system`, the
@@ -402,10 +403,10 @@
           {
             # The resource's module: its `type`, `inputs`, the options
             # of the modules it selects, and the caisson configurations
-            # declared inside it. When absent, the configuration
+            # nested in the resource. When absent, the configuration
             # registered under the configuration's name, if any.
             configModule ? null,
-            # The package set the configurations declared inside run on: a
+            # The package set the child configurations run on: a
             # function that receives the package sets available, by
             # package config name, and returns the set to run on.
             defaultPkgs ? null,

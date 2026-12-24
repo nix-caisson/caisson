@@ -6,7 +6,8 @@
 # caisson when it does not select its modules itself.
 #
 # It holds what a nix-darwin configuration does for the home-manager
-# configurations and the hjem configurations declared inside it:
+# configurations and the hjem configurations nested in that nix-darwin
+# configuration:
 #
 # - `./caisson/forChildren.nix` gives each home-manager configuration
 #   the home-manager module `darwin-parent`, and each hjem

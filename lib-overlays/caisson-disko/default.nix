@@ -22,10 +22,10 @@
 # the format script for each system.
 #
 # The default module of the class adds caisson's `caisson-disko-layout`
-# NixOS module to the NixOS configurations declared inside the layout.
+# NixOS module to the NixOS configurations nested in the layout.
 # That module gives a NixOS configuration the layout's `fileSystems`,
 # `boot` and `swapDevices`, and nothing of disko itself: a NixOS
-# configuration declared inside a caisson-disko configuration carries no disko
+# configuration nested in a caisson-disko configuration carries no disko
 # module, so the scripts that format and destroy the disks are not
 # reachable from it. They are outputs of the layout alone.
 #
@@ -211,7 +211,7 @@
       # where the layout is declared are evaluated for, the set the
       # package set selection that applies to the layout picks, as a
       # NixOS configuration declared there picks its set. A layout
-      # declared inside an evaluation result that has a system has
+      # nested in an evaluation result that has a system has
       # that system alone.
       pkgsBySystemOf =
         { lib, manifest }:
@@ -388,8 +388,8 @@
             # `moduleImports`, from the registry.
             configModule ? null,
             # The package set the layout's scripts are built with on
-            # each system, and the set the configurations declared
-            # inside this configuration run on: a function that receives
+            # each system, and the set the child configurations of
+            # this configuration run on: a function that receives
             # the package sets available for a system, by package config
             # name, and returns the set to run on. When absent, the
             # selection of the nearest configuration above, and the set

@@ -6,7 +6,8 @@
 # from caisson when it does not select its modules itself.
 #
 # It holds what a system-manager configuration does for the
-# configurations declared inside it, as caisson's `default` NixOS
+# configurations nested in the system-manager configuration, as
+# caisson's `default` NixOS
 # module does for a NixOS configuration:
 #
 # - `./caisson/forChildren.nix` gives each home-manager configuration
@@ -20,12 +21,12 @@
 #   configurations and the hjem configurations when the system-manager
 #   configuration is activated.
 # - The registered module `profile-activation`, the same module a NixOS
-#   configuration uses, activates the profile of each nvf, nixvim or
-#   nemacs configuration declared inside the system-manager
+#   configuration uses, activates the profile of each nvf, nixvim, or
+#   nemacs configuration nested in the system-manager
 #   configuration, and puts the `bin` directory of each on `PATH`.
 # - The registered module `activation-marker` records what the
 #   system-manager configuration applied, for the configurations
-#   declared inside it to check for drift.
+#   nested in the system-manager configuration to check for drift.
 #
 # The parts read options of caisson's core module. The core module
 # leaves its options out when the library of the configuration is not a

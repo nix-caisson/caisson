@@ -334,8 +334,8 @@
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
           # A system-manager configuration is activated on a computer;
-          # the configurations with an activation declared inside it
-          # check its marker.
+          # the configurations with an activation nested in the
+          # system-manager configuration check its marker.
           activation = final.caisson.integrations.systemConfigurationActivation;
           # Each evaluation result of a system-manager configuration
           # checks that the system `system-manager switch` activates

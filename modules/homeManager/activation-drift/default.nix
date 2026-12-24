@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
-# A home-manager module with which a home-manager configuration
-# declared inside another configuration that has an activation, such
-# as a NixOS, nix-darwin or system-manager configuration, detects drift when it
-# is activated.
+# A home-manager module with which a home-manager configuration detects
+# drift when it is activated. The home-manager configuration is nested
+# in a configuration that has an activation, such as a NixOS,
+# nix-darwin, or system-manager configuration.
 #
 # The user can activate such a home-manager configuration by hand,
 # with `home-manager switch`, built from the source the user has
@@ -60,15 +60,15 @@ in
     description = ''
       Whether the activation of this home-manager configuration prints
       a warning when the home-manager configuration was built for a
-      version of the configuration it is declared inside that differs
-      from the version that is applied.
+      version of the configuration above it that differs from the
+      version that is applied.
 
       The configuration above, such as a NixOS configuration, records what it
       applied in a marker file. The activation of this home-manager
       configuration compares the marker with the configuration above as
       it is in the source this home-manager configuration was built
-      from. The comparison leaves out the configurations declared
-      inside the configuration above, so a change to a home-manager
+      from. The comparison leaves out the configurations nested in the
+      configuration above, so a change to a home-manager
       configuration does not cause a warning.
 
       A home-manager configuration that sets `caisson.useUserPackages`

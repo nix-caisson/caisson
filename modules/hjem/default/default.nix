@@ -6,11 +6,12 @@
 # select its modules itself:
 #
 # - `profile-activation`, which puts the `bin` directory of the profile
-#   of each nvf, nixvim or nemacs configuration declared inside the hjem
-#   configuration on `PATH`, where the NixOS, nix-darwin or
+#   of each nvf, nixvim, or nemacs configuration nested in the hjem
+#   configuration on `PATH`, where the NixOS, nix-darwin, or
 #   system-manager configuration above activates the profile;
 # - `activation-marker`, which records what the hjem configuration
-#   applied, for the configurations declared inside it to check.
+#   applied, for the configurations nested in the hjem configuration to
+#   check.
 { closure-lib, ... }:
 { ... }:
 {

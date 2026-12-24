@@ -2194,7 +2194,7 @@ in
         };
       myLib = mkComposition { };
       # A composition that registers a home-manager configuration
-      # `chris`, beside the nixos integrations, and that entry of its
+      # `alice`, beside the nixos integrations, and that entry of its
       # registry of configurations.
       otherClassLib = caisson.mkLib {
         dependencies = dependenciesWithNixos;
@@ -2208,10 +2208,10 @@ in
           home-manager = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/home-manager");
         };
         configs = callbackLib: {
-          home-manager.chris = callbackLib.caisson.home-manager.mkModule ({ ... }: { ... }: { });
+          home-manager.alice = callbackLib.caisson.home-manager.mkModule ({ ... }: { ... }: { });
         };
       };
-      otherClassEntry = otherClassLib.caisson.configs.home-manager.chris;
+      otherClassEntry = otherClassLib.caisson.configs.home-manager.alice;
       # A composition that declares a single system, a stand-in package
       # config, and a NixOS configuration registered under the name
       # `probe`, which records the name and the system of its
@@ -2476,12 +2476,12 @@ in
         };
       };
 
-      # A selection holds for the configurations declared inside the
+      # A selection holds for the child configurations of the
       # configuration that makes it: a configuration that selects
       # nothing runs on what the nearest configuration above it
-      # selected, through levels of any integration, and a
-      # configuration declared inside it selects another for itself and
-      # the configurations declared inside it. Beside the configuration
+      # selected, through levels of any integration. A child
+      # configuration can select another set for itself and for the
+      # configurations nested in that child. Beside the configuration
       # that makes the selection nothing selects, and a configuration
       # runs on the set named `default`.
       "test: a package set selection holds inside the configuration that makes it" = {
@@ -2548,11 +2548,10 @@ in
         };
       };
 
-      # A module of a configuration selects the package set of the
-      # configurations declared inside it
-      # (`caisson.forChildren.defaultPkgs`). The configuration itself
-      # runs on the set it was constructed with, and a configuration
-      # declared inside it that is constructed with a selection runs on
+      # A module of a configuration selects the package set of its child
+      # configurations (`caisson.forChildren.defaultPkgs`). The
+      # configuration itself runs on the set it was constructed with. A
+      # child configuration that is constructed with a selection runs on
       # that selection.
       "test: a configuration selects the package set of the configurations declared inside it" = {
         expr =
@@ -3046,12 +3045,12 @@ in
         };
       };
 
-      # A NixOS configuration declared inside another configuration is
-      # finalized under the attribute it is declared under, and takes
-      # the configuration registered under that name when it passes no
-      # module. In the tree of manifests its evaluation result sits
-      # under its name, inside the system, inside the configuration that
-      # declares it.
+      # A NixOS configuration nested in a structural configuration is
+      # finalized under its attribute name, `probe` for
+      # `caisson.nixos.configurations.probe`. When it passes no module,
+      # it takes the configuration registered under that name. In the
+      # tree of manifests, its evaluation result is under `probe`, under
+      # the system, under the structural configuration that declares it.
       "test: a nixos configuration is declared inside a configuration and found by name" = {
         expr =
           let
@@ -3106,8 +3105,8 @@ in
         };
       };
 
-      # A configuration of any integration holds configurations of any
-      # integration declared inside it. The same module, declaring a
+      # A configuration of any integration can declare child
+      # configurations of any integration. The same module, declaring a
       # configuration of each integration, is the module of a parent of
       # each integration, and each parent holds each of them.
       "test: a configuration of any integration holds configurations of any integration" = {
@@ -3168,7 +3167,7 @@ in
                 builtins.removeAttrs parent.children [ "system" ]
               );
               atSystem = builtins.mapAttrs (_: builtins.attrNames) parent.children.system.x86_64-linux.children;
-              # The configurations declared inside have finished
+              # The child configurations of the parent have finished
               # evaluation results.
               fullIsNixos = parent.children.system.x86_64-linux.children.nixos.full.value ? config;
             };
@@ -3205,12 +3204,12 @@ in
       };
 
       # A configuration adds registered modules to the default selection
-      # of a class for the configurations declared inside it. A
-      # configuration of that class that passes no `moduleImports` gets
-      # the additions when it is declared inside, also several levels
-      # down and through levels of other integrations, and the
-      # configuration that adds them does not get them. A level declared
-      # inside adds after the levels above. The module registry is the
+      # of a class for its child configurations. A configuration of that
+      # class that passes no `moduleImports` gets the additions when it
+      # is nested in the configuration that adds them, also several
+      # levels down and through levels of other integrations. The
+      # configuration that adds them does not get them. A nested level
+      # adds after the levels above it. The module registry is the
       # registry of the composition at each level.
       "test: a configuration adds to the default modules of the configurations inside it" = {
         expr =
@@ -3374,10 +3373,11 @@ in
         };
 
       # A configuration is passed up to the caisson top through each level
-      # above it, whatever their integrations: each level passes up what
-      # is declared inside it. Here a NixOS configuration is declared
-      # inside a NixOS configuration, inside a structural configuration,
-      # inside a flake-parts configuration, and the modules of those
+      # above it, whatever their integrations: each level passes up the
+      # configurations that it declares. Here a flake-parts configuration
+      # declares a structural configuration, the structural configuration
+      # declares a NixOS configuration, and that NixOS configuration
+      # declares another NixOS configuration. The modules of those
       # levels declare configurations and nothing else.
       "test: a configuration is published through levels of any integration" = {
         expr =
@@ -3440,11 +3440,12 @@ in
         };
       };
 
-      # The configurations declared inside a NixOS configuration, in the
-      # tree of manifests and at a caisson top: they are in its manifest, under
-      # their system where they are evaluated per system, they see it as
-      # the nearest NixOS configuration, and a caisson top publishes them with
-      # the others.
+      # The child configurations of a NixOS configuration, in the tree of
+      # manifests and in what a caisson top publishes. They are in the
+      # manifest of the NixOS configuration, under their system where
+      # they are evaluated per system. They see the NixOS configuration
+      # as the nearest NixOS configuration. A caisson top publishes them
+      # with the others.
       "test: a nixos configuration holds configurations declared inside it" = {
         expr =
           let
@@ -3507,11 +3508,11 @@ in
         };
       };
 
-      # What a caisson top publishes: the NixOS configurations declared inside
-      # it, nested ones included, as `nixosConfigurations.<name>`, each
+      # What a caisson top publishes: the NixOS configurations nested in
+      # the caisson top, at any depth, as `nixosConfigurations.<name>`, each
       # the evaluated configuration. The names come from the paths: a
       # name that is alone stays bare, with the system above it and the
-      # structural configuration it sits in left out, and the same
+      # structural configuration that declares it left out, and the same
       # name in several structural configurations gains their names.
       "test: a caisson top publishes the nixos configurations inside it under names from their paths" = {
         expr =
@@ -3888,8 +3889,8 @@ in
         };
       # A structural caisson top with the NixOS configuration `nas-1`, which
       # declares the checks `smoke` and `off`, and turns `off` off, and
-      # the structural configuration `lab` with the NixOS configuration
-      # `arm` inside it, which declares the check `smoke`.
+      # the structural configuration `lab`. `lab` declares the NixOS
+      # configuration `arm`, which declares the check `smoke`.
       gathering = topWith (
         { lib, ... }:
         {
@@ -4781,7 +4782,7 @@ in
             }).caisson.manifest.dependencies;
         expectedError = {
           type = "ThrownError";
-          msg = "is given `dependencies`\\. A configuration is given\\s+`dependencies` when it is declared inside another configuration";
+          msg = "is given `dependencies`\\. A configuration is given\\s+`dependencies` when it is nested in another configuration";
         };
       };
     };
@@ -4906,7 +4907,7 @@ in
       # systems given, the package configs `default` and `other`, whose
       # set for a system says which it is, NixOS configurations over
       # the stand-in nixpkgs source tree, and a home-manager
-      # configuration registered under the name `chris`.
+      # configuration registered under the name `alice`.
       flakeLibWith =
         systems:
         caisson.mkLib {
@@ -4964,7 +4965,7 @@ in
             tools.overlay = _final: _prev: { };
           };
           configs = callbackLib: {
-            home-manager.chris = callbackLib.caisson.home-manager.mkModule (
+            home-manager.alice = callbackLib.caisson.home-manager.mkModule (
               { ... }:
               { ... }:
               {
@@ -4984,14 +4985,14 @@ in
         { serving }:
         { lib, ... }:
         {
-          caisson.home-manager.configurations.chris = homeManagerConfiguration lib { };
+          caisson.home-manager.configurations.alice = homeManagerConfiguration lib { };
           caisson.nixos.configurations = {
             laptop = lib.caisson.nixos.mkConfiguration {
               defaultPkgs = pkgSets: pkgSets.other;
               configModule =
                 { lib, ... }:
                 {
-                  caisson.home-manager.configurations.chris = homeManagerConfiguration lib { };
+                  caisson.home-manager.configurations.alice = homeManagerConfiguration lib { };
                   caisson.home-manager.configurations.dana = homeManagerConfiguration lib {
                     defaultPkgs = pkgSets: pkgSets.default;
                     configModule = {
@@ -5369,17 +5370,18 @@ in
         };
       };
 
-      # A home-manager configuration is a configuration. Declared
-      # inside another configuration it takes the module registered
-      # under its name, its user is the name it is declared under
-      # unless a module of the home-manager configuration names
-      # another, and it runs on the package set selected where it is
-      # declared: inside a NixOS configuration the set of that
+      # A home-manager configuration is a configuration. A home-manager
+      # configuration nested in another configuration takes the module
+      # registered under its attribute name, such as `alice` for
+      # `caisson.home-manager.configurations.alice`. Its user is that
+      # attribute name unless a module of the home-manager configuration
+      # names another. It runs on the package set selected by its parent.
+      # Nested in a NixOS configuration, it runs on the set of that NixOS
       # configuration, unless the home-manager configuration selects.
-      # A caisson top publishes it under `homeConfigurations`. Inside a NixOS
-      # configuration its name is `<user>@<name>`, where `<name>` is the
-      # name of the NixOS configuration. Elsewhere its name is the name
-      # it is declared under.
+      # A caisson top publishes it under `homeConfigurations`. Nested in a
+      # NixOS configuration, its name is `<user>@<name>`, where `<name>`
+      # is the name of the NixOS configuration. Elsewhere its name is its
+      # attribute name.
       "test: a home-manager configuration declared inside a configuration is named, published and given its package set" =
         {
           expr =
@@ -5397,10 +5399,10 @@ in
             in
             {
               names = builtins.attrNames homeManagerConfigurations;
-              alone = seen homeManagerConfigurations.chris // {
-                registered = homeManagerConfigurations.chris.config.seenLib.registered;
+              alone = seen homeManagerConfigurations.alice // {
+                registered = homeManagerConfigurations.alice.config.seenLib.registered;
               };
-              insideANixosConfiguration = seen homeManagerConfigurations."chris@laptop";
+              insideANixosConfiguration = seen homeManagerConfigurations."alice@laptop";
               selecting = seen homeManagerConfigurations."dana@laptop";
               aTopHasNoDeclaredName =
                 (lib.caisson.home-manager.mkTopConfiguration {
@@ -5410,17 +5412,17 @@ in
             };
           expected = {
             names = [
-              "chris"
-              "chris@laptop"
+              "alice"
+              "alice@laptop"
               "dana@laptop"
             ];
             alone = {
-              user = "chris";
+              user = "alice";
               set = "default for x86_64-linux";
               registered = true;
             };
             insideANixosConfiguration = {
-              user = "chris";
+              user = "alice";
               set = "other for x86_64-linux";
             };
             selecting = {
@@ -5431,7 +5433,7 @@ in
           };
         };
 
-      # A home-manager configuration declared inside a NixOS
+      # A home-manager configuration nested in a NixOS
       # configuration is given the evaluation result of that NixOS
       # configuration. The home-manager integration hands it the
       # `config` of the NixOS configuration as `osConfig`. The `default`
@@ -5505,8 +5507,8 @@ in
                     # A NixOS configuration that selects its modules
                     # itself. It does not import caisson's `default`
                     # NixOS module, so it adds nothing to the default
-                    # modules of the home-manager configuration declared
-                    # inside it.
+                    # modules of the home-manager configuration that
+                    # `bare` declares.
                     caisson.nixos.configurations.bare = lib.caisson.nixos.mkConfiguration {
                       moduleImports = _lib: [ ];
                       configModule =
@@ -5591,7 +5593,7 @@ in
         };
 
       # A NixOS configuration activates the home-manager configurations
-      # declared inside it. The `default` NixOS module of caisson
+      # that it declares. The `default` NixOS module of caisson
       # imports a module that writes a systemd unit for each such
       # home-manager configuration. The unit is a system unit when the
       # NixOS configuration declares the account of the user of the
@@ -5604,10 +5606,10 @@ in
       # The NixOS configuration `laptop` below has four home-manager
       # configurations. It declares the account of the first. It lists
       # the users of the second and the third as declared elsewhere.
-      # The third is declared inside a structural configuration inside
-      # `laptop`, and `laptop` activates it too. The fourth is declared
-      # inside a second NixOS configuration, `image`, that is declared
-      # inside `laptop`. That home-manager configuration belongs to
+      # The third is nested in a structural configuration that `laptop`
+      # declares, and `laptop` activates it too. The fourth is nested in
+      # `image`, a second NixOS configuration that `laptop` declares.
+      # That home-manager configuration belongs to
       # `image`, and `laptop` writes no unit for it.
       #
       # The NixOS configurations `clash`, `stray` and `both` are each
@@ -5761,8 +5763,8 @@ in
           };
         };
 
-      # A NixOS configuration with a home-manager configuration declared
-      # inside it writes the file `caisson/marker.json` under `/etc`.
+      # A NixOS configuration that declares a home-manager configuration
+      # writes the file `caisson/marker.json` under `/etc`.
       # The file holds the digest of the store path of the system that
       # the result of the childless evaluation of the NixOS
       # configuration builds.
@@ -5777,8 +5779,8 @@ in
       # The NixOS configuration `bare` has no home-manager
       # configuration, and writes no file.
       #
-      # The NixOS configuration `outer` has a NixOS configuration
-      # `image` declared inside it, and `image` has a home-manager
+      # The NixOS configuration `outer` declares the NixOS configuration
+      # `image`, and `image` has a home-manager
       # configuration. That home-manager configuration belongs to
       # `image`. So `image` writes the file, and `outer` does not:
       # `image` is applied on a different machine, so it checks no
@@ -5792,8 +5794,8 @@ in
                 lib:
                 { ... }:
                 {
-                  users.users.chris.home = "/home/chris";
-                  caisson.home-manager.configurations.chris = homeManagerConfiguration lib { };
+                  users.users.alice.home = "/home/alice";
+                  caisson.home-manager.configurations.alice = homeManagerConfiguration lib { };
                 };
               top = lib.caisson.structural.mkTopConfiguration {
                 moduleImports = _lib: [ ];
@@ -5847,19 +5849,18 @@ in
 
       # The library of a flake has registries: its lib overlays, its
       # modules and its package overlays. A configuration exports the
-      # registries, and a configuration also passes up what the
-      # configurations declared inside it export.
+      # registries, and a configuration also passes up what its child
+      # configurations export.
       #
-      # A configuration and the configurations declared inside it
-      # share one library, so they hold the same registries. The
-      # same entry is therefore given to a configuration twice: once from
-      # the configuration itself, and once passed up from a
-      # configuration declared inside it. The two are the same entry,
-      # and the export holds the entry once.
+      # A configuration and its child configurations share a library,
+      # so they have the same registries. The same entry is therefore
+      # given to a configuration twice: from the configuration itself,
+      # and passed up from a child configuration. The two are the same
+      # entry, and the export has the entry once.
       #
-      # The library below registers lib overlays, one NixOS module
-      # and one package overlay. `laptop` is a NixOS configuration
-      # with a home-manager configuration declared inside it. The
+      # The library below registers lib overlays, a NixOS module, and a
+      # package overlay. `laptop` is a NixOS configuration that declares
+      # the home-manager configuration `alice`. The
       # home-manager configuration passes all three registries up to
       # `laptop`, and `laptop` exports each entry once.
       "test: a registry entry passed up from inside a configuration is exported once" = {
@@ -5869,8 +5870,8 @@ in
             laptopModule =
               { lib, ... }:
               {
-                users.users.chris.home = "/home/chris";
-                caisson.home-manager.configurations.chris = homeManagerConfiguration lib { };
+                users.users.alice.home = "/home/alice";
+                caisson.home-manager.configurations.alice = homeManagerConfiguration lib { };
               };
             top = lib.caisson.structural.mkTopConfiguration {
               moduleImports = _lib: [ ];
@@ -5901,15 +5902,14 @@ in
         };
       };
 
-      # Evaluating a NixOS configuration for a system evaluates the
-      # configurations declared inside it for that system, so a
-      # home-manager configuration declared inside it has an evaluation
+      # Evaluating a NixOS configuration for a system evaluates its child
+      # configurations for that system. A home-manager configuration
+      # nested in the NixOS configuration therefore has an evaluation
       # result for that system alone, and each evaluation result of the
       # NixOS configuration publishes its home-manager configuration. A
-      # NixOS configuration that states other systems for the
-      # configurations declared inside it
-      # (`caisson.forChildren.systems`) holds those configurations for
-      # the systems it states.
+      # NixOS configuration can state other systems for its child
+      # configurations (`caisson.forChildren.systems`). It then has
+      # those child configurations for the systems it states.
       "test: a home-manager configuration declared inside a NixOS configuration is evaluated for the system of the NixOS configuration" =
         {
           expr =
@@ -5928,9 +5928,9 @@ in
             {
               systemsInsideTheLaptop = builtins.attrNames nixosConfigurations.laptop.children.system;
               homeManagerConfigurationSystem =
-                nixosConfigurations.laptop.children.system.x86_64-linux.children.home-manager.chris.system;
+                nixosConfigurations.laptop.children.system.x86_64-linux.children.home-manager.alice.system;
               imagesOfTheServer = builtins.attrNames nixosConfigurations.server.children.system;
-              published = builtins.filter (name: lib.hasSuffix "chris@laptop" name) (
+              published = builtins.filter (name: lib.hasSuffix "alice@laptop" name) (
                 builtins.attrNames
                   (lib.caisson.structural.mkTopConfiguration {
                     moduleImports = _lib: [ ];
@@ -5943,8 +5943,8 @@ in
             homeManagerConfigurationSystem = "x86_64-linux";
             imagesOfTheServer = [ "aarch64-linux" ];
             published = [
-              "aarch64-linux/chris@laptop"
-              "x86_64-linux/chris@laptop"
+              "aarch64-linux/alice@laptop"
+              "x86_64-linux/alice@laptop"
             ];
           };
         };
@@ -5971,10 +5971,10 @@ in
           in
           {
             composesNeither = !(elsewhere.caisson ? nixos) && !(elsewhere.caisson ? home-manager);
-            recorded = top.children.system.x86_64-linux.children.home-manager.chris.exportsTo.attrset;
+            recorded = top.children.system.x86_64-linux.children.home-manager.alice.exportsTo.attrset;
             attrsets = builtins.attrNames published;
             homeManagerConfigurations = builtins.attrNames published.homeConfigurations;
-            user = published.homeConfigurations."chris@laptop".config.home.username;
+            user = published.homeConfigurations."alice@laptop".config.home.username;
             described = builtins.map (entry: entry.description or null) (
               builtins.filter (entry: entry.attrset == "homeConfigurations") entries
             );
@@ -5987,14 +5987,14 @@ in
             "nixosConfigurations"
           ];
           homeManagerConfigurations = [
-            "chris"
-            "chris@laptop"
+            "alice"
+            "alice@laptop"
             "dana@laptop"
           ];
-          user = "chris";
+          user = "alice";
           described = [
             null
-            "named chris@laptop from its name and the name of the NixOS configuration it is under"
+            "named alice@laptop from its name and the name of the NixOS configuration it is under"
             "named dana@laptop from its name and the name of the NixOS configuration it is under"
           ];
         };
@@ -6011,7 +6011,7 @@ in
               configModule =
                 { lib, ... }:
                 {
-                  caisson.home-manager.configurations."chris/work" = lib.caisson.home-manager.mkConfiguration {
+                  caisson.home-manager.configurations."alice/work" = lib.caisson.home-manager.mkConfiguration {
                     configModule = { };
                     check = false;
                   };
@@ -6019,7 +6019,7 @@ in
             }).homeConfigurations;
         expectedError = {
           type = "ThrownError";
-          msg = "named `chris/work`, and a published name may not contain\\s+`/`";
+          msg = "named `alice/work`, and a published name may not contain\\s+`/`";
         };
       };
     };
@@ -6401,12 +6401,13 @@ in
         expectedError = unexpectedArgument "mkConfiguration" "ecosystemSrc";
       };
 
-      # Configurations declared inside a structural configuration,
-      # under `caisson.structural.configurations`: each is finalized
-      # with the attribute it is declared under and the manifest of the
-      # result of the childless evaluation of the configuration that
-      # declares it, and takes the configuration registered under its
-      # name when it passes no module.
+      # Child configurations of a structural configuration, declared in
+      # `caisson.structural.configurations`. Each child is finalized with
+      # its attribute name, such as `inner` for
+      # `caisson.structural.configurations.inner`, and with the manifest
+      # of the result of the childless evaluation of its parent. A child
+      # that passes no module takes the configuration registered under
+      # its attribute name.
       "test: a nested configuration is finalized under its name and the result of its parent's childless evaluation" =
         {
           expr =
@@ -6462,10 +6463,9 @@ in
           };
         };
 
-      # Re-export: what the configurations declared inside a
-      # configuration export is passed up into the exports of the
-      # configuration that declares them, nested ones included, and
-      # `exported` selects which of them.
+      # Re-export: what the child configurations of a configuration
+      # export is passed up into the exports of their parent, from
+      # deeper levels too, and `exported` selects which of them.
       "test: what the configurations declared inside export is passed up" = {
         expr =
           let
@@ -6531,12 +6531,11 @@ in
         ];
       };
 
-      # A configuration declared inside another sees the configuration
-      # that declares it without the configurations declared inside
-      # that configuration. A definition that reads one of them
-      # unguarded fails once a configuration declared inside reads the
-      # value it defines, and the same definition is readable from the
-      # configuration that holds them.
+      # A child configuration sees its parent without the child
+      # configurations of that parent. A definition in the parent that
+      # reads one of those children unguarded fails once a child reads
+      # the value it defines. The same definition is readable from the
+      # parent itself.
       "test: a nested configuration cannot read a result of the configurations beside it" = {
         expr =
           let
@@ -6578,10 +6577,9 @@ in
       };
 
       # A user who meets this error needs three facts from it: the option
-      # that was read, that the configurations declared inside a
-      # configuration read it without the configurations declared
-      # inside it, and the guard that keeps a definition out of that
-      # evaluation.
+      # that was read, that the child configurations of a configuration
+      # read it without the children of that configuration, and the
+      # guard that keeps a definition out of that evaluation.
       "test: the refusal of a read from inside names the option, the reason and the guard" = {
         expr =
           (nestingLib.caisson-core.finalizeTop (
@@ -6610,7 +6608,7 @@ in
           )).children.structural.reader.value.config.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.structural\\.configurations\\.quiet` was read in the childless evaluation[\\s\\S]*leaves out the configurations declared inside the structural\\s+configuration[\\s\\S]*Guard such a definition with `!lib\\.caisson-core\\.evalManifest\\.childless`";
+          msg = "`caisson\\.structural\\.configurations\\.quiet` was read in the childless evaluation[\\s\\S]*leaves out the child configurations of the structural\\s+configuration[\\s\\S]*Guard such a definition with `!lib\\.caisson-core\\.evalManifest\\.childless`";
         };
       };
 
@@ -6645,10 +6643,10 @@ in
         };
       };
 
-      # A flake-parts configuration holds the configurations declared
-      # inside it as a structural configuration does: each is finalized
-      # under its name and the manifest of the result of the childless
-      # evaluation of the flake-parts configuration, and what it exports
+      # A flake-parts configuration has child configurations as a
+      # structural configuration does. Each child is finalized under its
+      # attribute name and the manifest of the result of the childless
+      # evaluation of the flake-parts configuration. What a child exports
       # is passed up into the flake outputs.
       "test: a flake-parts configuration holds configurations declared inside it" = {
         expr =
@@ -7251,11 +7249,11 @@ in
         expected = builtins.functionArgs lib.caisson.nixos.mkConfiguration;
       };
 
-      # A colmena configuration declared under the name `colmenaHive` fills
-      # the `colmenaHive` of the caisson top it is declared inside, an output
-      # that holds a single value: the hive, with the colmena
-      # configuration's `meta` and no nodes when no NixOS configuration
-      # is declared inside it.
+      # A colmena configuration with the attribute name `colmenaHive`
+      # fills the `colmenaHive` output of the caisson top that declares
+      # it. That output has a single value: the hive, with the `meta` of
+      # the colmena configuration. The hive has no nodes when the colmena
+      # configuration declares no NixOS configuration.
       "test: a colmena configuration named default fills colmenaHive" = {
         expr =
           let

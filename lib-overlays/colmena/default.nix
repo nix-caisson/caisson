@@ -3,7 +3,7 @@
 # The colmena integration, the upstream-compatible colmena integration:
 # it takes a hive in the format colmena reads, `meta`, `defaults` and a
 # module or list of modules per node, and turns each node into a caisson
-# NixOS configuration declared inside the colmena configuration. The native
+# NixOS configuration nested in the colmena configuration. The native
 # integration, caisson-colmena, takes caisson's form instead.
 #
 # A node is built as colmena builds it, from colmena's deployment,
@@ -161,14 +161,14 @@
         // (if pkgs == null then { } else { defaultPkgs = _pkgSets: pkgs; });
 
       # The module of the colmena configuration: the keys of `meta` the
-      # class declares, and a NixOS configuration declared inside it for
+      # class declares, and a child NixOS configuration for
       # each node.
       hiveModule =
         src: hive:
         { lib, ... }:
         let
           # The nodes as the `nodes` special argument: the NixOS
-          # configurations declared inside this colmena configuration,
+          # configurations nested in this colmena configuration,
           # each evaluated, from the result of the full evaluation of
           # this configuration. A node reads that evaluation result through
           # `unsafeCrossChildReferences`, set below, which records the

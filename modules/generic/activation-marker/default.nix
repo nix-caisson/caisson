@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: MIT
 #
-# A module with which a NixOS, nix-darwin or system-manager
+# A module with which a NixOS, nix-darwin, or system-manager
 # configuration records what it applied, so that the configurations
-# declared inside it can detect drift.
+# nested in that configuration can detect drift.
 #
 # Why
 #
-# A NixOS configuration activates the configurations declared inside
-# it: home-manager configurations, hjem configurations, and the others
+# A NixOS configuration activates the configurations nested in the NixOS
+# configuration: home-manager configurations, hjem configurations, and the others
 # that have an activation. A user can also activate such a
 # configuration by hand, built from the source the user has checked
 # out, for example with `home-manager switch`. That source can hold a
 # different version of the NixOS configuration than the version that is
 # applied: the user changed the NixOS configuration and has not switched
 # to it yet, or the checkout is older than the applied version. A
-# configuration declared inside a NixOS configuration reads settings of
+# configuration nested in a NixOS configuration reads settings of
 # the NixOS configuration, so it was then built for a version that is
 # not the version applied on the computer it is activated on.
 #
@@ -23,14 +23,14 @@
 # The module writes `/etc/caisson/marker.json`, with the field
 # `identity`: the SHA-256 digest of the store path of the system that
 # the childless evaluation of this configuration builds, the
-# evaluation without the configurations declared inside it. Computing
+# evaluation without the child configurations. Computing
 # the store path evaluates that system and builds nothing, and the
 # digest names no store path, so the file depends on nothing. Changing
-# a configuration declared inside leaves the identity the same;
+# a child configuration leaves the identity the same;
 # changing anything else about this configuration changes it.
 #
-# When this configuration sets profiles of a configuration declared
-# inside it, such as the packages of a home-manager configuration that
+# When this configuration sets profiles of a child configuration,
+# such as the packages of a home-manager configuration that
 # sets `caisson.useUserPackages`, the file also holds `profiles`: for
 # each such configuration, by the name of the marker file of that
 # configuration, the digest of what each profile holds
@@ -39,7 +39,7 @@
 # configuration built from another version that the switch set its
 # profile to something else.
 #
-# A configuration declared inside this configuration reads the result
+# A configuration nested in this configuration reads the result
 # of the same childless evaluation through the manifest of that
 # configuration, so it computes the same identity from the same source.
 # Its activation compares the two
@@ -50,7 +50,7 @@
 # The module is registered for the `nixos`, `darwin` and
 # `systemManager` classes, under the same name, and the `default`
 # module of each imports it. The file is written only when the
-# configuration has a configuration declared inside it that checks it,
+# configuration has a child configuration that checks the file,
 # because computing the identity runs the childless evaluation. It is
 # not written in the childless evaluation, and not in a configuration
 # without `environment.etc`, which the nixos-minimal integration can

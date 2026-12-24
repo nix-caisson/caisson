@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT
 #
-# The configuration of the structural caisson top: the shared
-# configuration of what caisson exports, declared inside this caisson
-# top under the name it is registered by (configs/structural/impl).
-# What it exports is passed up into the exports of this caisson top.
+# The structural caisson top of caisson, registered as
+# configs/structural/caisson. It declares the shared configuration of
+# what caisson exports as `caisson.structural.configurations.impl`,
+# registered in configs/structural/impl. What `impl` exports is passed
+# up into the exports of this caisson top.
 { ... }:
 { lib, ... }:
 {

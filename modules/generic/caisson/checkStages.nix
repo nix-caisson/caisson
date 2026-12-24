@@ -22,8 +22,8 @@ in
     description = ''
       The stages of the checks of this configuration, by name. Stages
       are declared at the caisson top, the configuration with no
-      configuration above it: a caisson top that gathers checks refuses
-      a stage declared in a configuration inside it. The manifest of the
+      configuration above it. A caisson top that gathers checks refuses
+      a stage declared in a configuration nested in the caisson top. The manifest of the
       caisson top records each stage
       in `checkStages`.
     '';

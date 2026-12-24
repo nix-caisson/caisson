@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: MIT
 #
 # What a system-manager configuration gives the home-manager
-# configurations and the hjem configurations declared inside it.
+# configurations and the hjem configurations nested in that
+# system-manager configuration.
 #
-# A configuration gives things to the configurations declared inside
-# it through the options under `caisson.forChildren`. This file adds the
-# home-manager module `nixos-parent` to the modules that a
-# home-manager configuration declared inside this system-manager
-# configuration imports by default, and the hjem module
-# `nixos-parent` to those of a hjem configuration declared
-# inside it. Both modules read a NixOS or a system-manager
+# A configuration gives things to its child configurations through the
+# options under `caisson.forChildren`. This file adds the home-manager
+# module `nixos-parent` to the modules that a home-manager configuration
+# nested in this system-manager configuration imports by default. It
+# adds the hjem module `nixos-parent` to the default modules of a hjem
+# configuration nested in this system-manager configuration. Both modules read a NixOS or a system-manager
 # configuration. Each sets the options that come from the system-manager
 # configuration: the home directory from the account of the user that
 # the system-manager configuration declares in `users.users`, and for a
@@ -17,8 +17,8 @@
 # system-manager configuration.
 #
 # A system-manager configuration that passes `moduleImports` selects
-# its modules itself, and then nothing inside it gets these modules from
-# here. A home-manager configuration or hjem configuration that passes
+# its modules itself, and then no configuration nested in that
+# system-manager configuration gets these modules from this file. A home-manager configuration or hjem configuration that passes
 # `moduleImports` selects its modules itself, and gets the module only
 # if it lists it.
 #

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # A NixOS module with which a NixOS configuration activates the
-# home-manager configurations declared inside it.
+# home-manager configurations nested in that NixOS configuration.
 #
 # Activating a home-manager configuration means running the `activate`
 # script of its activation package as the user of the home-manager
@@ -9,7 +9,7 @@
 # configuration into the home directory and installs its packages.
 # home-manager has a NixOS module that does this for the home-manager
 # configurations it embeds. caisson does not use that NixOS module. A
-# home-manager configuration declared inside a NixOS configuration is a
+# home-manager configuration nested in a NixOS configuration is a
 # caisson configuration, and this module writes the systemd units that
 # activate it, so that switching to a new generation of the NixOS
 # configuration also applies its home-manager configurations.
@@ -22,12 +22,13 @@
 # Which home-manager configurations
 #
 # The module activates the home-manager configurations that this
-# NixOS configuration passes up: the home-manager configurations
-# declared inside it, also through a structural configuration, that its
-# `caisson.home-manager.exported` selector selects. It leaves out
-# these. A home-manager configuration declared inside a NixOS,
-# nix-darwin or system-manager configuration that is itself declared
-# inside this NixOS configuration belongs to that inner configuration. A
+# NixOS configuration passes up. These are the home-manager
+# configurations nested in this NixOS configuration, directly or through a
+# structural configuration, that its `caisson.home-manager.exported`
+# selector selects. When a NixOS, nix-darwin, or system-manager
+# configuration is nested in this NixOS
+# configuration, a home-manager configuration nested in that inner
+# configuration belongs to the inner configuration. A
 # home-manager configuration evaluated for a system other than the
 # system of this NixOS configuration cannot run here.
 #
@@ -43,7 +44,7 @@
 # `users.users` is refused, with an assertion that names the
 # home-manager configuration and the user. In most NixOS configurations
 # such a home-manager configuration is a mistake: a misspelled user
-# name, or a home-manager configuration declared inside the wrong NixOS
+# name, or a home-manager configuration nested in the wrong NixOS
 # configuration.
 #
 # Some accounts are provided by something other than `users.users`. An
@@ -73,8 +74,8 @@
 # By default the `activate` script also installs the packages of the
 # home-manager configuration, `home.path`, into a profile in the home
 # directory. A home-manager configuration that sets
-# `caisson.useUserPackages` leaves its packages to the configuration it
-# is declared inside, and in a NixOS configuration this module installs
+# `caisson.useUserPackages` leaves its packages to its parent
+# configuration. In a NixOS configuration, this module installs
 # them in `/etc/profiles/per-user/<user>`, which NixOS builds as part of
 # the system. A switch of the NixOS configuration then changes them
 # while the home directory is locked. For an account the NixOS
@@ -90,7 +91,7 @@
 #
 # The module reads the home-manager configurations from the result of
 # the full evaluation of the NixOS configuration. The childless
-# evaluation leaves out the configurations declared inside the NixOS
+# evaluation leaves out the child configurations of the NixOS
 # configuration, so there the module defines nothing.
 #
 # The nixos-minimal integration evaluates NixOS with a module list
@@ -100,7 +101,8 @@
 #
 # The same module is registered for the `systemManager` class, under
 # the same name, and a system-manager configuration activates the
-# home-manager configurations declared inside it the same way:
+# home-manager configurations nested in the system-manager configuration
+# the same way:
 # system-manager declares `users.users` and runs the units, and starts
 # those wanted by `multi-user.target` with `system-manager.target`. The
 # module reads `config.caisson.exports.configurations`, which the core
@@ -146,8 +148,9 @@ let
       closure-lib.caisson.modules.nixos.core;
 
   # The integrations of the NixOS, nix-darwin and system-manager
-  # configurations, which activate the home-manager configurations
-  # declared inside them.
+  # configurations. The home-manager configurations nested in a
+  # configuration of these integrations are activated by that
+  # configuration.
   systemConfigurationTypes = [
     "nixos"
     "darwin"
@@ -163,9 +166,9 @@ let
       above = lib.lists.init entry.path;
     in
     entry.manifest.type == "home-manager"
-    # A NixOS, nix-darwin or system-manager configuration on the path is
-    # declared inside this NixOS configuration, and the home-manager
-    # configuration belongs to it.
+    # A NixOS, nix-darwin, or system-manager configuration on the path is
+    # nested in this NixOS configuration, and the home-manager
+    # configuration belongs to that inner configuration.
     && !(builtins.any (segment: builtins.elem segment.type systemConfigurationTypes) above)
     && entry.manifest.system == evalManifest.system;
 
@@ -412,18 +415,18 @@ in
   options.caisson.home-manager.activation.usersDeclaredElsewhere = lib.mkOption {
     type = lib.types.listOf lib.types.str;
     default = [ ];
-    example = [ "chris" ];
+    example = [ "alice" ];
     description = ''
       The users that have an account on the computers that run this
       configuration although `users.users` does not declare it.
 
       A NixOS configuration activates the home-manager configurations
-      declared inside it. It expects the account of the user of each
+      nested in the NixOS configuration. It expects the account of the user of each
       home-manager configuration in `users.users`, and it refuses a
       home-manager configuration whose user has no account there,
       because such a home-manager configuration is usually a mistake:
-      a misspelled user name, or a home-manager configuration declared
-      inside the wrong NixOS configuration.
+      a misspelled user name, or a home-manager configuration nested
+      in the wrong NixOS configuration.
 
       An account that systemd-homed manages is not in `users.users`.
       systemd-homed keeps the record of the account, and the NixOS
@@ -453,7 +456,7 @@ in
                 homeManagerConfiguration:
                 "  the home-manager configuration `${homeManagerConfiguration.name}` is for the user `${homeManagerConfiguration.username}`"
               ) withoutAccount}
-              Check `home.username` of the home-manager configuration, and that the home-manager configuration is declared inside the right ${integrationName} configuration.
+              Check `home.username` of the home-manager configuration, and that the home-manager configuration is nested in the right ${integrationName} configuration.
               If something other than `users.users` provides the account, as systemd-homed does, add the user to `caisson.home-manager.activation.usersDeclaredElsewhere`.
             '';
           }

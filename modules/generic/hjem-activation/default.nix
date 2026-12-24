@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: MIT
 #
 # A NixOS module with which a NixOS configuration activates the hjem
-# configurations declared inside it.
+# configurations nested in that NixOS configuration.
 #
 # Activating a hjem configuration means applying its manifest with
 # hjem's CLI: `hjem internal activate` links the user's files and
 # replaces those of the previous generation, whose manifest is kept in
 # `/var/lib/hjem/manifest-<user>.json`. hjem has a NixOS module that
 # does this for the users it embeds. caisson does not use that NixOS
-# module. A hjem configuration declared inside a NixOS configuration
+# module. A hjem configuration nested in a NixOS configuration
 # is a caisson configuration, and this module writes the units hjem's
 # NixOS module writes, under the same names. Each template unit has an
 # instance for each user:
@@ -31,10 +31,11 @@
 # the hjem configuration and the user, a hjem configuration whose user
 # has no enabled account in `users.users` of the NixOS configuration.
 #
-# Which configurations: the hjem configurations this NixOS
-# configuration passes up, leaving out those declared inside a NixOS
-# configuration that is itself inside this configuration, and those evaluated for
-# another system. caisson's `default` NixOS module imports this module.
+# The module activates the hjem configurations that this NixOS
+# configuration passes up. When a second NixOS configuration is nested
+# in this NixOS configuration, the hjem configurations nested in the
+# second NixOS configuration are left out. Hjem configurations evaluated
+# for another system are left out too. caisson's `default` NixOS module imports this module.
 # A NixOS configuration that passes `moduleImports` activates its hjem
 # configurations only if it lists it.
 #
@@ -44,7 +45,8 @@
 #
 # The same module is registered for the `systemManager` class, under
 # the same name, and a system-manager configuration activates the hjem
-# configurations declared inside it the same way, with the units
+# configurations nested in the system-manager configuration the same
+# way, with the units
 # written for each user rather than as templates (`perUser` below). system-manager has no
 # `system.extraDependencies`, so there the module keeps no extra
 # dependencies in the system. The module reads
@@ -80,9 +82,9 @@ let
     else
       closure-lib.caisson.modules.nixos.core;
 
-  # The integrations of the NixOS, nix-darwin and system-manager
-  # configurations, which activate the hjem configurations declared
-  # inside them.
+  # The integrations of the NixOS, nix-darwin, and system-manager
+  # configurations. The hjem configurations nested in a configuration of
+  # these integrations are activated by that configuration.
   systemConfigurationTypes = [
     "nixos"
     "darwin"
@@ -101,7 +103,8 @@ let
   users =
     builtins.map
       (entry: {
-        # The name the hjem configuration is declared under, for the
+        # The attribute name of the hjem configuration in its parent,
+        # such as `alice` in `caisson.hjem.configurations.alice`, for the
         # messages.
         name = entry.manifest.name or entry.manifest.value.config.user;
         inherit (entry.manifest.value.config)
@@ -111,7 +114,7 @@ let
           extraDependencies
           ;
         inherit (entry.manifest.outputs) manifestFile cli;
-        # The profiles declared inside the hjem configuration, which the
+        # The profiles nested in the hjem configuration, which the
         # unit of the user activates on system-manager.
         profiles = lib.caisson.integrations.profilesActivatedBy entry.manifest config.caisson.exports.configurations;
       })
@@ -214,7 +217,7 @@ let
   # `hjem.target` but restarts it when what it wants changes, which
   # stops what is part of it. So on system-manager the module writes a
   # single unit for each user, `hjem-activate@<user>`, which runs the
-  # steps in order and then activates the profiles declared inside the
+  # steps in order and then activates the profiles nested in the
   # hjem configuration, as the user. Its script names the manifests and
   # the profiles of this generation, so the unit changes when either
   # changes, and system-manager restarts it. It runs a step as the user

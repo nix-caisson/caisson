@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
 # A caisson-disko module for a disk layout on the hardware of a
-# caisson-facter configuration: a layout declared inside such a
-# configuration. It declares `facter.report`, the facter report of the
+# caisson-facter configuration, which is a layout nested in the
+# caisson-facter configuration. It declares `facter.report`, the facter report of the
 # hardware, at the path the report has in the caisson-facter class,
 # and defines it from the report the caisson-facter configuration
 # checked. Each value of the report is defined at default priority at
@@ -16,7 +16,7 @@
 # `config.hardware.facter.report` in a NixOS configuration.
 #
 # The default module of the caisson-facter class adds this module to
-# the nearest disk layouts declared inside a caisson-facter
+# the nearest disk layouts nested in a caisson-facter
 # configuration. A layout that passes `moduleImports` selects its
 # modules itself, and then it lists this module itself.
 { ... }:
@@ -26,7 +26,7 @@ let
     lib.caisson-core.evalManifest.nearest.caisson-facter or (throw ''
       caisson's `caisson-facter-hardware` caisson-disko module gives a disk layout
       the facter report of the hardware it is on, and this layout is not
-      declared inside a caisson-facter configuration.
+      nested in a caisson-facter configuration.
     '');
 in
 {

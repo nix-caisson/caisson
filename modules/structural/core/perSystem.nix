@@ -55,7 +55,7 @@ let
             evaluates = {
               derivation = pkgs.runCommand "evaluates" { } "touch $out";
               category = "eval";
-              description = "the configurations inside evaluate";
+              description = "the configurations nested in the structural configuration evaluate";
             };
           }
         '';

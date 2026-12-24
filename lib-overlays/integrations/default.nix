@@ -73,15 +73,16 @@
 #                        the modules of every configuration of the
 #                        class: the core of caisson
 #                        itself for the class, which declares the
-#                        manifest, the configurations declared inside it
-#                        and `caisson.exports`, followed by
+#                        manifest, the options that declare child
+#                        configurations and `caisson.exports`, followed by
 #                        `coreModules` of the registry.
 #   mkModuleConfiguration
 #                        a configuration that is a module evaluation,
 #                        from the evaluator step of an integration.
 #                        Configurations of any integration can be
-#                        declared inside it: the configurations its modules
-#                        declare are its children, and what they
+#                        nested in a module configuration: the
+#                        configurations its modules declare are its
+#                        children, and what they
 #                        export is passed up through it.
 { closure-lib, mkLibOverlay, ... }:
 {
@@ -752,9 +753,9 @@
       # sets available to it. A selection is a function that receives
       # those sets, as an attribute set by package config name, and
       # returns the set to run on. The `defaultPkgs` argument of a
-      # constructor makes a selection for that configuration, and the
-      # configurations declared inside it run on it unless they or a
-      # configuration between them select another
+      # constructor makes a selection for that configuration. Its child
+      # configurations, and their children in turn, run on the selected
+      # set unless they or a configuration between them select another
       # (`mkModuleConfiguration` records it). A configuration that
       # passes none runs on what the nearest configuration above it
       # selected. Where no configuration from the caisson top down to this
@@ -784,8 +785,8 @@
       # builds in another way. `level` is the name path of the
       # configuration that made the selection: the configuration itself
       # when `own` says it was constructed with `defaultPkgs`, else the
-      # nearest configuration above that selected for the
-      # configurations declared inside it. Where no configuration selects,
+      # nearest configuration above that selected for its child
+      # configurations. Where no configuration selects,
       # `name` is `default` and `level` is null, as `pkgSetOf` runs the
       # configuration on the set named `default`. `perSystem` says
       # whether the configuration is evaluated per system. A
@@ -819,7 +820,7 @@
 
       # The name path of the configuration above `manifest` that made
       # the package set selection that applies to `manifest`: the nearest
-      # parent that selects for the configurations declared inside it with
+      # parent that selects for its child configurations with
       # `caisson.forChildren.defaultPkgs`, or else the level a parent
       # records for the selection it runs on. A system between a configuration
       # and its parent is passed over. Null where no configuration
@@ -900,8 +901,8 @@
         };
 
       # The dependencies of a configuration that adds `dependencies` to
-      # those of the configuration it is declared inside, as its
-      # manifest records them. A flake-parts configuration that holds
+      # those of its parent configuration, as its manifest records
+      # them. A flake-parts configuration that holds
       # the checks of a flake declares the pins only its checks need
       # this way, so the pin file of the caisson top stays free of them:
       #
@@ -911,7 +912,7 @@
       #
       # `dependencies` of the record are the dependencies of the parent
       # with the added dependencies beside them, so the configuration
-      # and the configurations declared inside it are evaluated with
+      # and its child configurations at any depth are evaluated with
       # both. A name that the parent already pins keeps the dependency
       # of the parent: an added dependency cannot replace a dependency
       # of the caisson top. The added dependency of that name is
@@ -942,7 +943,7 @@
             if (parent.type or "lib") == "lib" then
               throw ''
                 caisson: ${what} is given `dependencies`. A configuration is given
-                `dependencies` when it is declared inside another configuration, and this
+                `dependencies` when it is nested in another configuration, and this
                 configuration is the caisson top. Pass the dependencies of the caisson top
                 to mkLib.
               ''
@@ -1034,9 +1035,8 @@
       # evaluator finalizes the children returns them as
       # `children`, by integration and then name, and they are its
       # children in place of those values. A deferred configuration
-      # (`caisson-core.mkDeferredConfiguration`) finalizes the deferred
-      # configurations declared inside it this way, with their part of
-      # its args.
+      # (`caisson-core.mkDeferredConfiguration`) finalizes its deferred
+      # child configurations this way, with their part of its args.
       #
       # `evaluate` may also return `argsNeeded`, the args a deferred
       # configuration takes, and `discoverArgs`, the function of
@@ -1047,8 +1047,8 @@
       #
       # `defaultPkgs` is the selection of a package set the configuration
       # was constructed with, null when it was given none. It is
-      # recorded on the manifest. The configuration runs on it, and so
-      # do the configurations declared inside it unless they or a
+      # recorded on the manifest. The configuration runs on the selected
+      # set, and so do its child configurations at any depth unless they or a
       # configuration between them select another.
       #
       # `exportsTo` says how the configuration is published: `attrset`,
@@ -1087,9 +1087,9 @@
       # configuration above it. `marker` returns the path of the file the activation
       # writes that identity into, as shell text, which may name
       # variables such as `$HOME`. It is recorded on the manifest. A
-      # configuration with an activation declared inside another such configuration checks
-      # the marker of the nearest such configuration above it when it
-      # is activated (`driftCheckOf`). `profileAdapter`, where an
+      # configuration with an activation that is nested in another
+      # configuration with an activation checks the marker of the
+      # nearest such configuration above it when it is activated (`driftCheckOf`). `profileAdapter`, where an
       # integration gives it, is a function of a full manifest of the
       # configuration that returns the Nix profiles of the
       # configuration as data: `activate`, the program that activates
@@ -1106,7 +1106,7 @@
       # `evaluatorArgs` (`evaluatorArgsAccountOf`). Null for a
       # configuration whose modules are not selected from a class.
       #
-      # What the modules give the configurations declared inside is read from
+      # What the modules give the child configurations is read from
       # `caisson.forChildren` and `caisson.forNearestChildren`
       # (`additionsOf`).
       #
@@ -1130,14 +1130,14 @@
       #
       # The record writes two code positions for a default check: the
       # position where the integration passes `checks`, and the
-      # position of the definition that declares the configuration
-      # inside its parent, the line of
+      # position of the definition in the parent that declares the
+      # configuration, the line of
       # `caisson.nixos.configurations.nas-1 = …` for the NixOS
-      # configuration `nas-1`. A caisson top is declared inside no
+      # configuration `nas-1`. A caisson top has no parent
       # configuration, so its default checks carry the first position
       # alone. Each configuration records in `childrenCode` the
-      # positions of the definitions that declare the configurations
-      # inside it, by integration and then name, and a configuration
+      # positions of the definitions that declare its child
+      # configurations, by integration and then name, and a configuration
       # reads its position there in the result of the childless
       # evaluation of its parent.
       #
@@ -1157,11 +1157,12 @@
       # `category`, `description`, `enable` and `code`. It records the
       # categories of checks the integration and the modules declare in
       # `checkCategories`, and the stages the modules declare in
-      # `checkStages`. The checks gathered at and inside the
-      # configuration are `checks` of its outputs (`checksOf`).
+      # `checkStages`. The checks of the configuration and of its
+      # child configurations at any depth are gathered into `checks` of
+      # its outputs (`checksOf`).
       #
       # `dependencies` are pinned dependencies the configuration adds to
-      # the dependencies of the configuration it is declared inside, in
+      # the dependencies of its parent configuration, in
       # the shape a pin reader returns them. The flake-parts integration
       # passes them from the `dependencies` argument of its
       # `mkConfiguration`, and an integration that passes none leaves
@@ -1268,9 +1269,9 @@
                 in
                 if above == null || (above.type or "lib") == "lib" then null else above;
 
-              # The positions of the definitions that declare this
-              # configuration inside the configuration that declares it,
-              # as that configuration records them in `childrenCode`.
+              # The positions of the definitions in the parent
+              # configuration that declare this configuration, as the
+              # parent records them in `childrenCode`.
               declaringCode =
                 let
                   recorded = if declaring == null then null else declaring.childrenCode or null;
@@ -1329,10 +1330,10 @@
                 };
 
               # The system of this evaluation result: the system it is
-              # evaluated for, or, for a configuration declared inside an
+              # evaluated for, or, for a configuration nested in an
               # evaluation result that has a system, the system of the
               # nearest such evaluation result above it. A disko
-              # configuration declared inside a NixOS configuration
+              # configuration nested in a NixOS configuration
               # evaluated for aarch64-linux has the system aarch64-linux.
               # Null where neither has a system.
               system =
@@ -1372,13 +1373,13 @@
                     caisson: ${what} has the checks ${
                       builtins.concatStringsSep ", " (builtins.map (name: "`${name}`") (builtins.attrNames declaredHere))
                     }, and its evaluation result has no system: it is not evaluated for a
-                    system, and no configuration it is declared inside is. Declare the checks in
+                    system, and no configuration above it is. Declare the checks in
                     a configuration evaluated for a system, such as a NixOS configuration, or
                     under `perSystem` of a structural or flake-parts configuration.
                   '';
 
-              # The positions of the definitions that declare the
-              # configurations inside this configuration, by integration
+              # The positions of the definitions that declare the child
+              # configurations of this configuration, by integration
               # and then name (`childrenCodeOf`).
               recordedChildrenCode = childrenCodeOf options;
 
@@ -1421,7 +1422,7 @@
               inherit outputs;
               children =
                 evaluated.children or (given.lib.caisson.integrations.childrenOf { inherit options config; });
-              # What the modules give the configurations declared inside
+              # What the modules give the child configurations
               # (`caisson.forChildren`).
               forChildren = {
                 extraDefaultModuleImports = additionsOf options.caisson.forChildren config.caisson.forChildren;
@@ -1429,14 +1430,14 @@
                 systems = config.caisson.forChildren.systems;
                 inherit (config.caisson.forChildren) unsafeCrossChildReferences;
               };
-              # What the modules give the nearest configurations of a
-              # class declared inside (`caisson.forNearestChildren`).
+              # What the modules give the nearest nested configurations
+              # of a class (`caisson.forNearestChildren`).
               forNearestChildren = {
                 extraDefaultModuleImports = additionsOf options.caisson.forNearestChildren config.caisson.forNearestChildren;
                 inherit (config.caisson.forNearestChildren) unsafeCrossChildReferences;
               };
-              # What the modules give the configurations of a class
-              # declared directly inside (`caisson.forDirectChildren`).
+              # What the modules give the direct child configurations
+              # of a class (`caisson.forDirectChildren`).
               forDirectChildren = {
                 extraDefaultModuleImports = additionsOf options.caisson.forDirectChildren config.caisson.forDirectChildren;
                 inherit (config.caisson.forDirectChildren) unsafeCrossChildReferences;
@@ -1462,7 +1463,7 @@
                 checks = recordedChecks;
                 checkCategories = recordedCategories;
                 checkStages = recordedStages;
-                # Where the configurations declared inside are declared,
+                # Where the child configurations are declared,
                 # and the registry entries the evaluation result
                 # evaluated.
                 childrenCode = recordedChildrenCode;
@@ -1503,8 +1504,8 @@
               }
               # How the configuration selected its modules.
               // (if selection == null then { } else { moduleImports = selectionAccountOf selection given; })
-              # The dependencies the configuration and the configurations
-              # declared inside it are evaluated with.
+              # The dependencies the configuration and its child
+              # configurations at any depth are evaluated with.
               // (
                 if args ? dependencies then
                   dependencyRecordOf {
@@ -1678,7 +1679,7 @@
               ''
                 ${defined} No integration of this library declares
                 `caisson.${declared}.configurations`, so a ${declared} configuration
-                cannot be declared inside another configuration.
+                cannot be nested in another configuration.
               '';
           checked =
             loc: def:
@@ -1749,8 +1750,8 @@
           # given, the integration has a `mkTopConfiguration`: it takes
           # the arguments of `mkConfiguration`, finalizes the
           # configuration with no parent, and applies this function to
-          # the manifest. An integration whose configurations are only
-          # declared inside other configurations gives none.
+          # the manifest. An integration whose configurations are always
+          # children of other configurations gives none.
           top ? null,
           extra ? { },
         }:
@@ -1802,7 +1803,7 @@
         };
 
       # The module of the integration `name` that lets a configuration
-      # declare configurations of that integration inside it. It declares
+      # declare child configurations of that integration. It declares
       # `caisson.<name>.configurations`, which takes what
       # `lib.caisson.<name>.mkConfiguration` returns and holds the
       # finished manifest, and `caisson.<name>.exported`, which selects
@@ -1875,19 +1876,19 @@
             if manifest == null then
               throw ''
                 ${what childName} is declared in a module evaluation that carries no manifest
-                (`lib.caisson-core.evalManifest` is null there), so no
-                configuration can be finalized inside it.
+                (`lib.caisson-core.evalManifest` is null there), so that module evaluation
+                cannot finalize a child configuration.
               ''
             else if manifest.childless then
               throw ''
                 ${what childName} was read in the childless evaluation of the ${manifest.type}
-                configuration, whose result the configurations declared inside it read. The childless evaluation
-                leaves out the configurations declared inside the ${manifest.type}
-                configuration, so `${childName}` has no value there. A configuration
-                declared inside it read `${childName}` through its parent, or it read a value of the
+                configuration. Its child configurations read the result of that evaluation. The childless evaluation
+                leaves out the child configurations of the ${manifest.type}
+                configuration, so `${childName}` has no value there. A child configuration
+                read `${childName}` through its parent, or it read a value of the
                 ${manifest.type} configuration whose definition reads `${childName}`.
                 Guard such a definition with `!lib.caisson-core.evalManifest.childless`.
-                The configurations declared inside it then read the value without that definition.
+                The child configurations then read the value without that definition.
               ''
             else
               finalized;
@@ -1898,8 +1899,8 @@
             default = configurations: configurations;
             defaultText = lib.literalMD "every configuration declared";
             description = ''
-              Function that selects which of the ${name} configurations
-              declared inside this configuration it passes up. Receives
+              Function that selects which of the child ${name} configurations
+              of this configuration it passes up. Receives
               `caisson.${name}.configurations` and returns the subset to
               export; `_: { }` exports none. What each selected configuration
               exports is merged into this configuration's `caisson.exports`.
@@ -1915,7 +1916,7 @@
               more than pass every configuration up unchanged. The caisson top
               records it in the export record (`exportRecord` of the
               manifest it publishes) for each name published from those
-              configurations, with the notes of the levels declared inside it.
+              configurations, with the notes of the configurations nested in this configuration.
             '';
           };
           configurations = lib.mkOption {
@@ -1923,13 +1924,14 @@
             default = { };
             apply = builtins.mapAttrs finalize;
             description = ''
-              The ${name} configurations declared inside this
+              The child ${name} configurations of this
               configuration, by name: each is what
               `lib.caisson.${name}.mkConfiguration` returns, and reads
-              back as its manifest, finalized with the name it is declared
-              under and this configuration as its parent. A configuration
-              declared inside sees this configuration without the configurations declared
-              inside it, so a definition that reads one of them is guarded
+              back as its manifest. The manifest is finalized with the attribute
+              name of the entry, such as `laptop` in `caisson.${name}.configurations.laptop`,
+              and with this configuration as its parent. A child configuration
+              sees this configuration without its child configurations, so a
+              definition that reads one of them is guarded
               with `!lib.caisson-core.evalManifest.childless`.
             '';
           };
@@ -2002,7 +2004,7 @@
           integrationsIn options
         );
 
-      # The configurations declared inside an evaluated configuration,
+      # The child configurations of an evaluated configuration,
       # by integration and then name, as the `children` an
       # integration's `evaluate` returns: the values of its
       # `caisson.<integration>.configurations` options, which finalize
@@ -2025,17 +2027,17 @@
       # Segments of other integrations and systems do not count. A
       # colmena configuration builds its nodes from the NixOS
       # configurations that belong to it in this sense:
-      # `belongsHere "nixos"` keeps a NixOS configuration declared inside a disk layout or a
-      # structural group and leaves out a NixOS configuration declared
-      # inside a node.
+      # `belongsHere "nixos"` keeps a NixOS configuration nested in a disk layout or a
+      # structural group and leaves out a NixOS configuration nested
+      # in a node.
       belongsHere = type: entry: !(builtins.any (segment: segment.type == type) (init entry.path));
 
       # The nearest configuration above `manifest` whose integration is
       # one of `types`, null when there is none. The manifest records
       # the nearest ancestor of each integration; of those, the nearest
       # is the ancestor with the most ancestors itself. A home-manager
-      # configuration reads the NixOS or nix-darwin configuration it is
-      # declared inside this way.
+      # configuration finds its parent NixOS or nix-darwin configuration
+      # this way.
       nearestOf =
         types: manifest:
         builtins.foldl' (
@@ -2054,10 +2056,9 @@
       # The nearest configuration above `manifest` that has an
       # activation (`mkModuleConfiguration`'s `activation`), as its
       # childless manifest, or null when there is none. A home-manager
-      # configuration inside a NixOS configuration finds the NixOS
-      # configuration; an nvf
-      # configuration inside that home-manager configuration finds the
-      # home-manager configuration.
+      # configuration nested in a NixOS configuration finds the NixOS
+      # configuration. An nvf configuration nested in that home-manager
+      # configuration finds the home-manager configuration.
       activatingAncestorOf =
         manifest:
         let
@@ -2074,7 +2075,7 @@
       # which the module `activation-marker` of its class writes.
       #
       # Such a configuration is activated on the computer it describes.
-      # A NixOS configuration declared inside another, such as an image,
+      # A NixOS configuration nested in another NixOS configuration, such as an image,
       # is applied on a different computer than the configuration above,
       # and the marker under `/etc` that it finds there is the marker it
       # wrote, so it checks nothing above it: `standsAlone`.
@@ -2086,8 +2087,8 @@
       };
 
       # The file name of the marker of a configuration activated for a
-      # user: the integration and the name the configuration is declared
-      # under, with the characters the shell would read inside double
+      # user: the integration and the attribute name of the configuration
+      # (`alice` for `caisson.home-manager.configurations.alice`), with the characters the shell would read inside double
       # quotes, and the path separator, replaced.
       markerFileName =
         manifest:
@@ -2164,7 +2165,7 @@
       # of each configuration from the caisson top down to it, the nodes of the
       # systems included. Configurations at the same depth have
       # different places, such as a home-manager configuration and a
-      # hjem configuration inside the same NixOS configuration, and the
+      # hjem configuration nested in the same NixOS configuration, and the
       # manifests of the childless and the full evaluation of a
       # configuration have the same place.
       placeOf =
@@ -2188,8 +2189,8 @@
       #
       # `profiles` are the profiles of this configuration that a switch
       # of the configuration above sets (`profilesSetBySystemConfiguration`). The
-      # identity of the configuration above leaves out the
-      # configurations declared inside it, so it is the same when this
+      # identity of the configuration above leaves out its child
+      # configurations, so the identity is the same when this
       # configuration changes. For each such profile, the check also
       # compares the digest that the marker of the configuration above
       # records for this configuration with the digest of what the
@@ -2247,7 +2248,7 @@
             _caissonMarker="${marker}"
             if [ ! -f "$_caissonMarker" ]; then
               echo "WARNING: $_caissonMarker does not exist." >&2
-              ${say "  ${self} is declared inside ${above},"}
+              ${say "  ${self} is nested in ${above},"}
               ${say "  and the activation of ${above} has not recorded what it applied."}
               ${say "  Activate ${above} as this configuration was built with it,"}
               ${say "  or set ${optionText} to false in ${self}."}
@@ -2255,9 +2256,9 @@
               _caissonApplied="$(${jq} -r '.identity // empty' < "$_caissonMarker")"
               if [ "$_caissonApplied" != ${escaped} ]; then
                 ${say "WARNING: ${self} was built for a version of ${above} that differs from the version that is applied."}
-                ${say "  digest of the version applied (configurations declared inside it left out):"}
+                ${say "  digest of the version applied (its child configurations left out):"}
                 echo "    ''${_caissonApplied:-unknown}" >&2
-                ${say "  digest of the version built for (configurations declared inside it left out):"}
+                ${say "  digest of the version built for (its child configurations left out):"}
                 echo "    "${escaped} >&2
                 ${say "  Activate ${above} as this configuration was built with it,"}
                 ${say "  or set ${optionText} to false in ${self}."}
@@ -2265,7 +2266,7 @@
             fi
           '';
 
-      # A name a configuration is declared under, with the characters
+      # The attribute name of a configuration, with the characters
       # the shell would read inside double quotes, and the path
       # separator, replaced, for use in a path.
       safeName =
@@ -2291,10 +2292,10 @@
       # of the directory that the profile held before, and lists no font
       # of the new one.
       #
-      # Where the profile is depends on the configuration above. Inside
-      # a NixOS, nix-darwin or system-manager configuration it is a
+      # Where the profile is depends on the configuration above. Nested
+      # in a NixOS, nix-darwin, or system-manager configuration, it is a
       # profile of the system, `/nix/var/nix/profiles/caisson/<kind>/<name>`,
-      # which that configuration activates as root. Inside a home-manager configuration or a hjem
+      # which that configuration activates as root. Nested in a home-manager configuration or a hjem
       # configuration, or as a caisson top, it is a profile of the user,
       # `$HOME/.local/state/caisson/profiles/<kind>/<name>`. The path
       # names `$HOME` and not `$XDG_STATE_HOME`: the units of a NixOS
@@ -2370,9 +2371,9 @@
       # configuration of `manifest` that it activates as profiles
       # (`profileOf`): those with a `profile`, evaluated for the system
       # of the configuration, whose nearest configuration above with an
-      # activation is this configuration. A profile inside a home-manager
-      # configuration inside this configuration is activated by that
-      # home-manager configuration, and is left out.
+      # activation is this configuration. A home-manager configuration
+      # nested in this configuration activates the profiles nested in
+      # that home-manager configuration, so those profiles are left out.
       profilesActivatedBy =
         manifest: configurations:
         builtins.filter (
@@ -2500,14 +2501,14 @@
           code = definitionCodeOf option name;
         }) value;
 
-      # The positions of the definitions that declare the
-      # configurations inside a configuration, from its options: by
-      # integration and then the name a configuration is declared
-      # under, the positions `definitionCodeOf` gives for that name in
+      # The positions of the definitions that declare the child
+      # configurations of a configuration, from its options: by
+      # integration and then attribute name (`laptop` for
+      # `caisson.nixos.configurations.laptop`), the positions
+      # `definitionCodeOf` gives for that name in
       # `caisson.<integration>.configurations`. Reading the definitions
       # finalizes no configuration, so the childless evaluation records
-      # them too, and the configurations declared inside read them
-      # there.
+      # them too, and the child configurations read them there.
       childrenCodeOf =
         options:
         genAttrs (integrationsDeclaringIn options) (
@@ -3029,7 +3030,7 @@
         ) declared
       ) { };
 
-      # A path by the names configurations are declared under, as an
+      # A path by the attribute names of configurations, as an
       # address under the `children` of the manifests from where it
       # starts.
       showNamePath =
@@ -3041,12 +3042,12 @@
             builtins.map (segment: "children.${segment.type}.${segment.name}") namePath
           );
 
-      # The configurations declared directly inside the configuration
-      # of `manifest` whose checks are gathered: its children, those
+      # The direct child configurations of the configuration of
+      # `manifest` whose checks are gathered: its children, those
       # evaluated per system inside their systems included, each with
-      # the name it is declared under and its path from `manifest`. The
-      # entry of a deferred configuration is left out, since nothing
-      # inside it is evaluated before its args are given, and so is a
+      # its attribute name and its path from `manifest`. The entry of
+      # a deferred configuration is left out, since nothing in a
+      # deferred configuration is evaluated before its args are given, and so is a
       # package config, whose sets are not checks.
       checkChildrenOf =
         manifest:
@@ -3084,10 +3085,10 @@
         );
 
       # The configurations whose checks a configuration gathers: the
-      # configuration of `manifest` and every configuration declared
-      # inside it, at any depth, whatever the `exported` selectors pass
-      # up. Each comes with `namePath`, its path from `manifest` by the
-      # names it is declared under, a list of `{ type, name }` segments
+      # configuration of `manifest` and the configurations nested in
+      # that configuration, at any depth, whatever the `exported` selectors pass
+      # up. Each comes with `namePath`, its path from `manifest` by
+      # attribute names, a list of `{ type, name }` segments
       # whose `type` is the integration, with the system of an
       # evaluation result above its name.
       checkNodesOf =
@@ -3107,7 +3108,8 @@
 
       # The checks gathered at the configuration of `manifest`, by
       # system and then published name: the checks with `enable` that
-      # it and the configurations inside it record (`checkNodesOf`).
+      # that configuration and its child configurations at any depth
+      # record (`checkNodesOf`).
       # A check is named as a configuration is in an output keyed by
       # system (`namedByPath`): its path is the `namePath` of the
       # configuration that declares it without the systems, then
@@ -3128,7 +3130,7 @@
       #
       # The categories are those the configurations declare, together
       # (`categoriesUnion`). A check whose category none of them declares
-      # is refused when it is read, and so is a stage declared inside
+      # is refused when it is read, and so is a stage declared in
       # the configuration, and checks that still share a published name
       # for a system.
       gatheredChecksOf =
@@ -3223,7 +3225,7 @@
 
       # The `checks` output of a caisson top, by system and then name:
       # the gathered checks `caisson.exportedChecks` selected
-      # (`gathered`) beside the checks the configurations inside the
+      # (`gathered`) beside the checks the configurations nested in the
       # caisson top publish in
       # `checks` through their `exportsTo` (`published`). A name in both
       # is refused.
@@ -3346,8 +3348,8 @@
       # gives one, stands in place of that name.
       #
       # The entry also carries what the export record of the caisson top holds
-      # for it (`recordOf`): `namePath`, its path by the names the
-      # configurations are declared under, which is its address under
+      # for it (`recordOf`): `namePath`, its path by the attribute names
+      # of the configurations, which is its address under
       # the `children` of the manifests from here; `notes`, the
       # sentence `exportsTo` writes for the name it gives, when it
       # writes a sentence, and then the notes of `level`; and `code`,
@@ -3405,8 +3407,8 @@
       # name caisson publishes is written here.
       displayName = builtins.concatStringsSep "/";
 
-      # The entries a configuration passes up for the configurations
-      # declared inside it, nested configurations included: for each, its
+      # The entries a configuration passes up for its child
+      # configurations and their children at any depth: for each, its
       # manifest, the output attribute set it is published under, the
       # value published, and its path from here, a list of
       # `{ type, name }` segments. An evaluation result of a configuration
@@ -3425,8 +3427,8 @@
       # the entries of the configurations of that integration it passes
       # up, nested configurations included: `notes`, its `exportNote` as a list,
       # and `code`, the positions of the definitions of its `exported`.
-      # The segments of `namePath` carry the names the configurations
-      # are declared under, which a parent's `exported` may have
+      # The segments of `namePath` carry the attribute names of the
+      # configurations, which a parent's `exported` may have
       # changed on `path`.
       entriesOf =
         levels: selected:
@@ -3479,7 +3481,7 @@
               }:
               builtins.map (entryOf level declared prefix manifest) (exportsOf manifest)
               # The entry of a deferred child is published as its
-              # `exportsTo` says, and no configuration declared inside it is
+              # `exportsTo` says, and none of its child configurations is
               # evaluated at flake time, so it passes nothing else up.
               ++ (
                 if final.caisson-core.isDeferred manifest then

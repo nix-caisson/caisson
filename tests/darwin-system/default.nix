@@ -10,9 +10,9 @@
 # there is nixpkgs for aarch64-darwin, and with nixpkgs, nix-darwin,
 # home-manager, hjem and nvf declared as its ecosystems. A structural
 # caisson top declares the nix-darwin configuration `probe` from `baseModule`,
-# and the nix-darwin configuration `family`, which is `baseModule` with
-# a home-manager configuration and a hjem configuration for the user
-# `probe` declared inside it. Evaluating them needs no Mac: the package
+# and the nix-darwin configuration `family`. `family` is `baseModule`
+# with a home-manager configuration and a hjem configuration for the
+# user `probe` nested in it. Evaluating them needs no Mac: the package
 # set and the derivations are evaluated for aarch64-darwin on whatever
 # computer runs the evaluation. Building
 # the system needs a darwin builder.
@@ -83,8 +83,8 @@ let
   };
 
   # A hjem configuration that is a caisson top, applied with
-  # `hjem standalone switch`, with the nvf configuration
-  # `standalone-editor` inside it, in a version: the Neovim of v2 also
+  # `hjem standalone switch`, in a version. The hjem configuration
+  # declares the nvf configuration `standalone-editor`. The Neovim of v2 also
   # has `vim`. It is for the user `runner`, the user of the macOS runner
   # of the workflow, which applies it there.
   standaloneHjemOf =
@@ -109,8 +109,8 @@ let
   # workflow, which activates it there, in a version. The nix-darwin
   # configuration declares the nvf configuration `editor`, a profile of
   # the system, a home-manager configuration for `runner`, the account
-  # of the runner, and a hjem configuration for `runner` with the nvf
-  # configuration `hjem-editor` inside it. A file of the nix-darwin
+  # of the runner, and a hjem configuration for `runner`. The nvf
+  # configuration `hjem-editor` is nested in that hjem configuration. A file of the nix-darwin
   # configuration, of the home-manager configuration and of the hjem
   # configuration each names the version, and the Neovims of v2 also
   # have `vim`. nix-darwin manages neither Nix nor zsh here, so
@@ -178,8 +178,9 @@ let
         caisson.darwin.configurations.probe = lib.caisson.darwin.mkConfiguration {
           configModule = baseModule;
         };
-        # The same module, with the home-manager configuration and the
-        # hjem configuration of `probe` declared inside it.
+        # The same module. The nix-darwin configuration `family` also
+        # declares the home-manager configuration and the hjem
+        # configuration of `probe`.
         caisson.darwin.configurations.family = lib.caisson.darwin.mkConfiguration {
           configModule =
             { lib, ... }:

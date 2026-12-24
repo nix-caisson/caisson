@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
 #
-# The configuration of the caisson top of the registered world of the
-# pinned-world suite, registered under the name of its composition. It
-# declares a configuration of each integration whose module is
-# registered for that integration under the configuration's name, and
-# none of them is given a module, so each takes the module registered
-# for it. The NixOS configuration `minimal` of the nixos-minimal
+# The caisson top of the registered world of the pinned-world suite.
+# The composition of that world is named `pinned-world`, so
+# `structural.mkTopConfiguration { }` evaluates this file. The file
+# declares a configuration named `registered` in the integrations below, such
+# as `caisson.nixos.configurations.registered`. None of them is given a
+# module, so each takes the module registered for its integration under
+# its attribute name, such as `configs/nixos/registered`. The NixOS configuration `minimal` of the nixos-minimal
 # integration takes `configs/nixos-minimal/minimal`. The NixOS
 # configuration `given-an-entry` is given that entry as its module, the
 # way configurations that share a registered module take it.

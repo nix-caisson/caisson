@@ -1,20 +1,20 @@
 # SPDX-License-Identifier: MIT
 #
 # A hjem module with which a hjem configuration records what it
-# applied, so that the configurations declared inside it can detect
-# drift. It is the counterpart, for a hjem configuration, of the
+# applied, so that the configurations nested in the hjem configuration
+# can detect drift. It is the counterpart, for a hjem configuration, of the
 # NixOS module `activation-marker`: see there for why.
 #
 # The module adds a file to the files of the configuration,
 # `.local/state/caisson/markers/hjem-<name>.json` in the directory of
 # the user, holding the identity of the childless evaluation of the
-# configuration: its manifest file without the configurations declared
-# inside it. hjem links the file into place when it applies the
+# configuration: its manifest file without the child configurations.
+# hjem links the file into place when it applies the
 # configuration.
 #
 # caisson's `default` hjem module imports this module. The file is
-# added only when the configuration has a configuration declared inside
-# it that checks it, and not in the childless evaluation.
+# added only when the configuration has a child configuration that
+# checks the file, and not in the childless evaluation.
 { ... }:
 {
   config,

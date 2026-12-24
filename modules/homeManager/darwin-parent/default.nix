@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # A home-manager module for a home-manager configuration that is
-# declared inside a nix-darwin configuration. It sets the options of the
+# nested in a nix-darwin configuration. It sets the options of the
 # home-manager configuration that come from the nix-darwin
 # configuration, as home-manager's nix-darwin module does for the
 # home-manager configurations it embeds: the home directory and the user
@@ -10,7 +10,8 @@
 # nix-darwin module.
 #
 # A darwin configuration adds this module to the modules that the
-# home-manager configurations declared inside it import by default.
+# home-manager configurations nested in that darwin configuration
+# import by default.
 # caisson's `default` darwin module does that, through
 # `caisson.forChildren`. A home-manager configuration that passes
 # `moduleImports` selects its modules itself, and gets this module only
@@ -25,10 +26,10 @@
 # holds the evaluated options of the home-manager configuration.
 { lib, config, ... }:
 let
-  # The evaluated options of the nix-darwin configuration the
-  # home-manager configuration is declared inside, from the result of
-  # its childless evaluation, which leaves out the configurations
-  # declared inside it.
+  # The evaluated options of the parent nix-darwin configuration of the
+  # home-manager configuration. They come from the result of the
+  # childless evaluation of the nix-darwin configuration, which leaves
+  # out the configurations nested in the nix-darwin configuration.
   parentConfig = lib.caisson.evalManifest.nearest.darwin.value.config;
 
   # The account of the user of the home-manager configuration, when the
@@ -55,8 +56,8 @@ in
   config = lib.mkMerge [
     {
       # home-manager reads this option to tell that the home-manager
-      # configuration is activated by the configuration it is declared
-      # inside. `externalPackageInstall` stays false, so the activation
+      # configuration is activated by its parent configuration.
+      # `externalPackageInstall` stays false, so the activation
       # of the home-manager configuration installs the packages of the
       # home-manager configuration.
       submoduleSupport.enable = true;
@@ -82,7 +83,7 @@ in
     # activation module refuses that home-manager configuration.
     (lib.mkIf (missing != null) {
       home.homeDirectory = lib.mkDefault (
-        throw "caisson: the home-manager configuration of `${config.home.username}` is declared inside a darwin configuration that ${missing}."
+        throw "caisson: the home-manager configuration of `${config.home.username}` is nested in a darwin configuration that ${missing}."
       );
     })
 

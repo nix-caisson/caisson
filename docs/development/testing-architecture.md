@@ -3,9 +3,11 @@
 This document explains how caisson's tests are wired into the flake's check
 infrastructure. The setup is non-obvious: test flakes live as independent
 `flake.nix` files in the source tree but are not evaluated by the Nix flake
-machinery. Instead, the checks configuration, a flake-parts configuration
-declared inside caisson's flake, evaluates each test flake from source with
-`lib.caisson.callConsumerFlake`, which wires inputs explicitly.
+machinery. Instead, the checks configuration evaluates each test flake from
+source with `lib.caisson.callConsumerFlake`, which wires inputs explicitly.
+The checks configuration is the flake-parts configuration in
+`configs/flake-parts/checks`. It is nested in `configs/flake-parts/caisson`,
+the flake-parts configuration that caisson's flake evaluates.
 
 > **Nix version note (2.31.3, March 2026):** The evaluate-from-source pattern
 > exists because the Nix flake machinery cannot natively evaluate nested flakes
@@ -32,8 +34,8 @@ All checks are declared in the **checks configuration**
 3. Defines the resulting `checks.<system>` attrsets, plus a few inline checks
    and the `eval-weight` check, as its `checks` under `perSystem`
 
-The caisson top gathers the checks of every configuration declared inside it
-into its `checks` output, so `nix flake check` runs everything the checks
+The checks of the configurations nested in the caisson top, at any depth, are
+gathered into the `checks` output of the caisson top, so `nix flake check` runs everything the checks
 configuration defines.
 
 ## The Checks Configuration
@@ -334,12 +336,12 @@ writing, `nix flake check` runs:
 | `debug-disabled` | `configs/flake-parts/checks` (inline) | caisson's flake publishes no `debug` output |
 | `checks-evaluation-consumer` | `tests/integration/checks-evaluation/` | A consumer reads the exports of a producer whose checks configuration is declared with dependencies that throw when they are read, and the producer evaluates neither that configuration nor those dependencies; the `checks` output of the producer reads them and throws. The checks configuration declares the checks of the consumer with `caisson.checks.checks-evaluation.top` |
 | `pinned-world` | `configs/flake-parts/checks` + `tests/pinned-world/` | caisson composed with the pinned upstream world (nixpkgs, home-manager, colmena, disko, nix-darwin, hjem, terranix, system-manager) evaluates end to end; the `drift` workflow runs the same check against advanced pins |
-| `hjem-system` | `configs/flake-parts/checks` + `tests/hjem-system/` | The manifest file of a hjem configuration inside a NixOS configuration builds, which checks it against hjem's schema with `cue vet`, and so do the units that activate it, which runs shellcheck on their scripts |
-| `darwin-system` (aarch64-darwin) | `configs/flake-parts/checks` + `tests/darwin-system/` | The nix-darwin configurations of the pinned-world suite, declared through the darwin integration, build: the bare nix-darwin configuration, and the nix-darwin configuration with a home-manager configuration and a hjem configuration inside it; the `darwin-build` job of the check workflow builds them on a macOS runner |
+| `hjem-system` | `configs/flake-parts/checks` + `tests/hjem-system/` | The manifest file of a hjem configuration nested in a NixOS configuration builds, which checks it against hjem's schema with `cue vet`, and so do the units that activate it, which runs shellcheck on their scripts |
+| `darwin-system` (aarch64-darwin) | `configs/flake-parts/checks` + `tests/darwin-system/` | The nix-darwin configurations of the pinned-world suite, declared through the darwin integration, build: the bare nix-darwin configuration, and a nix-darwin configuration that declares a home-manager configuration and a hjem configuration; the `darwin-build` job of the check workflow builds them on a macOS runner |
 | `drift-message` | `configs/flake-parts/checks` + `tests/drift-message/` | The drift check of a configuration prints its warning, with the text quoted for the shell, when the marker of the configuration above differs |
-| `activation-vm` | `configs/flake-parts/checks` + `tests/activation-vm/` | A NixOS VM switched between two versions and back activates the Nix profiles, the home-manager configurations and the hjem configurations declared inside it, through the units of each, and puts a profile changed by hand back |
+| `activation-vm` | `configs/flake-parts/checks` + `tests/activation-vm/` | A NixOS VM is switched between two versions and back. The NixOS configuration of the VM activates its Nix profiles and the home-manager and hjem configurations nested in that NixOS configuration, through the units of each, and puts a profile changed by hand back |
 | `nix-unit-integration` | `configs/flake-parts/checks` + `tests/nix-unit/` | The nix-unit integration in a flake-parts caisson top evaluated for x86_64-linux and aarch64-linux. The check record holds the check `unit` of each nix-unit configuration for both systems, with the category `unit`. The check of a passing configuration builds, so nix-unit runs its cases over the library composed again in the build sandbox. The check of a failing configuration fails to build, and its log names the failing case |
-| `nixos-test-vm` | `configs/flake-parts/checks` + `tests/nixos-test-vm/` | A NixOS test declared through the nixos-test integration inside a NixOS configuration runs in a VM. The test takes the module registered under its name, and its node writes the host name it reads from the NixOS configuration the test is declared inside |
+| `nixos-test-vm` | `configs/flake-parts/checks` + `tests/nixos-test-vm/` | A NixOS test of the nixos-test integration, nested in a NixOS configuration, runs in a VM. The test takes the module registered under its name. Its node writes the host name that it reads from the NixOS configuration that declares the test |
 | `user-packages-vm` | `configs/flake-parts/checks` + `tests/user-packages-vm/` | A NixOS VM installs the packages of the home-manager configurations that set `caisson.useUserPackages` in `/etc/profiles/per-user/<user>`. Each switch between two versions, and a boot, changes those packages, also for a user who has no home directory yet. The activation of each such home-manager configuration links its files and records the generations that `home-manager generations` lists. A home-manager configuration without the option installs its packages into `~/.nix-profile` |
 | `nestedVmTests.x86_64-linux.microvm-host-vm`, built by name | `configs/flake-parts/checks` + `tests/microvm-host-vm/` | A guest of a caisson-microvm configuration on cloud-hypervisor, on nested KVM, which the host runs through caisson's `microvm-host` NixOS module and the units of microvm.nix's host module: after `systemctl start microvm@probe.service` the unit is active, and the guest answers on its vsock port through the socket of its hybrid vsock. On a CI runner, which is itself a VM, the guest is three levels deep and does not boot within the start timeout, so no workflow builds it. We recommend building it by name on a machine with KVM before merging a change to `microvm-host` or the microvm integrations: `nix build -L '.#nestedVmTests.x86_64-linux.microvm-host-vm'` |
 | `system-manager-vm-<distribution>` | `configs/flake-parts/checks` + `tests/system-manager/vm.nix` | A system-manager configuration, activated through sequences of changes in a VM of Ubuntu 22.04 or Debian 12 booted from the cloud image of the distribution, applies its profiles, its home-manager configurations and its hjem configuration, and a home-manager configuration activated by hand for another version warns of the drift |

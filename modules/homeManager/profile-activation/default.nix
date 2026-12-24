@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
 # A home-manager module with which a home-manager configuration
-# activates the profiles declared inside it: the configurations that
+# activates the profiles nested in the home-manager configuration: the
+# configurations that
 # are programs a person runs, such as an nvf or nixvim Neovim or a
 # nemacs Emacs, each kept in a separate Nix profile, here a profile of
 # the user, `$HOME/.local/state/caisson/profiles/<kind>/<name>`

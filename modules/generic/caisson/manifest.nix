@@ -15,7 +15,8 @@ in
     defaultText = "the composed library's caisson-core.evalManifest, or its libManifest in a module evaluation that carries none";
     description = ''
       The manifest of this configuration, which carries the registries
-      and declared facts of the composition it is declared under; in
+      and declared facts of the composition that the configuration is
+      evaluated with; in
       a module evaluation that carries none, the composition's manifest.
       Of the composition: `dependencies` and `root` as the pin
       reader gave them to mkLib (each pin recorded against the root),

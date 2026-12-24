@@ -7,7 +7,7 @@
 # assertions on them and the services that install the keys.
 #
 # The default module of the colmena class adds this module to the
-# nearest NixOS configurations declared inside a colmena configuration, its
+# nearest NixOS configurations nested in a colmena configuration, its
 # nodes. A NixOS
 # configuration that is also deployed some other way, and sets these
 # options, imports this module itself.

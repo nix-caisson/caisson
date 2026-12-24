@@ -8,7 +8,7 @@
 # `system.apply` itself, the module of nixops4-nixos adds nothing.
 #
 # The default module of the caisson-nixops4-resource class adds this
-# module to the nearest NixOS configurations declared inside a resource,
+# module to the nearest NixOS configurations nested in a resource,
 # the configurations the resource deploys.
 #
 # The nixops4-nixos source is the source the composition declares or pins

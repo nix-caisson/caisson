@@ -152,7 +152,8 @@ in
     message = "caisson-deferred: needs outputValues.a.b.source.stdout";
   };
 
-  # The same holds for an upstream composite inside another.
+  # The same holds for an upstream composite nested in another
+  # composite.
   missingUpstreamNestedOutput = {
     value =
       (rootOf (upstreamTopWith [
@@ -190,8 +191,8 @@ in
     message = "the composite at the root reads its members, or their";
   };
 
-  # The error names the composite that reads them, here a composite
-  # declared inside the root.
+  # The error names the composite that reads them. Here that composite
+  # is nested in the root composite.
   nestedMembersFromOutputs = {
     value =
       (rootOf (

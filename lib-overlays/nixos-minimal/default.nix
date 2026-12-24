@@ -80,8 +80,8 @@
           # A configuration this alt integration makes is a
           # configuration of the integration that owns the class: it
           # is declared under `caisson.nixos.configurations`, published
-          # where NixOS configurations are, and `nearest.nixos` for the
-          # configurations declared inside it.
+          # where NixOS configurations are, and `nearest.nixos` for its
+          # child configurations.
           type = "nixos";
           perSystem = true;
           defaultPkgs = args.defaultPkgs or null;

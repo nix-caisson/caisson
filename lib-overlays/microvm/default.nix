@@ -6,13 +6,14 @@
 # configuration that imports microvm.nix's guest module and sets its
 # `microvm.*` options itself. The native integration, caisson-microvm,
 # takes caisson's form: a caisson-microvm configuration whose guests
-# are caisson NixOS configurations declared inside it, which get
-# microvm.nix's guest module through the default of the class.
+# are caisson NixOS configurations nested in the caisson-microvm
+# configuration, which get microvm.nix's guest module through the
+# default of the class.
 #
 # A configuration this integration makes is a NixOS configuration: the
-# type of its manifest is `nixos`, it is declared under
-# `caisson.nixos.configurations.<name>` inside the configuration that
-# runs it, and it is published as `nixosConfigurations.<name>`.
+# type of its manifest is `nixos`, the NixOS configuration that runs
+# the guest declares it under `caisson.nixos.configurations.<name>`,
+# and it is published as `nixosConfigurations.<name>`.
 # caisson's `microvm-host` NixOS module tells a guest from any other
 # NixOS configuration by its output `runner`, which only this
 # integration publishes, and defines `microvm.vms.<name>` from it.
@@ -137,7 +138,7 @@
           defaultPkgs = args.defaultPkgs or null;
           inherit (nixos) exportsTo;
           # A guest runs as a separate virtual computer. A configuration
-          # with an activation declared inside it checks its marker.
+          # with an activation nested in the guest checks its marker.
           activation = final.caisson.integrations.systemConfigurationActivation;
           # Each evaluation result of a microvm configuration checks that
           # its runner, the program microvm.nix builds to start the

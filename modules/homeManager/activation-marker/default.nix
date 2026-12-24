@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: MIT
 #
 # A home-manager module with which a home-manager configuration records
-# what it applied, so that the configurations declared inside it can
-# detect drift. It is the counterpart, for a home-manager
+# what it applied, so that the configurations nested in the home-manager
+# configuration can detect drift. It is the counterpart, for a home-manager
 # configuration, of the NixOS module `activation-marker`: see there
 # for why.
 #
 # A step of the activation of the home-manager configuration writes the
 # identity of the childless evaluation of the home-manager
-# configuration, its activation package without the configurations
-# declared inside it, into a file in the home directory of the user,
+# configuration, its activation package without the child
+# configurations, into a file in the home directory of the user,
 # `$HOME/.local/state/caisson/markers/home-manager-<name>.json`. A
-# configuration declared inside the home-manager configuration, such as
+# configuration nested in the home-manager configuration, such as
 # an nvf configuration, compares that file with the identity it was
 # built for when it is activated by hand. The step runs after the files
 # of the home-manager configuration are linked, so a configuration the
@@ -20,7 +20,7 @@
 #
 # caisson's `default` home-manager module imports this module. The file
 # is written only when the home-manager configuration has a
-# configuration declared inside it that checks it, and not in the
+# child configuration that checks the file, and not in the
 # childless evaluation.
 { ... }:
 {

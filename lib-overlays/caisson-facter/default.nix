@@ -21,12 +21,13 @@
 # with the messages of the assertions that do not hold.
 #
 # The default module of the class adds caisson's `caisson-facter-hardware`
-# NixOS module to the nearest NixOS configurations declared inside it.
+# NixOS module to the nearest NixOS configurations nested in the facter
+# configuration.
 # That module hands the report to nixpkgs' `hardware.facter` module,
 # which turns it into the NixOS settings of the hardware: kernel
 # modules, firmware, microcode, graphics, networking. It adds caisson's
 # `caisson-facter-hardware` caisson-disko module to the nearest disk
-# layouts declared inside it, which gives a layout the report as its
+# layouts nested in the facter configuration, which gives a layout the report as its
 # `facter.report`.
 #
 # A facter configuration is published under no output attribute set:
@@ -275,7 +276,7 @@
             # if any. Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
-            # The package set the configurations declared inside this
+            # The package set the child configurations of this
             # configuration run on: a function that receives the package sets available
             # to each, by package config name, and returns the set to
             # run on.

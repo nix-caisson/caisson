@@ -13,7 +13,7 @@
 # of its members by member name as NixOps4 passes them, and
 # `resourceProviderSystem`, the system NixOps4 runs providers on. Its
 # members are the caisson-nixops4-composite and
-# caisson-nixops4-resource configurations declared inside it. It
+# caisson-nixops4-resource configurations nested in the composite. It
 # finalizes each member with that member's part of its args, so its
 # manifest holds the members' manifests as its children.
 #
@@ -21,7 +21,7 @@
 # the `providers` option of NixOps4, and its module reads its members'
 # outputs through the `members` module argument: for each member, its
 # `outputs` and its `absoluteMemberPath`, both from the args and the
-# names the members are declared under. A member's config is not
+# attribute names of the members (`db` for `members.db`). A member's config is not
 # reachable through it. A composite has no `type` and no resource
 # options: a composite that sets them is refused where it sets them, as
 # an undeclared option.
@@ -60,8 +60,8 @@
       resourceType = "caisson-nixops4-resource";
 
       # The members of a composite at `path`, by name, from its
-      # evaluated options: the composites and resources declared inside
-      # it, each the entry caisson-core holds for a deferred child.
+      # evaluated options: the composites and resources nested in
+      # the composite, each the entry caisson-core holds for a deferred child.
       # Their names are readable in the result of the childless
       # evaluation too, and the entries only in the result of the full
       # evaluation. A name declared as both is refused,
@@ -103,7 +103,7 @@
       # `getProviders` finalizes it with the deploying system alone and
       # builds the providers the root declares, as the `getProviders`
       # of NixOps4 does; reading an output there fails, as it does
-      # upstream. Providers declared inside the members of the root are
+      # upstream. Providers declared in the members of the root are
       # not collected, as upstream collects none of them either.
       rootOf = entry: {
         _type = "nixops4Component";
@@ -136,7 +136,7 @@
 
       # How a composite is published. A composite whose parent is not a
       # composite is a root, published as `nixops4`, an output that
-      # holds a single value. A composite declared inside another is a member
+      # holds a single value. A composite nested in another composite is a member
       # and is not published.
       published = {
         exportsTo = {

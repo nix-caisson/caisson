@@ -3,7 +3,7 @@
 # The caisson-microvm integration, the native microvm.nix integration:
 # it owns the `caisson-microvm` class. A caisson-microvm configuration
 # holds guests that a NixOS host runs as microvm.nix virtual machines.
-# It is declared inside the host as
+# The NixOS configuration of the host declares it as
 # `caisson.caisson-microvm.configurations.<name>`, and it declares its
 # guests as NixOS configurations, under `caisson.nixos.configurations`.
 # Each guest sets its `microvm.*` options in the modules of the guest.
@@ -16,8 +16,8 @@
 # `microvm.vms.<guest>.restartIfChanged`.
 #
 # The default module of the class adds caisson's `microvm-guest` NixOS
-# module to the nearest NixOS configurations declared inside it, the
-# guests. That module imports microvm.nix's guest module from the
+# module to the nearest NixOS configurations nested in the
+# caisson-microvm configuration, the guests. That module imports microvm.nix's guest module from the
 # microvm.nix source this configuration resolved. caisson's
 # `microvm-host` NixOS module is what a host selects to run the guests:
 # it imports microvm.nix's host module and defines microvm.nix's

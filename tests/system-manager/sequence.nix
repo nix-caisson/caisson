@@ -19,8 +19,8 @@
 # The system-manager configuration comes in the versions v1 and v2,
 # which caisson evaluates separately (`topOf` below). It declares the
 # profiles of the system `editor` and, in v1 alone, `retired`, a hjem
-# configuration for `alice` with a profile inside it, a home-manager
-# configuration for `carol` with a profile inside it, and in v2 alone a
+# configuration for `alice` that declares a profile, a home-manager
+# configuration for `carol` that declares a profile, and in v2 alone a
 # home-manager configuration for `erin`. A file of the system-manager
 # configuration, of each home-manager
 # configuration and of the hjem configuration names the version, and

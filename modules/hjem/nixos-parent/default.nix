@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 #
-# A hjem module for a hjem configuration declared inside a NixOS or
+# A hjem module for a hjem configuration nested in a NixOS or
 # system-manager configuration. It sets the home directory of the user
 # from the account the NixOS or system-manager configuration declares,
 # as hjem's NixOS module does for the users it embeds. The module
@@ -9,7 +9,7 @@
 #
 # caisson does not use hjem's NixOS module. A NixOS or system-manager
 # configuration adds this module to the modules that the hjem
-# configurations declared inside it import by default; caisson's
+# configurations nested in that configuration import by default; caisson's
 # `default` module of either class does that, through
 # `caisson.forChildren`. The module is registered as `nixos-parent`. A
 # hjem configuration that passes `moduleImports` selects its modules
@@ -24,10 +24,10 @@
 # evaluated options.
 { lib, config, ... }:
 let
-  # The evaluated options of the NixOS or system-manager configuration
-  # the hjem configuration is declared inside, from the result of its
-  # childless evaluation, which leaves out the configurations declared
-  # inside it.
+  # The evaluated options of the parent NixOS or system-manager
+  # configuration of the hjem configuration. They come from the result of
+  # the childless evaluation of the parent, which leaves out the
+  # configurations nested in the parent.
   parent = lib.caisson.integrations.nearestOf [
     "nixos"
     "system-manager"
@@ -45,7 +45,7 @@ in
     if account == null then
       throw "caisson: the hjem user `${config.user}` has no account in `users.users` of the ${
         { nixos = "NixOS"; }.${parent.type} or parent.type
-      } configuration it is declared inside."
+      } configuration that declares it."
     else
       account.home
   );
