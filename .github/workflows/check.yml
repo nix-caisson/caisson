@@ -93,6 +93,36 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           signingKey: ${{ secrets.CACHIX_SIGNING_KEY }}
       - run: nix build -L '.#containerTests.x86_64-linux.system-manager-${{ matrix.distro }}'
+  # Whether the event changes a file besides prose: a file under docs/,
+  # a Markdown file, or LICENSE. A push to main counts as a change.
+  # The darwin job reads `code` and is skipped for a pull request that
+  # changes only prose. A skipped job satisfies a required status
+  # check.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo code=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE...$HEAD")
+          printf '%s\n' "$files"
+          if printf '%s\n' "$files" | grep -qvE '^(docs/.*|.*\.md|LICENSE)$'; then
+            echo code=true >> "$GITHUB_OUTPUT"
+          else
+            echo code=false >> "$GITHUB_OUTPUT"
+          fi
   # The nix-darwin configurations of the darwin check, built on macOS: what evaluation on
   # Linux cannot show, that the system it evaluates builds on darwin.
   # `nix flake check` on the Linux runner checks only x86_64-linux; this
@@ -100,8 +130,11 @@ jobs:
   # standalone hjem configuration of the check on the runner, which
   # loads the launchd agent caisson adds to its files, and activates a
   # nix-darwin configuration of the check on the runner, through
-  # sequences of changes.
+  # sequences of changes. It runs unless the job `changes` reports a
+  # change of prose alone, so a failure of that job runs it.
   darwin-build:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: macos-latest
     env:
       HAVE_CACHIX: ${{ secrets.CACHIX_AUTH_TOKEN != '' }}
