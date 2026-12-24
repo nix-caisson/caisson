@@ -3,9 +3,11 @@
 # The structural caisson top of caisson: what a reader that indexes attributes of
 # this file's value gets (`nix-build -A`, `nix eval -f`, a project
 # reader): the exports of the structural configuration in
-# configs/structural/caisson, with `caisson.manifest` beside them.
-# flake.nix is the flake-parts caisson top over the same
-# configuration.
+# configs/structural/caisson, with `caisson.manifest` beside them, and
+# `lib`, the composed library of caisson. A project that does not use
+# flakes calls `(import <caisson>).lib.caisson.mkLib`, as a flake calls
+# `caisson.lib.caisson.mkLib`. flake.nix is the flake-parts caisson top
+# over the same configuration.
 #
 # The pins are those in flake.lock, read without the flake evaluator
 # by caisson-core's flake-compat reader, so this caisson top and the
