@@ -11,8 +11,10 @@
 # caisson evaluates it as nix-darwin's `darwinSystem` does: the
 # configuration's modules with nix-darwin's module list, and the
 # settings `darwinSystem` adds to them, `nixpkgs.source` from the
-# nixpkgs the composition declares, no check of `NIX_PATH`, and the
-# revision of the nix-darwin source in the version of the system. The
+# nixpkgs the composition declares, no check of `NIX_PATH`, the store
+# path of that nixpkgs as `nixpkgs.flake.source` where it is a flake, and
+# the revision of the nix-darwin source in the version of the system
+# where that source is a flake. The
 # package set is the set caisson selects for the configuration, as for
 # a NixOS configuration, handed to nix-darwin's `nixpkgs.pkgs`.
 {
@@ -77,6 +79,10 @@
             inherit manifest;
           });
           nixpkgsSrc = resolveNixpkgsSrc { inherit manifest; };
+          # The two sources, each where it is a flake, which is what
+          # `darwinSystem` is called from.
+          darwinFlake = selection.flakeSourceOf src;
+          nixpkgsFlake = selection.flakeSourceOf nixpkgsSrc;
 
           name = manifest.name or null;
           inherit (manifest) system;
@@ -105,7 +111,12 @@
           };
 
           # What `darwinSystem` adds to the modules of a configuration,
-          # with the package set caisson selects. The platform is the
+          # with the package set caisson selects. The store path of
+          # nixpkgs is `nixpkgs.flake.source` where nixpkgs is a flake,
+          # and the revision of nix-darwin is in the version where
+          # nix-darwin is a flake. Any other source leaves those
+          # options to their defaults, as nix-darwin's `eval-config.nix`
+          # does. The platform is the
           # system the evaluation result is for, defined at the normal
           # priority. nix-darwin builds nothing from
           # `nixpkgs.hostPlatform` when `nixpkgs.pkgs` is set, so a
@@ -118,17 +129,25 @@
               { lib, ... }:
               {
                 _file = "caisson-darwin:darwinSystem";
-                nixpkgs.pkgs = pkgs;
-                nixpkgs.hostPlatform = system;
-                nixpkgs.source = lib.mkDefault nixpkgsSrc;
-                nixpkgs.flake.source = lib.mkDefault (nixpkgsSrc.outPath or (toString nixpkgsSrc));
-                system.checks.verifyNixPath = lib.mkDefault false;
-                system.darwinVersionSuffix = ".${src.shortRev or src.dirtyShortRev or "dirty"}";
-                system.darwinRevision =
-                  let
-                    rev = src.rev or src.dirtyRev or null;
-                  in
-                  lib.mkIf (rev != null) rev;
+                config = lib.mkMerge [
+                  {
+                    nixpkgs.pkgs = pkgs;
+                    nixpkgs.hostPlatform = system;
+                    nixpkgs.source = lib.mkDefault nixpkgsSrc;
+                    system.checks.verifyNixPath = lib.mkDefault false;
+                  }
+                  (lib.mkIf (nixpkgsFlake != null) {
+                    nixpkgs.flake.source = lib.mkDefault nixpkgsFlake.outPath;
+                  })
+                  (lib.mkIf (darwinFlake != null) {
+                    system.darwinVersionSuffix = ".${darwinFlake.shortRev or darwinFlake.dirtyShortRev or "dirty"}";
+                    system.darwinRevision =
+                      let
+                        rev = darwinFlake.rev or darwinFlake.dirtyRev or null;
+                      in
+                      lib.mkIf (rev != null) rev;
+                  })
+                ];
               };
           };
 
