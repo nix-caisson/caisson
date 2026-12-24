@@ -7366,8 +7366,7 @@ in
 
       # What the difference costs the configuration: an option the
       # dropped modules declare is there under the owner and absent
-      # under the alt, which is what makes the entry points different
-      # ways of evaluating rather than a single way tuned.
+      # under the alt.
       "test: an option of the dropped modules is absent from the alt" = {
         expr = {
           owner = whole.options ? programs && whole.options.programs ? stub;

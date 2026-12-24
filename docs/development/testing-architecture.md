@@ -318,8 +318,7 @@ both documentation and regression tests: if the example stops evaluating,
 ## Complete Check Inventory
 
 The checks configuration defines the checks of all test and example flakes in
-its `checks.<system>` attrset, and the caisson top gathers them. As of this
-writing, `nix flake check` runs:
+its `checks.<system>` attrset, and the caisson top gathers them. `nix flake check` runs:
 
 | Check | Source | What it verifies |
 |---|---|---|
