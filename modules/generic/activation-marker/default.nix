@@ -39,19 +39,21 @@
 # configuration built from another version that the switch set its
 # profile to something else.
 #
-# A configuration nested in this configuration gets the result
-# of the same childless evaluation through the manifest of that
+# A configuration nested in this configuration, at any depth, gets the
+# result of the same childless evaluation through the manifest of that
 # configuration, so it computes the same identity from the same source.
-# Its activation compares the two
-# (`lib.caisson.integrations.driftCheckOf`), and warns when they differ.
-# When this configuration activates it, the file already belongs to the
-# generation being activated, and the two are equal.
+# Its standalone activation, such as the one `home-manager switch` runs,
+# compares the two (`lib.caisson.integrations.driftCheckOf`), and warns
+# when they differ. The activation that this configuration runs when it
+# is activated itself checks nothing, since it activates the nested
+# configuration in the version it was built with.
 #
 # The module is registered for the `nixos`, `darwin` and
 # `systemManager` classes, under the same name, and the `default`
-# module of each imports it. The file is written only when the
-# configuration has a child configuration that checks the file,
-# because computing the identity runs the childless evaluation. It is
+# module of each imports it. The file is written only when a
+# configuration nested in this configuration checks the file
+# (`lib.caisson.integrations.checksMarkerOf`), because computing the
+# identity runs the childless evaluation. It is
 # not written in the childless evaluation, and not in a configuration
 # without `environment.etc`, which the nixos-minimal integration can
 # produce.

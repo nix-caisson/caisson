@@ -552,9 +552,59 @@
                 file = "modules/modules.nix";
               })
             ];
-          # What `home-manager switch` builds and runs.
+          # `activationPackage` is the activation package of the
+          # home-manager configuration, which a NixOS, nix-darwin, or
+          # system-manager configuration above runs when it is activated
+          # itself. `standaloneActivationPackage` is what
+          # `home-manager switch` builds and runs: the same activation,
+          # after the drift check against the configurations above
+          # (`standaloneActivationOf`).
+          #
+          # Both record the same generation, the activation package of
+          # the home-manager configuration. `home-manager switch` sets
+          # the profile of the generations to what it built when that
+          # holds `gen-version`, and then runs `activate` with
+          # `--driver-version 1`, which leaves the profile to the
+          # program that runs it. The standalone activation leaves
+          # `gen-version` out, so `home-manager switch` sets no profile,
+          # and runs `activate` of the activation package without
+          # `--driver-version`, so that `activate` sets the profile to
+          # the activation package, as when a NixOS configuration runs
+          # it.
           outputs = {
             inherit (value) activationPackage;
+            standaloneActivationPackage = selection.standaloneActivationOf {
+              inherit (value) pkgs;
+              package = value.activationPackage;
+              omit = [ "gen-version" ];
+              arguments = ''
+                set -- "$@" --caisson-end
+                while [ "$1" != --caisson-end ]; do
+                  case $1 in
+                    --driver-version) shift 2 ;;
+                    *)
+                      set -- "$@" "$1"
+                      shift
+                      ;;
+                  esac
+                done
+                shift
+              '';
+              check =
+                if value.config.caisson.drift.warn or true then
+                  selection.driftCheckOf {
+                    jq = "${value.pkgs.jq}/bin/jq";
+                    optionText = "`caisson.drift.warn`";
+                    # The profiles of this home-manager configuration
+                    # that the NixOS configuration above sets, read from
+                    # the profile adapter over these evaluated options.
+                    profiles = selection.profilesSetBySystemConfiguration (
+                      given.manifest // { value = { inherit (value) config; }; }
+                    );
+                  } given.manifest
+                else
+                  "";
+            };
           };
         };
 
@@ -569,7 +619,9 @@
 
       # A home-manager configuration is published as
       # `homeConfigurations.<name>`, the evaluated home-manager
-      # configuration, which is what the home-manager CLI reads. A
+      # configuration, which is what the home-manager CLI reads, with
+      # the standalone activation as `activationPackage`
+      # (`standaloneActivationPackage` of the outputs). A
       # home-manager configuration nested in a NixOS or nix-darwin
       # configuration is named `<user>@<configuration>`, the name it is
       # exported under and the name that NixOS or nix-darwin
@@ -578,7 +630,13 @@
       # configuration above it keeps its name.
       exportsTo = {
         attrset = "homeConfigurations";
-        value = manifest: manifest.value;
+        value =
+          manifest:
+          manifest.value
+          // {
+            activationPackage = manifest.outputs.standaloneActivationPackage;
+            activation-script = manifest.outputs.standaloneActivationPackage;
+          };
         name =
           { name, manifest }:
           let

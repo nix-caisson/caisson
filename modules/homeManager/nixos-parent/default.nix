@@ -93,7 +93,7 @@ in
       and its packages change at the next switch of the NixOS
       configuration. The marker of the NixOS configuration records the
       digest of the `home.path` it installed. When the `home.path` of the home-manager configuration
-      that `home-manager switch` activates differs from it, the
+      that `home-manager switch` activates differs from it, that
       activation prints a warning, unless `caisson.drift.warn` is false.
       `home-manager packages` lists the packages of `~/.nix-profile`,
       so it finds none of these.

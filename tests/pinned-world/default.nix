@@ -1917,7 +1917,7 @@ let
           "undeclared@probe"
         ]
       &&
-        (follow declared.from.namePath).value.activationPackage.drvPath
+        (follow declared.from.namePath).outputs.standaloneActivationPackage.drvPath
         == nixosConfigurationWithHomeManagerConfigurations.homeConfigurations."declared@probe".activationPackage.drvPath
       &&
         (follow probe.from.namePath).value.config.system.build.toplevel.drvPath
@@ -2464,7 +2464,7 @@ let
           let
             script = unit.serviceConfig.ExecStart.text;
           in
-          builtins.elem homeManagerConfiguration.activationPackage.drvPath (
+          builtins.elem homeManagerConfiguration.config.home.activationPackage.drvPath (
             builtins.attrNames (builtins.getContext script)
           )
           && pkgs.lib.hasInfix "/activate" script;
@@ -2580,9 +2580,9 @@ let
     # The home-manager configuration published as
     # `homeConfigurations."<user>@<host>"`, which a standalone
     # `home-manager switch` builds, is the home-manager configuration
-    # the NixOS configuration activates: its activation package is the
-    # package the unit of the NixOS configuration runs, with the option
-    # set as without it. The marker of the NixOS configuration records
+    # the NixOS configuration activates: its activation package runs the
+    # activation package that the unit of the NixOS configuration runs,
+    # with the option set as without it. The marker of the NixOS configuration records
     # the digest of the `home.path` it
     # installed for each home-manager configuration that sets
     # `caisson.useUserPackages`, by the name of the marker file of that
@@ -2598,15 +2598,18 @@ let
         published = name: nixosConfigurationWithUserPackages.homeConfigurations."${name}@probe";
         unitRuns =
           unit: name:
-          builtins.elem (published name).activationPackage.drvPath (
+          builtins.elem (published name).config.home.activationPackage.drvPath (
             builtins.attrNames (builtins.getContext unit.serviceConfig.ExecStart.text)
           );
         record = builtins.fromJSON nixosConfig.environment.etc."caisson/marker.json".text;
         digestOf = name: builtins.hashString "sha256" (toString (published name).config.home.path);
-        step = name: (published name).config.home.activation.caissonDrift.data;
+        step = name: (published name).activationPackage.activate.text;
       in
       (published "declared").activationPackage.drvPath
-      == homeManagerConfigurations.declared.outputs.activationPackage.drvPath
+      == homeManagerConfigurations.declared.outputs.standaloneActivationPackage.drvPath
+      && pkgs.lib.hasInfix (builtins.unsafeDiscardStringContext "exec ${homeManagerConfigurations.declared.outputs.activationPackage}/activate") (
+        builtins.unsafeDiscardStringContext (step "declared")
+      )
       && unitRuns nixosConfig.systemd.services.home-manager-declared "declared"
       && unitRuns nixosConfig.systemd.user.services.home-manager-undeclared "undeclared"
       && unitRuns nixosConfig.systemd.services.home-manager-plain "plain"
@@ -2635,9 +2638,10 @@ let
     # of the system that the NixOS configuration builds.
     #
     # Each home-manager configuration computes the same digest. The
-    # activation of each home-manager configuration has a step that
-    # compares that digest with the file. The script of the step must
-    # therefore contain the digest and the path of the file.
+    # standalone activation of each home-manager configuration, which
+    # `home-manager switch` runs, compares that digest with the file
+    # before it activates the home-manager configuration. Its `activate`
+    # must therefore contain the digest and the path of the file.
     aNixosConfigurationRecordsWhatItsHomeManagerConfigurationsCompareAgainst =
       let
         nixosConfig = nixosConfigurationWithHomeManagerConfigurations.nixosConfigurations.probe.config;
@@ -2652,7 +2656,7 @@ let
         comparesAgainstIt =
           homeManagerConfiguration:
           let
-            step = homeManagerConfiguration.config.home.activation.caissonDrift.data;
+            step = homeManagerConfiguration.activationPackage.activate.text;
           in
           pkgs.lib.hasInfix digest step && pkgs.lib.hasInfix "/etc/caisson/marker.json" step;
       in
@@ -2660,6 +2664,153 @@ let
       && digest == builtins.hashString "sha256" childless.outPath
       && digest != builtins.hashString "sha256" nixosConfig.system.build.toplevel.outPath
       && builtins.all comparesAgainstIt homeManagerConfigurations;
+
+    # The activation that a NixOS configuration runs for a configuration
+    # nested in it checks nothing, and so it does not depend on the
+    # childless evaluation of the NixOS configuration. Two versions of
+    # the NixOS configuration that differ in a file of the NixOS
+    # configuration alone have different systems, so their childless
+    # evaluations differ too. The home-manager configuration and the nvf
+    # configuration nested in them read nothing of that file: the
+    # activation the NixOS configuration runs is the same derivation in
+    # both versions, and the standalone activation, which embeds the
+    # digest of the childless evaluation, differs.
+    anActivationTheParentRunsChecksNothing =
+      let
+        versionOf =
+          version:
+          hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                  ecosystemSrc = dependencies: dependencies.nixpkgs;
+                  configModule =
+                    { lib, ... }:
+                    {
+                      imports = [ minimalNixosBase ];
+                      environment.etc."probe/version".text = version;
+                      users.users.alice = {
+                        isNormalUser = true;
+                        home = "/home/alice";
+                      };
+                      caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+                        ecosystemSrc = dependencies: dependencies.home-manager;
+                        configModule.home.stateVersion = "25.05";
+                      };
+                      caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                        ecosystemSrc = dependencies: dependencies.nvf;
+                        configModule.vim.viAlias = true;
+                      };
+                    };
+                };
+              };
+          };
+        childrenOf =
+          version:
+          (versionOf version)
+          .caisson.manifest.children.system.x86_64-linux.children.nixos.probe.children.system.x86_64-linux.children;
+        alice = version: (childrenOf version).home-manager.alice.outputs;
+        editor = version: (childrenOf version).nvf.editor.outputs;
+        system = version: (versionOf version).nixosConfigurations.probe.config.system.build.toplevel;
+      in
+      (system "v1").drvPath != (system "v2").drvPath
+      && (alice "v1").activationPackage.drvPath == (alice "v2").activationPackage.drvPath
+      &&
+        (alice "v1").standaloneActivationPackage.drvPath != (alice "v2").standaloneActivationPackage.drvPath
+      && (editor "v1").activationPackage.drvPath == (editor "v2").activationPackage.drvPath
+      &&
+        (editor "v1").standaloneActivationPackage.drvPath != (editor "v2")
+        .standaloneActivationPackage.drvPath
+      && !(pkgs.lib.hasInfix "_caissonMarker" (editor "v1").activationPackage.text)
+      && pkgs.lib.hasInfix "/etc/caisson/marker.json" (editor "v1")
+      .standaloneActivationPackage.activate.text;
+
+    # Only the configuration where an activation starts checks for
+    # drift, against each configuration with an activation above it, up
+    # to the first that stands alone.
+    #
+    # Here a NixOS configuration `outer` holds a NixOS configuration
+    # `inner`, which holds the home-manager configuration `alice`, which
+    # holds the nvf configuration `editor`.
+    #
+    # - The standalone activation of `editor` checks the marker of
+    #   `alice` and the marker of `inner`, since `inner` can change
+    #   `editor` through `caisson.forChildren` without changing `alice`.
+    #   It checks nothing of `outer`, since `inner` stands alone.
+    # - The standalone activation of `alice` checks `inner` alone, and
+    #   activates `editor` without a check.
+    # - `inner` and `alice` write their markers, and `outer` writes
+    #   none.
+    onlyWhereAnActivationStartsChecksForDrift =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.outer = lib.caisson.nixos.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.nixpkgs;
+                configModule =
+                  { lib, ... }:
+                  {
+                    imports = [ minimalNixosBase ];
+                    caisson.nixos.configurations.inner = lib.caisson.nixos.mkConfiguration {
+                      ecosystemSrc = dependencies: dependencies.nixpkgs;
+                      configModule =
+                        { lib, ... }:
+                        {
+                          imports = [ minimalNixosBase ];
+                          users.users.alice = {
+                            isNormalUser = true;
+                            home = "/home/alice";
+                          };
+                          caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+                            ecosystemSrc = dependencies: dependencies.home-manager;
+                            configModule =
+                              { lib, ... }:
+                              {
+                                home.stateVersion = "25.05";
+                                caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                                  ecosystemSrc = dependencies: dependencies.nvf;
+                                  configModule.vim.viAlias = true;
+                                };
+                              };
+                          };
+                        };
+                    };
+                  };
+              };
+            };
+        };
+        outer = top.caisson.manifest.children.system.x86_64-linux.children.nixos.outer;
+        inner = outer.children.system.x86_64-linux.children.nixos.inner;
+        alice = inner.children.system.x86_64-linux.children.home-manager.alice;
+        editor = alice.children.system.x86_64-linux.children.nvf.editor;
+        placesChecked =
+          manifest:
+          builtins.map (ancestor: "${ancestor.type}/${ancestor.name}") (
+            hiveLib.caisson.integrations.checkedAncestorsOf manifest
+          );
+        aliceMarker = "$HOME/.local/state/caisson/markers/home-manager-alice.json";
+        editorCheck = editor.outputs.standaloneActivationPackage.activate.text;
+        aliceCheck = alice.outputs.standaloneActivationPackage.activate.text;
+      in
+      placesChecked editor == [
+        "home-manager/alice"
+        "nixos/inner"
+      ]
+      && placesChecked alice == [ "nixos/inner" ]
+      && placesChecked inner == [ ]
+      && pkgs.lib.hasInfix aliceMarker editorCheck
+      && pkgs.lib.hasInfix "/etc/caisson/marker.json" editorCheck
+      && pkgs.lib.hasInfix "/etc/caisson/marker.json" aliceCheck
+      && !(pkgs.lib.hasInfix aliceMarker aliceCheck)
+      && !(pkgs.lib.hasInfix "_caissonMarker" editor.outputs.activationPackage.text)
+      && inner.value.config.environment.etc ? "caisson/marker.json"
+      && alice.value.config.home.activation ? caissonActivationMarker
+      && !(outer.value.config.environment.etc ? "caisson/marker.json");
 
     # A NixOS configuration can be evaluated alone, with
     # `mkTopConfiguration`, or nested in a parent configuration under
@@ -2911,10 +3062,12 @@ let
     # Nix package of the NixOS configuration, by modules that the NixOS
     # configuration passes to its home-manager configurations by
     # default. A home-manager configuration that passes `moduleImports`
-    # selects its modules itself and gets none of them. Such a
-    # home-manager configuration, inside a NixOS configuration, must
-    # also build the same activation package as the home-manager
-    # configuration evaluated alone.
+    # selects its modules itself and gets none of them. The activation
+    # package that the NixOS configuration runs for such a home-manager
+    # configuration must be the same as that of the home-manager
+    # configuration evaluated alone. What the caisson top publishes for
+    # it is the standalone activation, which checks the marker of the
+    # NixOS configuration first.
     aHomeManagerConfigurationInsideAParentIsTheSameHomeManagerConfiguration =
       let
         homeManagerConfiguration = {
@@ -2961,7 +3114,7 @@ let
         activationOf = configuration: configuration.activationPackage.drvPath;
       in
       activationOf insideStructural == activationOf alone
-      && activationOf insideNixos == activationOf alone;
+      && insideNixos.config.home.activationPackage.drvPath == activationOf alone;
 
     # The same for a structural configuration, which builds nothing.
     # A structural configuration evaluated alone and the same
@@ -7216,7 +7369,7 @@ let
       # the home-manager configuration compares against it when
       # activated by hand, as inside a NixOS configuration.
       && box.environment.etc ? "caisson/marker.json"
-      && pkgs.lib.hasInfix "/etc/caisson/marker.json" homeManagerConfig.home.activation.caissonDrift.data
+      && pkgs.lib.hasInfix "/etc/caisson/marker.json" children.home-manager.probe.outputs.standaloneActivationPackage.activate.text
       && hjem.directory == "/home/probe"
       && box.systemd.services ? home-manager-probe
       # system-manager cannot reload a template and restarts each changed

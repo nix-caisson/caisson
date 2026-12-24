@@ -73,7 +73,7 @@ let
     # messages.
     name = entry.manifest.name;
     inherit (entry.value.config.home) username;
-    inherit (entry.value) activationPackage;
+    inherit (entry.manifest.outputs) activationPackage;
   }) (builtins.filter isActivatedHere config.caisson.exports.configurations);
 
   withoutAccount = builtins.filter (
