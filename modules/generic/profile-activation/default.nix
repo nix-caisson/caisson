@@ -78,24 +78,42 @@ let
 
   # The hjem configurations this configuration activates, each with the
   # profiles nested in that hjem configuration. This configuration exports
-  # those profiles as well. On
-  # system-manager the unit that applies the files of a hjem user also
+  # those profiles as well.
+  hjemConfigurations =
+    builtins.map
+      (entry: {
+        inherit (entry) manifest;
+        inherit (entry.manifest.value.config) user;
+        profiles = selection.profilesActivatedBy entry.manifest exported;
+      })
+      (
+        builtins.filter (
+          entry: entry.manifest.type == "hjem" && selection.activatedByOf evalManifest entry
+        ) exported
+      );
+
+  # The hjem configurations whose profiles this module writes units for.
+  # On system-manager the unit that applies the files of a hjem user also
   # activates these profiles (the module `hjem-activation`), so this
   # module writes no unit for them there.
-  hjemUsers =
-    if isSystemManager then
-      [ ]
-    else
-      builtins.map
-        (entry: {
-          inherit (entry.manifest.value.config) user;
-          profiles = selection.profilesActivatedBy entry.manifest exported;
-        })
-        (
-          builtins.filter (
-            entry: entry.manifest.type == "hjem" && selection.activatedByOf evalManifest entry
-          ) exported
-        );
+  hjemUsers = if isSystemManager then [ ] else hjemConfigurations;
+
+  hasAssertions = options ? assertions;
+
+  # The configuration refuses profiles that share a path, among those
+  # of the system and among those of each hjem user. A unit and an
+  # entry of `environment.profiles` are keyed by that path, so one of
+  # them would replace the other.
+  kind = if isSystemManager then "system-manager" else "NixOS";
+  clashAssertions = [
+    (selection.profileClashAssertionOf evalManifest "this ${kind} configuration" ofSystem)
+  ]
+  ++ builtins.map (
+    hjem:
+    selection.profileClashAssertionOf hjem.manifest
+      "the hjem configuration of `${hjem.user}` in this ${kind} configuration"
+      hjem.profiles
+  ) hjemConfigurations;
 
   # The parts of a unit name: the name of a profile has no `/`
   # (`lib.caisson.integrations.safeName`), and a user name is used as
@@ -175,6 +193,9 @@ in
             ) hjem.profiles
           ) hjemUsers
         );
+      })
+      (lib.optionalAttrs hasAssertions {
+        assertions = clashAssertions;
       })
       (lib.optionalAttrs hasProfiles {
         environment.profiles = paths;

@@ -2704,6 +2704,47 @@
           && activatedByOf manifest entry
         ) configurations;
 
+      # The assertion with which a configuration refuses `profiles`, the
+      # entries it activates (`profilesActivatedBy`), when more than one
+      # of them has the same profile path. The path of a profile is made
+      # of its kind and its name (`profileOf`), so two configurations of
+      # the same kind and name nested at different places under the
+      # configuration of `manifest` would share the profile and its unit.
+      # `what` names that configuration in the message, which lists each
+      # such path with the places of the configurations that share it,
+      # from below that configuration and without the nodes of the
+      # systems.
+      profileClashAssertionOf =
+        manifest: what: profiles:
+        let
+          depth = builtins.length (manifest.ancestors or [ ]) + 1;
+          pathOf = entry: entry.manifest.outputs.profile.path;
+          showPlace =
+            entry:
+            builtins.concatStringsSep " / " (
+              builtins.map (node: "${node.type} ${toString node.name}") (
+                builtins.filter (node: (node.type or null) != "system") (
+                  final.lists.drop depth ((entry.manifest.ancestors or [ ]) ++ [ entry.manifest ])
+                )
+              )
+            );
+          placesAt =
+            path: unique (builtins.map showPlace (builtins.filter (entry: pathOf entry == path) profiles));
+          clashing = builtins.filter (path: builtins.length (placesAt path) > 1) (
+            unique (builtins.map pathOf profiles)
+          );
+        in
+        {
+          assertion = clashing == [ ];
+          message = ''
+            caisson: ${what} activates more than one configuration with the same profile path.
+            ${builtins.concatStringsSep "\n" (
+              builtins.map (path: "  ${path}: ${builtins.concatStringsSep ", " (placesAt path)}") clashing
+            )}
+            Give each of these configurations a different name.
+          '';
+        };
+
       # The fontconfig directory entries for the profiles in `paths`, the
       # paths of the profiles as shell text that may name `$HOME`: an
       # entry for the `share/fonts` directory of each, with `~` written
@@ -4138,6 +4179,7 @@
             profileOf
             profileTopValue
             profilesActivatedBy
+            profileClashAssertionOf
             profileFontDirsOf
             profileFontsConfOf
             mkEvaluation

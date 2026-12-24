@@ -58,6 +58,11 @@ let
 in
 {
   config = lib.mkIf (!evalManifest.childless && profiles != [ ]) {
+    # The configuration refuses profiles that share a path.
+    assertions = [
+      (selection.profileClashAssertionOf evalManifest "this home-manager configuration" profiles)
+    ];
+
     home.activation.caissonProfiles =
       lib.hm.dag.entryAfter [ "linkGeneration" "caissonActivationMarker" ]
         (

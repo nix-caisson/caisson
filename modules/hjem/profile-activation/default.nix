@@ -143,6 +143,11 @@ let
 in
 {
   config = lib.mkIf (!evalManifest.childless && profiles != [ ]) {
+    # The configuration refuses profiles that share a path.
+    assertions = [
+      (selection.profileClashAssertionOf evalManifest "this hjem configuration" profiles)
+    ];
+
     files = lib.mkMerge [
       (lib.mkIf (standalone && (onLinux || onDarwin)) {
         ${script}.source = activateProfiles;
