@@ -361,18 +361,8 @@
               "the caisson top"
             else
               "the configuration `${showPath entry.level}`";
-          filesOf =
-            entry:
-            let
-              files = entry.files or (if (entry.file or null) == null then [ ] else [ entry.file ]);
-              quoted = builtins.map (file: "`${file}`") files;
-            in
-            if files == [ ] then
-              "a file caisson does not know"
-            else if builtins.length files == 1 then
-              builtins.head quoted
-            else
-              "the files ${builtins.concatStringsSep ", " quoted}";
+          fileOf =
+            entry: if (entry.file or null) == null then "a file caisson does not know" else "`${entry.file}`";
           checked =
             what: pair:
             if registryKeyOf pair.module == null then
@@ -398,7 +388,7 @@
           builtins.map (
             module:
             checked
-              "added by ${levelOf entry} through `${containerOf entry}.extraDefaultModuleImports.${class}` in ${filesOf entry}"
+              "added by ${levelOf entry} through `${containerOf entry}.extraDefaultModuleImports.${class}` in ${fileOf entry}"
               {
                 inherit module entry;
               }
@@ -839,29 +829,41 @@
       # The additions to the default selections that a container of
       # options gives, `caisson.forChildren` or
       # `caisson.forNearestChildren`, as caisson-core takes them: by
-      # class, a list holding the selection with the file that defines
-      # it for its class, the last definition where several modules
-      # define the class, and with `files`, every file that defines it.
-      # `containerOptions` are the options of the
-      # container and `containerConfig` its values.
+      # class, a list holding an entry for each module that defines the
+      # class, in the order of the definitions, with the selection that
+      # module defines and its file. `containerOptions` are the options
+      # of the container and `containerConfig` its values.
       additionsOf =
         containerOptions: containerConfig:
+        let
+          # The selections a value of the class holds: the value, or the
+          # content of the `mkIf`, `mkMerge`, `mkOverride` or `mkOrder`
+          # it is written with, none where an `mkIf` is false.
+          selectionsIn =
+            value:
+            if (value._type or null) == "if" then
+              (if value.condition then selectionsIn value.content else [ ])
+            else if (value._type or null) == "merge" then
+              builtins.concatMap selectionsIn value.contents
+            else if
+              builtins.elem (value._type or null) [
+                "override"
+                "order"
+              ]
+            then
+              selectionsIn value.content
+            else
+              [ value ];
+        in
         builtins.mapAttrs (
-          class: selection:
-          let
-            defining = builtins.filter (definition: definition.value ? ${class}) (
-              containerOptions.extraDefaultModuleImports.definitionsWithLocations
-            );
-          in
-          [
-            {
-              select = selection;
-              file = if defining == [ ] then null else inSource (final.last defining).file;
-              # Every file that defines the class, since the selection
-              # joins the lists of all of them.
-              files = builtins.map (definition: inSource definition.file) defining;
-            }
-          ]
+          class: _selection:
+          builtins.concatMap (
+            definition:
+            builtins.map (select: {
+              inherit select;
+              file = inSource definition.file;
+            }) (if definition.value ? ${class} then selectionsIn definition.value.${class} else [ ])
+          ) containerOptions.extraDefaultModuleImports.definitionsWithLocations
         ) containerConfig.extraDefaultModuleImports;
 
       # The names of the namespaces of the lib a configuration runs on, as
