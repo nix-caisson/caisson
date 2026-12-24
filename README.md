@@ -188,6 +188,23 @@ caisson pins none of these ecosystems. caisson's flake inputs are
 caisson-core, nixpkgs-lib and flake-parts, used when caisson itself is
 evaluated.
 
+## Aspects
+
+The lib overlay `denish` gives `lib.caisson.denish.mkAspect`, which
+writes an aspect in the manner of [den](https://github.com/denful/den):
+a NixOS, nix-darwin or system-manager module that imports its part for
+its class and adds its home-manager and hjem parts to the defaults of
+the home-manager and hjem configurations declared inside the
+configuration that selects it. caisson's `default` entry does not
+import it, so a composition names it in a selection:
+
+```nix
+extraLibOverlayImports = lib: [ lib.caisson-core.libManifest.libOverlays."caisson/denish" ];
+```
+
+[`docs/development/denish.md`](docs/development/denish.md) shows an
+aspect and maps the features of den onto caisson.
+
 ## Going deeper
 
 - [Concepts](https://nix-caisson.github.io/docs/concepts/closed-over-dependencies.html):
