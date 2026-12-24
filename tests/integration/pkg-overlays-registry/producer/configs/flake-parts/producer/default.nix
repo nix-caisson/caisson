@@ -29,9 +29,11 @@
         assert pkgs.producerDefault == "ok";
         assert pkgs.sharedApplied == 1;
         assert !(pkgs ? producerExtra);
+        assert pkgs.producerCore == "ok";
         # The registry is exported as registered, local entries only.
         assert
           builtins.attrNames self.lib.caisson-core.evalManifest.outputs.exports.pkgOverlays == [
+            "core"
             "default"
             "extra"
             "shared"
@@ -39,6 +41,7 @@
         assert self.lib.caisson-core.evalManifest.outputs.exports.pkgOverlays.default.key == "default";
         assert
           builtins.attrNames self.overlays == [
+            "core"
             "default"
             "extra"
             "shared"

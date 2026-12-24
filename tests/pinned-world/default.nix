@@ -918,6 +918,73 @@ let
       };
   };
 
+  # An aspect, from the lib overlay `denish`, which this composition
+  # names in its selection. The aspect `gaming` is registered in the
+  # class nixos with a NixOS part, and its home-manager part as `gaming`
+  # in the class homeManager (tests/pinned-world/aspect). The NixOS
+  # configuration selects the aspect. Of its child home-manager
+  # configurations, `declared` takes the default of
+  # its class and `selecting` selects caisson's modules itself.
+  nixosConfigurationWithAnAspect =
+    (core.mkLib (
+      hiveLibArgs
+      // {
+        name = "aspects";
+        extraLibOverlayImports = lib: [ lib.caisson-core.libManifest.libOverlays."caisson/denish" ];
+        modules = lib: lib.caisson-core.mkModules ./aspect;
+      }
+    )).caisson.structural.mkTopConfiguration
+      {
+        moduleImports = _modules: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+              ecosystemSrc = dependencies: dependencies.nixpkgs;
+              extraModuleImports = modules: [ modules.gaming ];
+              configModule =
+                { lib, ... }:
+                let
+                  homeManagerConfiguration =
+                    args:
+                    lib.caisson.home-manager.mkConfiguration (
+                      {
+                        ecosystemSrc = dependencies: dependencies.home-manager;
+                        configModule = {
+                          home.stateVersion = "25.05";
+                        };
+                      }
+                      // args
+                    );
+                in
+                {
+                  imports = [ minimalNixosBase ];
+                  users.users = {
+                    declared = {
+                      isNormalUser = true;
+                      home = "/home/declared";
+                      uid = 1001;
+                    };
+                    selecting = {
+                      isNormalUser = true;
+                      home = "/home/selecting";
+                      uid = 1002;
+                    };
+                  };
+                  caisson.home-manager.configurations = {
+                    declared = homeManagerConfiguration { };
+                    selecting = homeManagerConfiguration {
+                      moduleImports = modules: [
+                        modules."caisson/default"
+                        modules."caisson/nixos-parent"
+                      ];
+                    };
+                  };
+                };
+            };
+          };
+      };
+
   # The same NixOS configuration, with home-manager configurations that
   # set `caisson.useUserPackages`: a home-manager configuration for the
   # account the NixOS configuration declares, another for the user
@@ -2065,6 +2132,41 @@ let
           level = probePath;
           file = "modules/nixos/default/caisson";
         };
+
+    # The NixOS configuration that selects the aspect gets its NixOS
+    # part, and the home-manager configuration that takes its default
+    # gets its home-manager part, which its record shows with the name
+    # path of the NixOS configuration and the file that registers the
+    # aspect. The home-manager configuration that selects its modules
+    # itself does not get it.
+    anAspectGivesItsHomeManagerPart =
+      let
+        top = nixosConfigurationWithAnAspect;
+        probe = top.caisson.manifest.children.system.x86_64-linux.children.nixos.probe;
+        declared = probe.children.system.x86_64-linux.children.home-manager.declared;
+        gaming = name: top.homeConfigurations."${name}@probe".config.home.file.gaming.text or null;
+      in
+      top.nixosConfigurations.probe.config.environment.etc.gaming.text == "from the NixOS part"
+      && gaming "declared" == "from the home-manager part"
+      && gaming "selecting" == null
+      &&
+        builtins.filter (entry: entry.key == "modules.homeManager.gaming") declared.moduleImports.default
+        == [
+          {
+            key = "modules.homeManager.gaming";
+            level = [
+              {
+                type = "system";
+                name = "x86_64-linux";
+              }
+              {
+                type = "nixos";
+                name = "probe";
+              }
+            ];
+            file = "tests/pinned-world/aspect/nixos/gaming";
+          }
+        ];
 
     # Each configuration records where each part of the stack it used
     # came from. Every configuration here is evaluated on the library

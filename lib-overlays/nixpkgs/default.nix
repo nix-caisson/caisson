@@ -49,10 +49,17 @@
       # `default`, the entry this composition registers and those the
       # consumed projects contribute (`<project>/default`), as for
       # modules.
-      defaultPkgOverlays =
-        registry:
+      defaultPkgOverlays = namedPkgOverlays "default";
+
+      # The package overlays every set of a package config applies
+      # before its selection, whatever the selection: every entry named
+      # `core`, as for lib overlays and modules.
+      corePkgOverlays = namedPkgOverlays "core";
+
+      namedPkgOverlays =
+        name: registry:
         builtins.attrValues (
-          final.filterAttrs (name: _: name == "default" || final.hasSuffix "/default" name) registry
+          final.filterAttrs (key: _: key == name || final.hasSuffix "/${name}" key) registry
         );
 
       # nixpkgs' library holds two kinds of library. The general
@@ -303,7 +310,7 @@
               defaultText = lib.literalMD "the systems of the level the config is declared at";
             };
             overlays = lib.mkOption {
-              description = "The package overlay registry entries this package config's sets apply, each after the entries it imports and each key once.";
+              description = "The package overlay registry entries the sets of this package config apply, each after the entries it imports and each key once. The entries named `core` or `<project>/core` apply before them whatever this selects.";
               type = lib.types.listOf lib.types.raw;
               default = defaultPkgOverlays pkgOverlayRegistry;
               defaultText = lib.literalMD "every registry entry named `default` or `<project>/default`";
@@ -371,7 +378,9 @@
           scopeOverlay = final': prev': { ${projectName} = prev'.${projectName} or { }; };
           overlays =
             (if projectName == null then [ ] else [ scopeOverlay ])
-            ++ lib.caisson-core.pkgOverlaysFor (caissonConfig.overlays ++ caissonConfig.extraOverlays);
+            ++ lib.caisson-core.pkgOverlaysFor appliedPkgOverlays;
+          appliedPkgOverlays =
+            corePkgOverlays pkgOverlayRegistry ++ caissonConfig.overlays ++ caissonConfig.extraOverlays;
           ecosystemArgs = args.ecosystemArgs or { };
 
           # The set of this package config for `system`, as a manifest.
@@ -405,7 +414,7 @@
                 childless = false;
                 children = { };
                 inherit system;
-                entries = builtins.map (entry: entry.key) (caissonConfig.overlays ++ caissonConfig.extraOverlays);
+                entries = builtins.map (entry: entry.key) appliedPkgOverlays;
                 value = pkgs;
               };
               pkgs = instantiate src (
@@ -446,9 +455,7 @@
                 libraries = packageSetNames src;
               };
             };
-            pkgOverlays = builtins.map (entry: entry.key) (
-              caissonConfig.overlays ++ caissonConfig.extraOverlays
-            );
+            pkgOverlays = builtins.map (entry: entry.key) appliedPkgOverlays;
             value = configEval;
             inherit config;
             children.nixpkgs = final.genAttrs caissonConfig.systems (setFor {
