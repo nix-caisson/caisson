@@ -6138,10 +6138,18 @@ in
             sameOverlays =
               builtins.attrNames flake.lib.caisson-core.evalManifest.outputs.exports.libOverlays
               == builtins.attrNames top.libOverlays;
+            # Both publish the composed library as `lib`, with the
+            # manifest of the caisson top in it.
+            sameLib =
+              builtins.attrNames top.lib.caisson-core.evalManifest.outputs.exports.libOverlays
+              == builtins.attrNames top.libOverlays
+              && top.lib.caisson-core.evalManifest.type == "structural"
+              && builtins.attrNames top.lib.caisson == builtins.attrNames flake.lib.caisson;
           };
         expected = {
           sameModules = true;
           sameOverlays = true;
+          sameLib = true;
         };
       };
 

@@ -4070,6 +4070,7 @@ let
         builtins.attrNames top == [
           "caisson"
           "checks"
+          "lib"
           "libOverlays"
           "modules"
           "nixops4"

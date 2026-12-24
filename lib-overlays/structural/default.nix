@@ -119,7 +119,10 @@
         # record of what the caisson top publishes and the check record
         # of the checks it gathers. A caisson top has no parent to
         # declare it under an attribute, so its name is the name the
-        # composition declares on mkLib.
+        # composition declares on mkLib. Beside them is `lib`, the
+        # composed library the configuration is evaluated with, as the
+        # flake-parts integration publishes it in the `lib` output of a
+        # flake.
         top =
           manifest:
           let
@@ -129,6 +132,7 @@
           builtins.removeAttrs exports [ "configurations" ]
           // published
           // {
+            inherit (manifest.value._module.specialArgs) lib;
             checks = final.caisson.integrations.checksOutputOf {
               gathered = exports.checks;
               published = published.checks or { };
