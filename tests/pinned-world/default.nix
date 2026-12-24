@@ -3260,33 +3260,49 @@ let
     # `{ lib, pkgs, nodes }`. The hive hands it the composed library,
     # the nodes, and the package set the selection applying to the
     # colmena configuration picks for its system. A colmena
-    # configuration declared under a structural caisson top has no
-    # system, so it takes the system of the evaluating machine, which
-    # this pure evaluation lacks: the hive still hands over the library
-    # and the nodes, and refuses when the function reads `pkgs`.
+    # configuration constructed without a `system` has no system, so it
+    # takes the system of the evaluating machine, which this pure
+    # evaluation lacks: the hive still hands over the library and the
+    # nodes, and refuses when the function reads `pkgs`. A colmena
+    # configuration constructed with a `system` hands over the set for
+    # that system without the evaluating machine, its nodes are
+    # evaluated for it, and a system outside the systems in force where
+    # it is declared is refused.
     colmenaIntrospectHandsOverTheNodes =
       let
         probe = {
           imports = [ minimalNixosBase ];
           networking.hostName = "probe";
         };
-        withoutPkgs =
-          (hiveLib.caisson.structural.mkTopConfiguration {
+        topWith =
+          extra:
+          hiveLib.caisson.structural.mkTopConfiguration {
             moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
-                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
-                  configModule =
-                    { lib, ... }:
-                    {
-                      caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
-                        configModule = probe;
+                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration (
+                  {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                          configModule = probe;
+                        };
                       };
-                    };
-                };
+                  }
+                  // extra
+                );
               };
-          }).colmenaHive;
+          };
+        withoutTop = topWith { };
+        withoutPkgs = withoutTop.colmenaHive;
+        withSystemTop = topWith { system = "x86_64-linux"; };
+        withSystemDeclared = withSystemTop.colmenaHive;
+        readProbe = { pkgs, ... }: pkgs.pinnedWorldProbe;
+        readNodeSystems =
+          { nodes, ... }: builtins.mapAttrs (_: node: node.pkgs.stdenv.hostPlatform.system) nodes;
+        outsideDeclared = (topWith { system = "riscv64-linux"; }).colmenaHive;
         readNodes =
           { lib, nodes, ... }:
           lib ? caisson-core
@@ -3300,7 +3316,14 @@ let
       in
       withoutPkgs.introspect readNodes
       && !(builtins.tryEval (withoutPkgs.introspect readPkgs)).success
-      && withSystem.pinnedWorldProbe == "the set the composition declares";
+      && withSystem.pinnedWorldProbe == "the set the composition declares"
+      && withSystemDeclared.introspect readNodes
+      && withSystemDeclared.introspect readProbe == "the set the composition declares"
+      && withSystemDeclared.introspect readNodeSystems == { probe = "x86_64-linux"; }
+      && withSystemTop.caisson.manifest.children.caisson-colmena.colmenaHive.system == "x86_64-linux"
+      && !(withoutTop.caisson.manifest.children.caisson-colmena.colmenaHive ? system)
+      && withSystemTop.nixosConfigurations.probe.config.networking.hostName == "probe"
+      && !(builtins.tryEval (builtins.deepSeq outsideDeclared.introspect true)).success;
 
     # A structural configuration groups NixOS configurations so the
     # group can be declared wherever NixOS configurations are, as a
@@ -3559,6 +3582,37 @@ let
         }
       && hive.deploymentConfig."db.example.org".targetHost == "db.example.org"
       && builtins.isString hive.toplevel."db.example.org".drvPath;
+
+    # A hive that names no `meta.nixpkgs` hands `colmena eval` the set
+    # for the `system` of the colmena configuration, without the
+    # evaluating machine. Without a `system` it refuses when the
+    # expression reads `pkgs` in this pure evaluation.
+    colmenaUpstreamHiveTakesTheSystem =
+      let
+        hiveWith =
+          extra:
+          (hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration (
+                  {
+                    hive = {
+                      probe = {
+                        imports = [ minimalNixosBase ];
+                        networking.hostName = "probe";
+                      };
+                    };
+                  }
+                  // extra
+                );
+              };
+          }).colmenaHive;
+        readProbe = { pkgs, ... }: pkgs.pinnedWorldProbe;
+      in
+      (hiveWith { system = "x86_64-linux"; }).introspect readProbe == "the set the composition declares"
+      && !(builtins.tryEval ((hiveWith { }).introspect readProbe)).success;
 
     # `nodes` is the nodes themselves: the NixOS configurations nested
     # in the colmena configuration, read from the evaluation result

@@ -271,6 +271,7 @@
             inherit args;
           };
           type = "colmena";
+          system = args.system or null;
           defaultPkgs = args.defaultPkgs or null;
           inherit (native) exportsTo;
           evaluate = evaluate args;
@@ -288,6 +289,15 @@
             # and a module or list of modules per node. An attribute
             # set, or a function returning one.
             hive,
+            # The system the colmena configuration is evaluated for,
+            # `"x86_64-linux"`, from the systems in force where it is
+            # declared, or null for none. When the hive names no
+            # `meta.nixpkgs`, `colmena eval` hands its expression the
+            # package set for this system, and the nodes are evaluated
+            # for it. A colmena configuration with neither takes the
+            # system of the evaluating machine for `colmena eval`,
+            # which needs `--impure`.
+            system ? null,
             # The package set the nodes run on when the hive names
             # none: a function that receives the package sets available
             # to each, by package config name, and returns the set to
@@ -316,6 +326,7 @@
         mkConfigurationWithEcosystemArgs =
           {
             hive,
+            system ? null,
             defaultPkgs ? null,
             ecosystemSrc ? null,
             moduleImports ? null,
