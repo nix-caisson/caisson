@@ -87,7 +87,7 @@
       # nixos-unstable declares and defines options in two ways, (1) and
       # (2) below, that system-manager's module set does not absorb. They are bridged here, where every
       # system-manager evaluation composes. Delete the bridge when
-      # upstream absorbs the restructure: each half fails loudly
+      # system-manager absorbs (1) and (2): each half fails loudly
       # (duplicate declaration / unused disable) when its reason
       # disappears.
       compatModulesFor =
@@ -122,8 +122,7 @@
 
           # (2) That module also declares `nix.enable`/`nix.package`
           # itself, colliding with system-manager's stub declarations of
-          # the same options (nix/modules/upstream/nixpkgs/nix.nix, which
-          # predates them landing in the NixOS module). When the NixOS
+          # the same options (nix/modules/upstream/nixpkgs/nix.nix). When the NixOS
           # module owns the options, disable the stub and re-provide the
           # config facts it held: nix.conf must replace a foreign
           # distro's existing file, flakes stay on by default, and
