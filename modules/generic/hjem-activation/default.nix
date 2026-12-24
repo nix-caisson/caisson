@@ -32,7 +32,7 @@
 # has no enabled account in `users.users` of the NixOS configuration.
 #
 # The module activates the hjem configurations that this NixOS
-# configuration passes up. When a second NixOS configuration is nested
+# configuration exports. When a second NixOS configuration is nested
 # in this NixOS configuration, the hjem configurations nested in the
 # second NixOS configuration are left out. Hjem configurations evaluated
 # for another system are left out too. caisson's `default` NixOS module imports this module.

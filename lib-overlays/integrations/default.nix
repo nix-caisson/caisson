@@ -82,8 +82,8 @@
 #                        Configurations of any integration can be
 #                        nested in a module configuration: the
 #                        configurations its modules declare are its
-#                        children, and what they
-#                        export is passed up through it.
+#                        children, and it exports to its parent
+#                        what they export.
 { closure-lib, mkLibOverlay, ... }:
 {
 
@@ -753,8 +753,8 @@
       # sets available to it. A selection is a function that receives
       # those sets, as an attribute set by package config name, and
       # returns the set to run on. The `defaultPkgs` argument of a
-      # constructor makes a selection for that configuration. Its child
-      # configurations, and their children in turn, run on the selected
+      # constructor makes a selection for that configuration. The
+      # configurations nested in it run on the selected
       # set unless they or a configuration between them select another
       # (`mkModuleConfiguration` records it). A configuration that
       # passes none runs on what the nearest configuration above it
@@ -912,7 +912,7 @@
       #
       # `dependencies` of the record are the dependencies of the parent
       # with the added dependencies beside them, so the configuration
-      # and its child configurations at any depth are evaluated with
+      # and the configurations nested in it are evaluated with
       # both. A name that the parent already pins keeps the dependency
       # of the parent: an added dependency cannot replace a dependency
       # of the caisson top. The added dependency of that name is
@@ -1031,7 +1031,7 @@
       # The configurations its modules declare under
       # `caisson.<integration>.configurations`, of any integration,
       # are its children, and `caisson.exports`, which carries what
-      # they pass up, is its `exports` output. An integration whose
+      # they export, is its `exports` output. An integration whose
       # evaluator finalizes the children returns them as
       # `children`, by integration and then name, and they are its
       # children in place of those values. A deferred configuration
@@ -1048,7 +1048,7 @@
       # `defaultPkgs` is the selection of a package set the configuration
       # was constructed with, null when it was given none. It is
       # recorded on the manifest. The configuration runs on the selected
-      # set, and so do its child configurations at any depth unless they or a
+      # set, and so do the configurations nested in it unless they or a
       # configuration between them select another.
       #
       # `exportsTo` says how the configuration is published: `attrset`,
@@ -1057,7 +1057,7 @@
       # published. It may carry `name`, for an integration whose
       # configurations are known by a name other than the name they are
       # declared under: a function of `{ name, manifest }`, the name
-      # the configuration is passed up under and its manifest,
+      # the configuration is exported under and its manifest,
       # returning `value`, the name to publish it under, and
       # optionally `description`, a sentence saying what it did. It may
       # carry `single`, for an output that holds the configuration
@@ -1065,12 +1065,12 @@
       # system of each evaluation result first (`packages.<system>.<name>`). It
       # may carry `only`, a function of the manifest that says whether
       # the configuration is published there at all; a configuration it
-      # leaves out is still passed up.
+      # leaves out is still exported to its parent.
       # `exportsTo` may also be a list of such exports, for an
       # integration whose configurations are published in more than
       # one output. It is recorded on the manifest, with
       # `exportsToPosition`, the file and line number where the integration
-      # wrote it, and applied where the configuration is passed up
+      # wrote it, and applied where the configuration is exported
       # (`entriesOf`). Null for a configuration that is not published
       # under a name.
       #
@@ -1157,8 +1157,8 @@
       # `category`, `description`, `enable` and `code`. It records the
       # categories of checks the integration and the modules declare in
       # `checkCategories`, and the stages the modules declare in
-      # `checkStages`. The checks of the configuration and of its
-      # child configurations at any depth are gathered into `checks` of
+      # `checkStages`. The checks of the configuration and of the
+      # configurations nested in it are gathered into `checks` of
       # its outputs (`checksOf`).
       #
       # `dependencies` are pinned dependencies the configuration adds to
@@ -1807,7 +1807,7 @@
       # `caisson.<name>.configurations`, which takes what
       # `lib.caisson.<name>.mkConfiguration` returns and holds the
       # finished manifest, and `caisson.<name>.exported`, which selects
-      # those that are passed up. A configuration learns its name and
+      # those that it exports to its parent. A configuration learns its name and
       # its parent from where it is declared, so the option finalizes
       # each entry when it is read, with the attribute it is declared
       # under and the manifest of the childless evaluation of the
@@ -1882,7 +1882,7 @@
             else if manifest.childless then
               throw ''
                 ${what childName} was read in the childless evaluation of the ${manifest.type}
-                configuration. Its child configurations read the result of that evaluation. The childless evaluation
+                configuration. Its child configurations get the result of that evaluation. The childless evaluation
                 leaves out the child configurations of the ${manifest.type}
                 configuration, so `${childName}` has no value there. A child configuration
                 read `${childName}` through its parent, or it read a value of the
@@ -1900,7 +1900,7 @@
             defaultText = lib.literalMD "every configuration declared";
             description = ''
               Function that selects which of the child ${name} configurations
-              of this configuration it passes up. Receives
+              of this configuration it exports to its parent. Receives
               `caisson.${name}.configurations` and returns the subset to
               export; `_: { }` exports none. What each selected configuration
               exports is merged into this configuration's `caisson.exports`.
@@ -1912,8 +1912,8 @@
             example = "office NixOS configurations take the site prefix; lab NixOS configurations are not deployed from this flake";
             description = ''
               A sentence saying what `caisson.${name}.exported` does to the
-              ${name} configurations it passes up, for a selector that does
-              more than pass every configuration up unchanged. The caisson top
+              ${name} configurations it exports, for a selector that does
+              more than export every configuration unchanged. The caisson top
               records it in the export record (`exportRecord` of the
               manifest it publishes) for each name published from those
               configurations, with the notes of the configurations nested in this configuration.
@@ -3108,7 +3108,7 @@
 
       # The checks gathered at the configuration of `manifest`, by
       # system and then published name: the checks with `enable` that
-      # that configuration and its child configurations at any depth
+      # that configuration and the configurations nested in it
       # record (`checkNodesOf`).
       # A check is named as a configuration is in an output keyed by
       # system (`namedByPath`): its path is the `namePath` of the
@@ -3341,8 +3341,8 @@
           )
         ) (gatheredChecksOf manifest);
 
-      # The entry of a configuration that is passed up under `prefix`,
-      # whose last segment holds the name it is passed up under: the
+      # The entry of a configuration that is exported under `prefix`,
+      # whose last segment holds the name it is exported under: the
       # output attribute set and the value its `exportsTo` gives, and
       # its path, on which the name its `exportsTo` gives, where it
       # gives one, stands in place of that name.
@@ -3407,8 +3407,8 @@
       # name caisson publishes is written here.
       displayName = builtins.concatStringsSep "/";
 
-      # The entries a configuration passes up for its child
-      # configurations and their children at any depth: for each, its
+      # The entries a configuration exports to its parent for the
+      # configurations nested in it: for each, its
       # manifest, the output attribute set it is published under, the
       # value published, and its path from here, a list of
       # `{ type, name }` segments. An evaluation result of a configuration
@@ -3418,8 +3418,8 @@
       # and then name, each value a manifest or the evaluation results of a
       # configuration by system. A configuration whose manifest
       # records `exportsTo` is an entry, made here, where the name it
-      # is passed up under is known, from what the manifest records;
-      # and every configuration contributes the entries it passes up
+      # is exported under is known, from what the manifest records;
+      # and every configuration contributes the entries it exports
       # in turn, with its segments in front. An entry carries all a
       # caisson top needs to publish it.
       #
@@ -3502,7 +3502,7 @@
           ) (builtins.attrNames selected.${integration})
         ) (builtins.attrNames selected);
 
-      # What a caisson top publishes of the entries passed up to it, by
+      # What a caisson top publishes of the entries exported to it, by
       # the output attribute set each entry carries and then name. The
       # caisson top reads nothing but the entries. Within an attribute set the names come from
       # `caisson-core.elide` over the paths: a name that is alone stays

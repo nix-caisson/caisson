@@ -27,7 +27,7 @@
 # A test leaves the flake only as a check: its default check `test` is
 # the run of the test driver, of the category `vm`, and no output
 # attribute set publishes the test. A test nested in a NixOS
-# configuration reads the result of the childless evaluation of that
+# configuration gets the result of the childless evaluation of that
 # NixOS configuration as `nearest.nixos` of its manifest,
 # `lib.caisson-core.evalManifest.nearest.nixos.value.config`, as a
 # home-manager configuration declared there does.

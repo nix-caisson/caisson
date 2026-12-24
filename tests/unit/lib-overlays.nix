@@ -3373,8 +3373,8 @@ in
           };
         };
 
-      # A configuration is passed up to the caisson top through each level
-      # above it, whatever their integrations: each level passes up the
+      # A configuration is exported to the caisson top through each level
+      # above it, whatever their integrations: each level exports the
       # configurations that it declares. Here a flake-parts configuration
       # declares a structural configuration, the structural configuration
       # declares a NixOS configuration, and that NixOS configuration
@@ -3583,7 +3583,7 @@ in
 
       # Where the composition declares several systems, a name is
       # published for each evaluation result, told apart by the system.
-      # `exported` selects what is passed up, and what it leaves out is
+      # `exported` selects what is exported, and what it leaves out is
       # not published.
       "test: a caisson top publishes an evaluation result per system, and only what is selected" = {
         expr =
@@ -3627,8 +3627,8 @@ in
         };
       };
 
-      # `exported` returns the configurations to pass up, by the name
-      # each is passed up under. A selector that returns a
+      # `exported` returns the configurations to export to the parent,
+      # by the name each is exported under. A selector that returns a
       # configuration under another name publishes it under that name.
       "test: a selector that renames a configuration publishes it under the new name" = {
         expr =
@@ -5451,7 +5451,7 @@ in
       # configuration does not declare, as with an account that
       # systemd-homed manages. A home-manager configuration that passes
       # `moduleImports` and so selects its modules itself. A
-      # home-manager configuration inside a NixOS configuration that
+      # home-manager configuration nested in a NixOS configuration that
       # passes `moduleImports`, and so does not import the `default`
       # NixOS module. A home-manager configuration declared outside any
       # NixOS configuration.
@@ -5469,7 +5469,7 @@ in
                   programs.home-manager.enable = true;
                 };
               # The class of the NixOS configuration, which only a
-              # home-manager configuration inside a NixOS configuration is
+              # home-manager configuration nested in a NixOS configuration is
               # handed.
               classProbe =
                 { osClass, ... }:
@@ -5850,13 +5850,13 @@ in
 
       # The library of a flake has registries: its lib overlays, its
       # modules and its package overlays. A configuration exports the
-      # registries, and a configuration also passes up what its child
-      # configurations export.
+      # registries, and a configuration also exports to its parent what
+      # its child configurations export.
       #
       # A configuration and its child configurations share a library,
       # so they have the same registries. The same entry is therefore
       # given to a configuration twice: from the configuration itself,
-      # and passed up from a child configuration. The two are the same
+      # and exported by a child configuration. The two are the same
       # entry, and the export has the entry once.
       #
       # The library below registers lib overlays, a NixOS module, and a
@@ -5951,7 +5951,7 @@ in
         };
 
       # How a configuration is published is recorded on its manifest
-      # when it is constructed, and applied where it is passed up, so
+      # when it is constructed, and applied where it is exported, so
       # an entry holds the output attribute set, the name and the
       # value. A library that composes neither the nixos nor the
       # home-manager integration publishes such entries: it reads
@@ -6465,7 +6465,7 @@ in
         };
 
       # Re-export: what the child configurations of a configuration
-      # export is passed up into the exports of their parent, from
+      # export is merged into the exports of their parent, from
       # deeper levels too, and `exported` selects which of them.
       "test: what the configurations declared inside export is passed up" = {
         expr =
@@ -6534,7 +6534,7 @@ in
 
       # A child configuration sees its parent without the child
       # configurations of that parent. A definition in the parent that
-      # reads one of those children unguarded fails once a child reads
+      # reads one of those children unguarded fails once a child gets
       # the value it defines. The same definition is readable from the
       # parent itself.
       "test: a nested configuration cannot read a result of the configurations beside it" = {
@@ -6579,7 +6579,8 @@ in
 
       # A user who meets this error needs three facts from it: the option
       # that was read, that the child configurations of a configuration
-      # read it without the children of that configuration, and the
+      # get it from the evaluation without the children of that
+      # configuration, and the
       # guard that keeps a definition out of that evaluation.
       "test: the refusal of a read from inside names the option, the reason and the guard" = {
         expr =
@@ -6648,7 +6649,7 @@ in
       # structural configuration does. Each child is finalized under its
       # attribute name and the manifest of the result of the childless
       # evaluation of the flake-parts configuration. What a child exports
-      # is passed up into the flake outputs.
+      # is merged into the flake outputs.
       "test: a flake-parts configuration holds configurations declared inside it" = {
         expr =
           let

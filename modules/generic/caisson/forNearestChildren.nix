@@ -59,15 +59,16 @@
       };
       description = ''
         By class, whether the nearest configurations of that class
-        nested in this configuration read the result of the full
+        nested in this configuration get the result of the full
         evaluation of this configuration, with its children, in place of
         the result of the childless evaluation of their parent
         (`lib.caisson-core.evalManifest.crossChildLevel`). It passes
         through configurations of other classes, as the additions above
         do. So it applies to a NixOS configuration nested in a structural
         group or a disk layout that this configuration declares. A
-        configuration it applies to can read any configuration nested
-        in this configuration, and a loop between them is a Nix
+        configuration it applies to can refer to the settings of any
+        configuration nested in this configuration, and a loop between
+        them is a Nix
         infinite recursion, which the childless evaluation otherwise
         rules out.
 

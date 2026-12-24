@@ -14,7 +14,7 @@
 # different version of the NixOS configuration than the version that is
 # applied: the user changed the NixOS configuration and has not switched
 # to it yet, or the checkout is older than the applied version. A
-# configuration nested in a NixOS configuration reads settings of
+# configuration nested in a NixOS configuration uses settings of
 # the NixOS configuration, so it was then built for a version that is
 # not the version applied on the computer it is activated on.
 #
@@ -39,7 +39,7 @@
 # configuration built from another version that the switch set its
 # profile to something else.
 #
-# A configuration nested in this configuration reads the result
+# A configuration nested in this configuration gets the result
 # of the same childless evaluation through the manifest of that
 # configuration, so it computes the same identity from the same source.
 # Its activation compares the two

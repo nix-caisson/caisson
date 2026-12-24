@@ -34,7 +34,7 @@
 # or an account that sets no home directory.
 #
 # The module activates the enabled hjem configurations that this
-# nix-darwin configuration passes up. When a NixOS, nix-darwin, or
+# nix-darwin configuration exports. When a NixOS, nix-darwin, or
 # system-manager configuration is nested in this nix-darwin
 # configuration, the hjem configurations nested in that inner
 # configuration are left out. Hjem configurations evaluated for another

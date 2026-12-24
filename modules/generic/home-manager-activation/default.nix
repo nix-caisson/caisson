@@ -22,7 +22,7 @@
 # Which home-manager configurations
 #
 # The module activates the home-manager configurations that this
-# NixOS configuration passes up. These are the home-manager
+# NixOS configuration exports. These are the home-manager
 # configurations nested in this NixOS configuration, directly or through a
 # structural configuration, that its `caisson.home-manager.exported`
 # selector selects. When a NixOS, nix-darwin, or system-manager

@@ -78,8 +78,8 @@ inputs of that file. So the checks evaluate caisson with the pins every flake
 that uses caisson gets.
 
 The caisson top gathers the checks of the checks configuration whatever its
-`caisson.flake-parts.exported` selector passes up. The selector `_: { }` passes
-the checks configuration up to nothing, so a flake that lists caisson in
+`caisson.flake-parts.exported` selector exports. The selector `_: { }` exports
+nothing of the checks configuration, so a flake that lists caisson in
 `projects` reads the exports of caisson without evaluating the checks
 configuration or reading `tests/dependencies`. The `checks-evaluation-consumer`
 check shows it, with a producer whose checks configuration has dependencies

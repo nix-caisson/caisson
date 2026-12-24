@@ -97,13 +97,13 @@
       };
       description = ''
         By class, whether the configurations of that class nested
-        in this configuration, however many configurations lie
-        between, read the result of the full evaluation of this
-        configuration, with its children, in place of the result of the
-        childless evaluation of their parent
-        (`lib.caisson-core.evalManifest.crossChildLevel`). They can
-        then read any configuration nested in this configuration,
-        and a loop between them is a Nix infinite recursion, which the
+        in this configuration, at any depth, get the result of the full
+        evaluation of this configuration, with its children, in place of
+        the result of the childless evaluation of their parent
+        (`lib.caisson-core.evalManifest.crossChildLevel`). A
+        configuration it applies to can refer to the settings of any
+        configuration nested in this configuration, and a loop between
+        them is a Nix infinite recursion, which the
         childless evaluation otherwise rules out.
 
         A setting through `caisson.forDirectChildren` beats a setting

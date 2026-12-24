@@ -13,7 +13,7 @@
 # to the host when no other NixOS configuration sits between the two
 # (`lib.caisson.integrations.belongsHere`), so a guest nested in
 # another guest belongs to that other guest. Each guest is read from
-# the configurations the host passes up, so the host's
+# the configurations the host exports, so the host's
 # `caisson.<integration>.exported` selectors decide which guests it
 # runs. A guest is named in `microvm.vms` after its attribute name in
 # its parent, such as `web` for `caisson.nixos.configurations.web`.
@@ -31,7 +31,7 @@
 # of the guests under `microvm.stateDir`.
 #
 # The module reads the guests in the full evaluation of the host. The
-# guests read the result of the childless evaluation of the host, and
+# guests get the result of the childless evaluation of the host, and
 # there the host has no guests.
 { ... }:
 {
@@ -56,13 +56,13 @@ let
     else
       lib.caisson.caisson-microvm.assertMicrovmEcosystemSrc "caisson's `microvm-host` NixOS module" found;
 
-  # Whether a configuration passed up through this NixOS configuration
+  # Whether a configuration that this NixOS configuration exports
   # is nested in a caisson-microvm configuration of this NixOS
   # configuration.
   inCaissonMicrovm =
     entry: builtins.any (segment: segment.type == "caisson-microvm") (lib.init entry.path);
 
-  # Whether a configuration passed up through this NixOS configuration
+  # Whether a configuration that this NixOS configuration exports
   # is a guest of it, evaluated for its system: a NixOS configuration
   # nested in a caisson-microvm configuration of this NixOS
   # configuration, or a NixOS

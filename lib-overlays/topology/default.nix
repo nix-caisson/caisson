@@ -15,7 +15,7 @@
 # package overlay of nix-topology, and sets `nixosConfigurations` to
 # the NixOS configurations that belong to the topology configuration,
 # evaluated for its system, under the names they are published under:
-# those it passes up with no NixOS configuration between them and the
+# those it exports with no NixOS configuration between them and the
 # topology configuration (`lib.caisson.integrations.belongsHere`). A
 # NixOS configuration nested in a structural group of the topology
 # configuration is read. A NixOS configuration nested in another NixOS
@@ -115,7 +115,7 @@
           # The NixOS configurations that belong to this configuration,
           # evaluated for its system, as the configurations nix-topology
           # reads, by the names they are published under. They are read
-          # from the configurations this configuration passes up, so its
+          # from the configurations this configuration exports, so its
           # `caisson.nixos.exported` selector decides which it reads. They
           # are read in the full evaluation; the childless evaluation
           # reads none.

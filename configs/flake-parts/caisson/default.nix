@@ -6,7 +6,7 @@
 # (configs/structural/impl), the flake-parts configuration that holds
 # the checks (configs/flake-parts/checks), and the formatter partition
 # that only a flake evaluation carries. What the shared configuration exports is
-# passed up into the exports of this caisson top, and from there into
+# merged into the exports of this caisson top, and from there into
 # the flake outputs.
 { closure-lib, ... }:
 { config, lib, ... }:

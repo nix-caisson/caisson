@@ -11,7 +11,7 @@
 # convention, and `flake.flakeModules` is the same as `flake.modules.flake`.
 #
 # The configurations nested in the flake-parts configuration, at any
-# depth, that are passed up to it are published as well, each under the
+# depth, that are exported to it are published as well, each under the
 # output attribute set its
 # integration declares (`flake.nixosConfigurations`), named from its
 # path: a name that is alone stays bare, and names that collide gain

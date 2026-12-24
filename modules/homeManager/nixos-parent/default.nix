@@ -34,7 +34,7 @@
 let
   # The evaluated options of the nearest NixOS or system-manager
   # configuration above the home-manager configuration. The home-manager
-  # configuration reads the result of the childless evaluation of that
+  # configuration gets the result of the childless evaluation of that
   # NixOS or system-manager configuration. That result leaves out the
   # configurations nested in the NixOS or system-manager configuration.
   # The home-manager configuration is one of those nested configurations,

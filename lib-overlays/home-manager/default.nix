@@ -8,8 +8,7 @@
 # children for, on the package set selected there, and a caisson top publishes it
 # under `homeConfigurations`.
 #
-# A home-manager configuration can be declared inside a NixOS
-# configuration. The modules for such a home-manager
+# A NixOS configuration can declare a home-manager configuration. The modules for such a home-manager
 # configuration are registered modules of caisson: the NixOS
 # modules `home-manager-activation` and `home-manager-source-marker`,
 # and the home-manager modules `nixos-parent` and
@@ -257,12 +256,12 @@
           };
 
           # The system configuration the home-manager configuration is
-          # declared inside, when there is one: the nearest NixOS,
+          # nested in, when there is one: the nearest NixOS,
           # nix-darwin or system-manager configuration above the
           # home-manager configuration, so a structural configuration
           # between the two changes nothing. The manifest holds the
           # result of the childless evaluation of that configuration,
-          # which leaves out the configurations declared inside it. The
+          # which leaves out the configurations nested in it. The
           # home-manager configuration is one of those, so the result of
           # the full evaluation would depend on the home-manager
           # configuration.
@@ -271,7 +270,7 @@
           # home-manager hands a home-manager configuration the
           # evaluated options of that system configuration as the
           # module argument `osConfig`, and null when the home-manager
-          # configuration is declared inside none. An `osConfig` passed
+          # configuration is nested in none. An `osConfig` passed
           # to the constructor takes the place of those options.
           osConfig =
             if (args.osConfig or null) != null then
@@ -322,9 +321,9 @@
                 {
                   inherit osConfig;
                 }
-                # home-manager also hands a home-manager configuration inside
-                # a system configuration the class of that configuration, as
-                # `osClass`. A home-manager configuration declared inside none
+                # home-manager also hands a home-manager configuration nested
+                # in a system configuration the class of that configuration,
+                # as `osClass`. A home-manager configuration nested in none
                 # gets no such argument from home-manager, so none is added
                 # here. home-manager's nix-darwin module also hands a
                 # home-manager configuration the evaluated options of the
@@ -332,7 +331,7 @@
                 #
                 # home-manager's legacy argument `nixosConfig` is left at
                 # null, the value home-manager gives it in a home-manager
-                # configuration declared inside no system configuration.
+                # configuration nested in no system configuration.
                 # home-manager's fontconfig module reads
                 # `nixosConfig.home-manager`, an option that only
                 # home-manager's NixOS module declares, and caisson does not
@@ -549,7 +548,7 @@
 
       # The integrations whose configurations are the NixOS, nix-darwin
       # and system-manager configurations a home-manager configuration
-      # can be declared inside.
+      # can be nested in.
       systemConfigurationTypes = [
         "nixos"
         "darwin"
@@ -559,9 +558,9 @@
       # A home-manager configuration is published as
       # `homeConfigurations.<name>`, the evaluated home-manager
       # configuration, which is what the home-manager CLI reads. A
-      # home-manager configuration declared inside a NixOS or nix-darwin
+      # home-manager configuration nested in a NixOS or nix-darwin
       # configuration is named `<user>@<configuration>`, the name it is
-      # passed up under and the name that NixOS or nix-darwin
+      # exported under and the name that NixOS or nix-darwin
       # configuration is declared under, which is where the CLI looks
       # (`$USER@$(hostname)`); a home-manager configuration with no such
       # configuration above it keeps its name.
@@ -600,7 +599,7 @@
       # configuration is applied, and `setBy`, what sets it:
       # `activation`, the `activate` script run as the user, or
       # `systemConfiguration`, a switch of the NixOS or nix-darwin configuration the
-      # home-manager configuration is declared inside, which builds the profile as
+      # home-manager configuration is nested in, which builds the profile as
       # part of the system.
       #
       # `generations` is the home-manager profile, whose generations
@@ -667,7 +666,7 @@
           # `$XDG_STATE_HOME`, which a unit of a NixOS configuration and a shell
           # may see differently. The home-manager module
           # `activation-marker` writes. The configurations with an
-          # activation declared inside the home-manager configuration
+          # activation nested in the home-manager configuration
           # check it. Its profile adapter (`profileAdapter`) says where
           # its profiles are and what sets each.
           activation = {
@@ -742,7 +741,7 @@
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
             # The value of the module argument `osConfig`. When absent,
-            # a home-manager configuration declared inside a NixOS
+            # a home-manager configuration nested in a NixOS
             # configuration gets the configuration of that NixOS
             # configuration, and any other home-manager configuration
             # gets null.

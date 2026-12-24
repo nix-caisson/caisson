@@ -20,7 +20,7 @@
 # if it lists this module.
 #
 # The module activates the home-manager configurations that this
-# nix-darwin configuration passes up. When a NixOS, nix-darwin, or
+# nix-darwin configuration exports. When a NixOS, nix-darwin, or
 # system-manager configuration is nested in this nix-darwin
 # configuration, the home-manager configurations nested in that inner
 # configuration are left out. Home-manager configurations evaluated for

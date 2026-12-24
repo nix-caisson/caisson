@@ -4,7 +4,7 @@
 # configuration can declare as children (the module of each integration
 # declares `caisson.<integration>.configurations`),
 # `caisson.<integration>.exported` selects, from those configurations,
-# those this configuration passes up, and what each selected
+# those this configuration exports to its parent, and what each selected
 # configuration exports is merged into `caisson.exports` here. It runs
 # in the full evaluation, which holds the configurations, and not in
 # the childless evaluation, where their results are not readable.
@@ -19,7 +19,7 @@ let
   manifest = lib.caisson-core.evalManifest;
 
   # The integrations whose configurations a module of this configuration
-  # declares. An integration with none declared passes nothing up,
+  # declares. An integration with none declared exports nothing,
   # whatever its `exported` selects, so it is not read.
   integrations = lib.caisson.integrations.integrationsDeclaringIn options;
 
@@ -37,7 +37,7 @@ let
         integration: config.caisson.${integration}.exported config.caisson.${integration}.configurations
       );
 
-  # The manifests passed up: a configuration evaluated per system
+  # The manifests exported: a configuration evaluated per system
   # stands for each of its evaluation results. The entry of a deferred
   # configuration is no manifest and exports no registries.
   exported = builtins.concatMap (
@@ -54,7 +54,7 @@ let
   ) (builtins.attrNames selected);
 
   # What this configuration adds to the export record of what it
-  # passes up, by integration: its `exportNote`, and the files that
+  # exports, by integration: its `exportNote`, and the files that
   # define its `exported`. The module system records the file of each
   # definition of an option but not its line number, so a position
   # here has the file and a `line` of null. The module
@@ -82,8 +82,8 @@ let
     }
   );
 
-  # A registry part of `caisson.exports`, as the configurations passed
-  # up export it. A configuration whose integration exports no
+  # A registry part of `caisson.exports`, as the selected child
+  # configurations export it. A configuration whose integration exports no
   # registries contributes nothing.
   passedUp =
     part:

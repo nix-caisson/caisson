@@ -2,7 +2,7 @@
 #
 # What this configuration gives its direct child configurations of a
 # class: additions to the default selection of that
-# class, and whether they read the result of the full evaluation of
+# class, and whether they get the result of the full evaluation of
 # this configuration. A configuration evaluated per system and declared here
 # is a direct child, since a system does not count as a level. Nothing
 # here passes through a configuration of another class, and the
@@ -44,13 +44,14 @@
       };
       description = ''
         By class, whether the direct child configurations of that class
-        read the result of the full
+        get the result of the full
         evaluation of this configuration, with its children, in place of
-        the result of its childless evaluation
-        (`lib.caisson-core.evalManifest.crossChildLevel`). They can then
-        read any configuration nested in this configuration, and a
-        loop between them is a Nix infinite recursion, which the
-        childless evaluation otherwise rules out.
+        the result of the childless evaluation of their parent
+        (`lib.caisson-core.evalManifest.crossChildLevel`). A
+        configuration it applies to can refer to the settings of any
+        configuration nested in this configuration, and a loop between
+        them is a Nix infinite recursion, which the childless evaluation
+        otherwise rules out.
 
         This setting beats a setting through `caisson.forNearestChildren` or
         `caisson.forChildren`.

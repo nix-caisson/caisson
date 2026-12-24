@@ -4,14 +4,14 @@
 # the NixOS configuration that belongs to a resource, as nixops4-nixos
 # deploys the NixOS configuration of its resource. The NixOS
 # configuration that belongs to the resource is read from the
-# configurations the resource passes up, with no NixOS configuration
+# configurations the resource exports, with no NixOS configuration
 # between it and the resource (`lib.caisson.integrations.belongsHere`).
 # That is a NixOS configuration nested in the resource, directly or
 # through a structural group or a disk layout that the resource
 # declares. A NixOS configuration nested in that NixOS configuration
 # does not belong to the resource.
 # The resource's `caisson.<integration>.exported` selectors decide
-# which configurations it passes up.
+# which configurations it exports.
 #
 # When the resource holds such a NixOS configuration, the adapter makes
 # the resource an `exec` resource of NixOps4's `local` provider, unless
@@ -28,7 +28,7 @@
 # configuration; the adapter refuses more. The NixOS configurations are
 # read in the full evaluation of the resource. In the childless
 # evaluation, which the configurations nested in the resource
-# read, the resource holds none, and the adapter leaves it as it is.
+# get, the resource holds none, and the adapter leaves it as it is.
 #
 # The default module of the class selects this module. A resource that
 # selects its modules itself lists it as
@@ -48,7 +48,7 @@ let
   integrations = lib.caisson.integrations;
   context = "caisson's NixOS adapter of the caisson-nixops4-resource class";
   # The evaluation results of the NixOS configurations that belong to
-  # the resource, as entries of the configurations it passes up.
+  # the resource, as entries of the configurations it exports.
   entries =
     if manifest.childless then
       [ ]
