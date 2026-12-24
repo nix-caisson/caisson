@@ -35,7 +35,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./configs;
+    inherit (inputs.caisson.lib.caisson.conventions ./.) configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };

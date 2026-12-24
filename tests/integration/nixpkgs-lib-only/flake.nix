@@ -31,7 +31,7 @@
             name = "nixpkgs-lib-only";
           };
         };
-        libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
+        inherit (core.conventions ./.) libOverlays;
         pkgSets = lib: { default = lib.caisson.nixpkgs.mkConfiguration { }; };
       };
     in

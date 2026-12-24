@@ -29,8 +29,7 @@
         projects = {
           caisson = parent;
         };
-        pkgOverlays = lib: lib.caisson.mkPkgOverlays ./pkg-overlays;
-        configs = lib: lib.caisson.mkModules ./configs;
+        inherit (parent.lib.caisson.conventions ./.) pkgOverlays configs;
         # `default` finds its module by name, configs/nixpkgs/default;
         # `slim` has none registered and applies the default selection
         # alone; `explicit` names the `default` configuration as its

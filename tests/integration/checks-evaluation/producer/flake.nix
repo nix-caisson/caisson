@@ -23,8 +23,7 @@
         projects = {
           caisson = parent;
         };
-        libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
-        configs = lib: lib.caisson.mkModules ./configs;
+        inherit (core.conventions ./.) libOverlays configs;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration { };

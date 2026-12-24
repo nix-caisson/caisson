@@ -27,9 +27,7 @@
         projects = {
           caisson = parent;
         };
-        pkgOverlays = lib: lib.caisson.mkPkgOverlays ./pkg-overlays;
-        configs = lib: lib.caisson.mkModules ./configs;
-        pkgSets = lib: lib.caisson.nixpkgs.mkConfigurations { };
+        inherit (parent.lib.caisson.conventions ./.) pkgOverlays configs pkgSets;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration {

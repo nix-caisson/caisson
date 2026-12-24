@@ -25,11 +25,9 @@
           caisson = parent;
           inherit producer;
         };
-        pkgOverlays = lib: lib.caisson.mkPkgOverlays ./pkg-overlays;
-        configs = lib: lib.caisson.mkModules ./configs;
-        # A package config per configuration in configs/nixpkgs:
-        # `default`, `withExtra` and `withAdded`.
-        pkgSets = lib: lib.caisson.nixpkgs.mkConfigurations { };
+        # pkgSets: a package config per configuration in
+        # configs/nixpkgs: `default`, `withExtra` and `withAdded`.
+        inherit (core.conventions ./.) pkgOverlays configs pkgSets;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration {

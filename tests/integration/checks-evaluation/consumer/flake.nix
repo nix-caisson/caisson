@@ -25,7 +25,7 @@
           caisson = parent;
           inherit producer;
         };
-        configs = lib: lib.caisson.mkModules ./configs;
+        inherit (core.conventions ./.) configs;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration { };
