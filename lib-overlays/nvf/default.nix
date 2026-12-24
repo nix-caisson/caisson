@@ -16,7 +16,8 @@
 # The output is `neovim`, the wrapped Neovim, the `neovim` that
 # `neovimConfiguration` returns. A configuration is published as
 # `nvfConfigurations.<system>.<name>`, in the shape `neovimConfiguration`
-# returns: `neovim`, `config` and `options`.
+# returns, `neovim`, `config` and `options`, with `activationPackage` and
+# `profile` beside them, as a caisson top is.
 #
 # An nvf configuration is kept in a separate Nix profile, the way a
 # home-manager configuration keeps its generations
@@ -26,7 +27,11 @@
 # or system-manager configuration, a home-manager configuration, or a
 # hjem configuration activates its child nvf
 # configurations each time it is activated itself,
-# with the module `profile-activation` of its class.
+# with the module `profile-activation` of its class. The published
+# `activationPackage` is the standalone activation of the profile
+# (`standaloneActivationPackage` of the outputs), which checks for drift
+# against the configurations above before it points the profile at the
+# Neovim.
 {
   mkLibOverlay,
   ...
@@ -197,13 +202,15 @@
 
       # An nvf configuration is published as
       # `nvfConfigurations.<system>.<name>`, in the shape
-      # `neovimConfiguration` returns.
+      # `neovimConfiguration` returns, with the standalone activation of
+      # its profile as `activationPackage` and the profile as `profile`.
       exportsTo = {
         attrset = "nvfConfigurations";
         bySystem = true;
         value = manifest: {
-          inherit (manifest.outputs) neovim;
+          inherit (manifest.outputs) neovim profile;
           inherit (manifest.value) config options;
+          activationPackage = manifest.outputs.standaloneActivationPackage;
         };
       };
 
@@ -248,7 +255,7 @@
         # An nvf configuration that is a caisson top, as a tool reads it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
-        top = final.caisson.integrations.topValue;
+        top = final.caisson.integrations.profileTopValue;
         # What these return is a configuration, a function of
         # `{ name, parent }`: a parent that declares it under
         # `caisson.nvf.configurations.<name>` finalizes it, and

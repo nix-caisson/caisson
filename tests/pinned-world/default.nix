@@ -2872,6 +2872,66 @@ let
       && pkgs.lib.hasInfix "standalone switch --config" standalone
       && !(pkgs.lib.hasInfix "_caissonMarker" standalone);
 
+    # An nvf, a nixvim, and a nemacs configuration nested in a NixOS
+    # configuration are each published with the standalone activation of
+    # its profile as `activationPackage`, which checks the marker of the
+    # NixOS configuration, and with the profile as `profile`. A caisson
+    # top of each has the same two attributes, and its activation checks
+    # nothing.
+    aProfileIsPublishedWithItsStandaloneActivation =
+      let
+        nvfArgs = {
+          ecosystemSrc = dependencies: dependencies.nvf;
+          configModule.vim.viAlias = true;
+        };
+        nixvimArgs = {
+          ecosystemSrc = dependencies: dependencies.nixvim;
+          configModule.opts.number = true;
+        };
+        nemacsArgs = {
+          configModule.bundles.hello.enable = true;
+        };
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.workstation = lib.caisson.nixos.mkConfiguration {
+                configModule =
+                  { lib, ... }:
+                  {
+                    imports = [ minimalNixosBase ];
+                    caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration nvfArgs;
+                    caisson.nixvim.configurations.editor = lib.caisson.nixvim.mkConfiguration nixvimArgs;
+                    caisson.nemacs.configurations.editor = lib.caisson.nemacs.mkConfiguration nemacsArgs;
+                  };
+              };
+            };
+        };
+        children =
+          top.caisson.manifest.children.system.x86_64-linux.children.nixos.workstation.children.system.x86_64-linux.children;
+        nestedIsPublished =
+          integration: published:
+          let
+            inherit (children.${integration}.editor) outputs;
+          in
+          published.activationPackage.drvPath == outputs.standaloneActivationPackage.drvPath
+          && published.profile == outputs.profile
+          && pkgs.lib.hasInfix "/etc/caisson/marker.json" published.activationPackage.activate.text;
+        topIsPublished =
+          alone:
+          alone ? profile
+          && builtins.isString alone.activationPackage.drvPath
+          && !(pkgs.lib.hasInfix "_caissonMarker" alone.activationPackage.text);
+      in
+      nestedIsPublished "nvf" top.nvfConfigurations.x86_64-linux.editor
+      && nestedIsPublished "nixvim" top.nixvimConfigurations.x86_64-linux.editor
+      && nestedIsPublished "nemacs" top.nemacsConfigurations.x86_64-linux.editor
+      && top.nixosConfigurations.workstation.config.environment.etc ? "caisson/marker.json"
+      && topIsPublished (hiveLib.caisson.nvf.mkTopConfiguration nvfArgs)
+      && topIsPublished (hiveLib.caisson.nixvim.mkTopConfiguration nixvimArgs)
+      && topIsPublished (hiveLib.caisson.nemacs.mkTopConfiguration nemacsArgs);
+
     # A NixOS configuration can be evaluated alone, with
     # `mkTopConfiguration`, or nested in a parent configuration under
     # `caisson.nixos.configurations`. The parent here gives the

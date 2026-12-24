@@ -3909,6 +3909,27 @@
             }) names systems
           );
 
+      # What a tool reads from a caisson top that is an nvf, nixvim, or
+      # nemacs configuration (`topValue`), each evaluated configuration
+      # with the standalone activation of its profile as
+      # `activationPackage` and the profile as `profile`
+      # (`profileOf`), as those configurations are published where they
+      # are nested.
+      profileTopValue =
+        evaluations:
+        topValue (
+          builtins.mapAttrs (
+            _: evaluation:
+            evaluation
+            // {
+              value = evaluation.value // {
+                activationPackage = evaluation.outputs.standaloneActivationPackage;
+                inherit (evaluation.outputs) profile;
+              };
+            }
+          ) evaluations
+        );
+
       # An integration that evaluates a class another integration
       # owns, declared: `over` is the owning integration, reached
       # through the lib (`final.caisson.nixos`), and the class and its
@@ -3985,6 +4006,7 @@
             standaloneActivationOf
             safeName
             profileOf
+            profileTopValue
             profilesActivatedBy
             profileFontDirsOf
             profileFontsConfOf

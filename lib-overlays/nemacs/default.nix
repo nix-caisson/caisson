@@ -18,7 +18,8 @@
 # `profile`, `config` and `options`, where `activationPackage` holds the
 # `activate` of the profile described next on its own, which checks for
 # drift against the configurations above, and `profile` says where that
-# profile is.
+# profile is. A caisson top is the evaluated configuration with the same
+# `activationPackage` and `profile`.
 #
 # A nemacs configuration is kept in a separate Nix profile, the way a
 # home-manager configuration keeps its generations
@@ -179,7 +180,7 @@
         # A nemacs configuration that is a caisson top, as a tool reads
         # it: the evaluation result, or the evaluation results by system
         # where the composition declares several systems.
-        top = final.caisson.integrations.topValue;
+        top = final.caisson.integrations.profileTopValue;
         # What these return is a configuration, a function of
         # `{ name, parent }`: a parent that declares it under
         # `caisson.nemacs.configurations.<name>` finalizes it, and
