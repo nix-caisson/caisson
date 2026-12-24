@@ -7521,19 +7521,19 @@ in
       # `moduleImports`, and the NixOS configuration `plain`, which
       # does not select the aspect.
       top = aspectLib.caisson.structural.mkTopConfiguration {
-        moduleImports = _modules: [ ];
+        moduleImports = _lib: [ ];
         configModule =
           { lib, ... }:
           {
             caisson.nixos.configurations.laptop = lib.caisson.nixos.mkConfiguration {
-              extraModuleImports = modules: [ modules.gaming ];
+              extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
               configModule =
                 { lib, ... }:
                 {
                   caisson.home-manager.configurations = {
                     declared = homeManagerConfiguration lib { };
                     selecting = homeManagerConfiguration lib {
-                      moduleImports = _modules: [ ];
+                      moduleImports = _lib: [ ];
                     };
                   };
                 };
@@ -7649,7 +7649,7 @@ in
           let
             alone = aspectLib.caisson.home-manager.mkTopConfiguration {
               check = false;
-              moduleImports = _modules: [
+              moduleImports = _lib: [
                 (aspectLib.caisson.denish.mkAspect {
                   homeManager = aspectLib.caisson.modules.homeManager.gaming;
                 })

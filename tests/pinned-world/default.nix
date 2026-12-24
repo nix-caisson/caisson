@@ -935,13 +935,13 @@ let
       }
     )).caisson.structural.mkTopConfiguration
       {
-        moduleImports = _modules: [ ];
+        moduleImports = _lib: [ ];
         configModule =
           { lib, ... }:
           {
             caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.nixpkgs;
-              extraModuleImports = modules: [ modules.gaming ];
+              extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
               configModule =
                 { lib, ... }:
                 let
@@ -974,9 +974,9 @@ let
                   caisson.home-manager.configurations = {
                     declared = homeManagerConfiguration { };
                     selecting = homeManagerConfiguration {
-                      moduleImports = modules: [
-                        modules."caisson/default"
-                        modules."caisson/nixos-parent"
+                      moduleImports = lib: [
+                        lib.caisson.modules.homeManager."caisson/default"
+                        lib.caisson.modules.homeManager."caisson/nixos-parent"
                       ];
                     };
                   };
