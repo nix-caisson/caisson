@@ -2,10 +2,12 @@
 # What caisson gives an impure evaluation, and the trees its pin
 # readers fetch from local repositories: `pins.gitRoot` in the
 # top-level directory of a git working tree and in a directory below
-# it, clean and dirty; and `pins.npins` fetching each pin under the
-# store name npins' generated default.nix gives it. nix-unit evaluates
-# purely and cannot make a git repository, so this makes the
-# repositories and runs the real evaluator on each case.
+# it, clean and dirty; `pins.npins` fetching each pin under the store
+# name npins' generated default.nix gives it; and
+# `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
+# set for the current system. nix-unit evaluates purely and cannot
+# make a git repository, so this makes the repositories and runs the
+# real evaluator on each case.
 #
 #   check.sh LIB_EXPR [nix eval flag...]
 #
@@ -137,6 +139,23 @@ holds "gitRoot below the top-level directory of a dirty working tree is marked d
   "let r = $gitRoot (/. + \"$repo/sub\"); in
      r.rev == null && r.dirty && r.dirtyRev == \"$rev-dirty\"
      && builtins.readFile (r.outPath + \"/file\") == \"two\n\""
+
+# A package config that builds a set for a system other than the
+# current one.
+elsewhere="let
+    other = if builtins.currentSystem == \"aarch64-linux\" then \"x86_64-linux\" else \"aarch64-linux\";
+    top = lib.caisson.nixpkgs.mkTopPkgSet {
+      name = \"elsewhere\";
+      children.nixpkgs.\${other}.value.marker = other;
+    };
+  in"
+
+holds "mkTopPkgSet gives the set of another system when the current system has none" \
+  "$elsewhere (top { system = other; }).marker == other && !(top ? marker)"
+
+refuses "mkTopPkgSet refuses the current system when it has no set" \
+  "$elsewhere (top { }).marker" \
+  "The package config \`elsewhere\` has no set for"
 
 if [ "$failures" -ne 0 ]; then
   printf '%d case(s) failed\n' "$failures"
