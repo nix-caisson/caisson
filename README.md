@@ -211,7 +211,7 @@ The lib overlay `denish` gives `lib.caisson.denish.mkAspect`, which
 writes an aspect in the manner of [den](https://github.com/denful/den):
 a NixOS, nix-darwin or system-manager module that imports its part for
 its class and adds its home-manager and hjem parts to the defaults of
-the home-manager and hjem configurations declared inside the
+the home-manager and hjem configurations nested in the
 configuration that selects it. caisson's `default` entry does not
 import it, so a composition names it in a selection:
 

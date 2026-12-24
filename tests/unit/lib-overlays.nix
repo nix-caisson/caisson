@@ -7498,7 +7498,7 @@ in
   # home-manager part as `gaming` in the class homeManager
   # (fixtures/denish/modules). It also registers caisson's `default`
   # NixOS module, which adds `nixos-parent` to the defaults of the
-  # home-manager configurations declared inside a NixOS configuration.
+  # home-manager configurations nested in a NixOS configuration.
   denish =
     let
       denishLibWith =
@@ -7623,7 +7623,7 @@ in
       # record shows the part with the name path of the NixOS
       # configuration and the file that registers the aspect. The
       # home-manager configuration that passes `moduleImports` does
-      # not get it, nor does a home-manager configuration inside the
+      # not get it, nor does a home-manager configuration nested in the
       # NixOS configuration that does not select the aspect.
       "test: an aspect gives its home-manager part to the home-manager configurations inside the NixOS configuration that selects it" =
         {

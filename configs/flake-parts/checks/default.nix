@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 #
-# The checks of caisson: a flake-parts configuration declared inside
+# The checks of caisson: a flake-parts configuration nested in
 # the flake-parts caisson top (configs/flake-parts/caisson), whose
 # dependencies are those of the caisson top with the pins of
 # tests/dependencies beside them. The caisson top gathers the checks
@@ -272,7 +272,7 @@ in
             pkgs.runCommand "pinned-world" {
               summary = builtins.seq suite.summary "";
             } "touch $out";
-          # The manifest file of a hjem configuration inside a NixOS
+          # The manifest file of a hjem configuration nested in a NixOS
           # configuration and the units that activate it, built.
           # Building the manifest file checks it against the schema
           # of hjem with `cue vet`, so the file the NixOS
@@ -320,7 +320,7 @@ in
           };
           # A NixOS configuration booted in a VM that activates the
           # home-manager configurations, the hjem configurations
-          # and the profiles declared inside it, and a standalone
+          # and the profiles that it declares, and a standalone
           # hjem configuration, each through sequences of changes
           # (tests/activation-vm).
           activation-vm = import (self.outPath + "/tests/activation-vm") {
@@ -328,9 +328,9 @@ in
             pkgs = testPkgs;
           };
           # A NixOS test declared through the nixos-test
-          # integration inside a NixOS configuration, run in a VM:
-          # its node reads the NixOS configuration it is declared
-          # inside (tests/nixos-test-vm).
+          # integration in a NixOS configuration, run in a VM: its
+          # node uses the settings of the NixOS configuration that
+          # declares the test (tests/nixos-test-vm).
           nixos-test-vm = import (self.outPath + "/tests/nixos-test-vm") {
             inputs = testInputs;
             pkgs = testPkgs;
@@ -418,7 +418,7 @@ in
               # composed lib, since the raw scenario's flake-parts is
               # built over the plain nixpkgs lib and is not shared,
               # and the evaluation of the structural configuration
-              # declared inside the caisson top of caisson's flake, which reading
+              # that the caisson top of caisson's flake declares, which reading
               # caisson's outputs pays.
               {
                 name = "caisson-overhead";
@@ -476,7 +476,7 @@ in
           };
         in
         # The bare nix-darwin configuration, and the nix-darwin configuration with a home-manager
-        # configuration and a hjem configuration inside it, whose
+        # configuration and a hjem configuration nested in it, whose
         # system holds the activation of the home-manager
         # configuration and the launchd agents of hjem. Beside them,
         # the manifests of a hjem configuration that is a caisson top, in the

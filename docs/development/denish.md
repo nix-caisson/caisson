@@ -62,7 +62,7 @@ lib.caisson.nixos.mkConfiguration {
 }
 ```
 
-Every home-manager configuration declared inside that NixOS
+Every home-manager configuration nested in that NixOS
 configuration then gets the home-manager part with its default. Its
 selection record shows the part with the name path of the NixOS
 configuration as its level and `modules/nixos/gaming` as its file. A
@@ -70,9 +70,9 @@ home-manager configuration that passes `moduleImports` does not get it.
 
 The same aspect registered as a nix-darwin module, with a `darwin`
 part, gives its home-manager part to the home-manager configurations
-declared inside a nix-darwin configuration. Registered as a
+nested in a nix-darwin configuration. Registered as a
 system-manager module, with a `systemManager` part, it gives its parts
-to the home-manager and hjem configurations declared inside a
+to the home-manager and hjem configurations nested in a
 system-manager configuration.
 
 A consumer that lists the project selects the aspect as
@@ -91,7 +91,7 @@ project, since the aspect reads them through `closure-lib`.
 | `excludes`, removing an aspect from a subtree | A configuration that passes `moduleImports` replaces its default, which drops the aspect and its parts. |
 | `den.hosts.<system>.<name>.users.<user>` | NixOS, nix-darwin and system-manager configurations, and their child home-manager or hjem configurations. The systems are those of the level the configuration is declared at (`caisson.forChildren.systems`). |
 | `den.homes`, home-manager configurations outside `den.hosts` | A home-manager configuration declared outside any NixOS configuration. It selects the home-manager part, or the aspect, which imports that part. |
-| Batteries (`den.batteries`, ready-made aspects) | Modules a project registers, selected by name. The `nixos-parent` module of caisson already gives a home-manager configuration inside a NixOS configuration its account and Nix. |
+| Batteries (`den.batteries`, ready-made aspects) | Modules a project registers, selected by name. The `nixos-parent` module of caisson already gives a home-manager configuration nested in a NixOS configuration its account and Nix. |
 
 ## What it leaves out
 
@@ -105,8 +105,8 @@ project, since the aspect reads them through `closure-lib`.
   no calling convention.
 - **Contributions from a user to its entry of `den.hosts`**
   (`provides.to-hosts`). A
-  configuration declared inside another reads the result of the
-  childless evaluation of that configuration and does not define its
+  child configuration gets the result of the childless evaluation
+  of its parent and does not define its
   options. A home-manager configuration therefore cannot add NixOS
   modules to its parent NixOS configuration.
 - **`provides` and nested aspects** (`den.aspects.foo.bar`). A registry
