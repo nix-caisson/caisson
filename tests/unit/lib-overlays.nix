@@ -3373,6 +3373,215 @@ in
           };
         };
 
+      # An addition to the default selection is a function of the lib
+      # of the configuration it is added to. An addition given as a
+      # list is refused with the level, the file, and the option that
+      # gives it.
+      "test: a default selection refuses an addition that is not a function" =
+        let
+          listLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "list-default";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = listLib.caisson-core.finalizeTop (
+            listLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forChildren.extraDefaultModuleImports.nixos = [ ];
+                        caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                          configModule = { ... }: { };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          host = top.children.structural.rack.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "the configuration `structural rack`, in `[^`]*`: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but got a list\\.";
+          };
+        };
+
+      # `moduleImports` and `extraModuleImports` are functions of the
+      # lib of the configuration. Either given as a list is refused
+      # with the argument and where the configuration gives it.
+      "test: a configuration refuses extraModuleImports given as a list" =
+        let
+          listLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "list-extra";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = listLib.caisson-core.finalizeTop (
+            listLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                    configModule = { ... }: { };
+                    extraModuleImports = [ ];
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "a nixos configuration, in `[^`]*lib-overlays\\.nix` at line number [0-9]+: `extraModuleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `extraModuleImports = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but got a list\\.";
+          };
+        };
+
+      "test: a configuration refuses a moduleImports that returns no list" =
+        let
+          setLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "set-given";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = setLib.caisson-core.finalizeTop (
+            setLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                    configModule = { ... }: { };
+                    moduleImports = _lib: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "a nixos configuration, in `[^`]*` at line number [0-9]+: `moduleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `moduleImports = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but it returned a set\\.";
+          };
+        };
+
+      # The additions a configuration gives are those of the value of
+      # its option: the definitions of the highest priority alone, in
+      # the order `mkOrder` sorts them, and none where an `mkIf` is
+      # false. A child configuration gets what `config` reports for the
+      # configuration above it.
+      "test: additions to the default selection follow definition priorities" =
+        let
+          priorityLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "priority-defaults";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos = {
+                a = lib.caisson.nixos.mkModule ({ ... }: { });
+                b = lib.caisson.nixos.mkModule ({ ... }: { });
+                c = lib.caisson.nixos.mkModule ({ ... }: { });
+              };
+            };
+          };
+          # The registry keys of the modules selected for a NixOS
+          # configuration nested in a structural configuration that
+          # imports the modules `modules` returns for its lib.
+          selectedUnder =
+            modules:
+            let
+              top = priorityLib.caisson-core.finalizeTop (
+                priorityLib.caisson.structural.mkConfiguration {
+                  moduleImports = _lib: [ ];
+                  configModule =
+                    { lib, ... }:
+                    {
+                      imports = modules lib;
+                      caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                        configModule = { ... }: { };
+                      };
+                    };
+                }
+              );
+            in
+            top.children.system.x86_64-linux.children.nixos.host.moduleImports.selected;
+          a = lib: [ lib.caisson.modules.nixos.a ];
+          b = lib: [ lib.caisson.modules.nixos.b ];
+          c = lib: [ lib.caisson.modules.nixos.c ];
+        in
+        {
+          expr = {
+            mkDefault = selectedUnder (lib: [
+              { caisson.forChildren.extraDefaultModuleImports.nixos = lib.mkDefault a; }
+              { caisson.forChildren.extraDefaultModuleImports.nixos = b; }
+            ]);
+            mkForce = selectedUnder (lib: [
+              { caisson.forChildren.extraDefaultModuleImports.nixos = lib.mkForce a; }
+              { caisson.forChildren.extraDefaultModuleImports.nixos = b; }
+            ]);
+            mkIf = selectedUnder (lib: [
+              { caisson.forChildren.extraDefaultModuleImports.nixos = lib.mkIf false a; }
+              { caisson.forChildren.extraDefaultModuleImports.nixos = b; }
+            ]);
+            mkOrder = selectedUnder (lib: [
+              { caisson.forChildren.extraDefaultModuleImports.nixos = a; }
+              { caisson.forChildren.extraDefaultModuleImports.nixos = lib.mkAfter b; }
+              { caisson.forChildren.extraDefaultModuleImports.nixos = lib.mkBefore c; }
+            ]);
+            nearest = selectedUnder (lib: [
+              { caisson.forNearestChildren.extraDefaultModuleImports.nixos = lib.mkForce a; }
+              { caisson.forNearestChildren.extraDefaultModuleImports.nixos = b; }
+            ]);
+            direct = selectedUnder (lib: [
+              { caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib.mkDefault a; }
+              { caisson.forDirectChildren.extraDefaultModuleImports.nixos = b; }
+            ]);
+          };
+          expected = {
+            mkDefault = [ "modules.nixos.b" ];
+            mkForce = [ "modules.nixos.a" ];
+            mkIf = [ "modules.nixos.b" ];
+            mkOrder = [
+              "modules.nixos.c"
+              "modules.nixos.a"
+              "modules.nixos.b"
+            ];
+            nearest = [ "modules.nixos.a" ];
+            direct = [ "modules.nixos.b" ];
+          };
+        };
+
       # A configuration is exported to the caisson top through each level
       # above it, whatever their integrations: each level exports the
       # configurations that it declares. Here a flake-parts configuration
