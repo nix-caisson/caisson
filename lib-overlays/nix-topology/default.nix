@@ -83,7 +83,7 @@
           selection = lib.caisson.integrations;
           src = assertTopologySrc (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           });
 
           name = manifest.name or null;
@@ -173,7 +173,7 @@
           # Where nix-topology came from, as `src` was resolved.
           ecosystems.nix-topology = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
           # What evalModules received: the topology module tree of
           # nix-topology, recorded as a module of the nix-topology

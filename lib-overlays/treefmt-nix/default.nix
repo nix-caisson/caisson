@@ -73,7 +73,7 @@
           selection = lib.caisson.integrations;
           treefmt = libraryOf (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           });
 
           name = manifest.name or null;
@@ -135,7 +135,7 @@
           # Where treefmt-nix came from, as `treefmt` was resolved.
           ecosystems.treefmt-nix = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
           # What evalModules received: treefmt-nix's module list, then
           # the modules of the composition.

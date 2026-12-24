@@ -69,7 +69,7 @@
           } given args;
           microvmSrc = native.ecosystemSrcOf {
             explicit = args.microvmSrc or null;
-            manifest = given.lib.caisson-core.libManifest or { };
+            inherit (given) manifest;
           };
           guestModule = "${microvmSrc}/nixos-modules/microvm";
           callArgs = {
@@ -86,7 +86,7 @@
             nixos = common.srcAccount;
             microvm = native.ecosystemAccountOf {
               explicit = args.microvmSrc or null;
-              manifest = given.lib.caisson-core.libManifest or { };
+              inherit (given) manifest;
             };
           };
           # What eval-config received: NixOS' module list, the modules

@@ -77,7 +77,7 @@
           selection = lib.caisson.integrations;
           src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
 
           name = manifest.name or null;
@@ -193,7 +193,7 @@
           # Where the test framework came from, as `src` was resolved.
           ecosystems.nixos = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
           # What `evalTest` received: the module list of the test
           # framework, then the modules of the composition.

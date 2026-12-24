@@ -201,6 +201,11 @@ by.
 Each integration finds its ecosystem in this order: the `ecosystemSrc`
 argument, then `defaultEcosystemSrc.<name>` in your `mkLib` call, then
 the entry named exactly `<name>` in the `dependencies` you passed to `mkLib`.
+A flake-parts configuration declared with `dependencies` adds to those
+for itself and the configurations declared inside it, so `ecosystemSrc`
+can select an added dependency there, and an ecosystem that neither
+`defaultEcosystemSrc` nor the `dependencies` of `mkLib` names resolves
+to the added dependency of that name.
 caisson pins none of these ecosystems. caisson's flake inputs are
 caisson-core, nixpkgs-lib and flake-parts, used when caisson itself is
 evaluated.

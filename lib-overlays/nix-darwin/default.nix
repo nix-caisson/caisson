@@ -72,12 +72,11 @@
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          libManifest = lib.caisson-core.libManifest or { };
           src = assertDarwinSrc (resolveDarwinSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = libManifest;
+            inherit manifest;
           });
-          nixpkgsSrc = resolveNixpkgsSrc { manifest = libManifest; };
+          nixpkgsSrc = resolveNixpkgsSrc { inherit manifest; };
 
           name = manifest.name or null;
           inherit (manifest) system;
@@ -160,9 +159,9 @@
           ecosystems = {
             nix-darwin = darwinAccountOf {
               explicit = args.ecosystemSrc or null;
-              manifest = libManifest;
+              inherit manifest;
             };
-            nixpkgs = nixpkgsAccountOf { manifest = libManifest; };
+            nixpkgs = nixpkgsAccountOf { inherit manifest; };
           };
           # What eval-config received: the modules of the
           # composition, then nix-darwin's module list.

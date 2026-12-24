@@ -40,11 +40,12 @@
         name = "home-manager";
         context = "caisson.home-manager";
       };
+      # The home-manager source of a configuration, from the
+      # dependencies and declarations its manifest records.
       resolveSrc =
-        explicit:
+        manifest: explicit:
         resolveEcosystemSrc {
-          inherit explicit;
-          manifest = final.caisson-core.libManifest or { };
+          inherit explicit manifest;
         };
 
       resolveOutPath =
@@ -146,9 +147,9 @@
       # that composes an `hm` for it. With none declared, the source the
       # configuration names supplies both.
       libFor =
-        base: explicit:
+        base: manifest: explicit:
         let
-          named = resolveOutPath (resolveSrc explicit);
+          named = resolveOutPath (resolveSrc manifest explicit);
         in
         if declaredSrc == null then
           mkEvaluationLib base named
@@ -281,7 +282,7 @@
             else
               null;
 
-          hmSource = resolveOutPath (resolveSrc (args.ecosystemSrc or null));
+          hmSource = resolveOutPath (resolveSrc manifest (args.ecosystemSrc or null));
 
           # The modules of the composition, which the configuration
           # module imports: the framework module of the class, the
@@ -307,7 +308,7 @@
           # module system tied over it, is what its modules run on, and it carries
           # `lib.hm`, so the modules see one library with the
           # home-manager namespace under the name home-manager reads.
-          lib = libFor lib (args.ecosystemSrc or null);
+          lib = libFor lib manifest (args.ecosystemSrc or null);
           # The special arguments home-manager hands its modules, which
           # it names extraSpecialArgs, joined by those the
           # `WithEcosystemArgs` variant gives in
@@ -531,7 +532,7 @@
           # Where home-manager came from, as `resolveSrc` resolved it.
           ecosystems.home-manager = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = final.caisson-core.libManifest or { };
+            inherit (given) manifest;
           };
           # What evalModules received: each module the configuration
           # module imports, then home-manager's module list. A

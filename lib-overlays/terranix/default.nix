@@ -79,7 +79,7 @@
           selection = lib.caisson.integrations;
           src = assertTerranixEcosystemSrc (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           });
 
           name = manifest.name or null;
@@ -154,7 +154,7 @@
           # Where terranix came from, as `src` was resolved.
           ecosystems.terranix = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
           # What terranix's core received: terranix's module list, then
           # the modules of the composition.

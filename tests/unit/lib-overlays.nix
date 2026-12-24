@@ -5421,6 +5421,75 @@ in
         };
       };
 
+      # A flake-parts configuration declared with `dependencies` adds
+      # them for the configurations nested in it, and a home-manager
+      # configuration nested there resolves home-manager from
+      # them, by name or through `ecosystemSrc`, though the
+      # composition declares none.
+      "test: a home-manager configuration resolves home-manager from the dependencies a configuration above it adds" =
+        {
+          expr =
+            let
+              composition = mkCompositionWith { } {
+                flake-parts = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/flake-parts");
+              };
+              top = composition.caisson.flake-parts.mkTopConfiguration {
+                moduleImports = _modules: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
+                      dependencies = {
+                        home-manager = hmStub;
+                        # A tree as a pin reader hands it over, so the
+                        # record names the selected dependency.
+                        selected.outPath = hmStub;
+                      };
+                      moduleImports = _modules: [ ];
+                      configModule =
+                        { lib, ... }:
+                        {
+                          caisson.home-manager.configurations = {
+                            byName = lib.caisson.home-manager.mkConfiguration {
+                              configModule = probeModule;
+                              check = false;
+                            };
+                            selecting = lib.caisson.home-manager.mkConfiguration {
+                              ecosystemSrc = dependencies: dependencies.selected;
+                              configModule = probeModule;
+                              check = false;
+                            };
+                          };
+                        };
+                    };
+                  };
+              };
+              declared =
+                top.caisson.manifest.children.flake-parts.checks.children.system.x86_64-linux.children.home-manager;
+              seen = configuration: {
+                inherit (configuration.value.config.seenLib) hm;
+                ecosystem = configuration.ecosystems.home-manager;
+              };
+            in
+            builtins.mapAttrs (_: seen) declared;
+          expected = {
+            byName = {
+              hm = "from-the-composition";
+              ecosystem = {
+                from = "dependencies";
+                source = "home-manager";
+              };
+            };
+            selecting = {
+              hm = "from-the-composition";
+              ecosystem = {
+                from = "ecosystemSrc";
+                source = "selected";
+              };
+            };
+          };
+        };
+
       # A home-manager configuration is a configuration. A home-manager
       # configuration nested in another configuration takes the module
       # registered under its attribute name, such as `alice` for

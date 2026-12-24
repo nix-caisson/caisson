@@ -78,7 +78,7 @@
           selection = lib.caisson.integrations;
           src = assertNixvimSrc (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           });
 
           name = manifest.name or null;
@@ -163,7 +163,7 @@
           # Where nixvim came from, as `src` was resolved.
           ecosystems.nixvim = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
           # What evalModules received: the framework module of the
           # class, the modules selected from the registry, the

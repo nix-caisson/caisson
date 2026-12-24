@@ -62,7 +62,7 @@
           selection = lib.caisson.integrations;
           src = assertNixidySrc (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           });
 
           name = manifest.name or null;
@@ -114,7 +114,7 @@
           # Where nixidy came from, as `src` was resolved.
           ecosystems.nixidy = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
           # What `mkEnv` received: the modules of the composition,
           # then nixidy's module list. `mkEnv` appends nixidy's module

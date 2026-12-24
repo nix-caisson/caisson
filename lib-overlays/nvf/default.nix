@@ -77,7 +77,7 @@
           selection = lib.caisson.integrations;
           src = assertNvfSrc (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           });
           # The inputs nvf's modules read, with the flake as `self`, as a
           # flake's `outputs` receives them.
@@ -177,7 +177,7 @@
           # Where nvf came from, as `src` was resolved.
           ecosystems.nvf = ecosystemAccountOf {
             explicit = args.ecosystemSrc or null;
-            manifest = lib.caisson-core.libManifest or { };
+            inherit manifest;
           };
           # What evalModules received: nvf's module list, then the
           # modules of the composition.

@@ -49,10 +49,15 @@
 #                        integration knows what to say; the resolver
 #                        itself never formats a message, because a miss
 #                        is the plain value null. The declarations and
-#                        dependencies are read from the manifest
-#                        of the composition; a manifest-less
-#                        composition resolves only the explicit
-#                        argument.
+#                        dependencies are read from the manifest the
+#                        caller passes: a configuration passes its own
+#                        manifest, which records the dependencies the
+#                        configurations it is declared inside add, and
+#                        what is declared on the lib itself (its
+#                        package configs and library entries) reads
+#                        the manifest of the lib, the default. A
+#                        manifest-less composition resolves only the
+#                        explicit argument.
 #   coreModules          the selections every integration draws
 #   defaultModuleImports from the registry of its class, by entry name:
 #                        every entry named `core` (the local `core` and
@@ -115,7 +120,7 @@
       # `defaultEcosystemSrc` on mkLib is, so a configuration chooses
       # among the dependencies the flake pins. Null when the configuration
       # passes none. `manifest` is the manifest whose `dependencies` it
-      # selects from, the lib manifest of the configuration.
+      # selects from, the manifest of the configuration.
       selectedEcosystemSrc =
         context: manifest: explicit:
         if explicit == null then
