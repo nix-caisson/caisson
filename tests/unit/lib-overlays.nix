@@ -879,8 +879,8 @@ in
             consumerLib = caisson.mkLib {
               dependencies = mockDependencies;
               name = "consumer";
-              projects.counter-project = {
-                modules.generic.counter = counter;
+              projects = _dependencies: {
+                counter-project.modules.generic.counter = counter;
               };
             };
             fromConsumer = consumerLib.caisson.modules.generic."counter-project/counter";
@@ -4548,6 +4548,37 @@ in
       };
     };
 
+  # `projects` on `lib.caisson.mkLib`: a function of the dependencies
+  # returning the consumed projects by name, refused in any other
+  # shape with a message that shows the function.
+  projects =
+    let
+      refusal =
+        projects:
+        builtins.attrNames
+          (lib.caisson.mkLib {
+            dependencies = { };
+            inherit projects;
+          }).caisson-core.libManifest.projects;
+    in
+    {
+      "test: projects given as an attribute set is refused with the function form" = {
+        expr = refusal { caisson = { }; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib expects `projects` to be a function of `dependencies` returning\n *the consumed projects keyed by project name,\n *`dependencies: \\{ inherit \\(dependencies\\) my-dep; \\}`, but got a\n *set";
+        };
+      };
+
+      "test: projects returning anything but an attribute set is refused" = {
+        expr = refusal (_dependencies: [ ]);
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib expects `projects` to return an attribute set of the consumed\n *projects keyed by project name, but it returned a list";
+        };
+      };
+    };
+
   # The dependencies a flake-parts configuration declared inside a
   # caisson top adds to those of the caisson top: the flake's `inputs`
   # inside it hold both, a name the caisson top pins keeps the
@@ -7566,7 +7597,7 @@ in
                   dependencies = mockDependencies // {
                     caisson = inputs.parent;
                   };
-                  projects = {
+                  projects = _dependencies: {
                     caisson = lib;
                   };
                 }
@@ -7726,11 +7757,11 @@ in
             };
         }
       );
-      # A project that is not a caisson top is listed as the attribute
+      # A project that is not a caisson top is selected as the attribute
       # set of the entries it exports.
       listingLib = caisson.mkLib {
         dependencies = mockDependencies;
-        projects = {
+        projects = _dependencies: {
           greeter-project = {
             libOverlays.default = greeterOverlay;
           };

@@ -47,7 +47,7 @@ let
   registered =
     (core.mkLib {
       dependencies = { inherit (inputs) nixpkgs-lib; };
-      projects.caisson = inputs.caisson;
+      projects = _dependencies: { caisson = inputs.caisson; };
     }).caisson-core.libManifest.libOverlays;
 
   # The registry names of caisson-core's entries, read from the
@@ -221,7 +221,7 @@ let
     dependencies = { inherit (inputs) nixpkgs flake-parts; };
     name = "conventions";
     systems = [ "x86_64-linux" ];
-    projects.caisson = inputs.caisson;
+    projects = _dependencies: { caisson = inputs.caisson; };
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
       nixos = dependencies.nixpkgs;
@@ -305,7 +305,7 @@ let
         nixops4-nixos
         ;
     };
-    projects = {
+    projects = _dependencies: {
       caisson = inputs.caisson;
       nemacs = inputs.nemacs;
     };
@@ -2698,7 +2698,7 @@ let
           dependencies = { inherit (inputs) nixpkgs flake-parts; };
           name = "implied";
           systems = [ "x86_64-linux" ];
-          projects.caisson = inputs.caisson;
+          projects = _dependencies: { caisson = inputs.caisson; };
           defaultEcosystemSrc = dependencies: {
             nixpkgs-lib = dependencies.nixpkgs;
             nixos = dependencies.nixpkgs;
@@ -2723,7 +2723,7 @@ let
         };
         withoutNixpkgs = inputs.caisson.lib.caisson.mkLib {
           dependencies = { inherit (inputs) nixpkgs-lib; };
-          projects.caisson = inputs.caisson;
+          projects = _dependencies: { caisson = inputs.caisson; };
         };
       in
       builtins.attrNames lib.caisson-core.libManifest.pkgSets == [ "default" ]
@@ -3127,7 +3127,7 @@ let
         twoSystemsLib = core.mkLib {
           dependencies = { inherit (inputs) nixpkgs colmena; };
           inherit systems;
-          projects.caisson = inputs.caisson;
+          projects = _dependencies: { caisson = inputs.caisson; };
           defaultEcosystemSrc = dependencies: {
             nixpkgs-lib = dependencies.nixpkgs;
             nixos = dependencies.nixpkgs;
@@ -6315,7 +6315,7 @@ let
           // {
             dependencies = { inherit (inputs) nixpkgs treefmt-nix; };
             inherit root;
-            projects.caisson = inputs.caisson;
+            projects = _dependencies: { caisson = inputs.caisson; };
             defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
           }
         );
@@ -7336,7 +7336,7 @@ let
           declaresPkgs
           // {
             dependencies = { inherit (inputs) nixpkgs-lib nixpkgs; };
-            projects.caisson = inputs.caisson;
+            projects = _dependencies: { caisson = inputs.caisson; };
             modules = lib: {
               nixos.pinned-world-probe = lib.caisson-core.mkModule "nixos" (
                 { ... }:
@@ -7369,7 +7369,7 @@ let
       let
         composedWithMkLib = core.mkLib {
           dependencies = { inherit (inputs) nixpkgs-lib; };
-          projects.caisson = inputs.caisson;
+          projects = _dependencies: { caisson = inputs.caisson; };
         };
         manifest = composedWithMkLib.caisson-core.libManifest;
       in
@@ -7419,7 +7419,7 @@ let
             "x86_64-linux"
             "aarch64-linux"
           ];
-          projects.caisson = inputs.caisson;
+          projects = _dependencies: { caisson = inputs.caisson; };
         };
         outputs = composedWithSystems.caisson.flake-parts.mkTopConfiguration {
           configModule = {
@@ -7443,7 +7443,7 @@ let
           declaresPkgs
           // {
             dependencies = { inherit (inputs) nixpkgs-lib nixpkgs; };
-            projects = {
+            projects = _dependencies: {
               caisson = inputs.caisson;
             };
           }
@@ -7481,7 +7481,7 @@ let
               nixpkgs-lib = dependencies.pinned-nixpkgs;
               nixos = dependencies.pinned-nixpkgs;
             };
-            projects.caisson = inputs.caisson;
+            projects = _dependencies: { caisson = inputs.caisson; };
           }
         );
         system = composedWithDeclaration.caisson.nixos-minimal.mkTopConfiguration {
@@ -7540,7 +7540,7 @@ let
         composedWithBoth = core.mkLib {
           dependencies = { inherit (inputs) nixpkgs-lib flake-parts; };
           systems = [ "x86_64-linux" ];
-          projects.caisson = inputs.caisson;
+          projects = _dependencies: { caisson = inputs.caisson; };
         };
         selectors = {
           caisson.libOverlays.exported = overlays: { inherit (overlays) "caisson/structural"; };

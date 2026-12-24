@@ -90,7 +90,9 @@ sets up a project whose dependencies are pinned with npins.
 
         # Consume caisson as a project: its integrations and its
         # exported modules join the registries under `caisson/<name>`.
-        projects = { inherit caisson; };
+        # A function of the dependencies the pin reader returned; a
+        # flake input is the project itself.
+        projects = dependencies: { inherit (dependencies) caisson; };
 
         # The arguments the caisson layout settles, read from the
         # directories of this flake: the class-keyed modules in
@@ -140,6 +142,18 @@ sets up a project whose dependencies are pinned with npins.
 
     };
 }
+```
+
+caisson does not require a flake. A caisson top that is not a flake
+reads its dependencies with another pin reader, and `projects` selects
+from what that reader returns. `pins.flake-compat ./.` reads the
+`flake.lock` beside a `flake.nix` and hands over each flake input
+evaluated, as `pins.flake` does, so the selection is the same.
+`pins.npins ./npins` hands over each pin as the source tree it fetched,
+and the project is the value of the `default.nix` at its root:
+
+```nix
+projects = dependencies: { caisson = import dependencies.caisson; };
 ```
 
 ## Integrations

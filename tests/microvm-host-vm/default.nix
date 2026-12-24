@@ -38,7 +38,7 @@ let
       inherit (inputs) nixpkgs microvm;
     };
     systems = [ system ];
-    projects.caisson = inputs.caisson;
+    projects = _dependencies: { caisson = inputs.caisson; };
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
       nixos = dependencies.nixpkgs;

@@ -18,8 +18,8 @@
         inherit (parent.lib.caisson.pins.flake inputs) dependencies root;
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
 
-        projects = {
-          caisson = parent;
+        projects = dependencies: {
+          caisson = dependencies.parent;
         };
 
         modules = lib: {

@@ -31,7 +31,7 @@ let
       "x86_64-linux"
       "aarch64-linux"
     ];
-    projects.caisson = inputs.caisson;
+    projects = _dependencies: { caisson = inputs.caisson; };
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };

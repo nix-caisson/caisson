@@ -24,8 +24,8 @@
         name = "nixpkgs-overlay-export";
         systems = [ "x86_64-linux" ];
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
-        projects = {
-          caisson = parent;
+        projects = dependencies: {
+          caisson = dependencies.parent;
         };
         inherit (parent.lib.caisson.conventions ./.) pkgOverlays configs pkgSets;
       };

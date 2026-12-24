@@ -23,9 +23,9 @@
         inherit (parent.lib.caisson.pins.flake inputs) dependencies root;
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
         name = "final-consumer";
-        projects = {
-          caisson = parent;
-          middle-chain = middle-flake;
+        projects = dependencies: {
+          caisson = dependencies.parent;
+          middle-chain = dependencies.middle-flake;
         };
       };
     in

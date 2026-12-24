@@ -24,8 +24,8 @@
         # agree on a name neither derives from a path.
         name = "middle-chain";
 
-        projects = {
-          caisson = parent;
+        projects = dependencies: {
+          caisson = dependencies.parent;
         };
 
         modules = lib: {

@@ -21,9 +21,9 @@
         name = "consumer";
         systems = [ "x86_64-linux" ];
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
-        projects = {
-          caisson = parent;
-          inherit producer;
+        projects = dependencies: {
+          caisson = dependencies.parent;
+          inherit (dependencies) producer;
         };
         # pkgSets: a package config per configuration in
         # configs/nixpkgs: `default`, `withExtra` and `withAdded`.

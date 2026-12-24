@@ -1,0 +1,18 @@
+{
+  "pins": {
+    "project": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "example",
+        "repo": "project"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "7777777777777777777777777777777777777777",
+      "url": "https://github.com/example/project/archive/7777777777777777777777777777777777777777.tar.gz",
+      "hash": "sha256-PROJECT"
+    }
+  },
+  "version": 8
+}

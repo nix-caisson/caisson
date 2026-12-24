@@ -101,7 +101,7 @@ let
         { }
       else
         {
-          projects = sourcesOf composition.projects;
+          projects = _dependencies: sourcesOf composition.projects;
         }
     )
     // (
