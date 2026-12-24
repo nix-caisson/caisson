@@ -2514,8 +2514,8 @@
         final.concatStrings (builtins.map checkAgainst (checkedAncestorsOf manifest));
 
       # The standalone activation of a configuration: `package`, the
-      # activation that a configuration above runs as part of its own
-      # activation, with `activate` replaced by a program that runs
+      # activation of the configuration without a check, with
+      # `activate` replaced by a program that runs
       # `check` and then `activate` of `package` with the same
       # arguments. `check` is the text of the drift check
       # (`driftCheckOf`). The other entries of `package` are links to
