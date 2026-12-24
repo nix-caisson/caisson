@@ -1809,9 +1809,9 @@
       # finished manifest, and `caisson.<name>.exported`, which selects
       # those that it exports to its parent. A configuration learns its name and
       # its parent from where it is declared, so the option finalizes
-      # each entry when it is read, with the attribute it is declared
-      # under and the manifest of the childless evaluation of the
-      # configuration it is declared inside. The core module of caisson
+      # each entry when it is read, with its attribute name, such as
+      # `laptop` in `caisson.nixos.configurations.laptop`, and the
+      # manifest of the childless evaluation of its parent. The core module of caisson
       # declares these options for every integration of the composed
       # library (`configurationsModuleOfLib`), whichever project added
       # it to `lib.caisson`, so a configuration evaluated over that
@@ -1977,8 +1977,8 @@
       # system less than a module for each.
       configurationsModuleOfLib = configurationsModuleFor (integrationsOfLib final);
 
-      # The integrations whose configurations can be declared inside a
-      # configuration: those whose `configurationsModule` its modules
+      # The integrations whose configurations a configuration can
+      # declare as child configurations: those whose `configurationsModule` its modules
       # import, read from its options. The module declares both
       # `configurations` and `exported`; `caisson.exports` declares
       # `configurations` alone.
