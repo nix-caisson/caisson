@@ -58,7 +58,10 @@ sets up a project whose dependencies are pinned with npins.
     # the inputs.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
+    # caisson takes the library of nixpkgs from the input named
+    # nixpkgs-lib. This input follows the nixpkgs input, so the
+    # library comes from the same nixpkgs checkout.
+    nixpkgs-lib.follows = "nixpkgs";
   };
 
   outputs = inputs@{ self, caisson, ... }:
@@ -81,12 +84,9 @@ sets up a project whose dependencies are pinned with npins.
         # The systems the configurations are evaluated for.
         systems = [ "x86_64-linux" ];
 
-        # The library of the composition comes from the nixpkgs input.
-        # caisson resolves the library under the key `nixpkgs-lib`, and
-        # this flake has no input of that name. A flake with NixOS
-        # configurations names its module collection under `nixos` as
-        # well (`nixos = dependencies.nixpkgs;`).
-        defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
+        # A flake with NixOS configurations names the nixpkgs input as
+        # the source of the NixOS module collection:
+        # defaultEcosystemSrc = dependencies: { nixos = dependencies.nixpkgs; };
 
         # Consume caisson as a project: its integrations and its
         # exported modules join the registries under `caisson/<name>`.
