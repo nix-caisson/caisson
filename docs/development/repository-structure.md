@@ -51,6 +51,16 @@ caisson's exported overlays and modules. Hand-wired evaluations (the
 sandboxed test harnesses, which receive every source tree as an argument)
 inject the same names beside `self`.
 
+The `framework` overlay publishes, under `lib.caisson`, the names a
+caisson top calls: `mkLib`, the directory readers and the registries
+of caisson-core, the pin readers, and `conventions`. `conventions
+root` gives the arguments of a `mkLib` call that the layout settles
+for the tree at `root`: the registrations read from `modules`,
+`configs`, `lib-overlays` and `pkg-overlays`, and a package config for
+each configuration under `configs/nixpkgs`. A caisson top names its
+projects in the `mkLib` call, because whether a dependency is a
+caisson project is known only by evaluating it.
+
 ## The pinned world
 
 The upstream world caisson is tested against (nixpkgs, home-manager,

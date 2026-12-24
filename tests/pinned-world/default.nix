@@ -112,8 +112,8 @@ let
     "callFlake"
     "colmena"
     "configs"
+    "conventions"
     "darwin"
-    "defaultDirs"
     "dependencies"
     "disko"
     "ecosystemSrc"
@@ -213,6 +213,55 @@ let
         };
     };
   };
+
+  # The arguments of the mkLib calls of the `conventions` probes besides
+  # those `conventions` gives: nixpkgs as the source of the package
+  # sets and the library, for x86_64-linux.
+  conventionsLibArgs = {
+    dependencies = { inherit (inputs) nixpkgs flake-parts; };
+    name = "conventions";
+    systems = [ "x86_64-linux" ];
+    projects.caisson = inputs.caisson;
+    defaultEcosystemSrc = dependencies: {
+      nixpkgs-lib = dependencies.nixpkgs;
+      nixos = dependencies.nixpkgs;
+    };
+  };
+
+  # What the `conventions` probes compare between two compositions: the
+  # names and keys of the modules and configurations the composition
+  # registered, by class or integration, the keys and origins of its
+  # library and package overlays, and the names of its package configs.
+  # The registries hold the entries caisson exports too, which both
+  # compositions register from `projects`. The lists name the entries
+  # this composition registered from its root.
+  conventionsRegistriesOf =
+    composed:
+    let
+      manifest = composed.caisson-core.libManifest;
+      own = builtins.filter (name: builtins.match ".*/.*" name == null);
+      keysOf =
+        entries:
+        builtins.map (name: {
+          key = entries.${name}.key or null;
+          origin = entries.${name}.origin or null;
+        }) (own (builtins.attrNames entries));
+    in
+    {
+      modules = builtins.mapAttrs (_: entries: own (builtins.attrNames entries)) (
+        builtins.removeAttrs manifest.modules (
+          builtins.filter (class: own (builtins.attrNames manifest.modules.${class}) == [ ]) (
+            builtins.attrNames manifest.modules
+          )
+        )
+      );
+      configs = builtins.mapAttrs (_: entries: own (builtins.attrNames entries)) manifest.configs;
+      moduleKeys = builtins.mapAttrs (_: keysOf) manifest.modules;
+      configKeys = builtins.mapAttrs (_: keysOf) manifest.configs;
+      libOverlays = keysOf manifest.libOverlays;
+      pkgOverlays = keysOf manifest.pkgOverlays;
+      pkgSets = builtins.attrNames manifest.pkgSets;
+    };
 
   minimalNixosBase =
     { ... }:
@@ -2505,6 +2554,120 @@ let
       && flake.legacyPackages.x86_64-linux.probe == "the set of the implied config"
       && flake.nixosConfigurations.probe.pkgs.pinnedWorldProbe == "the set of the implied config"
       && withoutNixpkgs.caisson-core.libManifest.pkgSets == { };
+
+    # `lib.caisson.conventions root` gives each mkLib argument that the
+    # layout settles, and each gives the registrations and package
+    # configs the call site written by hand gives: the same keys, and a
+    # package config for each configuration under configs/nixpkgs.
+    conventionsGivesTheHandForms =
+      let
+        root = ./conventions/with-package-configs;
+        conventions = inputs.caisson.lib.caisson.conventions root;
+        byConventions = inputs.caisson.lib.caisson.mkLib (
+          conventionsLibArgs
+          // {
+            inherit (conventions)
+              modules
+              configs
+              libOverlays
+              pkgOverlays
+              pkgSets
+              ;
+          }
+        );
+        byHand = inputs.caisson.lib.caisson.mkLib (
+          conventionsLibArgs
+          // {
+            modules = lib: lib.caisson.mkModules (root + "/modules");
+            configs = lib: lib.caisson.mkModules (root + "/configs");
+            libOverlays = lib: lib.caisson.mkLibOverlays (root + "/lib-overlays");
+            pkgOverlays = lib: lib.caisson.mkPkgOverlays (root + "/pkg-overlays");
+            pkgSets = lib: lib.caisson.nixpkgs.mkConfigurations { };
+          }
+        );
+        registered = conventionsRegistriesOf byConventions;
+      in
+      builtins.attrNames conventions == [
+        "configs"
+        "libOverlays"
+        "modules"
+        "pkgOverlays"
+        "pkgSets"
+      ]
+      && registered == conventionsRegistriesOf byHand
+      && registered.modules == { nixos = [ "conventions" ]; }
+      && registered.configs == { nixpkgs = [ "probe" ]; }
+      && registered.pkgSets == [ "probe" ]
+      && byConventions.fromConventions;
+
+    # Where configs/nixpkgs registers nothing, the `pkgSets` of
+    # `conventions` gives the empty set, and the mkLib call has the
+    # package config `default`, with the package overlays named
+    # `default` applied.
+    conventionsWithoutPackageConfigsHasTheImpliedDefault =
+      let
+        conventions = inputs.caisson.lib.caisson.conventions ./conventions/without-package-configs;
+        lib = inputs.caisson.lib.caisson.mkLib (
+          conventionsLibArgs
+          // {
+            inherit (conventions)
+              modules
+              configs
+              libOverlays
+              pkgOverlays
+              pkgSets
+              ;
+          }
+        );
+        flake = lib.caisson.flake-parts.mkTopConfiguration {
+          configModule = {
+            perSystem =
+              { pkgs, ... }:
+              {
+                legacyPackages.probe = pkgs.pinnedWorldProbe;
+              };
+          };
+        };
+      in
+      conventions.pkgSets lib == { }
+      && builtins.attrNames lib.caisson-core.libManifest.pkgSets == [ "default" ]
+      && flake.legacyPackages.x86_64-linux.probe == "the set of the implied config";
+
+    # A mkLib call that registers more than the layout settles binds
+    # the result of `conventions` in a `let` and appends to the
+    # arguments it extends.
+    conventionsAppendThroughALet =
+      let
+        conventions = inputs.caisson.lib.caisson.conventions ./conventions/with-package-configs;
+        lib = inputs.caisson.lib.caisson.mkLib (
+          conventionsLibArgs
+          // {
+            inherit (conventions) configs libOverlays pkgOverlays;
+            modules =
+              lib:
+              conventions.modules lib
+              // {
+                structural.extra = lib.caisson.structural.mkModule ./conventions/extra;
+              };
+            pkgSets =
+              lib:
+              conventions.pkgSets lib
+              // {
+                extra = lib.caisson.nixpkgs.mkConfiguration { };
+              };
+          }
+        );
+        registered = conventionsRegistriesOf lib;
+      in
+      registered.modules == {
+        nixos = [ "conventions" ];
+        structural = [ "extra" ];
+      }
+      &&
+        registered.pkgSets == [
+          "extra"
+          "probe"
+        ];
 
     # The NixOS integration records what `nixos-rebuild` reads from a
     # configuration: the system, the VM, the VM with a boot loader,

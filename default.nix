@@ -23,6 +23,7 @@ let
   core = import (builtins.fetchTree coreNode.locked);
 
   pins = import ./lib-overlays/framework/pins;
+  conventions = import ./lib-overlays/framework/conventions.nix core.defaultDirs;
 
   lib = core.mkLib {
     inherit (pins.flake-compat ./.) dependencies;
@@ -30,7 +31,7 @@ let
     name = "caisson";
     systems = import ./systems.nix;
     # The registrations read from modules, configs and lib-overlays.
-    inherit (core.defaultDirs ./.) modules configs libOverlays;
+    inherit (conventions ./.) modules configs libOverlays;
   };
 
 in

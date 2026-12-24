@@ -33,10 +33,12 @@
 #     libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
 #   };
 #
-# `defaultDirs` gives those functions for the directories under a root,
-# whatever pins it. It takes no library, so a caisson top calls it at
+# `conventions` (conventions.nix) gives those functions for the
+# directories under a root, whatever pins it, and a `pkgSets` that
+# declares a package config for each configuration under
+# configs/nixpkgs. It takes no library, so a caisson top calls it at
 # the same call site, from the library it calls `mkLib` from; a flake
-# writes `inherit (caisson.lib.caisson.defaultDirs ./.) modules libOverlays;`.
+# writes `inherit (caisson.lib.caisson.conventions ./.) modules libOverlays;`.
 #
 # It imports nothing and uses builtins only.
 { ... }:
@@ -52,6 +54,7 @@ let
   callFlake = builtins.import ./call-flake.nix;
   callConsumerFlake = builtins.import ./call-consumer-flake.nix;
   realizeInputs = builtins.import ./realize-inputs.nix;
+  conventions = builtins.import ./conventions.nix;
 
   # The names under `lib.caisson`: those above, and the rest read
   # from `lib.caisson-core`. Each is read when it is used, so a library
@@ -71,7 +74,6 @@ let
       mkLibOverlays
       mkPkgOverlay
       mkPkgOverlays
-      defaultDirs
       importApply
       pkgOverlaysFor
       # the manifests
@@ -85,6 +87,8 @@ let
       ecosystemSrc
       ;
     mkLib = mkLibIn lib;
+    # the arguments of a mkLib call that the layout settles
+    conventions = conventions lib.caisson-core.defaultDirs;
     # the pinned source trees the library was built from
     dependencies = lib.caisson-core.libManifest.dependencies;
     # the registries

@@ -31,9 +31,10 @@
 
       core = caisson-core.lib.caisson-core;
 
-      # The pin readers live in this repository and are read by path: no
-      # library exists yet at this point.
+      # The pin readers and `conventions` live in this repository and
+      # are read by path: no library exists yet at this point.
       pins = import ./lib-overlays/framework/pins;
+      conventions = import ./lib-overlays/framework/conventions.nix core.defaultDirs;
 
       lib = core.mkLib {
         # The flake pin reader: the inputs as the pinned dependencies,
@@ -42,7 +43,7 @@
         name = "caisson";
         systems = import ./systems.nix;
         # The registrations read from modules, configs and lib-overlays.
-        inherit (core.defaultDirs ./.) modules configs libOverlays;
+        inherit (conventions ./.) modules configs libOverlays;
       };
 
     in

@@ -39,8 +39,8 @@ fit together instead of colliding.
 Use `lib.caisson.mkLib` to compose your library, then
 `lib.caisson.flake-parts.mkTopConfiguration` to produce the flake outputs. By convention, your primary configuration
 lives in `configs/flake-parts/<flake-name>`, and the registrations are read
-from the directories: `modules/<class>/<name>`, `configs/<integration>/<name>`
-and `lib-overlays/<name>`. Modules are named by class, because
+from the directories: `modules/<class>/<name>`, `configs/<integration>/<name>`,
+`lib-overlays/<name>` and `pkg-overlays/<name>`. Modules are named by class, because
 integrations share classes; configurations are named by integration,
 because a configuration for nixos-minimal is not a configuration for
 nixos, though both are of the class `nixos`.
@@ -92,19 +92,23 @@ sets up a project whose dependencies are pinned with npins.
         # exported modules join the registries under `caisson/<name>`.
         projects = { inherit caisson; };
 
-        # The registrations read from the directories of this flake:
-        # the class-keyed modules in modules/<class>/<name>/default.nix
-        # (closed over your dependencies, importable here, exportable to
-        # downstream consumers), the configurations in
-        # configs/<integration>/<name>/default.nix, and the library
-        # overlays in lib-overlays/<name>/default.nix. `defaultDirs`
-        # also gives `pkgOverlays`, from pkg-overlays/<name>; a
-        # directory that does not exist registers nothing.
-        inherit (caisson.lib.caisson.defaultDirs ./.) modules configs libOverlays;
+        # The arguments the caisson layout settles, read from the
+        # directories of this flake: the class-keyed modules in
+        # modules/<class>/<name>/default.nix (closed over your
+        # dependencies, importable here, exportable to downstream
+        # consumers), the configurations in
+        # configs/<integration>/<name>/default.nix, the library overlays
+        # in lib-overlays/<name>/default.nix, the package overlays in
+        # pkg-overlays/<name>/default.nix, and a package config for each
+        # configuration in configs/nixpkgs/<name>. A directory that does
+        # not exist registers nothing, and with no configuration in
+        # configs/nixpkgs the flake has the package config `default`.
+        inherit (caisson.lib.caisson.conventions ./.)
+          modules configs libOverlays pkgOverlays pkgSets;
 
-        # To register more, bind `dirs = caisson.lib.caisson.defaultDirs ./.;`
+        # To register more, bind `conventions = caisson.lib.caisson.conventions ./.;`
         # in the `let` and append to the function it gives:
-        # libOverlays = lib: dirs.libOverlays lib // {
+        # libOverlays = lib: conventions.libOverlays lib // {
         #   extra = lib.caisson.mkLibOverlay ./some/path;
         # };
         # A flake with another layout writes the registration by hand
