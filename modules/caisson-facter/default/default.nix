@@ -14,8 +14,16 @@
 # `caisson/caisson-facter-hardware` in a flake that lists caisson in
 # `projects`.
 #
-# `closure-lib` is the library of caisson, where
-# `caisson-facter-hardware` is registered under that name.
+# The nearest disk layouts declared inside a facter configuration are
+# on its hardware too. This module adds caisson's caisson-disko module
+# `caisson-facter-hardware`, which gives a layout the facter report as
+# `facter.report`, to the modules that such a layout imports by
+# default. A layout that passes `moduleImports` lists
+# `caisson/caisson-facter-hardware` itself.
+#
+# `closure-lib` is the library of caisson, where both
+# `caisson-facter-hardware` modules are registered under that name, in
+# the nixos and caisson-disko classes.
 { closure-lib, ... }:
 { ... }:
 {
@@ -23,7 +31,8 @@
   # class.
   imports = [ closure-lib.caisson.modules.caisson-facter.core ];
 
-  caisson.forNearestChildren.extraDefaultModuleImports.nixos = _lib: [
-    closure-lib.caisson.modules.nixos.caisson-facter-hardware
-  ];
+  caisson.forNearestChildren.extraDefaultModuleImports = {
+    nixos = _lib: [ closure-lib.caisson.modules.nixos.caisson-facter-hardware ];
+    caisson-disko = _lib: [ closure-lib.caisson.modules.caisson-disko.caisson-facter-hardware ];
+  };
 }

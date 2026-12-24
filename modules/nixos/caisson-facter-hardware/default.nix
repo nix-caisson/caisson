@@ -2,10 +2,15 @@
 #
 # A NixOS module for a NixOS configuration that runs on the hardware of
 # a caisson-facter configuration: a NixOS configuration declared inside
-# such a configuration. It hands the facter report of the hardware, checked by the
-# caisson-facter configuration, to nixpkgs' `hardware.facter` module as
-# `hardware.facter.report`, at default priority. nixpkgs' module turns
-# the report into the NixOS settings of the hardware.
+# such a configuration. It hands the facter report of the hardware,
+# checked by the caisson-facter configuration, to nixpkgs'
+# `hardware.facter` module as `hardware.facter.report`. Each value of
+# the report is defined at default priority at its attribute path, so
+# a module of the NixOS configuration that defines one value, such as
+# `hardware.facter.report.uefi.supported`, replaces that value and
+# keeps the others. A definition of a list replaces the list whole.
+# nixpkgs' module turns the report into the NixOS settings of the
+# hardware.
 #
 # The default module of the caisson-facter class adds this module to
 # the nearest NixOS configurations declared inside a caisson-facter
@@ -26,5 +31,5 @@ in
 {
   _file = "caisson:caisson-facter-hardware";
 
-  hardware.facter.report = lib.mkDefault hardware.outputs.report;
+  hardware.facter.report = lib.mapAttrsRecursive (_path: lib.mkDefault) hardware.outputs.report;
 }

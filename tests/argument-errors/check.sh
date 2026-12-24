@@ -37,7 +37,6 @@ namespaces=(
   caisson-disko
   disko
   caisson-facter
-  facter
   terranix
   system-manager
   treefmt
