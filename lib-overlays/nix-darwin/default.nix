@@ -161,7 +161,7 @@
           inherit (deferred) value;
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
-          special = selection.ecosystemSpecialArgs {
+          special = selection.ecosystemSpecialArgsOf {
             context = "lib.caisson.nix-darwin.mkConfigurationWithEcosystemArgs";
           } { inherit lib; } args;
           evaluation = import "${src}/eval-config.nix" (

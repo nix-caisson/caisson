@@ -1730,9 +1730,9 @@ in
           };
         in
         {
-          special = selection.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; } args;
+          special = selection.ecosystemSpecialArgsOf { context = "probe"; } { lib = "composed-lib"; } args;
           beside = selection.ecosystemArgsBeside { } args;
-          none = selection.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; } { };
+          none = selection.ecosystemSpecialArgsOf { context = "probe"; } { lib = "composed-lib"; } { };
           noneBeside = selection.ecosystemArgsBeside { } { ecosystemArgs = null; };
         };
       expected = {
@@ -1757,7 +1757,7 @@ in
     # configuration is evaluated and its values fail.
     "test: ecosystemArgs special arguments that name one caisson supplies keep its value" = {
       expr =
-        (lib.caisson.integrations.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; } {
+        (lib.caisson.integrations.ecosystemSpecialArgsOf { context = "probe"; } { lib = "composed-lib"; } {
           ecosystemArgs.specialArgs.lib = "other";
         }).value;
       expected.lib = "composed-lib";
@@ -1767,7 +1767,7 @@ in
       expr =
         let
           special =
-            lib.caisson.integrations.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; }
+            lib.caisson.integrations.ecosystemSpecialArgsOf { context = "probe"; } { lib = "composed-lib"; }
               {
                 ecosystemArgs.specialArgs.lib = "other";
               };
@@ -8907,7 +8907,7 @@ in
                 final.caisson.integrations.mkModuleConfiguration {
                   type = "greeter";
                   evaluate =
-                    { lib, ... }:
+                    { lib, manifest }:
                     let
                       # caisson registers no `core` for the class
                       # `greeter`, so the framework modules are the
@@ -8920,12 +8920,29 @@ in
                           }
                           args.configModule
                         ];
+                      # The special arguments, joined by those of
+                      # `ecosystemArgs.specialArgs`, and the module that
+                      # refuses the configuration where they name `lib`.
+                      special = lib.caisson.integrations.ecosystemSpecialArgsOf {
+                        context = "lib.caisson.greeter.mkConfigurationWithEcosystemArgs";
+                      } { inherit lib; } args;
+                      deferred = lib.caisson.integrations.deferOptionCheck manifest (
+                        lib.evalModules (
+                          {
+                            specialArgs = special.value;
+                            modules = modules ++ special.modules;
+                          }
+                          // lib.caisson.integrations.ecosystemArgsBeside { } args
+                        )
+                      );
                     in
                     {
-                      value = lib.evalModules {
-                        specialArgs = { inherit lib; };
-                        inherit modules;
-                      };
+                      inherit (deferred)
+                        value
+                        config
+                        options
+                        graph
+                        ;
                       inherit modules;
                     };
                 };
@@ -9023,6 +9040,62 @@ in
           greeting = "hello from greeter-project";
         };
       };
+
+      # The `WithEcosystemArgs` variant of the integration hands the
+      # special arguments of its `ecosystemArgs` to the modules, as an
+      # integration written from `lib.caisson.integrations` does.
+      "test: an integration from a project hands its ecosystemArgs special arguments to its modules" = {
+        expr =
+          (listingLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _modules: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.greeter.configurations.hello = lib.caisson.greeter.mkConfigurationWithEcosystemArgs {
+                  configModule =
+                    { greetingArg, ... }:
+                    {
+                      greeting = greetingArg;
+                    };
+                  ecosystemArgs.specialArgs.greetingArg = "hello through specialArgs";
+                };
+              };
+          }).caisson.manifest.children.greeter.hello.value.config.greeting;
+        expected = "hello through specialArgs";
+      };
+
+      # A special argument of its `ecosystemArgs` that names `lib`
+      # fails that configuration alone: the configuration beside it
+      # evaluates.
+      "test: an integration from a project refuses a special argument it supplies in that configuration alone" =
+        let
+          children =
+            (listingLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _modules: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.greeter.configurations = {
+                    hello = lib.caisson.greeter.mkConfiguration {
+                      configModule.greeting = "hello";
+                    };
+                    refused = lib.caisson.greeter.mkConfigurationWithEcosystemArgs {
+                      configModule.greeting = "refused";
+                      ecosystemArgs.specialArgs.lib = lib;
+                    };
+                  };
+                };
+            }).caisson.manifest.children.greeter;
+        in
+        {
+          expr =
+            assert children.hello.value.config.greeting == "hello";
+            children.refused.value.config.greeting;
+          expectedError = {
+            type = "ThrownError";
+            msg = "lib.caisson.greeter.mkConfigurationWithEcosystemArgs: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+          };
+        };
 
       # The core module of caisson declares
       # `caisson.greeter.configurations`, as it declares the
