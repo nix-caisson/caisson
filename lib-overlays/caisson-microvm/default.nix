@@ -173,6 +173,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where microvm.nix came from, as `src` was resolved.
           ecosystems.microvm = ecosystemAccountOf {

@@ -141,6 +141,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where treefmt-nix came from, as `treefmt` was resolved.
           ecosystems.treefmt-nix = ecosystemAccountOf {

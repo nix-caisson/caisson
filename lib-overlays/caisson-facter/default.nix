@@ -249,6 +249,7 @@
             config
             options
             graph
+            confirm
             ;
           # What evalModules received: the report options and the
           # assertions, the framework module of the class, the modules

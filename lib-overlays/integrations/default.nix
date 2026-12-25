@@ -1278,9 +1278,21 @@
       # integration: it takes the lib and manifest the configuration is
       # evaluated with, `{ lib, manifest }`, and returns `value`, the
       # evaluation result as the evaluator returned it, `outputs`, the references into it that
-      # the integration declares, and `config` where the evaluated
-      # options are not `value.config`. Its module list carries
-      # `frameworkModules` of its class.
+      # the integration declares, `config` where the evaluated
+      # options are not `value.config`, and `confirm`, a function that
+      # returns its argument where the configuration passes its check
+      # of definitions of options that do not exist and its
+      # assertions, and fails where it does not, as
+      # `deferOptionCheck` returns it. An integration whose `value` is
+      # the result of `evalModules` may leave `confirm` out, and the
+      # check and the assertions of `value` decide. caisson passes the derivation of
+      # every check of the configuration through `confirm`: the
+      # default checks of the integration, the checks its modules
+      # declare, and the checks of a test caisson top they declare.
+      # A misspelled option, a failed assertion or a refused argument
+      # (`refusalModule`) fails each of them where it is read, and the
+      # names of the checks are read without the check. Its module
+      # list carries `frameworkModules` of its class.
       #
       # The configurations its modules declare under
       # `caisson.<integration>.configurations`, of any integration,
@@ -1585,10 +1597,31 @@
                     else
                       { };
                 in
-                checksOfConfiguration {
-                  inherit what type system;
-                  defaults = ofTop // ofIntegration;
-                };
+                declarations:
+                builtins.mapAttrs (_: check: check // { derivation = confirm check.derivation; }) (
+                  checksOfConfiguration {
+                    inherit what type system;
+                    defaults = ofTop // ofIntegration;
+                  } declarations
+                );
+
+              # Returns its argument where the configuration passes its
+              # check and its assertions (`confirm` of `evaluate`). An
+              # integration whose `value` is a module evaluation it
+              # reads with the check on may return no `confirm`: the
+              # check of that evaluation and its assertions decide.
+              confirm =
+                if evaluated ? confirm then
+                  evaluated.confirm
+                else if (evaluated.value._type or null) == "configuration" then
+                  value: builtins.seq evaluated.value._module (assertionsConfirm evaluated.value value)
+                else
+                  throw ''
+                    caisson: the ${type} integration returns no `confirm` from its `evaluate`, and
+                    its `value` is not a module evaluation, so the checks of ${what}
+                    cannot fail where the configuration fails. Return `confirm` of
+                    `lib.caisson.integrations.deferOptionCheck`.
+                  '';
 
               # The system of this evaluation result: the system it is
               # evaluated for, or, for a configuration nested in an
@@ -2343,7 +2376,10 @@
       # `unchecked`, what it returns with `uncheckedModule` added,
       # which the integration reads the options of caisson from. Each
       # is evaluated when it is read. A caisson top gets `checked` as
-      # both, as in `deferOptionCheck`.
+      # both, as in `deferOptionCheck`. The entry point decides which
+      # read of `checked` checks the definitions and the assertions,
+      # so the integration returns `confirm` itself
+      # (`mkModuleConfiguration`), from a read of `checked` that does.
       deferOptionCheckOf =
         manifest: evaluate:
         let
@@ -2355,8 +2391,9 @@
         };
 
       # A module evaluation that checks for definitions of options that
-      # do not exist when its value is read, and not when caisson reads
-      # the configurations it declares, its exports or its checks.
+      # do not exist when its value or one of its checks is read, and
+      # not when caisson reads the configurations it declares, its
+      # exports or the names of its checks.
       # `evaluation` is what `evalModules` returns, or a result built on
       # it that keeps its `extendModules`, such as the result of NixOS'
       # eval-config.
@@ -2379,6 +2416,13 @@
       #   with the check off, which `mkModuleConfiguration` reads. The
       #   import graph holds no option values, so `value` holds it
       #   without the check too.
+      # - `confirm` is a function that returns its argument after the
+      #   check of `evaluation` passes and every assertion of the
+      #   evaluation holds (`assertionsConfirm`). `mkModuleConfiguration`
+      #   passes the derivation of each check of the configuration
+      #   through it, so a check fails where the configuration fails,
+      #   while its name is read from the evaluation with the check
+      #   off.
       #
       # The check of `evaluation` merges its option tree and reads no
       # option value. Nothing else of `evaluation` is evaluated.
@@ -2441,6 +2485,7 @@
           {
             value = evaluation;
             inherit (evaluation) config options graph;
+            confirm = value: afterCheck (assertionsConfirm evaluation value);
           }
         else
           {
@@ -2454,7 +2499,28 @@
                 afterCheck (unchecked.${name} or original)
             ) evaluation;
             inherit (unchecked) config options graph;
+            confirm = value: afterCheck (assertionsConfirm unchecked value);
           };
+
+      # A function that returns `value` when every assertion of the
+      # module evaluation `evaluation` holds, and fails with the
+      # messages of those that do not hold. The assertions are the
+      # entries of the option `assertions`, each
+      # `{ assertion; message; }`, as NixOS, home-manager, nix-darwin
+      # and system-manager declare it. An evaluation that declares no
+      # option `assertions` has none.
+      assertionsConfirm =
+        evaluation: value:
+        let
+          failed = builtins.filter (entry: !entry.assertion) evaluation.config.assertions;
+        in
+        if !(evaluation.options ? assertions) || failed == [ ] then
+          value
+        else
+          throw ''
+
+            Failed assertions:
+            ${builtins.concatStringsSep "\n" (builtins.map (entry: "- ${entry.message}") failed)}'';
 
       # True when `entry`, an entry of `caisson.exports.configurations`
       # of a configuration, belongs to that configuration as a reader of

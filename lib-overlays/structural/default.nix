@@ -89,6 +89,7 @@
             config
             options
             graph
+            confirm
             ;
           # What evalModules received: the framework module of the
           # class, the modules selected from the registry and the

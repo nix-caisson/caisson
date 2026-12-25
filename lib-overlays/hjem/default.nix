@@ -341,6 +341,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where hjem came from, as `src` was resolved.
           ecosystems.hjem = ecosystemAccountOf {

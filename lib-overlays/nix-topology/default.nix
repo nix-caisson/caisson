@@ -179,6 +179,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where nix-topology came from, as `src` was resolved.
           ecosystems.nix-topology = ecosystemAccountOf {

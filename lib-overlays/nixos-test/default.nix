@@ -196,6 +196,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where the test framework came from, as `src` was resolved.
           ecosystems.nixos = ecosystemAccountOf {

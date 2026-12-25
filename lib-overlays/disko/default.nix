@@ -111,6 +111,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where disko came from, as `src` was resolved.
           ecosystems.disko = native.ecosystemAccountOf {

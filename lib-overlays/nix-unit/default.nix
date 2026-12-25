@@ -470,6 +470,7 @@
             config
             options
             graph
+            confirm
             ;
           # What evalModules received, element by element.
           modules = moduleList;

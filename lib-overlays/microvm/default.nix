@@ -87,6 +87,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where the module collection and microvm.nix came from.
           ecosystems = {
