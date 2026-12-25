@@ -3278,8 +3278,11 @@
       # holds the positions that declare the default check.
       #
       # A declaration with a `derivation` declares a check, and it
-      # names its category. A declaration without a `derivation`
-      # annotates the default check of the same name: its `category`
+      # names its category. A declaration may name the option that
+      # defines it in `option`, as the messages name it, such as
+      # `checks.<name>` for an entry of flake-parts' `checks`. One that
+      # names none is defined in `caisson.checks.<name>`. A declaration
+      # without a `derivation` annotates the default check of the same name: its `category`
       # and `description` replace those of the default where they are
       # given, and its `enable` is the `enable` of the check. A
       # declaration with a `derivation` under the name of a default
@@ -3332,18 +3335,31 @@
                   else
                     null
                 else if declaration != null && declaration.derivation != null then
-                  ''
-                    caisson: ${option} sets a `derivation`, and the ${type} integration declares a
-                    default check named `${name}`. Declare the check under another name, or
-                    leave `derivation` out to annotate the default check.
-                  ''
+                  if (declaration.option or null) == null then
+                    ''
+                      caisson: ${option} sets a `derivation`, and the ${type} integration declares a
+                      default check named `${name}`, which checks this:
+                        ${default.description}
+                      Declare the check under another name, or leave `derivation` out to
+                      annotate the default check.
+                    ''
+                  else
+                    ''
+                      caisson: `${declaration.option}` of ${what}, defined at ${showCode declaration.code},
+                      defines a check under the name of a default check: the ${type} integration
+                      adds the check `${name}` itself, which checks this:
+                        ${default.description}
+                      Rename `${declaration.option}`. To give the default check a category or a
+                      description, or to turn it off, define `caisson.checks.${name}` without a
+                      `derivation` in place of `${declaration.option}`.
+                    ''
                 else
                   null;
               refused = value: if refusal == null then value else throw refusal;
               enable = declaration.enable || refused false;
             in
             if default == null then
-              declaration
+              builtins.removeAttrs declaration [ "option" ]
               // {
                 derivation = refused declaration.derivation;
                 category = refused declaration.category;
