@@ -295,25 +295,16 @@
             ++ moduleImports classRegistry
             ++ (if configModule == null then [ ] else [ configModule ])
             ++ [ pathModule ]
-            ++ (if declaredUnderAName then [ usernameModule ] else [ ]);
-        in
-        {
-          inherit minimal pkgs;
-          check = if (args.check or null) == null then true else args.check;
-          inherit configurationModules;
-          configuration = {
-            imports = configurationModules;
-          };
-          # The library the configuration is evaluated with, with the
-          # module system tied over it, is what its modules run on, and it carries
-          # `lib.hm`, so the modules see one library with the
-          # home-manager namespace under the name home-manager reads.
-          lib = libFor lib manifest (args.ecosystemSrc or null);
+            ++ (if declaredUnderAName then [ usernameModule ] else [ ])
+            ++ special.modules;
+
           # The special arguments home-manager hands its modules, which
           # it names extraSpecialArgs, joined by those the
           # `WithEcosystemArgs` variant gives in
-          # `ecosystemArgs.extraSpecialArgs`.
-          extraSpecialArgs =
+          # `ecosystemArgs.extraSpecialArgs`, and the module that
+          # refuses the configuration where they name one caisson
+          # supplies.
+          special =
             integrations.ecosystemSpecialArgs
               {
                 inherit context;
@@ -357,6 +348,22 @@
                 )
               )
               args;
+        in
+        {
+          inherit minimal pkgs;
+          check = if (args.check or null) == null then true else args.check;
+          inherit configurationModules;
+          configuration = {
+            imports = configurationModules;
+          };
+          # The library the configuration is evaluated with, with the
+          # module system tied over it, is what its modules run on, and it carries
+          # `lib.hm`, so the modules see one library with the
+          # home-manager namespace under the name home-manager reads.
+          lib = libFor lib manifest (args.ecosystemSrc or null);
+          # The special arguments home-manager hands its modules
+          # (`special`).
+          extraSpecialArgs = special.value;
           # The module tree the evaluation reads: home-manager's
           # module list, its module files and the `modulesPath` special
           # argument its news entries interpolate.

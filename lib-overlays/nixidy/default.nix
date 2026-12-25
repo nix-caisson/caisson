@@ -102,20 +102,23 @@
           # (`deferOptionCheckOf`). A misspelled option or a failed
           # assertion fails `value` where it is read.
           deferred = selection.deferOptionCheckOf manifest mkEnv;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special = selection.ecosystemSpecialArgs {
+            context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
+            attr = "extraSpecialArgs";
+          } { _class = "nixidy"; } args;
           value = deferred.checked;
           mkEnv =
             extra:
             src.lib.mkEnv (
               {
                 inherit pkgs lib;
-                modules = moduleList ++ extra;
+                modules = moduleList ++ special.modules ++ extra;
                 # `mkEnv` evaluates the modules without a class, so
                 # `_class` among the special arguments gives the modules
                 # the class of the integration as `_class`.
-                extraSpecialArgs = selection.ecosystemSpecialArgs {
-                  context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
-                  attr = "extraSpecialArgs";
-                } { _class = "nixidy"; } args;
+                extraSpecialArgs = special.value;
                 # The namespaces of the composed library that nixidy's
                 # library does not have.
                 libOverlay = _self: super: builtins.removeAttrs lib (builtins.attrNames super);

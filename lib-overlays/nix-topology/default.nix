@@ -151,21 +151,24 @@
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special =
+            selection.ecosystemSpecialArgs
+              {
+                context = "lib.caisson.nix-topology.mkConfigurationWithEcosystemArgs";
+              }
+              {
+                inherit lib pkgs;
+                modulesPath = toString "${src}/topology";
+              }
+              args;
           evaluation = lib.evalModules (
             {
               class = "topology";
               prefix = [ "topology" ];
-              specialArgs =
-                selection.ecosystemSpecialArgs
-                  {
-                    context = "lib.caisson.nix-topology.mkConfigurationWithEcosystemArgs";
-                  }
-                  {
-                    inherit lib pkgs;
-                    modulesPath = toString "${src}/topology";
-                  }
-                  args;
-              modules = moduleList;
+              specialArgs = special.value;
+              modules = moduleList ++ special.modules;
             }
             // selection.ecosystemArgsBeside { } args
           );

@@ -140,20 +140,23 @@
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special =
+            selection.ecosystemSpecialArgs
+              {
+                context = "lib.caisson.nixvim.mkConfigurationWithEcosystemArgs";
+              }
+              {
+                lib = nixvimLib;
+                modulesPath = "${src}/modules";
+              }
+              args;
           evaluation = nixvimLib.evalModules (
             {
               class = "nixvim";
-              specialArgs =
-                selection.ecosystemSpecialArgs
-                  {
-                    context = "lib.caisson.nixvim.mkConfigurationWithEcosystemArgs";
-                  }
-                  {
-                    lib = nixvimLib;
-                    modulesPath = "${src}/modules";
-                  }
-                  args;
-              modules = moduleList;
+              specialArgs = special.value;
+              modules = moduleList ++ special.modules;
             }
             // selection.ecosystemArgsBeside { } args
           );

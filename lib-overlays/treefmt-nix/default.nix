@@ -120,13 +120,16 @@
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special = selection.ecosystemSpecialArgs {
+            context = "lib.caisson.treefmt-nix.mkConfigurationWithEcosystemArgs";
+          } (upstreamSpecialArgs // { inherit lib; }) args;
           evaluation = lib.evalModules (
             {
               class = "treefmt";
-              specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.treefmt-nix.mkConfigurationWithEcosystemArgs";
-              } (upstreamSpecialArgs // { inherit lib; }) args;
-              modules = treefmt.submodule-modules ++ moduleList;
+              specialArgs = special.value;
+              modules = treefmt.submodule-modules ++ moduleList ++ special.modules;
             }
             // selection.ecosystemArgsBeside { } args
           );

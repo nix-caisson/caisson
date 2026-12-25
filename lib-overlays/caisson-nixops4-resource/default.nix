@@ -293,21 +293,25 @@
                 ++ frameworkModules
                 ++ moduleImports registry
                 ++ (if configModule == null then [ ] else [ configModule ]);
+              # The special arguments, and the module that refuses the
+              # configuration where they name one caisson supplies.
+              special =
+                selection.ecosystemSpecialArgs
+                  {
+                    context = "lib.caisson.caisson-nixops4-resource.mkConfigurationWithEcosystemArgs";
+                  }
+                  {
+                    inherit lib;
+                    inherit (args) resourceProviderSystem;
+                  }
+                  settings;
               evaluationOf =
                 modules:
                 lib.evalModules (
                   {
-                    inherit class modules;
-                    specialArgs =
-                      selection.ecosystemSpecialArgs
-                        {
-                          context = "lib.caisson.caisson-nixops4-resource.mkConfigurationWithEcosystemArgs";
-                        }
-                        {
-                          inherit lib;
-                          inherit (args) resourceProviderSystem;
-                        }
-                        settings;
+                    inherit class;
+                    modules = modules ++ special.modules;
+                    specialArgs = special.value;
                   }
                   // selection.ecosystemArgsBeside { } settings
                 );

@@ -495,9 +495,11 @@
       #
       # Guard: a module of the registry whose class
       # (`classOfModule`) is not `class` is refused with its registry
-      # key and its class. A module of the class generic states no
-      # class, so any selection takes it. A module that is not from the
-      # registry is taken as it is.
+      # key and its class. The selection holds a `refusalModule` in its
+      # place, so the configuration is evaluated without it and the
+      # outputs of the configuration alone fail. A module of the class
+      # generic states no class, so any selection takes it. A module
+      # that is not from the registry is taken as it is.
       appliedSelection =
         {
           context,
@@ -516,7 +518,7 @@
             if stated == null || stated == class then
               module
             else
-              throw ''
+              refusalModule ''
                 ${context}: `${name}` selects the registered module `${key}`,
                 a module of the class `${stated}`, and the selection takes modules of the class `${class}`.
               '';
@@ -572,7 +574,9 @@
             entry: if (entry.file or null) == null then "a file caisson does not know" else "`${entry.file}`";
           checked =
             what: pair:
-            if registryKeyOf pair.module == null then
+            if isRefusalModule pair.module then
+              pair
+            else if registryKeyOf pair.module == null then
               throw ''
                 The default selection of the ${class} class holds a module with no registry key,
                 ${what}. A default selection holds registry entries alone, so that every
@@ -772,7 +776,9 @@
         { lib, manifest }:
         let
           registry = lib.caisson.modules.${class} or { };
-          keyOf = readerKeyOf lib;
+          # A refused module (`appliedSelection`) has no key; its
+          # entry fails with the refusal where it is read.
+          keyOf = module: if isRefusalModule module then raiseRefusal module else readerKeyOf lib module;
           given = args.moduleImports or null;
           extra = args.extraModuleImports or null;
           given' =
@@ -861,6 +867,15 @@
       # supplies is refused: `specialArgs.lib` would take the
       # constructors away from every module while looking like a lib.
       # `context` names the entry point for the message.
+      #
+      # The result holds `value`, the special arguments to hand the
+      # evaluator, and `modules`, the modules to add to the modules of
+      # the evaluation. For a refused name, `value` holds what the
+      # integration supplies, and `modules` holds a `refusalModule`
+      # with the refusal: the configuration is evaluated as it would
+      # be without the name, which is enough to find its child
+      # configurations, and its outputs alone fail. `modules` is empty
+      # where nothing is refused.
       ecosystemSpecialArgs =
         {
           context,
@@ -872,16 +887,22 @@
           given = ecosystemArgs.${attr} or { };
           clashes = builtins.filter (name: supplied ? ${name}) (builtins.attrNames given);
         in
-        if clashes == [ ] then
-          supplied // given
-        else
-          throw ''
-            ${context}: `ecosystemArgs.${attr}` names ${
-              builtins.concatStringsSep ", " (builtins.map (name: "`${name}`") clashes)
-            }, which caisson supplies to the modules of the configuration. Pass the value
-            another way: a fact through a lib overlay entry, a module argument through
-            `_module.args` in a module.
-          '';
+        {
+          value = given // supplied;
+          modules =
+            if clashes == [ ] then
+              [ ]
+            else
+              [
+                (refusalModule ''
+                  ${context}: `ecosystemArgs.${attr}` names ${
+                    builtins.concatStringsSep ", " (builtins.map (name: "`${name}`") clashes)
+                  }, which caisson supplies to the modules of the configuration. Pass the value
+                  another way: a fact through a lib overlay entry, a module argument through
+                  `_module.args` in a module.
+                '')
+              ];
+        };
 
       # The `ecosystemArgs` of `args` without `attr`, the special
       # arguments `ecosystemSpecialArgs` has already joined: what the
@@ -2275,6 +2296,32 @@
         _module.check = final.mkOverride 0 false;
       };
 
+      # A module that refuses the configuration it is added to with
+      # `message`, where the check of definitions of options that do
+      # not exist runs (`deferOptionCheck`). It defines that check
+      # (`_module.check`) as an error, at a priority above the default
+      # and below `uncheckedModule`. The evaluation the configuration
+      # publishes runs the check, so each value read from it fails with
+      # `message`. The evaluation with the check off, which caisson
+      # reads the child configurations, the exports and the checks
+      # from, takes `false` from `uncheckedModule` and never reads the
+      # error. An argument of a constructor that caisson refuses but
+      # does not need to find the outputs of a flake is refused this
+      # way, so the refusal fails the outputs of that configuration
+      # alone. Every refusal module has the same key, so a
+      # configuration refused twice reports one of the refusals.
+      refusalModule = message: {
+        key = "caisson.refusal";
+        _file = "caisson:refusal";
+        _module.check = final.mkOverride 50 (throw message);
+      };
+
+      # True when `module` is a module `refusalModule` made.
+      isRefusalModule = module: builtins.isAttrs module && (module.key or null) == "caisson.refusal";
+
+      # The error of a module `refusalModule` made, raised.
+      raiseRefusal = module: module._module.check.content;
+
       # `deferOptionCheck` for an integration whose upstream entry point
       # returns a result built from its module evaluation, but not the
       # evaluation, so the evaluation cannot be extended. `evaluate` is
@@ -2334,7 +2381,21 @@
       # a missing file is such an error. A refused
       # `caisson.forChildren.systems` (`inheritedFrom` in caisson-core)
       # is one, and so is a missing ecosystem source
-      # (`resolveEcosystemSrc`).
+      # (`resolveEcosystemSrc`). A constructor called with an argument
+      # its pattern does not name is one: Nix refuses the call, so there
+      # is no configuration to read the integration, the systems or the
+      # children from, as in `mkConfiguration { system = "x86_64-linux"; }`.
+      # A `caisson.<integration>.exported` selector that fails is one,
+      # since what it returns names the exported configurations, as in
+      # `exported = _: throw "no";`.
+      #
+      # A refused argument that caisson does not need to find the
+      # outputs is confined as a misspelled option is: the
+      # configuration is evaluated without it, and a `refusalModule`
+      # fails the check of the evaluation with the refusal. Special
+      # arguments that name one caisson supplies
+      # (`ecosystemSpecialArgs`) and a selection that holds a module of
+      # another class (`appliedSelection`) are refused this way.
       #
       # `manifest` is the manifest of the configuration. A caisson top
       # has nothing beside it to keep from failing, since every output is
@@ -4378,6 +4439,9 @@
             deferOptionCheckOf
             isCaissonTop
             uncheckedModule
+            refusalModule
+            isRefusalModule
+            raiseRefusal
             definitionCodeOf
             showCode
             displayName

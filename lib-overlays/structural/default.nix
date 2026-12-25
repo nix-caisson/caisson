@@ -69,13 +69,16 @@
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           evaluated = deferred.value;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special = selection.ecosystemSpecialArgs {
+            context = "lib.caisson.structural.mkConfigurationWithEcosystemArgs";
+          } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
               class = "structural";
-              specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.structural.mkConfigurationWithEcosystemArgs";
-              } { inherit lib; } args;
-              modules = moduleList;
+              specialArgs = special.value;
+              modules = moduleList ++ special.modules;
             }
             // selection.ecosystemArgsBeside { } args
           );

@@ -71,6 +71,10 @@ let
   # configuration registered for the integration under the
   # configuration's name (`configs/nixos/<name>`,
   # `configs/nixos-minimal/<name>`).
+  # The special arguments, and the module that refuses the
+  # configuration where they name one caisson supplies.
+  special = selection.ecosystemSpecialArgs { inherit context; } { inherit lib; } args;
+
   configModule = selection.configModuleOf {
     inherit lib name integration;
     configModule = args.configModule or null;
@@ -85,7 +89,8 @@ in
     coreModules
     ++ moduleImports registry
     ++ (if configModule == null then [ ] else [ configModule ])
-    ++ [ pkgSetModule ];
+    ++ [ pkgSetModule ]
+    ++ special.modules;
   # The special arguments: the `lib` argument every module receives,
   # joined by those the `WithEcosystemArgs` variant gives in
   # `ecosystemArgs.specialArgs`. `evalModules` builds the `lib`
@@ -94,5 +99,8 @@ in
   # this composition built, and `// specialArgs` in that file is where
   # a caller says otherwise. Naming it here is what puts the composed
   # library in front of the modules.
-  specialArgs = selection.ecosystemSpecialArgs { inherit context; } { inherit lib; } args;
+  #
+  # Where they name one caisson supplies, `modules` holds the module
+  # that refuses the configuration.
+  specialArgs = special.value;
 }

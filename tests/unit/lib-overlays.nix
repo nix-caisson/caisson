@@ -1737,21 +1737,42 @@ in
         };
       expected = {
         special = {
-          lib = "composed-lib";
-          userArg = "hello";
+          value = {
+            lib = "composed-lib";
+            userArg = "hello";
+          };
+          modules = [ ];
         };
         beside.class = "other";
-        none.lib = "composed-lib";
+        none = {
+          value.lib = "composed-lib";
+          modules = [ ];
+        };
         noneBeside = { };
       };
     };
 
+    # A refused name is left out of the special arguments, and a
+    # module that refuses the configuration is added, so the
+    # configuration is evaluated and its values fail.
+    "test: ecosystemArgs special arguments that name one caisson supplies keep its value" = {
+      expr =
+        (lib.caisson.integrations.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; } {
+          ecosystemArgs.specialArgs.lib = "other";
+        }).value;
+      expected.lib = "composed-lib";
+    };
+
     "test: ecosystemArgs special arguments may not name one caisson supplies" = {
       expr =
-        lib.caisson.integrations.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; }
-          {
-            ecosystemArgs.specialArgs.lib = "other";
-          };
+        let
+          special =
+            lib.caisson.integrations.ecosystemSpecialArgs { context = "probe"; } { lib = "composed-lib"; }
+              {
+                ecosystemArgs.specialArgs.lib = "other";
+              };
+        in
+        lib.caisson.integrations.raiseRefusal (builtins.head special.modules);
       expectedError = {
         type = "ThrownError";
         msg = "probe: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
