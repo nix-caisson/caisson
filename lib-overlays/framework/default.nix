@@ -333,14 +333,18 @@ let
       )
     ) (builtins.attrNames caisson);
 
-  # The configuration registry, refused when a group of it names no
-  # integration of the library. The registry is keyed by integration,
-  # and nothing reads a group that names none, so its configurations
-  # would drop out of the registry unseen: a flake that still keeps
-  # `configs/flake/<name>` after the registry moved to integration
-  # names would evaluate with no flake-parts configuration. The error
-  # names the group and, when the group is the class of integrations
-  # of the library, the directories those integrations read
+  # The configuration registry, with each entry of a group that names
+  # no integration of the library refused when it is read. The registry
+  # is keyed by integration, and no configuration reads a group that
+  # names none, so its configurations would drop out of the registry
+  # unseen: a flake that still keeps `configs/flake/<name>` after the
+  # registry moved to integration names would evaluate with no
+  # flake-parts configuration. The group and its entries are listed, so
+  # what reads none of them evaluates, and the check `registries`, which
+  # reads every entry, fails. A configuration found by name in such a
+  # group raises the error of its entry (`configModuleOf`). The error
+  # names the group and, when the group is the class of integrations of
+  # the library, the directories those integrations read
   # (`configs/flake` is the class of flake-parts, so the directory is
   # `configs/flake-parts`).
   knownConfigs =
@@ -368,17 +372,23 @@ let
         else
           "`configs/${name}` names the class `${name}` rather than an integration; move it to ${directories candidates}.";
     in
-    if unknown == [ ] then
-      registry
-    else
-      throw ''
-        caisson: the registry of configurations is keyed by integration
-        (`configs/<integration>/<name>`), and these groups name none:
-        ${builtins.concatStringsSep "\n" (builtins.map (name: "- ${explain name}") unknown)}
-        The integrations of this library are ${
-          builtins.concatStringsSep ", " (builtins.map (name: "`${name}`") integrations)
-        }.
-      '';
+    registry
+    // builtins.listToAttrs (
+      builtins.map (group: {
+        name = group;
+        value = builtins.mapAttrs (
+          name: _:
+          throw ''
+            caisson: the registry of configurations is keyed by integration
+            (`configs/<integration>/<name>`), and `configs/${group}/${name}` is in a group that names none.
+            ${explain group}
+            The integrations of this library are ${
+              builtins.concatStringsSep ", " (builtins.map (name: "`${name}`") integrations)
+            }.
+          ''
+        ) registry.${group};
+      }) unknown
+    );
 
   # A registry, read from the manifest of the library. A registry is
   # empty in a library that no mkLib built, and in a stage of the

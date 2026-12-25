@@ -189,16 +189,18 @@
               };
           };
 
-          moduleList = [
-            "${src}/modules/common/user.nix"
+          # The module list, after hjem's user module, which imports a
+          # module from the path of `pkgs`.
+          moduleListAfterUser = [
             userModule
           ]
           ++ lib.optional nixosUser "${src}/modules/nixos/systemd.nix"
           ++ frameworkModules
           ++ moduleImports registry
           ++ (if configModule == null then [ ] else [ configModule ]);
+          moduleList = [ "${src}/modules/common/user.nix" ] ++ moduleListAfterUser;
 
-          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          deferred = final.caisson.integrations.deferOptionCheckBeside manifest unchecked evaluation;
           inherit (deferred) value;
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
@@ -234,13 +236,24 @@
                 }
               )
               args;
-          evaluation = lib.evalModules (
-            {
-              class = "hjem";
-              specialArgs = special.value;
-              modules = moduleList ++ special.modules;
-            }
-            // selection.ecosystemArgsBeside { } args
+          evaluationOf =
+            modules:
+            lib.evalModules (
+              {
+                class = "hjem";
+                specialArgs = special.value;
+                modules = modules ++ special.modules;
+              }
+              // selection.ecosystemArgsBeside { } args
+            );
+          evaluation = evaluationOf moduleList;
+          # The evaluation caisson reads the nested configurations, the
+          # exports and the checks from, whose module list needs no
+          # package set (`deferOptionCheckBeside`).
+          unchecked = evaluationOf (
+            [ (selection.moduleOverPkgSetPlaceholder "${src}/modules/common/user.nix") ]
+            ++ moduleListAfterUser
+            ++ [ selection.uncheckedModule ]
           );
           inherit (value) config;
 

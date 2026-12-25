@@ -810,6 +810,35 @@ in
       };
     };
 
+    # A group that names no integration is listed with its entries,
+    # and only reading one of its entries is refused, so the
+    # configurations of the other groups are read beside it.
+    "test: configurations beside a group that names no integration are read" = {
+      expr =
+        let
+          configs =
+            (mkTestLib {
+              configs = testLib: {
+                not-an-integration.probe = testLib.caisson.structural.mkModule ({ ... }: { ... }: { });
+                structural.probe = testLib.caisson.structural.mkModule ({ ... }: { ... }: { });
+              };
+            }).caisson.configs;
+        in
+        {
+          groups = builtins.mapAttrs (_: builtins.attrNames) configs;
+          inherit (configs.structural.probe) key;
+          refused = (builtins.tryEval configs.not-an-integration.probe).success;
+        };
+      expected = {
+        groups = {
+          not-an-integration = [ "probe" ];
+          structural = [ "probe" ];
+        };
+        key = "configs.structural.probe@";
+        refused = false;
+      };
+    };
+
     "test: configurations registered under integration names are taken" = {
       expr = builtins.attrNames (
         (mkTestLib {

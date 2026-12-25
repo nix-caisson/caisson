@@ -455,33 +455,56 @@
             in
             lib.foldr f res res.config.warnings;
 
-          hmModules = import "${modulesPath}/modules.nix" {
-            inherit
-              check
-              pkgs
-              minimal
-              lib
-              useNixpkgsModule
-              ;
-          };
+          # home-manager's module list, built over `pkgs`. The list
+          # imports modules from `pkgs.path`.
+          hmModulesOver =
+            pkgs:
+            import "${modulesPath}/modules.nix" {
+              inherit
+                check
+                pkgs
+                minimal
+                lib
+                useNixpkgsModule
+                ;
+            };
+          hmModules = hmModulesOver pkgs;
 
-          rawModule = lib.evalModules {
-            modules = [ configuration ] ++ hmModules;
-            class = "homeManager";
-            specialArgs = {
-              inherit modulesPath;
-              # The `lib` argument every module receives.
-              # `evalModules` builds that argument from the `lib` its
-              # `lib/modules.nix` closed over, which is the
-              # fixpoint the `nixpkgs-lib` entry read rather than
-              # what this composition built, and `// specialArgs` in
-              # that file is where a caller says otherwise. Naming it
-              # here is what puts the composed library, `lib.hm` among
-              # its attributes, in front of the modules.
-              inherit lib;
+          evaluationOf =
+            modules:
+            lib.evalModules {
+              inherit modules;
+              class = "homeManager";
+              inherit specialArgs;
+            };
+
+          specialArgs = {
+            inherit modulesPath;
+            # The `lib` argument every module receives.
+            # `evalModules` builds that argument from the `lib` its
+            # `lib/modules.nix` closed over, which is the
+            # fixpoint the `nixpkgs-lib` entry read rather than
+            # what this composition built, and `// specialArgs` in
+            # that file is where a caller says otherwise. Naming it
+            # here is what puts the composed library, `lib.hm` among
+            # its attributes, in front of the modules.
+            inherit lib;
+          }
+          // extraSpecialArgs;
+
+          rawModule = evaluationOf ([ configuration ] ++ hmModules);
+
+          # The evaluation caisson reads the nested configurations, the
+          # exports and the checks from, whose module list needs no
+          # package set (`deferOptionCheckBeside`).
+          unchecked = evaluationOf (
+            [ configuration ]
+            ++ final.caisson.integrations.modulesOverPkgSetPlaceholder {
+              real = hmModules;
+              placeholder = hmModulesOver final.caisson.integrations.pkgSetPlaceholder;
             }
-            // extraSpecialArgs;
-          };
+            ++ [ final.caisson.integrations.uncheckedModule ]
+          );
 
           moduleChecks =
             raw:
@@ -521,7 +544,7 @@
 
               extendModules = args: withExtraAttrs (rawModule'.extendModules args);
             };
-          deferred = final.caisson.integrations.deferOptionCheck manifest rawModule;
+          deferred = final.caisson.integrations.deferOptionCheckBeside manifest unchecked rawModule;
         in
         {
           value = withExtraAttrs deferred.value;
