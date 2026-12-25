@@ -286,8 +286,19 @@
           optional ? false,
         }:
         let
-          registered = lib.caisson.configs.${integration} or { };
+          configs = lib.caisson.configs or { };
+          registered = configs.${integration} or { };
           names = builtins.attrNames registered;
+          # The groups of the registry that name no integration and hold
+          # an entry under the name of the configuration. Reading such
+          # an entry raises the error that says where it belongs.
+          misplaced = builtins.filter (
+            group:
+            let
+              value = (lib.caisson or { }).${group} or null;
+            in
+            !(builtins.isAttrs value && value ? class && value ? mkConfiguration) && configs.${group} ? ${name}
+          ) (builtins.attrNames configs);
         in
         if configModule != null then
           configModule
@@ -297,6 +308,8 @@
           registered.${name}
         else if optional then
           null
+        else if misplaced != [ ] then
+          refusalModuleRaising configs.${builtins.head misplaced}.${name}
         else
           refusalModule ''
             caisson: the ${integration} configuration `${name}` is given no `configModule`, and
@@ -1015,7 +1028,9 @@
         { context, what }:
         manifest: pkgSets:
         if (manifest.defaultPkgs or null) != null then
-          manifest.defaultPkgs pkgSets
+          builtins.addErrorContext "while selecting the package set that ${what} runs on, from the package sets ${if pkgSets == { } then "(none)" else builtins.concatStringsSep ", " (builtins.attrNames pkgSets)}" (
+            manifest.defaultPkgs pkgSets
+          )
         else
           pkgSets.default or (throw ''
             ${context}: ${what} runs on the package set named `default`,
@@ -2358,6 +2373,116 @@
         _module.check = final.mkOverride 0 false;
       };
 
+      # A package set that holds `path` alone, a path that no file is
+      # under. home-manager and hjem import modules from the path of the
+      # package set a configuration runs on (nixpkgs'
+      # `nixos/modules/misc/assertions.nix`), so their module lists need
+      # that set before any option can be read. The evaluation that
+      # caisson reads the nested configurations, the exports and the
+      # checks of such a configuration from builds those lists over this
+      # set instead (`deferOptionCheckBeside`), so a package set selection
+      # that fails fails that configuration alone.
+      pkgSetPlaceholder = {
+        path = "/caisson-pkg-set-placeholder";
+      };
+
+      # True when `module`, a module of a module list built over
+      # `pkgSetPlaceholder`, is a file under the path of that set.
+      isUnderPkgSetPlaceholder =
+        module:
+        (builtins.isString module || builtins.isPath module)
+        && final.hasPrefix "${pkgSetPlaceholder.path}/" (toString module);
+
+      # The module that stands for a file under the path of
+      # `pkgSetPlaceholder`: a module with no options and no definitions.
+      # The evaluation it is in has the check of definitions off, so the
+      # definitions of the options that the file declares are dropped.
+      pkgSetPlaceholderModule = file: {
+        _file = toString file;
+        key = "caisson:pkgSetPlaceholder:${toString file}";
+      };
+
+      # A module list for the evaluation with the check off: `placeholder`,
+      # the list built over `pkgSetPlaceholder`, with each file under the
+      # path of that set as `pkgSetPlaceholderModule`, and every other
+      # module taken from `real`, the list built over the package set of
+      # the configuration, at the same position.
+      modulesOverPkgSetPlaceholder =
+        { real, placeholder }:
+        builtins.genList (
+          index:
+          let
+            module = builtins.elemAt placeholder index;
+          in
+          if isUnderPkgSetPlaceholder module then
+            pkgSetPlaceholderModule module
+          else
+            builtins.elemAt real index
+        ) (builtins.length placeholder);
+
+      # The module in the file `file`, with its imports read from the
+      # module given the module argument `pkgs` as `pkgSetPlaceholder`
+      # (`modulesOverPkgSetPlaceholder`). Everything else of the module
+      # reads the arguments it is given. hjem's user module imports a
+      # module from the path of `pkgs`.
+      moduleOverPkgSetPlaceholder =
+        file:
+        let
+          module = import file;
+        in
+        {
+          _file = toString file;
+          key = toString file;
+          imports = [
+            (setFunctionArgs (
+              args:
+              let
+                imports = (module (args // { pkgs = pkgSetPlaceholder; })).imports or [ ];
+              in
+              module args
+              // {
+                imports = builtins.map (
+                  imported: if isUnderPkgSetPlaceholder imported then pkgSetPlaceholderModule imported else imported
+                ) imports;
+              }
+            ) (functionArgs module))
+          ];
+        };
+
+      # `deferOptionCheck` for an evaluator whose module list needs the
+      # package set of the configuration (`pkgSetPlaceholder`).
+      # `unchecked` is the evaluation of the modules of `evaluation`
+      # with their lists built over `pkgSetPlaceholder`
+      # (`modulesOverPkgSetPlaceholder`, `moduleOverPkgSetPlaceholder`)
+      # and `uncheckedModule` added. caisson reads `config`, `options`
+      # and `graph` from it, so it finds the nested configurations,
+      # the exports and the names of the checks without the package
+      # set. `value` is `evaluation`, each attribute read after its
+      # check passes, so a package set selection that fails fails each
+      # value read from it. A caisson top gets `deferOptionCheck`, which
+      # does not evaluate `unchecked`.
+      deferOptionCheckBeside =
+        manifest: unchecked: evaluation:
+        let
+          afterCheck = builtins.seq evaluation._module;
+          kept = [
+            "_type"
+            "class"
+            "extendModules"
+            "type"
+          ];
+        in
+        if isCaissonTop manifest then
+          deferOptionCheck manifest evaluation
+        else
+          {
+            value = builtins.mapAttrs (
+              name: original: if builtins.elem name kept || name == "graph" then original else afterCheck original
+            ) evaluation;
+            inherit (unchecked) config options graph;
+            confirm = value: afterCheck (assertionsConfirm evaluation value);
+          };
+
       # A module that refuses the configuration it is added to with
       # `message`, where the check of definitions of options that do
       # not exist runs (`deferOptionCheck`). It defines that check
@@ -2372,10 +2497,15 @@
       # way, so the refusal fails the outputs of that configuration
       # alone. Every refusal module has the same key, so a
       # configuration refused twice reports one of the refusals.
-      refusalModule = message: {
+      refusalModule = message: refusalModuleRaising (throw message);
+
+      # `refusalModule` for an error that is raised when `error` is
+      # evaluated, such as an entry of a registry that throws when it is
+      # read.
+      refusalModuleRaising = error: {
         key = "caisson.refusal";
         _file = "caisson:refusal";
-        _module.check = final.mkOverride 50 (throw message);
+        _module.check = final.mkOverride 50 error;
       };
 
       # True when `module` is a module `refusalModule` made.
@@ -2473,6 +2603,16 @@
       # (`defaultSelectionOf`), a configuration with no module
       # (`configModuleOf`), the `overlays` of a system-manager
       # configuration, and a colmena node whose package set is not one.
+      #
+      # A package set that fails is not needed to find the outputs
+      # either: the options of a configuration take the package set as
+      # a module argument, which caisson reads no option through. An
+      # evaluator whose module list imports modules from the path of the
+      # package set builds that list over a placeholder in the
+      # evaluation with the check off (`deferOptionCheckBeside`). The
+      # terranix and nixidy evaluators evaluate the modules on the
+      # library of the package set, so a package set that fails there is
+      # a structure error.
       #
       # An ecosystem source that is not of its ecosystem is a structure
       # error, as a missing one is, and so is a configuration of one
@@ -3446,9 +3586,11 @@
       # be read. A directory reader (`mkModules`, `mkLibOverlays`,
       # `mkPkgOverlays`) lists every entry of the directory it reads,
       # and an entry that is not a directory holding a default.nix
-      # throws when it is read. Nothing else reads every entry of
-      # `configs`, so without this check a stray file there would
-      # vanish from the registry unreported.
+      # throws when it is read, and so does an entry of a group of
+      # `configs` that names no integration. Nothing else reads every
+      # entry of `configs`, so without this check a stray file there, or
+      # a group under the wrong name, would vanish from the registry
+      # unreported.
       #
       # It checks that every registry entry that defines an option under
       # `caisson` imports a module that declares that option
@@ -3551,22 +3693,26 @@
                 builtins.attrNames entries
               )
             );
-          unreadable =
-            builtins.concatMap
-              (
-                registry:
-                builtins.concatMap (
-                  class: unreadableIn "${registry}.${showName class}" registered.${registry}.${class}
-                ) (builtins.attrNames (registered.${registry} or { }))
-              )
-              [
-                "modules"
-                "configs"
-              ]
+          unreadableByClass =
+            prefix: registry:
+            builtins.concatMap (class: unreadableIn "${prefix}.${showName class}" registry.${class}) (
+              builtins.attrNames registry
+            );
+          # The registry of configurations is read twice: as the manifest
+          # holds it, where an entry a directory reader refused throws,
+          # and as the library holds it, where an entry of a group that
+          # names no integration throws.
+          unreadable = unique (
+            builtins.concatMap (registry: unreadableByClass registry (registered.${registry} or { })) [
+              "modules"
+              "configs"
+            ]
+            ++ unreadableByClass "configs" (final.caisson.configs or { })
             ++ builtins.concatMap (registry: unreadableIn registry (registered.${registry} or { })) [
               "libOverlays"
               "pkgOverlays"
-            ];
+            ]
+          );
           unreadableMessage = ''
             caisson: these registry entries throw when they are read:
 
@@ -3574,9 +3720,10 @@
 
             Each entry of a directory that `mkModules`, `mkLibOverlays` or `mkPkgOverlays`
             reads is a directory that holds a default.nix, or a symlink to such a directory,
-            and any other entry of the directory throws when it is read. Reading one of these
-            entries gives its error, which names the file. Move each out of its directory, or
-            register the entries by hand.
+            and any other entry of the directory throws when it is read. Each group of `configs`
+            names an integration, and an entry of a group that names none throws when it is
+            read. Reading one of these entries gives its error, which names the file or the
+            group. Move each where its error says, or register the entries by hand.
           '';
           # Finding the undeclared definitions reads the entries, so it
           # waits until every entry can be read.
@@ -4727,9 +4874,14 @@
             childrenOf
             deferOptionCheck
             deferOptionCheckOf
+            deferOptionCheckBeside
+            pkgSetPlaceholder
+            modulesOverPkgSetPlaceholder
+            moduleOverPkgSetPlaceholder
             isCaissonTop
             uncheckedModule
             refusalModule
+            refusalModuleRaising
             isRefusalModule
             raiseRefusal
             definitionCodeOf

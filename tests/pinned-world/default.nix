@@ -1615,14 +1615,19 @@ let
     }
   );
 
-  # A structural caisson top on `checksLib` with the configurations
-  # of tests/pinned-world/registries-stray registered: the NixOS
-  # configuration `laptop`, the file `notes.md` beside it, and the
-  # directory `no-default`, which holds no default.nix.
+  # A structural caisson top on `checksLib` with the modules and the
+  # configurations of tests/pinned-world/registries-stray registered.
+  # The configurations are the NixOS configuration `laptop`, the file
+  # `notes.md` beside it, the directory `no-default`, which holds no
+  # default.nix, the configuration `old` in `configs/flake`, a group
+  # that names no integration, and the file `README.md` beside the
+  # groups. The modules are the NixOS module `probe` and the file
+  # `README.md` beside the classes.
   registriesStrayTop =
     (core.mkLib (
       checksLibArgs
       // {
+        modules = lib: lib.caisson-core.mkModules ./registries-stray/modules;
         configs = lib: lib.caisson-core.mkModules ./registries-stray/configs;
       }
     )).caisson.structural.mkTopConfiguration
@@ -2110,6 +2115,43 @@ let
               caisson.nixos.configurations.misspelled-microvm = misspelled "microvm" upstreamMicrovmGuest;
             };
         };
+      };
+  };
+
+  # A caisson top of the registered world with the NixOS configuration
+  # `good` and, beside it, configurations whose package set selection
+  # fails: a home-manager configuration, a configuration of
+  # home-manager's minimal evaluator, and a hjem configuration at the
+  # caisson top, and a home-manager configuration and a hjem
+  # configuration nested in the NixOS configuration `host`.
+  failingPkgSetTop = registeredLib.caisson.structural.mkTopConfiguration {
+    moduleImports = _lib: [ ];
+    configModule =
+      { lib, ... }:
+      let
+        failing =
+          integration: constructor:
+          lib.caisson.${constructor}.mkConfiguration {
+            defaultPkgs = _pkgSets: throw "no package set";
+            configModule = lib.caisson.configs.${integration}.registered;
+          };
+      in
+      {
+        caisson.nixos.configurations = {
+          good = lib.caisson.nixos.mkConfiguration { configModule = minimalNixosBase; };
+          host = lib.caisson.nixos.mkConfiguration {
+            configModule = {
+              imports = [ minimalNixosBase ];
+              caisson.home-manager.configurations.alice = failing "home-manager" "home-manager";
+              caisson.hjem.configurations.alice = failing "hjem" "hjem";
+            };
+          };
+        };
+        caisson.home-manager.configurations = {
+          failing-home-manager = failing "home-manager" "home-manager";
+          failing-home-manager-minimal = failing "home-manager" "home-manager-minimal";
+        };
+        caisson.hjem.configurations.failing-hjem = failing "hjem" "hjem";
       };
   };
 
@@ -11377,20 +11419,80 @@ let
         definition: definition.option == "caisson.structural.exportNote" && definition.declared
       ) entries."modules.nixos.copied-core".defines;
 
+    # A package set selection that fails fails the configuration that
+    # makes it alone. home-manager and hjem import modules from the
+    # path of the package set, and caisson reads the nested
+    # configurations, the exports, and the names of the checks of such
+    # a configuration without that set. Each value read from the
+    # configuration fails, and so does the derivation of each of its
+    # checks.
+    aFailingPkgSetSelectionFailsItsConfigurationAlone =
+      let
+        top = failingPkgSetTop;
+        checks = top.checks.x86_64-linux;
+        fails = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
+      in
+      builtins.attrNames top.nixosConfigurations == [
+        "good"
+        "host"
+      ]
+      &&
+        builtins.attrNames top.homeConfigurations == [
+          "alice@host"
+          "failing-home-manager"
+          "failing-home-manager-minimal"
+        ]
+      &&
+        builtins.attrNames top.hjemConfigurations == [
+          "alice"
+          "failing-hjem"
+        ]
+      &&
+        builtins.attrNames checks == [
+          "failing-hjem/manifest"
+          "failing-home-manager-minimal/activation"
+          "failing-home-manager/activation"
+          "good/toplevel"
+          "host/activation"
+          "host/manifest"
+          "host/toplevel"
+          "registries"
+        ]
+      && builtins.isString top.nixosConfigurations.good.config.system.build.toplevel.drvPath
+      && builtins.isString checks."good/toplevel".drvPath
+      && top.nixosConfigurations.host.config.system.stateVersion == "25.05"
+      && fails top.homeConfigurations."alice@host".activationPackage.drvPath
+      && fails top.homeConfigurations.failing-home-manager.config.home.username
+      && fails top.homeConfigurations.failing-home-manager-minimal.activationPackage.drvPath
+      && fails top.hjemConfigurations.failing-hjem.caisson.activationPackage.drvPath
+      && fails checks."failing-home-manager/activation".drvPath
+      && fails checks."host/activation".drvPath
+      && fails checks."host/manifest".drvPath
+      && fails checks."failing-hjem/manifest".drvPath;
+
     # A directory reader lists every entry of the directory it reads,
     # and an entry that is not a directory holding a default.nix
-    # throws when it is read. No configuration reads the configs
-    # `notes.md` and `no-default`, and the check `registries` reads
-    # them: it fails to build, and its message names each of them.
+    # throws when it is read. A file beside the classes of a modules
+    # directory is listed as a class that holds one such entry under
+    # its name. An entry of a group of `configs` that names no
+    # integration throws when it is read too. No configuration reads
+    # the stray entries, so the caisson top lists its checks, and the
+    # check `registries` reads them: it fails to build, and its message
+    # names each of them.
     registriesRefusesAnEntryThatThrowsWhenRead =
       let
         check = registriesStrayTop.checks.x86_64-linux.registries;
         has = infix: pkgs.lib.hasInfix infix check.message;
       in
-      has "caisson: these registry entries throw when they are read:"
+      builtins.attrNames registriesStrayTop.checks.x86_64-linux == [ "registries" ]
+      && has "caisson: these registry entries throw when they are read:"
       && has "  configs.nixos.\"notes.md\"\n"
       && has "  configs.nixos.no-default\n"
+      && has "  configs.\"README.md\".\"README.md\"\n"
+      && has "  configs.flake.old\n"
+      && has "  modules.\"README.md\".\"README.md\"\n"
       && !(has "configs.nixos.laptop")
+      && !(has "modules.nixos.probe")
       && builtins.elem "exit 1" (
         builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
       );
