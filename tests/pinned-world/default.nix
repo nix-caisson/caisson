@@ -2121,9 +2121,10 @@ let
   # A caisson top of the registered world with the NixOS configuration
   # `good` and, beside it, configurations whose package set selection
   # fails: a home-manager configuration, a configuration of
-  # home-manager's minimal evaluator, and a hjem configuration at the
-  # caisson top, and a home-manager configuration and a hjem
-  # configuration nested in the NixOS configuration `host`.
+  # home-manager's minimal evaluator, a hjem configuration, a terranix
+  # configuration, and a nixidy configuration at the caisson top, and a
+  # home-manager configuration and a hjem configuration nested in the
+  # NixOS configuration `host`.
   failingPkgSetTop = registeredLib.caisson.structural.mkTopConfiguration {
     moduleImports = _lib: [ ];
     configModule =
@@ -2152,6 +2153,8 @@ let
           failing-home-manager-minimal = failing "home-manager" "home-manager-minimal";
         };
         caisson.hjem.configurations.failing-hjem = failing "hjem" "hjem";
+        caisson.terranix.configurations.failing-terranix = failing "terranix" "terranix";
+        caisson.nixidy.configurations.failing-nixidy = failing "nixidy" "nixidy";
       };
   };
 
@@ -11421,9 +11424,10 @@ let
 
     # A package set selection that fails fails the configuration that
     # makes it alone. home-manager and hjem import modules from the
-    # path of the package set, and caisson reads the nested
-    # configurations, the exports, and the names of the checks of such
-    # a configuration without that set. Each value read from the
+    # path of the package set, and terranix and nixidy evaluate the
+    # modules on its library. caisson reads the nested configurations,
+    # the exports, and the names of the checks of such a configuration
+    # without that set. Each value read from the
     # configuration fails, and so does the derivation of each of its
     # checks.
     aFailingPkgSetSelectionFailsItsConfigurationAlone =
@@ -11449,6 +11453,7 @@ let
         ]
       &&
         builtins.attrNames checks == [
+          "environment"
           "failing-hjem/manifest"
           "failing-home-manager-minimal/activation"
           "failing-home-manager/activation"
@@ -11456,6 +11461,7 @@ let
           "host/activation"
           "host/manifest"
           "host/toplevel"
+          "json"
           "registries"
         ]
       && builtins.isString top.nixosConfigurations.good.config.system.build.toplevel.drvPath
@@ -11468,7 +11474,14 @@ let
       && fails checks."failing-home-manager/activation".drvPath
       && fails checks."host/activation".drvPath
       && fails checks."host/manifest".drvPath
-      && fails checks."failing-hjem/manifest".drvPath;
+      && fails checks."failing-hjem/manifest".drvPath
+      && builtins.attrNames top.terranixConfigurations == [ "failing-terranix" ]
+      && builtins.attrNames top.nixidyEnvs.x86_64-linux == [ "failing-nixidy" ]
+      && fails top.terranixConfigurations.failing-terranix.drvPath
+      && fails top.nixidyEnvs.x86_64-linux.failing-nixidy.environmentPackage.drvPath
+      && fails checks.json.drvPath
+      && fails checks.environment.drvPath
+      && builtins.isString checks.registries.drvPath;
 
     # A directory reader lists every entry of the directory it reads,
     # and an entry that is not a directory holding a default.nix

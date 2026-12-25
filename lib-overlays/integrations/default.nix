@@ -2386,6 +2386,22 @@
         path = "/caisson-pkg-set-placeholder";
       };
 
+      # `pkgSetPlaceholder` with `lib`, the library of the composition,
+      # for an evaluator that builds the evaluation of its modules from
+      # the library of the package set it is given (terranix and
+      # nixidy). The evaluation with the check off gets this set, and
+      # `pkgsArgumentModule` gives its modules the package set of the
+      # configuration.
+      pkgSetPlaceholderWithLib = lib: pkgSetPlaceholder // { inherit lib; };
+
+      # The module that gives the modules of an evaluation `pkgs` as the
+      # module argument `pkgs`, over the set an evaluator gives them,
+      # `pkgSetPlaceholderWithLib` in the evaluation with the check off.
+      pkgsArgumentModule = pkgs: {
+        _file = "caisson:pkgSetPlaceholder";
+        _module.args.pkgs = final.mkForce pkgs;
+      };
+
       # True when `module`, a module of a module list built over
       # `pkgSetPlaceholder`, is a file under the path of that set.
       isUnderPkgSetPlaceholder =
@@ -2609,10 +2625,10 @@
       # a module argument, which caisson reads no option through. An
       # evaluator whose module list imports modules from the path of the
       # package set builds that list over a placeholder in the
-      # evaluation with the check off (`deferOptionCheckBeside`). The
-      # terranix and nixidy evaluators evaluate the modules on the
-      # library of the package set, so a package set that fails there is
-      # a structure error.
+      # evaluation with the check off (`deferOptionCheckBeside`). An
+      # evaluator that evaluates the modules on the library of the
+      # package set gets the library of the composition in a placeholder
+      # set there (`pkgSetPlaceholderWithLib`).
       #
       # An ecosystem source that is not of its ecosystem is a structure
       # error, as a missing one is, and so is a configuration of one
@@ -4876,6 +4892,8 @@
             deferOptionCheckOf
             deferOptionCheckBeside
             pkgSetPlaceholder
+            pkgSetPlaceholderWithLib
+            pkgsArgumentModule
             modulesOverPkgSetPlaceholder
             moduleOverPkgSetPlaceholder
             isCaissonTop

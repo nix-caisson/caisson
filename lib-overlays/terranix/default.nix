@@ -147,7 +147,7 @@
               args;
 
           callArgsWith =
-            extra:
+            extra: pkgs:
             {
               inherit pkgs;
               modules = moduleList ++ special.modules ++ extra;
@@ -158,7 +158,7 @@
               extraArgs = special.value;
             }
             // selection.ecosystemArgsBeside { attr = "extraArgs"; } args;
-          callArgs = callArgsWith [ ];
+          callArgs = callArgsWith [ ] pkgs;
 
           # The result of the core, `{ config; _meta; }`: the
           # configuration Terraform reads and terranix's metadata. The
@@ -169,8 +169,25 @@
           # reads its options from `_meta` of what it returns with the
           # check off (`deferOptionCheckOf`). A misspelled option fails
           # `value` where it is read.
+          #
+          # The core evaluates the modules on the library of the package
+          # set it is given (`pkgs.lib`). The call with the check off
+          # gives it the library of the composition in a placeholder set
+          # (`pkgSetPlaceholderWithLib`), and gives the modules the
+          # package set of the call as `pkgs`, so caisson reads the
+          # options of the configuration without the package set, and a
+          # package set selection that fails fails `value` where it is
+          # read.
           deferred = selection.deferOptionCheckOf manifest (
-            extra: import "${src}/core/default.nix" (callArgsWith extra)
+            extra:
+            import "${src}/core/default.nix" (
+              if extra == [ ] then
+                callArgs
+              else
+                callArgsWith (extra ++ [ (selection.pkgsArgumentModule callArgs.pkgs) ]) (
+                  selection.pkgSetPlaceholderWithLib lib
+                )
+            )
           );
           core = deferred.checked;
 
@@ -204,6 +221,9 @@
           # keeps the evaluated options to itself.
           config.caisson = deferred.unchecked._meta.caisson;
           options.caisson = builtins.head deferred.unchecked._meta.caissonOptions;
+          # The entry point returns no import graph of the modules, and
+          # reading one from `value` would read the package set.
+          graph = null;
           # The core checks the definitions of the configuration where
           # `_meta` of what it returns is read, so the checks of the
           # configuration read it.

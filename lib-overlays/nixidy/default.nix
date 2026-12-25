@@ -122,7 +122,31 @@
           # under `caisson` from what it returns with the check off
           # (`deferOptionCheckOf`). A misspelled option or a failed
           # assertion fails `value` where it is read.
-          deferred = selection.deferOptionCheckOf manifest mkEnv;
+          #
+          # nixidy evaluates the modules on a library built from the
+          # library of the package set it is given (`pkgs.lib`), and
+          # gives the modules that set as the special argument `pkgs`.
+          # The call with the check off gives it the library of the
+          # composition in a placeholder set (`pkgSetPlaceholderWithLib`),
+          # and gives the modules the package set of the call as the
+          # special argument `pkgs`, so caisson reads the options of the
+          # configuration without the package set, and a package set
+          # selection that fails fails `value` where it is read.
+          deferred = selection.deferOptionCheckOf manifest (
+            extra:
+            if extra == [ ] then
+              mkEnv [ ]
+            else
+              src.lib.mkEnv (
+                mkEnvArgs extra
+                // {
+                  pkgs = selection.pkgSetPlaceholderWithLib lib;
+                  extraSpecialArgs = (mkEnvArgs extra).extraSpecialArgs // {
+                    inherit (mkEnvArgs [ ]) pkgs;
+                  };
+                }
+              )
+          );
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
@@ -130,9 +154,10 @@
             attr = "extraSpecialArgs";
           } { _class = "nixidy"; } args;
           value = deferred.checked;
-          mkEnv =
+          mkEnv = extra: src.lib.mkEnv (mkEnvArgs extra);
+          mkEnvArgs =
             extra:
-            src.lib.mkEnv (
+            (
               {
                 inherit pkgs lib;
                 modules = moduleList ++ special.modules ++ extra;
@@ -169,6 +194,9 @@
           };
           inherit (deferred.unchecked) config;
           options.caisson = deferred.unchecked.config._caissonOptions;
+          # The entry point returns no import graph of the modules, and
+          # reading one from `value` would read the package set.
+          graph = null;
           # nixidy checks the definitions and the assertions of the
           # configuration where a package of what `mkEnv` returns is
           # read, so the checks of the configuration read one.
