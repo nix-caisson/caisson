@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: MIT
 #
-# The check of an ecosystem source: the source a key supplies, given
-# back when it holds every file and publishes every attribute that the
-# integration reading the key reads from it, and refused otherwise.
-# The refusal names the configuration, the key, the source, and each
-# file or attribute the source lacks, and says which source the key
-# takes.
+# The check of an ecosystem source: null when the source a key
+# supplies holds every file and publishes every attribute that the
+# integration reading the key reads from it, and otherwise the message
+# that refuses it. The message names the configuration, the key, the
+# source, and each file or attribute the source lacks, and says which
+# source the key takes.
 #
-# `resolveEcosystemSrc` of the integrations entry applies it to every
-# source it resolves, with the files and attributes the ecosystem of
-# the integration declares. The nixpkgs-lib entry, which supplies the
-# library every other entry runs on, applies it to the `nixpkgs-lib`
-# source. It uses builtins only, so that entry can read it before a
-# library exists.
+# `resolveEcosystemSrc` and `ecosystemSrcRefusalOf` of the
+# integrations entry apply it to every source they resolve, with the
+# files and attributes the ecosystem of the integration declares. The
+# nixpkgs-lib entry, which supplies the library every other entry runs
+# on, applies it to the `nixpkgs-lib` source. It uses builtins only,
+# so that entry can read it before a library exists.
 {
   # names the caller, e.g. "caisson.nixos"
   context,
@@ -109,9 +109,9 @@ let
   ];
 in
 if lacks == [ ] then
-  src
+  null
 else
-  builtins.throw ''
+  ''
     ${context}: the `${key}` ecosystem source of ${what} ${joined lacks}.
     The source is ${source}${location}.
     The `${key}` key takes a source that ${joined takes}.

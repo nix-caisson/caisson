@@ -505,9 +505,13 @@
                 name = "nixpkgs-lib";
                 context = "the nixpkgs-lib entry";
               } { };
-              nixpkgs = ecosystemAccountOf { explicit = args.ecosystemSrc or null; } // {
-                libraries = packageSetNames src;
-              };
+              # A refused source fails the sets built from it, where
+              # they are read, so the account carries no refusal.
+              nixpkgs =
+                builtins.removeAttrs (ecosystemAccountOf { explicit = args.ecosystemSrc or null; }) [ "refusal" ]
+                // {
+                  libraries = packageSetNames src;
+                };
             };
             pkgOverlays = builtins.map (entry: entry.key) appliedPkgOverlays;
             value = configEval;

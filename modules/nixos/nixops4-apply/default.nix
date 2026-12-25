@@ -17,10 +17,22 @@
 { ... }:
 { lib, ... }:
 let
+  found = lib.caisson-core.ecosystemSrc "nixops4-nixos";
+
+  ecosystem = {
+    name = "nixops4-nixos";
+    context = "caisson's `nixops4-apply` NixOS module";
+    holds = [ ];
+    publishes = [
+      [
+        "modules"
+        "nixos"
+        "apply"
+      ]
+    ];
+  };
+
   src =
-    let
-      found = lib.caisson-core.ecosystemSrc "nixops4-nixos";
-    in
     if found == null then
       throw ''
         caisson's `nixops4-apply` NixOS module needs the nixops4-nixos source.
@@ -28,20 +40,18 @@ let
         source named `nixops4-nixos` in the `dependencies` passed to mkLib.
       ''
     else
-      lib.caisson.integrations.resolveEcosystemSrc {
-        name = "nixops4-nixos";
-        context = "caisson's `nixops4-apply` NixOS module";
-        holds = [ ];
-        publishes = [
-          [
-            "modules"
-            "nixos"
-            "apply"
-          ]
-        ];
-      } { };
+      lib.caisson.integrations.resolveEcosystemSrc ecosystem { };
+
+  # The refusal of a source of the wrong kind, which refuses this NixOS
+  # configuration alone (`refusalModule`), or null.
+  refusal =
+    if found == null then null else lib.caisson.integrations.ecosystemSrcRefusalOf ecosystem { };
 in
 {
   _file = "caisson:nixops4-apply";
-  imports = [ src.modules.nixos.apply ];
+  imports =
+    if refusal != null then
+      [ (lib.caisson.integrations.refusalModule refusal) ]
+    else
+      [ src.modules.nixos.apply ];
 }

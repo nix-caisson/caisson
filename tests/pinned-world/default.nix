@@ -2553,16 +2553,16 @@ let
         ];
 
     # Every integration refuses an ecosystem source of the wrong kind,
-    # for each key it reads. For each key a configuration of the class
+    # for each key it reads, and the refusal stays in the configuration
+    # that reads the key. For each key a configuration of the class
     # probe records under `ecosystems`, the class probe is read again
     # with that key given the directory tests/pinned-world/class-probe,
     # which holds the files of no ecosystem and publishes no attribute.
-    # Each configuration that reads the
-    # key is refused there with an error `tryEval` catches, or sits
-    # inside a configuration that is. A source an integration does not
-    # check fails with an error of Nix, such as a path that does not
-    # exist, which `tryEval` does not catch, and the suite fails with
-    # it.
+    # Each configuration that reads the key is refused there: its value
+    # fails with an error `tryEval` catches, or it sits inside a
+    # configuration that is. A source an integration does not check
+    # fails with an error of Nix, such as a path that does not exist,
+    # which `tryEval` does not catch, and the suite fails with it.
     everyIntegrationRefusesAnEcosystemSourceOfTheWrongKind =
       let
         # Every manifest below `manifest`, each with a path that names
@@ -2646,12 +2646,7 @@ let
                 value = entry;
               }) entries
             );
-            refused =
-              entry:
-              entry.listingRefused
-              || !(builtins.tryEval (
-                builtins.deepSeq (((entry.manifest.outputs or { }).exports or { }).modules.class-probe or { }) true
-              )).success;
+            refused = entry: !(builtins.tryEval (builtins.seq entry.manifest.value true)).success;
             # Whether the configuration at `path`, or one it sits
             # inside, is refused.
             refusedAt =
@@ -2673,6 +2668,30 @@ let
           builtins.map (key: {
             name = key;
             value = unrefusedFor key;
+          }) keys
+        );
+        # The paths of the configurations that fail with `key` given
+        # the source of the wrong kind though they do not read it:
+        # their child configurations cannot be listed, or their
+        # exports cannot be read.
+        widenedFor =
+          key:
+          builtins.map (entry: entry.path) (
+            builtins.filter (
+              entry:
+              !((entry.manifest.ecosystems or { }) ? ${key})
+              && (
+                entry.listingRefused
+                || !(builtins.tryEval (
+                  builtins.deepSeq (((entry.manifest.outputs or { }).exports or { }).modules.class-probe or { }) true
+                )).success
+              )
+            ) (rootEntriesOf (rootsWithWrongKind key))
+          );
+        widened = builtins.listToAttrs (
+          builtins.map (key: {
+            name = key;
+            value = widenedFor key;
           }) keys
         );
       in
@@ -2697,7 +2716,8 @@ let
         "terranix"
         "treefmt-nix"
       ] keys
-      && builtins.all (paths: paths == [ ]) (builtins.attrValues unrefused);
+      && builtins.all (paths: paths == [ ]) (builtins.attrValues unrefused)
+      && builtins.all (paths: paths == [ ]) (builtins.attrValues widened);
 
     # Every configuration whose evaluation result has a system reads
     # `caisson.checks`, whether caisson calls `evalModules` or the

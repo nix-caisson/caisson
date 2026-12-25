@@ -38,10 +38,27 @@
   ...
 }:
 let
+  found = lib.caisson-core.ecosystemSrc "colmena";
+
+  ecosystem = {
+    name = "colmena";
+    context = "caisson's `colmena-deployment` NixOS module";
+    holds = [ ];
+    publishes =
+      builtins.map
+        (module: [
+          "nixosModules"
+          module
+        ])
+        [
+          "deploymentOptions"
+          "assertionModule"
+          "keyChownModule"
+          "keyServiceModule"
+        ];
+  };
+
   src =
-    let
-      found = lib.caisson-core.ecosystemSrc "colmena";
-    in
     if found == null then
       throw ''
         caisson's `colmena-deployment` NixOS module needs the colmena source.
@@ -49,23 +66,12 @@ let
         source named `colmena` in the `dependencies` passed to mkLib.
       ''
     else
-      lib.caisson.integrations.resolveEcosystemSrc {
-        name = "colmena";
-        context = "caisson's `colmena-deployment` NixOS module";
-        holds = [ ];
-        publishes =
-          builtins.map
-            (module: [
-              "nixosModules"
-              module
-            ])
-            [
-              "deploymentOptions"
-              "assertionModule"
-              "keyChownModule"
-              "keyServiceModule"
-            ];
-      } { };
+      lib.caisson.integrations.resolveEcosystemSrc ecosystem { };
+
+  # The refusal of a source of the wrong kind, which refuses this NixOS
+  # configuration alone (`refusalModule`), or null.
+  refusal =
+    if found == null then null else lib.caisson.integrations.ecosystemSrcRefusalOf ecosystem { };
 
   upstream = src.nixosModules.deploymentOptions;
 
@@ -78,12 +84,16 @@ let
 in
 {
   _file = "caisson:colmena-deployment";
-  imports = [
-    deploymentOptions
-    src.nixosModules.assertionModule
-    src.nixosModules.keyChownModule
-    src.nixosModules.keyServiceModule
-  ];
+  imports =
+    if refusal != null then
+      [ (lib.caisson.integrations.refusalModule refusal) ]
+    else
+      [
+        deploymentOptions
+        src.nixosModules.assertionModule
+        src.nixosModules.keyChownModule
+        src.nixosModules.keyServiceModule
+      ];
   config.deployment.targetHost = lib.mkDefault (
     if options ? networking.fqdnOrHostName then
       config.networking.fqdnOrHostName

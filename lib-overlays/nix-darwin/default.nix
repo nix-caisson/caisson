@@ -161,10 +161,7 @@
           special = selection.ecosystemSpecialArgsOf {
             context = "lib.caisson.nix-darwin.mkConfigurationWithEcosystemArgs";
           } { inherit lib; } args;
-          # The configuration names the nixpkgs source as
-          # `nixpkgs.source`, so the evaluation checks it before it
-          # starts, as it checks the nix-darwin source it is read from.
-          evaluation = builtins.seq nixpkgsSrc import "${src}/eval-config.nix" (
+          evaluation = import "${src}/eval-config.nix" (
             {
               inherit lib;
               modules = darwinModules ++ special.modules;
