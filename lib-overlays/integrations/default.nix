@@ -3841,8 +3841,8 @@
       # those results evaluated them. It reads each entry of the module
       # classes that the library registers itself which none of those
       # results evaluated as the entry evaluates alone
-      # (`registryEntriesAlone`). An entry whose evaluation alone
-      # throws is read only in the results that evaluate it. Its
+      # (`registryEntriesAlone`). It skips such an entry when its
+      # evaluation alone throws. Its
       # category is `eval`: the derivation builds nothing, and its
       # build fails, printing the entries and the options, when any
       # entry defines an option that it imports no declaration of. The
