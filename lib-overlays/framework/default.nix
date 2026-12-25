@@ -117,15 +117,13 @@ let
   #
   # The inner module is keyed `registered.modules.<class>.<name>@<project>`,
   # with the name the entry has in the registry of the project that
-  # registered it. That name is the registry name with the leading
-  # `<project>/` removed, when the manifest records the entry as
-  # contributed by `<project>` (`moduleProjects`). An entry the flake
-  # registers itself keeps its registry name, whatever it holds, and
-  # its project is the name of the flake. So the inner key is the same
-  # whichever registry a configuration reads the entry from. The entries
-  # of caisson are an example: caisson registers `default`, a flake that
+  # registered it (`originOf`). So the inner key is the same whichever
+  # registry a configuration reads the entry from. The entries of
+  # caisson are an example: caisson registers `default`, a flake that
   # lists caisson reads it as `caisson/default`, and an integration
-  # reads it as `default` from the library of caisson.
+  # reads it as `default` from the library of caisson. A flake that
+  # lists a flake that exports `caisson/default` reads the same entry
+  # as `<that flake>/caisson/default`, with the same inner key.
   #
   # The module system imports the modules that share a key once. An
   # entry that a configuration selects twice, from one registry or from
@@ -135,44 +133,72 @@ let
   keyedModules =
     lib:
     let
+      manifestOf = lib.caisson-core.manifestOf;
       manifest = lib.caisson-core.libManifest or { };
-      local = manifest.name or null;
-      registeredBy = class: name: (manifest.moduleProjects or { }).${class}.${name} or null;
-      projectOf =
-        class: name:
+      # The project that registered the entry `name` of `class` and the
+      # name of the entry in the registry of that project. `manifest` is
+      # the manifest of a library or a configuration whose registry
+      # holds the entry, and `listedAs` is the name the reader lists
+      # that project under in `projects`, null for the library being
+      # read. The manifest records, by class and name, the project an
+      # entry came from (`moduleProjects`), null for an entry it
+      # registers itself, and the projects it lists (`projects`). An
+      # entry from a project `<project>/<name>` is the entry `<name>` of
+      # that project, and the project it re-exports from is read the
+      # same way. An entry the project registers itself is its own, and
+      # its project is the name the manifest declares, or `listedAs`
+      # where it declares none. A project with no manifest, or whose
+      # manifest holds no entry of that name, registered the entry
+      # itself.
+      originOf =
+        {
+          manifest,
+          listedAs,
+          class,
+          name,
+        }:
         let
-          registered = registeredBy class name;
-        in
-        if registered != null then
-          registered
-        else if local != null then
-          local
-        else
-          "";
-      nameInProjectOf =
-        class: name:
-        let
-          registered = registeredBy class name;
-          prefix = "${registered}/";
+          own = {
+            project =
+              if manifest != null && manifest ? name then
+                manifest.name
+              else if listedAs != null then
+                listedAs
+              else
+                "";
+            inherit name;
+          };
+          held = manifest != null && (manifest.modules or { }) ? ${class}.${name};
+          from = if held then (manifest.moduleProjects or { }).${class}.${name} or null else null;
+          prefix = "${from}/";
           length = builtins.stringLength prefix;
         in
-        if registered != null && builtins.substring 0 length name == prefix then
-          builtins.substring length (builtins.stringLength name - length) name
+        if from == null || builtins.substring 0 length name != prefix then
+          own
         else
-          name;
+          originOf {
+            manifest = manifestOf ((manifest.projects or { }).${from} or null);
+            listedAs = from;
+            inherit class;
+            name = builtins.substring length (builtins.stringLength name - length) name;
+          };
     in
     builtins.mapAttrs (
       class:
       builtins.mapAttrs (
         name: module:
         let
-          project = projectOf class name;
+          origin = originOf {
+            inherit manifest;
+            listedAs = null;
+            inherit class name;
+          };
         in
         {
-          key = "modules.${class}.${name}@${project}";
+          key = "modules.${class}.${name}@${origin.project}";
           imports = [
             {
-              key = "registered.modules.${class}.${nameInProjectOf class name}@${project}";
+              key = "registered.modules.${class}.${origin.name}@${origin.project}";
               imports = [ module ];
             }
           ];
