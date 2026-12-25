@@ -1238,6 +1238,21 @@ let
             y = once // { };
           };
         };
+      # A caisson top that declares no name, listed under two names.
+      readerOfTheUnnamedTwice =
+        let
+          once = namedAt {
+            source = "/probe-first";
+            name = null;
+            value = "first";
+          };
+        in
+        readerOfTheNamed {
+          projects = {
+            x = once;
+            y = once;
+          };
+        };
       # A caisson top named `caisson` that lists caisson.
       readerNamedAsItsProject = readerOfTheNamed {
         name = "caisson";
@@ -3445,6 +3460,13 @@ let
       && refused readerNamedAsItsProject
       && refused readerOfTheUnnamedUnderATakenName
       && readerOfTheTwiceListed.probe == [ "first" ];
+
+    # A project that declares no name keys its modules by the name it is
+    # listed under. `mkLib` refuses such a project listed under two names
+    # from the same source, whose module would otherwise be imported once
+    # for each name.
+    anUnnamedProjectListedTwiceIsRefused =
+      !(builtins.tryEval (builtins.deepSeq reexportedModules.readerOfTheUnnamedTwice.probe true)).success;
 
     # A flake that exports an entry of a project it lists under another
     # name exports the inner module of the entry, keyed
