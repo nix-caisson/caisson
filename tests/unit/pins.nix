@@ -539,7 +539,8 @@ let
 
     # Every input, and every input of an input, under the path of
     # names `--override-input` takes. `self` is left out at each
-    # level; a source tree and a bare path have no inputs.
+    # level, and only its store path is read. A source tree and a bare
+    # path have no inputs.
     realizeInputsNamesEveryLevel =
       let
         leaf = {
@@ -567,7 +568,10 @@ let
           outPath = "/nix/store/33333333333333333333333333333333-source";
         };
         barePath = "/nix/store/44444444444444444444444444444444-path";
-        self = throw "self is not read";
+        self = {
+          outPath = "/nix/store/88888888888888888888888888888888-self";
+          inputs = throw "the inputs of self are not read";
+        };
       } == {
         "top" = top.outPath;
         "top/middle" = middle.outPath;
@@ -578,6 +582,37 @@ let
       };
 
     realizeInputsOfNothing = lib.caisson.realizeInputs { } == { };
+
+    # An input that follows the root flake (`sub.inputs.parent.follows
+    # = ""`) leads back to the root, whose inputs hold `sub` again.
+    # Given `self`, the walk leaves out `sub/parent`. Without `self`,
+    # it walks the root once and leaves out `sub/parent/sub`.
+    realizeInputsStopsAtCycles =
+      let
+        root = {
+          outPath = "/nix/store/55555555555555555555555555555555-root";
+          inputs = {
+            inherit sub other;
+          };
+        };
+        sub = {
+          outPath = "/nix/store/66666666666666666666666666666666-sub";
+          inputs.parent = root;
+        };
+        other = {
+          outPath = "/nix/store/77777777777777777777777777777777-other";
+        };
+      in
+      lib.caisson.realizeInputs (root.inputs // { self = root; }) == {
+        "sub" = sub.outPath;
+        "other" = other.outPath;
+      }
+      &&
+        lib.caisson.realizeInputs { inherit sub; } == {
+          "sub" = sub.outPath;
+          "sub/parent" = root.outPath;
+          "sub/parent/other" = other.outPath;
+        };
 
     pinsGitRootOutsideGit =
       pins.gitRoot ./fixtures/pins-plain-dir == {

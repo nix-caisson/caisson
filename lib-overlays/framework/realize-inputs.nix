@@ -99,6 +99,26 @@
 #
 #   nix-unit.inputs = inputs // lib.caisson.realizeInputs { inherit (inputs) caisson; };
 #
+# Cycles
+#
+# An input can lead back to a flake the walk is already inside of. A
+# flake that sets `sub.inputs.parent.follows = ""` makes the input
+# `parent` of `sub` the test flake itself, and the inputs of the test
+# flake hold `sub` again. The function walks each input at most once
+# along any path of names. It compares inputs by store path. When an
+# input has the store path of an input the walk is inside of, or of
+# `self` when the argument holds `self`, the function leaves that
+# name out and does not walk its inputs. The input is already in the
+# result under a shorter name, or it is `self`, which needs no flag.
+#
+#   realizeInputs inputs
+#   => { "sub" = "/nix/store/…-source"; … }
+#
+# Here `sub/parent` is `self`, so the result has no name under
+# `sub/parent`. Given `{ inherit (inputs) sub; }`, the argument has no
+# `self`, so the function walks the test flake once, as `sub/parent`,
+# and leaves out `sub/parent/sub`.
+#
 # An input that the test flake declares with `flake = false` has no
 # inputs as far as the test flake is concerned. Give the function
 # such an input as a source tree, and not as an evaluated flake, or
@@ -126,20 +146,27 @@ let
   # told which flake to evaluate separately, so `self` needs no flag.
   namesOf = inputs: builtins.filter (name: name != "self") (builtins.attrNames inputs);
 
-  # `under prefix inputs` returns the result for `inputs`, with
+  # `under walked prefix inputs` returns the result for `inputs`, with
   # `prefix` written in front of each name. The function calls itself
   # on the inputs of each input, with the name of that input and a
-  # `/` added to the prefix.
+  # `/` added to the prefix. `walked` holds the store paths of the
+  # inputs the walk is inside of, and of `self`. An input whose store
+  # path is in `walked` closes a cycle, so it is left out, and its
+  # inputs are not walked.
   under =
-    prefix: inputs:
+    walked: prefix: inputs:
     builtins.foldl' (
       acc: name:
       let
         input = inputs.${name};
         path = "${prefix}${name}";
+        storePath = pathOf input;
       in
-      acc // { ${path} = pathOf input; } // under "${path}/" (inputsOf input)
+      if builtins.elem storePath walked then
+        acc
+      else
+        acc // { ${path} = storePath; } // under (walked ++ [ storePath ]) "${path}/" (inputsOf input)
     ) { } (namesOf inputs);
 
 in
-inputs: under "" inputs
+inputs: under (if inputs ? self then [ (pathOf inputs.self) ] else [ ]) "" inputs
