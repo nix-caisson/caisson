@@ -1036,6 +1036,87 @@ let
           };
       };
 
+  # Three flake-parts caisson tops. `listed` registers the flake
+  # module `shared`, written inline, so no path key of the module system
+  # tells its two imports apart from one. `reexporting` lists `listed`
+  # under the name `renamed` and exports `renamed/shared`. The top
+  # `reader` lists `listed` and `reexporting`, and selects the module
+  # as `listed/shared` and as `reexporting/renamed/shared`. The module
+  # adds to a list option that `reader` declares. `readerOfTheLibrary`
+  # selects the entry `shared` from the library of `listed`.
+  reexportedModules =
+    let
+      libArgs = {
+        dependencies = { inherit (inputs) nixpkgs flake-parts; };
+        systems = [ "x86_64-linux" ];
+        defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
+      };
+      topModule =
+        { lib, config, ... }:
+        {
+          options.probe = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+          };
+          config.systems = [ "x86_64-linux" ];
+          config.flake.probe = config.probe;
+        };
+      listedLib = core.mkLib (
+        libArgs
+        // {
+          name = "listed";
+          projects = _dependencies: { caisson = inputs.caisson; };
+          modules = lib: {
+            flake.shared = lib.caisson-core.mkModule "flake" ({ ... }: { ... }: { probe = [ "shared" ]; });
+          };
+        }
+      );
+      listed = listedLib.caisson.flake-parts.mkTopConfiguration {
+        configModule.systems = [ "x86_64-linux" ];
+      };
+      reexporting =
+        (core.mkLib (
+          libArgs
+          // {
+            name = "reexporting";
+            projects = _dependencies: {
+              caisson = inputs.caisson;
+              renamed = listed;
+            };
+          }
+        )).caisson.flake-parts.mkTopConfiguration
+          {
+            configModule = {
+              systems = [ "x86_64-linux" ];
+              caisson.modules.flake.exported = modules: { inherit (modules) "renamed/shared"; };
+            };
+          };
+      readerLib = core.mkLib (
+        libArgs
+        // {
+          name = "reader";
+          projects = _dependencies: {
+            caisson = inputs.caisson;
+            inherit listed reexporting;
+          };
+        }
+      );
+    in
+    {
+      inherit readerLib;
+      reader = readerLib.caisson.flake-parts.mkTopConfiguration {
+        extraModuleImports = lib: [
+          lib.caisson.modules.flake."listed/shared"
+          lib.caisson.modules.flake."reexporting/renamed/shared"
+        ];
+        configModule = topModule;
+      };
+      readerOfTheLibrary = readerLib.caisson.flake-parts.mkTopConfiguration {
+        extraModuleImports = _lib: [ listedLib.caisson.modules.flake.shared ];
+        configModule = topModule;
+      };
+    };
+
   # A composition that lists caisson and registers a home-manager module
   # named `nixos-parent` (tests/pinned-world/selection-keys/local),
   # with a NixOS configuration and a home-manager configuration nested
@@ -2779,6 +2860,37 @@ let
             inherit level;
             file = "tests/pinned-world/added-defaults/nixos/gaming";
           }
+        ];
+
+    # A flake that re-exports an entry of a project it lists hands out
+    # the entry of the project that registered it. The reader reads the
+    # entry as `listed/shared` and as `reexporting/renamed/shared`, and
+    # both wrap a module keyed `registered.modules.flake.shared@listed`,
+    # with the name the project `listed` declares, whatever name the
+    # re-exporting flake lists it under. A configuration that selects
+    # the entry along both paths imports the module once. Its selection
+    # record names both entries it selected. A configuration that
+    # selects the entry from the library of `listed` records it as
+    # `listed/shared`, the entry of the reader with the fewest `/`
+    # that wraps the module.
+    reexportedModulesAreImportedOnce =
+      let
+        inherit (reexportedModules) readerLib reader readerOfTheLibrary;
+        registry = readerLib.caisson.modules.flake;
+        innerKeyOf = name: (builtins.head registry.${name}.imports).key;
+      in
+      innerKeyOf "listed/shared" == "registered.modules.flake.shared@listed"
+      && innerKeyOf "reexporting/renamed/shared" == "registered.modules.flake.shared@listed"
+      && reader.probe == [ "shared" ]
+      &&
+        builtins.tail (core.manifestOf reader).moduleImports.selected == [
+          "modules.flake.listed/shared"
+          "modules.flake.reexporting/renamed/shared"
+        ]
+      && readerOfTheLibrary.probe == [ "shared" ]
+      &&
+        builtins.tail (core.manifestOf readerOfTheLibrary).moduleImports.selected == [
+          "modules.flake.listed/shared"
         ];
 
     # A selection record names each module by its key in the registry

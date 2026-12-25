@@ -429,26 +429,36 @@
         lib:
         let
           registries = lib.caisson.modules or { };
+          # The number of `/` in a registry name: 0 for an entry `lib`
+          # registers itself, 1 for an entry of a project it lists, and
+          # more for an entry that such a project re-exports.
+          depthOf = name: builtins.length (builtins.filter builtins.isList (builtins.split "/" name));
           # By class, the name of each entry of `lib` by the inner key
-          # of the module it wraps.
+          # of the module it wraps. Entries that wrap the same module
+          # share an inner key: an entry of a listed project and the
+          # same entry re-exported by another listed project. The name
+          # with the fewest `/` names the module, and of names with as
+          # many, the first in order.
           namesByInnerKey = builtins.mapAttrs (
             _class: registry:
             builtins.listToAttrs (
-              builtins.concatMap (
-                name:
-                let
-                  inner = innerKeyOf registry.${name};
-                in
-                if inner == null then
-                  [ ]
-                else
-                  [
-                    {
-                      name = inner;
-                      value = name;
-                    }
-                  ]
-              ) (builtins.attrNames registry)
+              builtins.sort (a: b: depthOf a.value < depthOf b.value) (
+                builtins.concatMap (
+                  name:
+                  let
+                    inner = innerKeyOf registry.${name};
+                  in
+                  if inner == null then
+                    [ ]
+                  else
+                    [
+                      {
+                        name = inner;
+                        value = name;
+                      }
+                    ]
+                ) (builtins.attrNames registry)
+              )
             )
           ) registries;
         in
