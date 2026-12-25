@@ -470,15 +470,20 @@
                 inherit system;
                 entries = builtins.map (entry: entry.key) appliedPkgOverlays;
                 value = pkgs;
+                # The set built with `newArgs` merged over the arguments
+                # of this set, as the `nixpkgsFun` that
+                # `pkgs/top-level/stage.nix` receives builds `pkgsCross`
+                # and the other variants of the set. `mkTopPkgSet` builds
+                # the set of a `localSystem` and a `crossSystem` with it.
+                nixpkgsFun = newArgs: instantiate src (setArgs // newArgs);
               };
-              pkgs = instantiate src (
-                {
-                  lib = traceOf (packageSetLib src (lib.caisson-core.withManifests { pkgsManifest = setManifest; }));
-                  localSystem = { inherit system; };
-                  inherit config overlays;
-                }
-                // ecosystemArgs
-              );
+              setArgs = {
+                lib = traceOf (packageSetLib src (lib.caisson-core.withManifests { pkgsManifest = setManifest; }));
+                localSystem = { inherit system; };
+                inherit config overlays;
+              }
+              // ecosystemArgs;
+              pkgs = instantiate src setArgs;
             in
             setManifest;
 
@@ -592,21 +597,31 @@
           # `system`. The result is the functor alone as well where the
           # package config builds no set for the current system, so a
           # call for a system it builds a set for still gives that set.
-          # `overlays` are applied over the config's selection with the
-          # set's `appendOverlays`; a `config` is refused, since the
-          # config is the package config's module. Nothing beyond `__functor` is added: the
-          # set carries its manifest in `pkgs.lib`.
+          #
+          # `localSystem` takes the place of `system`, as in
+          # `import nixpkgs`, which refuses the two together. Its
+          # `system` picks the set, and a `localSystem` that elaborates
+          # to another platform, such as one with `gcc.arch`, builds a
+          # set from it with the `nixpkgsFun` of the set, as `pkgsCross`
+          # is built. `crossSystem` builds the set that cross-compiles
+          # for it the same way, unless it elaborates to the local
+          # platform. `overlays` are applied over the config's
+          # selection with the set's `appendOverlays`; a `config` is
+          # refused, since the config is the package config's module.
+          # Nothing beyond `__functor` is added: the set carries its
+          # manifest in `pkgs.lib`.
           mkTopPkgSet =
             packageConfig:
             let
+              context = "lib.caisson.nixpkgs.mkTopPkgSet";
               sets = packageConfig.children.nixpkgs;
               setAt =
                 system:
                 if sets ? ${system} then
-                  sets.${system}.value
+                  sets.${system}
                 else
                   throw ''
-                    The package config `${packageConfig.name}` has no set for
+                    ${context}: the package config `${packageConfig.name}` has no set for
                     `${system}`; it builds ${
                       if sets == { } then
                         "no sets"
@@ -617,25 +632,62 @@
                   '';
               call =
                 {
-                  system ?
-                    builtins.currentSystem or (throw ''
-                      lib.caisson.nixpkgs.mkTopPkgSet: pure evaluation has no current
-                      system; pass `system`.
-                    ''),
+                  system ? null,
+                  localSystem ? null,
+                  crossSystem ? null,
                   config ? { },
                   overlays ? [ ],
                 }:
-                if config != { } then
+                let
+                  local =
+                    if localSystem != null then
+                      localSystem
+                    else if system != null then
+                      { inherit system; }
+                    else
+                      {
+                        system =
+                          builtins.currentSystem or (throw ''
+                            ${context}: pure evaluation has no current
+                            system; pass `system` or `localSystem`.
+                          '');
+                      };
+                  localPlatform = final.systems.elaborate local;
+                  set = setAt localPlatform.system;
+                  native =
+                    if
+                      final.systems.equals localPlatform (final.systems.elaborate { inherit (localPlatform) system; })
+                    then
+                      set.value
+                    else
+                      set.nixpkgsFun { localSystem = local; };
+                  crossed =
+                    if
+                      crossSystem == null || final.systems.equals (final.systems.elaborate crossSystem) localPlatform
+                    then
+                      native
+                    else
+                      set.nixpkgsFun {
+                        localSystem = local;
+                        inherit crossSystem;
+                      };
+                in
+                if system != null && localSystem != null then
                   throw ''
-                    lib.caisson.nixpkgs.mkTopPkgSet: the set's nixpkgs config is the
+                    ${context}: `system` and `localSystem` name the same platform, and the
+                    call passes both. Pass one of them.
+                  ''
+                else if config != { } then
+                  throw ''
+                    ${context}: the set's nixpkgs config is the
                     package config `${packageConfig.name}`, declared in its module
                     (configs/nixpkgs/${packageConfig.name}); a `config` argument
                     cannot replace it.
                   ''
                 else if overlays == [ ] then
-                  setAt system
+                  crossed
                 else
-                  (setAt system).appendOverlays overlays;
+                  crossed.appendOverlays overlays;
               current =
                 if builtins ? currentSystem && sets ? ${builtins.currentSystem} then
                   sets.${builtins.currentSystem}.value
