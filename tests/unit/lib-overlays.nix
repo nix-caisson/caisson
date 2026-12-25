@@ -2455,6 +2455,31 @@ in
       minimalConfiguration = myLib.caisson.nixos-minimal.mkTopConfiguration {
         configModule = probeModule;
       };
+      # A structural caisson top over one system that declares the
+      # NixOS configuration `original` and exports what `exported`
+      # selects of its NixOS configurations.
+      selectorTop =
+        exported:
+        (caisson.mkLib {
+          dependencies = dependenciesWithNixos;
+          name = "selector";
+          defaultEcosystemSrc = nixosEcosystemSrc;
+          systems = [ "x86_64-linux" ];
+          libOverlays = _lib: {
+            nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+          };
+        }).caisson.structural.mkTopConfiguration
+          {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.original = lib.caisson.nixos.mkConfiguration {
+                  configModule = probeModule;
+                };
+                caisson.nixos.exported = exported;
+              };
+          };
       # The marker of the set the perSystem of a flake runs on, in a
       # composition with `default` for x86_64-linux alone and `arm` for
       # aarch64-linux alone, or with `swapped`, `default` for
@@ -4291,6 +4316,45 @@ in
           in
           builtins.attrNames top.nixosConfigurations;
         expected = [ "renamed" ];
+      };
+
+      # Each value `exported` returns is one of the configurations it
+      # receives. A value that is not a configuration is refused, with
+      # the option, the configuration that defines it, the name, and
+      # what the selector returned under it. The names of the exported
+      # configurations are output names, so every output fails.
+      "test: a selector that returns a value that is not a configuration is refused" = {
+        expr =
+          (selectorTop (configurations: {
+            inherit (configurations) original;
+            extra = 1;
+          })).nixosConfigurations;
+        expectedError = {
+          type = "ThrownError";
+          msg = "returns `extra` as an integer \\(1\\), where one of the";
+        };
+      };
+
+      "test: a selector refusal names the option and the configuration that defines it" = {
+        expr =
+          (selectorTop (configurations: {
+            inherit (configurations) original;
+            extra = 1;
+          })).nixosConfigurations;
+        expectedError = {
+          type = "ThrownError";
+          msg = "`caisson.nixos.exported` of the structural configuration `[^`]*`, defined in";
+        };
+      };
+
+      # A selector returns an attribute set of configurations, and
+      # anything else is refused with what it returned.
+      "test: a selector that returns no attribute set is refused" = {
+        expr = (selectorTop (configurations: [ configurations.original ])).nixosConfigurations;
+        expectedError = {
+          type = "ThrownError";
+          msg = "returns a list, where an attribute set of configurations";
+        };
       };
 
       # `publish` names the entries of an output attribute set from

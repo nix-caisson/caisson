@@ -2205,7 +2205,10 @@
               Function that selects which of the child ${name} configurations
               of this configuration it exports to its parent. Receives
               `caisson.${name}.configurations` and returns the subset to
-              export; `_: { }` exports none. The configurations each selected
+              export; `_: { }` exports none. Each value it returns is one
+              of the configurations it receives, under the name that
+              configuration is exported under, and any other value is
+              refused. The configurations each selected
               configuration exports are exported with it. The registry
               entries of a child configuration are not exported: the
               registry selectors of the caisson top choose those.
@@ -4222,6 +4225,121 @@
       # name caisson publishes is written here.
       displayName = builtins.concatStringsSep "/";
 
+      # What `caisson.<integration>.exported` selects of the
+      # configurations a configuration declares under
+      # `caisson.<integration>.configurations`, by the name each is
+      # exported under. `option` is the option `exported`, `manifest`
+      # the manifest of the configuration that declares it, and
+      # `configurations` the value of `caisson.<integration>.configurations`.
+      # Each definition of the selector is applied to the configurations
+      # and must return an attribute set whose values are among them: a
+      # manifest, a deferred entry, or the evaluation results by system
+      # of a configuration declared there. Anything else is refused,
+      # with the option, the configuration that declares it, the file
+      # of the definition, the name, and what the selector returned.
+      # The names of the selected configurations are part of the output
+      # names, so the refusal fails every output of the caisson top.
+      exportedSelectionOf =
+        {
+          integration,
+          manifest,
+          option,
+          configurations,
+        }:
+        let
+          selector = "`caisson.${integration}.exported`";
+          declaring = "the ${manifest.type} configuration ${
+            if manifest ? name then "`${toString manifest.name}`" else "at the caisson top"
+          }";
+          declared = "`caisson.${integration}.configurations`";
+          isEvaluations =
+            value:
+            builtins.isAttrs value && !(value ? _type) && builtins.all isManifest (builtins.attrValues value);
+          # The name a configuration is declared under, read from what
+          # the option `configurations` finalized it into, or null for a
+          # value that is not a configuration. The evaluation results of
+          # a configuration with no system in force are empty and carry
+          # no name.
+          nameOf =
+            value:
+            if isManifest value || final.caisson-core.isDeferred value then
+              value.name or null
+            else if isEvaluations value then
+              let
+                names = final.unique (
+                  builtins.map (evaluation: evaluation.name or null) (builtins.attrValues value)
+                );
+              in
+              if names == [ ] then
+                ""
+              else if builtins.length names == 1 then
+                builtins.head names
+              else
+                null
+            else
+              null;
+          isDeclared =
+            value:
+            let
+              name = nameOf value;
+            in
+            name == "" || (name != null && configurations ? ${name});
+          describe =
+            value:
+            let
+              type = builtins.typeOf value;
+              scalar = text: "${text} (${builtins.toJSON value})";
+            in
+            if type == "int" then
+              scalar "an integer"
+            else if type == "float" then
+              scalar "a float"
+            else if type == "bool" then
+              scalar "a Boolean"
+            else if type == "string" then
+              scalar "a string"
+            else if type == "null" then
+              "null"
+            else if type == "path" then
+              "the path ${toString value}"
+            else if type == "list" then
+              "a list"
+            else if type == "lambda" then
+              "a function"
+            else if isManifest value || final.caisson-core.isDeferred value then
+              "the ${value.type or "unknown"} configuration `${
+                toString (value.name or "(unnamed)")
+              }`, which is not declared in ${declared}"
+            else
+              "an attribute set that is not a configuration";
+          check =
+            definition:
+            let
+              result = definition.value configurations;
+              where = "${selector} of ${declaring}, defined in ${toString definition.file},";
+              refused = builtins.filter (name: !(isDeclared result.${name})) (builtins.attrNames result);
+              first = builtins.head refused;
+            in
+            if !(builtins.isAttrs result) then
+              throw ''
+                ${where}
+                returns ${describe result}, where an attribute set of configurations
+                is expected. The selector receives ${declared} and returns the
+                configurations to export, by the name each is exported under.
+              ''
+            else if refused != [ ] then
+              throw ''
+                ${where}
+                returns `${first}` as ${describe result.${first}}, where one of the
+                configurations of ${declared} is expected. Each value the selector
+                returns is a configuration it receives, under the name it is
+                exported under.
+              ''
+            else
+              true;
+        in
+        if builtins.all check option.definitionsWithLocations then option.value configurations else { };
+
       # The entries a configuration exports to its parent for the
       # configurations nested in it: for each, its
       # manifest, the output attribute set it is published under, the
@@ -4592,6 +4710,7 @@
             declarationEventsOf
             ecosystemUnit
             inEcosystem
+            exportedSelectionOf
             entriesOf
             positionOf
             configurationsModuleFor
