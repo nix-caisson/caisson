@@ -350,7 +350,12 @@
               });
             };
 
+          # The evaluation states the class of the integration, which
+          # `makeSystemConfig` does not, so the modules receive
+          # `systemManager` as `_class` and a module of another class is
+          # refused.
           evaluation = lib.evalModules {
+            class = "systemManager";
             specialArgs = {
               nixosModulesPath = "${nixos}/modules";
             }

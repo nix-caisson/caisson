@@ -132,11 +132,21 @@
             {
               inherit pkgs;
               modules = moduleList ++ extra;
-              # terranix names the special arguments `extraArgs`.
-              extraArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.terranix.mkConfigurationWithEcosystemArgs";
-                attr = "extraArgs";
-              } { inherit lib; } args;
+              # terranix names the special arguments `extraArgs`. The
+              # core evaluates the modules without a class, so `_class`
+              # among them gives the modules the class of the
+              # integration as `_class`.
+              extraArgs =
+                selection.ecosystemSpecialArgs
+                  {
+                    context = "lib.caisson.terranix.mkConfigurationWithEcosystemArgs";
+                    attr = "extraArgs";
+                  }
+                  {
+                    inherit lib;
+                    _class = "terranix";
+                  }
+                  args;
             }
             // selection.ecosystemArgsBeside { attr = "extraArgs"; } args;
           callArgs = callArgsWith [ ];

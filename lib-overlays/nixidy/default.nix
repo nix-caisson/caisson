@@ -109,10 +109,13 @@
               {
                 inherit pkgs lib;
                 modules = moduleList ++ extra;
+                # `mkEnv` evaluates the modules without a class, so
+                # `_class` among the special arguments gives the modules
+                # the class of the integration as `_class`.
                 extraSpecialArgs = selection.ecosystemSpecialArgs {
                   context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
                   attr = "extraSpecialArgs";
-                } { } args;
+                } { _class = "nixidy"; } args;
                 # The namespaces of the composed library that nixidy's
                 # library does not have.
                 libOverlay = _self: super: builtins.removeAttrs lib (builtins.attrNames super);

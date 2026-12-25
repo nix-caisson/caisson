@@ -931,8 +931,9 @@ let
 
   # An aspect, from the lib overlay `denish`, which this composition
   # names in its selection. The aspect `gaming` is registered in the
-  # class generic, and its NixOS part and home-manager part as `gaming`
-  # in the classes nixos and homeManager (tests/pinned-world/aspect).
+  # class generic, and its NixOS, system-manager, terranix, and
+  # home-manager parts as `gaming` in the classes nixos, systemManager,
+  # terranix, and homeManager (tests/pinned-world/aspect).
   # The NixOS configuration selects the aspect. Of its child home-manager
   # configurations, `declared` takes the default of
   # its class and `selecting` selects caisson's modules itself.
@@ -1997,7 +1998,231 @@ let
       };
   };
 
+  # The registered world, with the module `class-probe`
+  # (tests/pinned-world/class-probe) registered and added to the default
+  # selection of the class of every integration of the composition.
+  # Every configuration of the world takes its default selection, so
+  # each exports the `_class` its modules see. Beside the registered
+  # configurations are a configuration of each integration the
+  # registered world has none of, other than nix-darwin and NixOps4,
+  # whose probes compose on another library or are finalized with
+  # arguments. The package config `class-probe` defines the free-form
+  # config value `classProbe` as the `_class` its modules see.
+  classProbeLib = core.mkLib (
+    hiveLibArgs
+    // {
+      name = "pinned-world";
+      configs = lib: lib.caisson-core.mkModules ./configs;
+      modules = lib: lib.caisson-core.mkModules ./class-probe;
+      pkgSets =
+        lib:
+        hiveLibArgs.pkgSets lib
+        // {
+          class-probe = lib.caisson.nixpkgs.mkConfiguration {
+            configModule =
+              { _class, ... }:
+              {
+                classProbe = _class;
+              };
+          };
+        };
+    }
+  );
+  classProbeWorld = classProbeLib.caisson.structural.mkTopConfiguration {
+    configModule =
+      { lib, ... }:
+      {
+        imports = [ lib.caisson.configs.structural.pinned-world ];
+        caisson.home-manager.configurations.minimal = lib.caisson.home-manager-minimal.mkConfiguration {
+          configModule = lib.caisson.configs.home-manager.registered;
+        };
+        caisson.nix-unit.configurations.registered = lib.caisson.nix-unit.mkConfiguration {
+          configModule.tests = ./misspelled/nix-unit-tests.nix;
+        };
+        caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+          hive = upstreamHive;
+        };
+        caisson.nixos.configurations.microvm-host = lib.caisson.nixos.mkConfiguration {
+          extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-host" ];
+          configModule =
+            { lib, ... }:
+            {
+              imports = [ minimalNixosBase ];
+              caisson.caisson-microvm.configurations.pool = lib.caisson.caisson-microvm.mkConfiguration {
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.nixos.configurations.guest = lib.caisson.nixos.mkConfiguration {
+                      configModule = cloudHypervisorGuest;
+                    };
+                  };
+              };
+              caisson.nixos.configurations.upstream = lib.caisson.microvm.mkConfiguration {
+                configModule = upstreamMicrovmGuest;
+              };
+            };
+        };
+        caisson.forChildren.extraDefaultModuleImports = builtins.listToAttrs (
+          builtins.map (integration: {
+            name = lib.caisson.${integration}.class;
+            value = lib: [ lib.caisson.modules.generic.class-probe ];
+          }) (lib.caisson.integrations.integrationsOfLib lib)
+        );
+      };
+  };
+
   results = {
+
+    # Every configuration gives its modules the class of its integration
+    # as `_class`, whether caisson calls `evalModules` or the evaluator
+    # of the integration does.
+    everyIntegrationGivesItsModulesItsClass =
+      let
+        # The module `class-probe` as a module, for the configurations
+        # that import it themselves.
+        probe = import ./class-probe/generic/class-probe { };
+        darwin = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
+        darwinTop = darwin.lib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nix-darwin.configurations.probe = lib.caisson.nix-darwin.mkConfiguration {
+                configModule.imports = [
+                  darwin.baseModule
+                  probe
+                ];
+              };
+            };
+        };
+        # The deployments of NixOps4, each finalized as NixOps4
+        # finalizes it.
+        nixops4Manifests =
+          manifestsOf (
+            nixops4RootManifest (
+              nixops4UpstreamTopWith { } [
+                nixops4UpstreamRoot
+                probe
+              ]
+            )
+          )
+          ++ manifestsOf (
+            nixops4RootManifest (
+              nixops4TopWith {
+                root = probe;
+                resources.probe = probe;
+              } { probe = minimalNixosBase; }
+            )
+          );
+        manifests =
+          manifestsOf classProbeWorld.caisson.manifest
+          ++ manifestsOf darwinTop.caisson.manifest
+          ++ nixops4Manifests;
+        seen = builtins.listToAttrs (
+          builtins.concatMap (
+            manifest:
+            let
+              classes = builtins.attrNames (
+                ((manifest.outputs or { }).exports or { }).modules.class-probe or { }
+              );
+            in
+            if classes == [ ] then
+              [ ]
+            else
+              [
+                {
+                  name = "${manifest.type}.${toString manifest.name}";
+                  value = classes;
+                }
+              ]
+          ) manifests
+        );
+        classOf = integration: [ classProbeLib.caisson.${integration}.class ];
+      in
+      seen == {
+        "caisson-colmena.registered" = classOf "caisson-colmena";
+        "caisson-disko.registered" = classOf "caisson-disko";
+        "caisson-facter.registered" = classOf "caisson-facter";
+        "caisson-microvm.pool" = classOf "caisson-microvm";
+        "caisson-nixops4-composite.nixops4" = classOf "caisson-nixops4-composite";
+        "caisson-nixops4-resource.probe" = classOf "caisson-nixops4-resource";
+        "colmena.colmenaHive" = classOf "colmena";
+        "disko.registered" = classOf "disko";
+        "flake-parts.registered" = classOf "flake-parts";
+        "hjem.registered" = classOf "hjem";
+        "home-manager.minimal" = classOf "home-manager-minimal";
+        "home-manager.registered" = classOf "home-manager";
+        "kubenix.registered" = classOf "kubenix";
+        "nemacs.registered" = classOf "nemacs";
+        "nix-darwin.probe" = classOf "nix-darwin";
+        "nix-topology.registered" = classOf "nix-topology";
+        "nix-unit.registered" = classOf "nix-unit";
+        "nixidy.registered" = classOf "nixidy";
+        "nixops4.nixops4" = classOf "nixops4";
+        "nixos-test.registered" = classOf "nixos-test";
+        "nixos.alpha" = classOf "nixos";
+        "nixos.beta" = classOf "nixos";
+        "nixos.given-an-entry" = classOf "nixos-minimal";
+        "nixos.guest" = classOf "nixos";
+        "nixos.microvm-host" = classOf "nixos";
+        "nixos.minimal" = classOf "nixos-minimal";
+        "nixos.registered" = classOf "nixos";
+        "nixos.upstream" = classOf "microvm";
+        "nixvim.registered" = classOf "nixvim";
+        "nvf.registered" = classOf "nvf";
+        "structural.registered" = classOf "structural";
+        "system-manager.registered" = classOf "system-manager";
+        "terranix.registered" = classOf "terranix";
+        "treefmt-nix.registered" = classOf "treefmt-nix";
+      }
+      &&
+        classProbeLib.caisson.nixpkgs.pkgSets.class-probe.children.nixpkgs.x86_64-linux.value.config.classProbe
+        == classProbeLib.caisson.nixpkgs.class
+      # Every integration of the composition, a name under `caisson`
+      # with a class and a constructor, has a configuration above, or is
+      # nixpkgs, whose package config is probed.
+      &&
+        builtins.filter (
+          name:
+          let
+            value = classProbeLib.caisson.${name};
+          in
+          builtins.isAttrs value && value ? class && value ? mkConfiguration
+        ) (builtins.attrNames classProbeLib.caisson) == [
+          "caisson-colmena"
+          "caisson-disko"
+          "caisson-facter"
+          "caisson-microvm"
+          "caisson-nixops4-composite"
+          "caisson-nixops4-resource"
+          "colmena"
+          "disko"
+          "flake-parts"
+          "hjem"
+          "home-manager"
+          "home-manager-minimal"
+          "kubenix"
+          "microvm"
+          "nemacs"
+          "nix-darwin"
+          "nix-topology"
+          "nix-unit"
+          "nixidy"
+          "nixops4"
+          "nixos"
+          "nixos-minimal"
+          "nixos-test"
+          "nixpkgs"
+          "nixvim"
+          "nvf"
+          "structural"
+          "system-manager"
+          "terranix"
+          "treefmt-nix"
+        ];
 
     # Each NixOS module caisson registers evaluates with what it
     # imports. The modules are read from the registry, as a flake that
@@ -2874,6 +3099,57 @@ let
             file = "tests/pinned-world/aspect/generic/gaming";
           }
         ];
+
+    # The system-manager configuration that selects the aspect gets its
+    # system-manager part, and the home-manager configuration declared
+    # inside it gets its home-manager part. The terranix configuration
+    # that selects the aspect gets its terranix part.
+    anAspectGivesItsPartToSystemManagerAndTerranix =
+      let
+        aspectLib = core.mkLib (
+          hiveLibArgs
+          // {
+            name = "aspects";
+            extraLibOverlayImports = lib: [ lib.caisson-core.libManifest.libOverlays."caisson/denish" ];
+            modules = lib: lib.caisson-core.mkModules ./aspect;
+          }
+        );
+        top = aspectLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.system-manager;
+                extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    system-manager.allowAnyDistro = true;
+                    users.groups.probe.gid = 5000;
+                    users.users.probe = {
+                      isNormalUser = true;
+                      uid = 5000;
+                      group = "probe";
+                      home = "/home/probe";
+                    };
+                    caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration {
+                      ecosystemSrc = dependencies: dependencies.home-manager;
+                      configModule.home.stateVersion = "25.05";
+                    };
+                  };
+              };
+              caisson.terranix.configurations.infra = lib.caisson.terranix.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.terranix;
+                extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
+                configModule = { };
+              };
+            };
+        };
+      in
+      top.systemConfigs.box.config.environment.etc.gaming.text == "from the system-manager part"
+      && top.homeConfigurations."probe@box".config.home.file.gaming.text == "from the home-manager part"
+      && top.terranixConfigurations.infra.passthru.config.output.gaming.value == "from the terranix part";
 
     # Each module that adds to the default of a class is recorded with
     # its own file: `nixos-parent` with the file of caisson's `default`
