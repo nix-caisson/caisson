@@ -1717,30 +1717,29 @@ let
   };
 
   # A flake-parts caisson top that declares the package `hello`, the
-  # NixOS configuration `good`, the home-manager configuration
-  # `alice`, and the configurations `refused` returns for its lib, each
-  # constructed with an argument caisson refuses:
-  # `refused lib = { nixos = <configuration>; home-manager = <configuration>; }`.
+  # NixOS configuration `good`, the home-manager configuration `alice`,
+  # the system-manager configuration `box`, and the module `refused`
+  # returns for its lib, which declares configurations constructed with
+  # an argument caisson refuses.
   refusedArgumentTopWith =
     refused:
     hiveLib.caisson.flake-parts.mkTopConfiguration {
       configModule =
         { lib, ... }:
         {
+          imports = [ (refused lib) ];
           systems = [ "x86_64-linux" ];
-          caisson.nixos.configurations = {
-            good = lib.caisson.nixos.mkConfiguration {
-              ecosystemSrc = dependencies: dependencies.nixpkgs;
-              configModule = minimalNixosBase;
-            };
-            refused = (refused lib).nixos;
+          caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
+            configModule = minimalNixosBase;
           };
-          caisson.home-manager.configurations = {
-            alice = lib.caisson.home-manager.mkConfiguration {
-              ecosystemSrc = dependencies: dependencies.home-manager;
-              configModule = aliceHomeModule;
-            };
-            refused = (refused lib).home-manager;
+          caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.home-manager;
+            configModule = aliceHomeModule;
+          };
+          caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.system-manager;
+            configModule.config.system-manager.allowAnyDistro = true;
           };
           perSystem =
             { pkgs, ... }:
@@ -9124,37 +9123,87 @@ let
 
     # A configuration constructed with an argument caisson refuses, and
     # that caisson does not need to find the outputs of the flake,
-    # fails its own outputs alone: the special arguments of the
-    # `WithEcosystemArgs` variant that name one caisson supplies, and a
-    # `moduleImports` that selects a registered module of another
-    # class. Beside it, the configurations, the package and the `lib`
-    # output of the flake evaluate.
+    # fails its own outputs alone. Beside it, the configurations, the
+    # package and the `lib` output of the flake evaluate. The refused
+    # arguments are:
+    #
+    # - special arguments of the `WithEcosystemArgs` variant that name
+    #   one caisson supplies;
+    # - a `moduleImports` that selects a registered module of another
+    #   class;
+    # - a `moduleImports` that returns no list, and an
+    #   `extraModuleImports` that is not a function;
+    # - no `configModule`, with nothing registered under the name of
+    #   the configuration;
+    # - `overlays` in the `ecosystemArgs` of a system-manager
+    #   configuration;
+    # - a `meta.nodeNixpkgs` of a colmena hive that is not a package
+    #   set, for the node `refused`, beside the node `alpha`.
     refusedArgumentsFailTheirConfigurationAlone =
       let
         fails = value: !(builtins.tryEval (builtins.deepSeq value value)).success;
+        healthy =
+          top:
+          top.nixosConfigurations.good.config.system.stateVersion == "25.05"
+          && builtins.isString top.homeConfigurations.alice.activationPackage.drvPath
+          && builtins.isString top.systemConfigs.box.drvPath
+          && builtins.isString top.packages.x86_64-linux.hello.drvPath
+          && builtins.isAttrs top.lib.caisson.nixos
+          && builtins.isString top.checks.x86_64-linux."good/toplevel".drvPath;
+        # A top whose module declares the NixOS configuration and the
+        # home-manager configuration `refused` that `refused lib`
+        # returns.
+        nixosAndHome =
+          refused:
+          refusedArgumentTopWith (
+            lib:
+            let
+              configurations = refused lib;
+            in
+            {
+              caisson.nixos.configurations.refused = configurations.nixos;
+              caisson.home-manager.configurations.refused = configurations.home-manager;
+            }
+          );
         confined =
           top:
-          builtins.attrNames top.nixosConfigurations == [
-            "good"
-            "refused"
-          ]
+          healthy top
+          &&
+            builtins.attrNames top.nixosConfigurations == [
+              "good"
+              "refused"
+            ]
           &&
             builtins.attrNames top.homeConfigurations == [
               "alice"
               "refused"
             ]
-          && top.nixosConfigurations.good.config.system.stateVersion == "25.05"
-          && builtins.isString top.homeConfigurations.alice.activationPackage.drvPath
-          && builtins.isString top.packages.x86_64-linux.hello.drvPath
-          && builtins.isAttrs top.lib.caisson.nixos
-          && builtins.isString top.checks.x86_64-linux."good/toplevel".drvPath
           && fails top.nixosConfigurations.refused.config.system.stateVersion
           && fails top.nixosConfigurations.refused.config.system.build.toplevel.drvPath
           && fails top.checks.x86_64-linux."refused/toplevel".drvPath
           && fails top.homeConfigurations.refused.activationPackage.drvPath;
+        systemManager = refusedArgumentTopWith (lib: {
+          caisson.system-manager.configurations.refused =
+            lib.caisson.system-manager.mkConfigurationWithEcosystemArgs
+              {
+                ecosystemSrc = dependencies: dependencies.system-manager;
+                configModule.config.system-manager.allowAnyDistro = true;
+                ecosystemArgs.overlays = [ (_final: _prev: { }) ];
+              };
+        });
+        colmena = refusedArgumentTopWith (lib: {
+          caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+            hive = {
+              meta.nixpkgs = pkgs;
+              meta.nodeNixpkgs.refused = "/nix/store/not-a-package-set";
+              alpha.imports = [ minimalNixosBase ];
+              refused.imports = [ minimalNixosBase ];
+            };
+          };
+        });
       in
       confined (
-        refusedArgumentTopWith (lib: {
+        nixosAndHome (lib: {
           nixos = lib.caisson.nixos.mkConfigurationWithEcosystemArgs {
             ecosystemSrc = dependencies: dependencies.nixpkgs;
             configModule = minimalNixosBase;
@@ -9168,7 +9217,7 @@ let
         })
       )
       && confined (
-        refusedArgumentTopWith (lib: {
+        nixosAndHome (lib: {
           nixos = lib.caisson.nixos.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.nixpkgs;
             configModule = minimalNixosBase;
@@ -9180,7 +9229,46 @@ let
             moduleImports = lib: [ lib.caisson.modules.nixos."caisson/default" ];
           };
         })
-      );
+      )
+      && confined (
+        nixosAndHome (lib: {
+          nixos = lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
+            configModule = minimalNixosBase;
+            moduleImports = _lib: { };
+          };
+          home-manager = lib.caisson.home-manager.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.home-manager;
+            configModule = aliceHomeModule;
+            extraModuleImports = [ ];
+          };
+        })
+      )
+      && confined (
+        nixosAndHome (lib: {
+          nixos = lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
+          };
+          home-manager = lib.caisson.home-manager.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.home-manager;
+          };
+        })
+      )
+      && healthy systemManager
+      &&
+        builtins.attrNames systemManager.systemConfigs == [
+          "box"
+          "refused"
+        ]
+      && fails systemManager.systemConfigs.refused.drvPath
+      && healthy colmena
+      &&
+        builtins.attrNames colmena.colmenaHive.nodes == [
+          "alpha"
+          "refused"
+        ]
+      && builtins.isString colmena.colmenaHive.nodes.alpha.config.system.build.toplevel.drvPath
+      && fails colmena.colmenaHive.nodes.refused.config.system.stateVersion;
 
     # The configuration that fails still fails where its value is
     # read: a NixOS configuration with a misspelled option where its

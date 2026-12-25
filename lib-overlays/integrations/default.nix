@@ -298,7 +298,7 @@
         else if optional then
           null
         else
-          throw ''
+          refusalModule ''
             caisson: the ${integration} configuration `${name}` is given no `configModule`, and
             no configuration is registered under its name, at configs/${integration}/${name}.
             The configurations registered for ${integration} are ${
@@ -491,7 +491,10 @@
       # the argument or the option that gives the selection, and
       # `context` names where it is given, for the message of a
       # selection that is not a function or returns no list, or that
-      # holds a module of the registry of another class.
+      # holds a module of the registry of another class. A selection
+      # that is not a function or returns no list selects a
+      # `refusalModule` alone, so the configuration is evaluated
+      # without it and its outputs alone fail.
       #
       # Guard: a module of the registry whose class
       # (`classOfModule`) is not `class` is refused with its registry
@@ -525,17 +528,21 @@
           selected = selection lib;
         in
         if !final.isFunction selection then
-          throw ''
-            ${context}: `${name}` is a function that receives the lib of the
-            configuration and returns a list of registered modules, ${shape},
-            but got a ${builtins.typeOf selection}.
-          ''
+          [
+            (refusalModule ''
+              ${context}: `${name}` is a function that receives the lib of the
+              configuration and returns a list of registered modules, ${shape},
+              but got a ${builtins.typeOf selection}.
+            '')
+          ]
         else if !builtins.isList selected then
-          throw ''
-            ${context}: `${name}` is a function that receives the lib of the
-            configuration and returns a list of registered modules, ${shape},
-            but it returned a ${builtins.typeOf selected}.
-          ''
+          [
+            (refusalModule ''
+              ${context}: `${name}` is a function that receives the lib of the
+              configuration and returns a list of registered modules, ${shape},
+              but it returned a ${builtins.typeOf selected}.
+            '')
+          ]
         else
           builtins.map checked selected;
 
@@ -550,7 +557,8 @@
       # Guard: a default holds registry entries alone, so every module
       # in it has a key and an origin. A module with no registry key, an
       # inline module, is refused with the level and the file that added
-      # it.
+      # it: a `refusalModule` stands in its place, so the configuration
+      # is evaluated without it and its outputs alone fail.
       defaultSelectionOf =
         class:
         { lib, manifest }:
@@ -577,13 +585,16 @@
             if isRefusalModule pair.module then
               pair
             else if registryKeyOf pair.module == null then
-              throw ''
-                The default selection of the ${class} class holds a module with no registry key,
-                ${what}. A default selection holds registry entries alone, so that every
-                module in it has a key and an origin. Register the module, in the
-                `modules` field of the mkLib call or in a project the mkLib call lists,
-                and add it by reference, as `lib.caisson.modules.${class}.<name>`.
-              ''
+              pair
+              // {
+                module = refusalModule ''
+                  The default selection of the ${class} class holds a module with no registry key,
+                  ${what}. A default selection holds registry entries alone, so that every
+                  module in it has a key and an origin. Register the module, in the
+                  `modules` field of the mkLib call or in a project the mkLib call lists,
+                  and add it by reference, as `lib.caisson.modules.${class}.<name>`.
+                '';
+              }
             else
               pair;
         in
@@ -2392,10 +2403,20 @@
       # A refused argument that caisson does not need to find the
       # outputs is confined as a misspelled option is: the
       # configuration is evaluated without it, and a `refusalModule`
-      # fails the check of the evaluation with the refusal. Special
-      # arguments that name one caisson supplies
-      # (`ecosystemSpecialArgsOf`) and a selection that holds a module of
-      # another class (`appliedSelection`) are refused this way.
+      # fails the check of the evaluation with the refusal. These are
+      # refused this way: special arguments that name one caisson
+      # supplies (`ecosystemSpecialArgsOf`), a selection that is not a
+      # function, returns no list, or holds a module of another class
+      # (`appliedSelection`), an inline module in a default selection
+      # (`defaultSelectionOf`), a configuration with no module
+      # (`configModuleOf`), the `overlays` of a system-manager
+      # configuration, and a colmena node whose package set is not one.
+      #
+      # An ecosystem source that is not of its ecosystem is a structure
+      # error, as a missing one is, and so is a configuration of one
+      # integration declared under another (`configurationTypeOf`), a
+      # colmena hive whose nodes cannot be read, and a NixOps4 member
+      # that is both a resource and a composite.
       #
       # `manifest` is the manifest of the configuration. A caisson top
       # has nothing beside it to keep from failing, since every output is

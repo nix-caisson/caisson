@@ -98,9 +98,13 @@
           };
 
       # The package set a node runs on, from `meta.nodeNixpkgs.<node>`,
-      # else `meta.nixpkgs`, or null for the set caisson selects. It must
-      # be a package set already built, as colmena requires in a flake:
-      # caisson hands it to NixOS whole.
+      # else `meta.nixpkgs`, as `value`, or null for the set caisson
+      # selects. It must be a package set already built, as colmena
+      # requires in a flake: caisson hands it to NixOS whole. Any other
+      # value is refused: `value` is null, so the node is evaluated on
+      # the set caisson selects, and `modules` holds a `refusalModule`
+      # that fails the outputs of the node alone. `modules` is empty
+      # where nothing is refused.
       nodePkgsOf =
         hive: name:
         let
@@ -109,15 +113,26 @@
           given = (hive.meta.nodeNixpkgs or { }).${name} or (hive.meta.nixpkgs or null);
         in
         if given == null then
-          null
+          {
+            value = null;
+            modules = [ ];
+          }
         else if builtins.isAttrs given && given ? stdenv && !(given ? outputs) then
-          given
+          {
+            value = given;
+            modules = [ ];
+          }
         else
-          throw ''
-            lib.caisson.colmena.mkConfiguration: `${what}` must be a package set that is
-            already built, such as one of caisson's package sets, not a path to nixpkgs,
-            a nixpkgs function or an uninitialized flake input.
-          '';
+          {
+            value = null;
+            modules = [
+              (final.caisson.integrations.refusalModule ''
+                lib.caisson.colmena.mkConfiguration: `${what}` must be a package set that is
+                already built, such as one of caisson's package sets, not a path to nixpkgs,
+                a nixpkgs function or an uninitialized flake input.
+              '')
+            ];
+          };
 
       # The modules of a node, as colmena gives them: its deployment,
       # assertion and key modules, the `defaults` of the hive and the
@@ -140,7 +155,8 @@
       nodeArgs =
         src: hive: nodes: name: extraModules:
         let
-          pkgs = nodePkgsOf hive name;
+          given = nodePkgsOf hive name;
+          pkgs = given.value;
         in
         {
           # Keyed as a module of the integration, so the history of the
@@ -149,7 +165,7 @@
             key = "caisson.colmena.node";
             file = "caisson-colmena:node";
             module = {
-              imports = nodeModules src hive hive.nodes.${name} ++ extraModules;
+              imports = nodeModules src hive hive.nodes.${name} ++ extraModules ++ given.modules;
             };
           };
           ecosystemArgs.specialArgs = {

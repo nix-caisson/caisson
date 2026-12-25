@@ -519,27 +519,36 @@
               ;
           } args;
 
-          evaluated =
+          # `overlays` in `ecosystemArgs` would have no effect, since the
+          # configuration runs on the package set caisson selects. The
+          # configuration is evaluated without them, and a
+          # `refusalModule` fails its outputs with the refusal.
+          overlaysRefusal =
             if (ecosystemArgs.overlays or [ ]) != [ ] then
-              throw "${context}: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`."
+              [
+                (selection.refusalModule "${context}: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`.")
+              ]
             else
-              systemConfigOf
+              [ ];
+
+          evaluated =
+            systemConfigOf
+              {
+                inherit
+                  src
+                  nixpkgsSrc
+                  lib
+                  manifest
+                  systemManagerLib
+                  ;
+              }
+              (
                 {
-                  inherit
-                    src
-                    nixpkgsSrc
-                    lib
-                    manifest
-                    systemManagerLib
-                    ;
+                  modules = moduleList ++ special.modules ++ overlaysRefusal;
+                  specialArgs = special.value;
                 }
-                (
-                  {
-                    modules = moduleList ++ special.modules;
-                    specialArgs = special.value;
-                  }
-                  // selection.ecosystemArgsBeside { } args
-                );
+                // builtins.removeAttrs (selection.ecosystemArgsBeside { } args) [ "overlays" ]
+              );
           inherit (evaluated) value;
         in
         {
