@@ -305,7 +305,7 @@
           # refuses the configuration where they name one caisson
           # supplies.
           special =
-            integrations.ecosystemSpecialArgs
+            integrations.ecosystemSpecialArgsOf
               {
                 inherit context;
                 attr = "extraSpecialArgs";

@@ -73,7 +73,7 @@ let
   # `configs/nixos-minimal/<name>`).
   # The special arguments, and the module that refuses the
   # configuration where they name one caisson supplies.
-  special = selection.ecosystemSpecialArgs { inherit context; } { inherit lib; } args;
+  special = selection.ecosystemSpecialArgsOf { inherit context; } { inherit lib; } args;
 
   configModule = selection.configModuleOf {
     inherit lib name integration;

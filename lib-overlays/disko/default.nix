@@ -93,7 +93,7 @@
           evaluated = deferred.value;
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
-          special = selection.ecosystemSpecialArgs {
+          special = selection.ecosystemSpecialArgsOf {
             context = "lib.caisson.disko.mkConfigurationWithEcosystemArgs";
           } { inherit lib; } args;
           evaluation = lib.evalModules (

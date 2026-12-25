@@ -104,7 +104,7 @@
           deferred = selection.deferOptionCheckOf manifest mkEnv;
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
-          special = selection.ecosystemSpecialArgs {
+          special = selection.ecosystemSpecialArgsOf {
             context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
             attr = "extraSpecialArgs";
           } { _class = "nixidy"; } args;

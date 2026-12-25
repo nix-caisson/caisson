@@ -154,7 +154,7 @@
 
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
-          special = selection.ecosystemSpecialArgs {
+          special = selection.ecosystemSpecialArgsOf {
             context = "lib.caisson.flake-parts.mkConfigurationWithEcosystemArgs";
           } { inherit lib; } args;
 

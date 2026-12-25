@@ -511,7 +511,7 @@
           # `_module.args`, so `pkgs` and `userborn` here are the values
           # every module receives, and the default of the read-only
           # `nixpkgs.pkgs`.
-          special = selection.ecosystemSpecialArgs { inherit context; } {
+          special = selection.ecosystemSpecialArgsOf { inherit context; } {
             inherit
               lib
               pkgs

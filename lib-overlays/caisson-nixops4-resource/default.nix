@@ -296,7 +296,7 @@
               # The special arguments, and the module that refuses the
               # configuration where they name one caisson supplies.
               special =
-                selection.ecosystemSpecialArgs
+                selection.ecosystemSpecialArgsOf
                   {
                     context = "lib.caisson.caisson-nixops4-resource.mkConfigurationWithEcosystemArgs";
                   }

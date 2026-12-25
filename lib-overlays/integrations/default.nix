@@ -21,7 +21,7 @@
 #                        full surface: the same arguments plus
 #                        `ecosystemArgs`, merged over the composed call
 #                        verbatim, last. Its special arguments are the
-#                        one exception (`ecosystemSpecialArgs`): they
+#                        one exception (`ecosystemSpecialArgsOf`): they
 #                        join those caisson supplies, and a name caisson
 #                        supplies is refused.
 #
@@ -876,7 +876,7 @@
       # be without the name, which is enough to find its child
       # configurations, and its outputs alone fail. `modules` is empty
       # where nothing is refused.
-      ecosystemSpecialArgs =
+      ecosystemSpecialArgsOf =
         {
           context,
           attr ? "specialArgs",
@@ -905,7 +905,7 @@
         };
 
       # The `ecosystemArgs` of `args` without `attr`, the special
-      # arguments `ecosystemSpecialArgs` has already joined: what the
+      # arguments `ecosystemSpecialArgsOf` has already joined: what the
       # integration merges over the evaluator's call last. `{ }` when
       # the configuration gave none.
       ecosystemArgsBeside =
@@ -2394,7 +2394,7 @@
       # configuration is evaluated without it, and a `refusalModule`
       # fails the check of the evaluation with the refusal. Special
       # arguments that name one caisson supplies
-      # (`ecosystemSpecialArgs`) and a selection that holds a module of
+      # (`ecosystemSpecialArgsOf`) and a selection that holds a module of
       # another class (`appliedSelection`) are refused this way.
       #
       # `manifest` is the manifest of the configuration. A caisson top
@@ -4534,7 +4534,7 @@
             profileFontDirsOf
             profileFontsConfOf
             mkEvaluation
-            ecosystemSpecialArgs
+            ecosystemSpecialArgsOf
             ecosystemArgsBeside
             publish
             topValue
