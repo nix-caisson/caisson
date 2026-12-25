@@ -93,7 +93,11 @@
       # `path` becomes, by upstream's test: a resource when its
       # `resourceType` is defined, a composite otherwise. The probe
       # evaluates the member's modules over NixOps4's base modules,
-      # with the special arguments the member receives.
+      # with the special arguments the member receives, without the
+      # check of definitions of options that do not exist
+      # (`uncheckedModule`). The configuration the member becomes checks
+      # them where it is read, so a misspelled option fails that member
+      # alone.
       kindOf =
         {
           lib,
@@ -109,6 +113,7 @@
             modules = [
               "${src}/nix/component/base-modules.nix"
               module
+              final.caisson.integrations.uncheckedModule
             ];
           };
           isResource = probe.options.resourceType.isDefined;

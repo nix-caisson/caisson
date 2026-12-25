@@ -273,6 +273,13 @@
           ++ compositionModules;
           outputs = {
             flake = outputs;
+            # The names of the packages of the `packages` output, by
+            # system, read from the evaluation that does not check the
+            # definitions (`deferOptionCheck`), which name the default
+            # checks of the configuration.
+            packageNames = builtins.mapAttrs (_: builtins.attrNames) (
+              (deferred.config.processedFlake or deferred.config.flake).packages or { }
+            );
           };
           # The checks the flake declares for each system of its
           # `systems`, as the core module of the flake class reads them
@@ -299,18 +306,15 @@
             # package that is published and never built is checked here.
             checks =
               { outputs, system, ... }:
-              let
-                packages = (outputs.flake.packages or { }).${system} or { };
-              in
               builtins.listToAttrs (
                 builtins.map (name: {
                   name = "${name}-package";
                   value = {
-                    derivation = packages.${name};
+                    derivation = outputs.flake.packages.${system}.${name};
                     category = "build";
                     description = "the package `${name}` of the flake builds";
                   };
-                }) (builtins.attrNames packages)
+                }) (outputs.packageNames.${system} or [ ])
               );
             evaluate = evaluate args;
           }

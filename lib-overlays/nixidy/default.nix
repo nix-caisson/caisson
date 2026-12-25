@@ -94,20 +94,31 @@
             ++ moduleImports registry
             ++ (if configModule == null then [ ] else [ configModule ]);
 
-          value = src.lib.mkEnv (
-            {
-              inherit pkgs lib;
-              modules = moduleList;
-              extraSpecialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
-                attr = "extraSpecialArgs";
-              } { } args;
-              # The namespaces of the composed library that nixidy's
-              # library does not have.
-              libOverlay = _self: super: builtins.removeAttrs lib (builtins.attrNames super);
-            }
-            // selection.ecosystemArgsBeside { attr = "extraSpecialArgs"; } args
-          );
+          # `mkEnv` returns the `config` of its evaluation, which
+          # checks the definitions of the modules on every read, and
+          # not the evaluation. `value` is what it returns for the
+          # modules of the configuration, and caisson reads the options
+          # under `caisson` from what it returns with the check off
+          # (`deferOptionCheckOf`). A misspelled option or a failed
+          # assertion fails `value` where it is read.
+          deferred = selection.deferOptionCheckOf manifest mkEnv;
+          value = deferred.checked;
+          mkEnv =
+            extra:
+            src.lib.mkEnv (
+              {
+                inherit pkgs lib;
+                modules = moduleList ++ extra;
+                extraSpecialArgs = selection.ecosystemSpecialArgs {
+                  context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
+                  attr = "extraSpecialArgs";
+                } { } args;
+                # The namespaces of the composed library that nixidy's
+                # library does not have.
+                libOverlay = _self: super: builtins.removeAttrs lib (builtins.attrNames super);
+              }
+              // selection.ecosystemArgsBeside { attr = "extraSpecialArgs"; } args
+            );
         in
         {
           inherit value;
@@ -129,7 +140,7 @@
           outputs = {
             inherit (value) environmentPackage activationPackage bootstrapPackage;
           };
-          inherit (value) config;
+          inherit (deferred.unchecked) config;
           options = { };
         };
 
