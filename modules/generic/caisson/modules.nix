@@ -5,7 +5,25 @@
   ...
 }:
 let
-  registeredModules = config.caisson.manifest.modules;
+  # The registered modules, each as the inner module of its entry in
+  # the registry of the library, keyed
+  # `registered.modules.<class>.<name>@<project>` with the name the
+  # entry has in the registry of the project that registered it
+  # (`lib.caisson.modules`). An exported module carries that key, under
+  # whatever name a selector exports it, so a flake that reads the
+  # module from this project and from the project that registered it
+  # imports it once. A module the library does not key is exported as
+  # registered.
+  registeredModules = builtins.mapAttrs (
+    class:
+    builtins.mapAttrs (
+      name: module:
+      let
+        keyed = (lib.caisson.modules.${class} or { }).${name} or null;
+      in
+      if keyed == null then module else builtins.head keyed.imports
+    )
+  ) config.caisson.manifest.modules;
 
   # The project each registered module came from, per class and name:
   # null for a module this composition registers itself.
