@@ -1107,6 +1107,49 @@ let
           };
         }
       );
+      # A caisson top named `name` that lists caisson and `projects`, and
+      # selects the module `shared` of each project of `projects`.
+      readerOfTheNamed =
+        {
+          name ? "reader",
+          projects,
+        }:
+        (core.mkLib (
+          libArgs
+          // {
+            inherit name;
+            projects = _dependencies: { caisson = inputs.caisson; } // projects;
+          }
+        )).caisson.flake-parts.mkTopConfiguration
+          {
+            extraModuleImports =
+              lib:
+              builtins.map (listedAs: lib.caisson.modules.flake."${listedAs}/shared") (
+                builtins.attrNames projects
+              );
+            configModule = topModule;
+          };
+      # A caisson top built from the source `source` that declares the
+      # name `name`, null for none, and registers a flake module `shared`
+      # that adds `value`.
+      namedAt =
+        {
+          source,
+          name,
+          value,
+        }:
+        (core.mkLib (
+          libArgs
+          // {
+            inherit name;
+            root.outPath = source;
+            projects = _dependencies: { caisson = inputs.caisson; };
+            modules = lib: {
+              flake.shared = lib.caisson-core.mkModule "flake" ({ ... }: { ... }: { probe = [ value ]; });
+            };
+          }
+        )).caisson.flake-parts.mkTopConfiguration
+          { configModule.systems = [ "x86_64-linux" ]; };
     in
     {
       inherit readerLib;
@@ -1163,6 +1206,73 @@ let
       readerOfTheLibrary = readerLib.caisson.flake-parts.mkTopConfiguration {
         extraModuleImports = _lib: [ listedLib.caisson.modules.flake.shared ];
         configModule = topModule;
+      };
+      # Two caisson tops from different sources that declare the name
+      # `shared`.
+      readerOfTheSameNamed = readerOfTheNamed {
+        projects = {
+          x = namedAt {
+            source = "/probe-first";
+            name = "shared";
+            value = "first";
+          };
+          y = namedAt {
+            source = "/probe-second";
+            name = "shared";
+            value = "second";
+          };
+        };
+      };
+      # One caisson top listed under two names.
+      readerOfTheTwiceListed =
+        let
+          once = namedAt {
+            source = "/probe-first";
+            name = "shared";
+            value = "first";
+          };
+        in
+        readerOfTheNamed {
+          projects = {
+            x = once;
+            y = once // { };
+          };
+        };
+      # A caisson top that declares no name, listed under two names.
+      readerOfTheUnnamedTwice =
+        let
+          once = namedAt {
+            source = "/probe-first";
+            name = null;
+            value = "first";
+          };
+        in
+        readerOfTheNamed {
+          projects = {
+            x = once;
+            y = once;
+          };
+        };
+      # A caisson top named `caisson` that lists caisson.
+      readerNamedAsItsProject = readerOfTheNamed {
+        name = "caisson";
+        projects = { };
+      };
+      # A caisson top that declares no name, listed under the name that
+      # another caisson top declares.
+      readerOfTheUnnamedUnderATakenName = readerOfTheNamed {
+        projects = {
+          x = namedAt {
+            source = "/probe-first";
+            name = "shared";
+            value = "first";
+          };
+          shared = namedAt {
+            source = "/probe-second";
+            name = null;
+            value = "second";
+          };
+        };
       };
     };
 
@@ -3327,6 +3437,36 @@ let
         "first"
         "second"
       ];
+
+    # A module of the registry is keyed by the project that registered
+    # it, with the name that project declares, or the name it is listed
+    # under where it declares none. `mkLib` refuses to list two projects
+    # with the same such name unless they come from the same source, and
+    # a listed project with the name of the reader. The modules of the
+    # same project listed under two names share their keys, and a
+    # configuration that selects the module under both names imports it
+    # once.
+    projectsThatShareANameAreRefused =
+      let
+        inherit (reexportedModules)
+          readerOfTheSameNamed
+          readerOfTheTwiceListed
+          readerNamedAsItsProject
+          readerOfTheUnnamedUnderATakenName
+          ;
+        refused = top: !(builtins.tryEval (builtins.deepSeq top.probe true)).success;
+      in
+      refused readerOfTheSameNamed
+      && refused readerNamedAsItsProject
+      && refused readerOfTheUnnamedUnderATakenName
+      && readerOfTheTwiceListed.probe == [ "first" ];
+
+    # A project that declares no name keys its modules by the name it is
+    # listed under. `mkLib` refuses such a project listed under two names
+    # from the same source, whose module would otherwise be imported once
+    # for each name.
+    anUnnamedProjectListedTwiceIsRefused =
+      !(builtins.tryEval (builtins.deepSeq reexportedModules.readerOfTheUnnamedTwice.probe true)).success;
 
     # A flake that exports an entry of a project it lists under another
     # name exports the inner module of the entry, keyed
