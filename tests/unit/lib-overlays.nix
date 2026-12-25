@@ -1948,6 +1948,15 @@ in
       expected = 1;
     };
 
+    # A module registered in the class generic may be imported by a
+    # module of any class, so the module type of every class takes it.
+    "test: the module type takes a registered module of the class generic" = {
+      expr = builtins.isAttrs (
+        moduleOption lib.caisson.nixos.types.module lib.caisson.modules.generic.caisson
+      );
+      expected = true;
+    };
+
     "test: the module type refuses a registered module of another class" = {
       expr = moduleOption lib.caisson.nixos.types.module lib.caisson.modules.homeManager.default;
       expectedError = {
@@ -8292,8 +8301,8 @@ in
     };
 
   # Aspects, from the lib overlay `denish`. The composition registers
-  # the aspect `gaming` in the class nixos, with a NixOS part, and its
-  # home-manager part as `gaming` in the class homeManager
+  # the aspect `gaming` in the class generic, and its NixOS part and
+  # home-manager part as `gaming` in the classes nixos and homeManager
   # (fixtures/denish/modules). It also registers caisson's `default`
   # NixOS module, which adds `nixos-parent` to the defaults of the
   # home-manager configurations nested in a NixOS configuration.
@@ -8361,7 +8370,7 @@ in
           { lib, ... }:
           {
             caisson.nixos.configurations.laptop = lib.caisson.nixos.mkConfiguration {
-              extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
+              extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
               configModule =
                 { lib, ... }:
                 {
@@ -8422,8 +8431,9 @@ in
         };
       };
 
-      # The NixOS configuration that selects the aspect imports its
-      # NixOS part. Each of its child home-manager configurations
+      # The NixOS configuration that selects the aspect, registered in
+      # the class generic, records it as `modules.generic.gaming` and
+      # imports its NixOS part. Each of its child home-manager configurations
       # that takes its default gets the home-manager part, and its
       # record shows the part with the name path of the NixOS
       # configuration and the file that registers the aspect. The
@@ -8441,6 +8451,7 @@ in
               gaming = configuration: configuration.config.seenLib.gaming or null;
             in
             {
+              selected = laptop.moduleImports.selected;
               nixosPart = top.nixosConfigurations.laptop.config.systemd.services.gaming or null;
               plainNixosPart = top.nixosConfigurations.plain.config.systemd.services.gaming or null;
               declared = gaming homeManagerConfigurations."declared@laptop";
@@ -8451,6 +8462,10 @@ in
               ) declared.moduleImports.default;
             };
           expected = {
+            selected = [
+              "modules.nixos.default"
+              "modules.generic.gaming"
+            ];
             nixosPart = "from the NixOS part";
             plainNixosPart = null;
             declared = "from the home-manager part";
@@ -8469,7 +8484,7 @@ in
                     name = "laptop";
                   }
                 ];
-                file = "fixtures/denish/modules/nixos/gaming";
+                file = "fixtures/denish/modules/generic/gaming";
               }
             ];
           };
@@ -8494,6 +8509,35 @@ in
           in
           alone.config.seenLib.gaming;
         expected = "from the home-manager part";
+      };
+
+      # A part given inline, not read from the registry of its class,
+      # is refused with its class.
+      "test: an aspect refuses a part that is not a registered module" = {
+        expr = aspectLib.caisson.denish.mkAspect {
+          nixos =
+            { ... }:
+            {
+              systemd.services.gaming = "inline";
+            };
+          homeManager = aspectLib.caisson.modules.homeManager.gaming;
+        };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkAspect: the part of the class `nixos` is not a[[:space:]]+registered module";
+        };
+      };
+
+      # A part registered in another class is refused with the class
+      # it is given for and the registry key it has.
+      "test: an aspect refuses a part registered in another class" = {
+        expr = aspectLib.caisson.denish.mkAspect {
+          nixos = aspectLib.caisson.modules.homeManager.gaming;
+        };
+        expectedError = {
+          type = "ThrownError";
+          msg = "the part of the class `nixos` is the[[:space:]]+registered module `modules.homeManager.gaming`, of another class";
+        };
       };
     };
 

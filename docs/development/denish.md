@@ -25,66 +25,69 @@ composition and of every configuration nested in it.
 ## What `mkAspect` does
 
 `mkAspect` takes the parts of an aspect by class and returns a module.
-A project registers the aspect `gaming` as a NixOS module, and its
-home-manager part as a home-manager module of the same name:
+Every part is a module registered in its class. The aspect ties those
+modules together. A project registers the aspect `gaming` in the class
+generic, and each part as a module of the same name in its class:
 
 ```
-modules/nixos/gaming/default.nix          the aspect, written with mkAspect
+modules/generic/gaming/default.nix        the aspect, written with mkAspect
+modules/nixos/gaming/default.nix          its NixOS part
 modules/homeManager/gaming/default.nix    its home-manager part
 ```
 
 ```nix
-# modules/nixos/gaming/default.nix
+# modules/generic/gaming/default.nix
 { closure-lib, ... }:
 closure-lib.caisson.denish.mkAspect {
-  nixos =
-    { ... }:
-    {
-      programs.steam.enable = true;
-    };
+  nixos = closure-lib.caisson.modules.nixos.gaming;
   homeManager = closure-lib.caisson.modules.homeManager.gaming;
 }
 ```
 
-A part of the class nixos, darwin or systemManager is a module. A part
-of the class homeManager or hjem is a module registered in that class,
-since the default selection of a class holds registered modules.
+Each part is named through `closure-lib.caisson.modules.<class>.<name>`.
+`mkAspect` refuses a part that is not a registered module of its class,
+and the error names the class.
 
-Imported in a configuration, the module imports the part of the class
-of that configuration. In a configuration of the class nixos, darwin or
-systemManager, it also adds the homeManager part and the hjem part to
-`caisson.forChildren.extraDefaultModuleImports` of their classes. A
-NixOS configuration selects the aspect like any NixOS module:
+A module of the class generic may be imported in a configuration of any
+class. Imported in a configuration, the aspect imports the part of the
+class of that configuration. In a configuration of the class nixos,
+darwin or systemManager, it also adds the homeManager part and the hjem
+part to `caisson.forChildren.extraDefaultModuleImports` of their
+classes. A NixOS configuration selects the aspect from the generic
+registry:
 
 ```nix
 lib.caisson.nixos.mkConfiguration {
-  extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
+  extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
 }
 ```
 
-Every home-manager configuration nested in that NixOS
-configuration then gets the home-manager part with its default. Its
-selection record shows the part with the name path of the NixOS
-configuration as its level and `modules/nixos/gaming` as its file. A
-home-manager configuration that passes `moduleImports` does not get it.
+The selection record of the NixOS configuration shows the aspect as
+`modules.generic.gaming`. Every home-manager configuration nested in
+that NixOS configuration then gets the home-manager part with its
+default. Its selection record shows the part with the name path of the
+NixOS configuration as its level and `modules/generic/gaming` as its
+file. A home-manager configuration that passes `moduleImports` does not
+get it.
 
-The same aspect registered as a nix-darwin module, with a `darwin`
-part, gives its home-manager part to the home-manager configurations
-nested in a nix-darwin configuration. Registered as a
-system-manager module, with a `systemManager` part, it gives its parts
-to the home-manager and hjem configurations nested in a
-system-manager configuration.
+The same aspect with a `darwin` part, registered as
+`modules/darwin/gaming`, gives its home-manager part to the
+home-manager configurations nested in a nix-darwin configuration that
+selects it. With a `systemManager` part, registered as
+`modules/systemManager/gaming`, it gives its parts to the home-manager
+and hjem configurations nested in a system-manager configuration that
+selects it.
 
 A consumer that lists the project selects the aspect as
-`modules."<project>/gaming"`. The parts come from the registry of the
+`modules.generic."<project>/gaming"`. The parts come from the registry of the
 project, since the aspect reads them through `closure-lib`.
 
 ## The features of den and how they map
 
 | den | caisson with `denish` |
 |---|---|
-| An aspect, `den.aspects.<name>`, with a module per class (`nixos`, `darwin`, `homeManager`, `hjem`, ...) | `mkAspect` with a part per class, registered under the name in each parent class, with the home-manager and hjem parts registered under the name in their classes. |
-| An entry of `den.hosts` includes an aspect (`den.aspects.<name>.includes`) | A NixOS configuration selects the aspect: `extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ]`. |
+| An aspect, `den.aspects.<name>`, with a module per class (`nixos`, `darwin`, `homeManager`, `hjem`, ...) | `mkAspect` registered under the name in the class generic, with each part registered under the name in its class. |
+| An entry of `den.hosts` includes an aspect (`den.aspects.<name>.includes`) | A NixOS configuration selects the aspect: `extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ]`. |
 | An entry of `den.hosts` gives the `homeManager` part of an aspect to its users | The aspect adds the part through `caisson.forChildren.extraDefaultModuleImports.homeManager`. |
 | `includes` between aspects | A part imports another registered module or aspect through `imports`, read from `closure-lib.caisson.modules`. |
 | `den.default` and `den.schema.<kind>.includes`, aspects that every entry of `den.hosts` or user takes | A level adds the aspect to the default of a class with `caisson.forChildren.extraDefaultModuleImports.<class>`, or with `caisson.forNearestChildren` for the nearest configurations of the class. The `default` module of a class that a project registers adds it for every consumer. |
