@@ -51,15 +51,20 @@
       ecosystem = {
         name = "treefmt-nix";
         context = "caisson.treefmt-nix";
+        # The treefmt-nix flake or source tree, whose `default.nix` is
+        # its library, which reads the options of `module-options.nix`.
+        holds = [
+          "default.nix"
+          "module-options.nix"
+        ];
       };
 
-      # A treefmt-nix source: the treefmt-nix flake or source tree, whose
-      # `default.nix` is its library.
+      # The library of a treefmt-nix source, which builds the module
+      # evaluation from `submodule-modules` and `submoduleWith`.
       libraryOf =
         ecosystemSrc:
         let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-          library = if path != null && builtins.pathExists "${path}/default.nix" then import path else { };
+          library = import (if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath else ecosystemSrc);
         in
         if library ? submodule-modules && library ? submoduleWith then
           library

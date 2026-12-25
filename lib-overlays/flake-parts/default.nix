@@ -43,6 +43,12 @@
       ecosystem = {
         name = "flake-parts";
         context = "caisson.flake-parts";
+        # The flake of flake-parts, which `flakePartsOf` calls, and the
+        # library its outputs are built from.
+        holds = [
+          "flake.nix"
+          "lib.nix"
+        ];
       };
       resolveOutPath = value: if builtins.isAttrs value && value ? outPath then value.outPath else value;
 

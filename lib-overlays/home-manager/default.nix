@@ -39,6 +39,11 @@
       ecosystem = {
         name = "home-manager";
         context = "caisson.home-manager";
+        # home-manager's library and its module list.
+        holds = [
+          "modules/lib/default.nix"
+          "modules/modules.nix"
+        ];
       };
       # The home-manager source of a configuration, from the
       # dependencies and declarations its manifest records.
@@ -67,13 +72,16 @@
         let
           manifest = final.caisson-core.libManifest or { };
         in
-        resolveOutPath (
+        if
           final.caisson-core.resolve {
             name = "home-manager";
             defaults = manifest.defaultEcosystemSrc or { };
             dependencies = manifest.dependencies or { };
-          }
-        );
+          } == null
+        then
+          null
+        else
+          resolveOutPath (resolveSrc manifest null);
 
       # home-manager's library over a library: `modules/lib/default.nix`
       # of the source tree at `src` applied to `lib`. Its functions call each

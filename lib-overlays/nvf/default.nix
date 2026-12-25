@@ -58,32 +58,24 @@
       ecosystem = {
         name = "nvf";
         context = "caisson.nvf";
+        # The nvf flake holds its library at `lib` and its modules at
+        # `modules/modules.nix`, and carries the inputs its modules read.
+        holds = [
+          "modules/modules.nix"
+          "lib/default.nix"
+        ];
+        publishes = [ [ "inputs" ] ];
       };
-
-      # An nvf source: the nvf flake, which holds its library at `lib`,
-      # its modules at `modules/modules.nix`, and the inputs its modules
-      # read.
-      assertNvfSrc =
-        ecosystemSrc:
-        if
-          builtins.isAttrs ecosystemSrc
-          && ecosystemSrc ? inputs
-          && builtins.pathExists "${ecosystemSrc}/modules/modules.nix"
-          && builtins.pathExists "${ecosystemSrc}/lib/default.nix"
-        then
-          ecosystemSrc
-        else
-          throw "${context} requires `ecosystemSrc` to be the nvf flake (with its inputs, holding modules/modules.nix and lib/default.nix).";
 
       evaluate =
         args:
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertNvfSrc (resolveEcosystemSrc {
+          src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
-          });
+          };
           # The inputs nvf's modules read, with the flake as `self`, as a
           # flake's `outputs` receives them.
           inputs = src.inputs // {

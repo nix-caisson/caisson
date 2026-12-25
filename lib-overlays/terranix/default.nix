@@ -50,20 +50,14 @@
       ecosystem = {
         name = "terranix";
         context = "caisson.terranix";
+        # The terranix flake or source tree holds terranix's core at
+        # `core/default.nix`.
+        holds = [ "core/default.nix" ];
       };
 
-      # A terranix source: the terranix flake or source tree, either of
-      # which holds terranix's core at `core/default.nix`. Only the tree
+      # The tree of a source: its `outPath` for a flake. Only the tree
       # is read.
-      assertTerranixEcosystemSrc =
-        ecosystemSrc:
-        let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-        in
-        if path != null && builtins.pathExists "${path}/core/default.nix" then
-          path
-        else
-          throw "${context} requires `ecosystemSrc` to be the terranix flake or source tree, holding core/default.nix.";
+      pathOf = src: if builtins.isAttrs src then src.outPath else src;
 
       # The evaluator's call, on the lib and manifest the configuration is evaluated with:
       # terranix's core over the framework modules, the selection and
@@ -77,7 +71,7 @@
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertTerranixEcosystemSrc (resolveEcosystemSrc {
+          src = pathOf (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
           });

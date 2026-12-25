@@ -56,35 +56,24 @@
       ecosystem = {
         name = "nix-topology";
         context = "caisson.nix-topology";
+        # The nix-topology flake or source tree holds the topology
+        # modules, its NixOS module and its package overlay.
+        holds = [
+          "topology/default.nix"
+          "nixos/module.nix"
+          "pkgs/default.nix"
+        ];
       };
-
-      # A nix-topology source: the nix-topology flake or source tree,
-      # which holds the topology modules, its NixOS module and its
-      # package overlay.
-      assertTopologySrc =
-        ecosystemSrc:
-        let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-        in
-        if
-          path != null
-          && builtins.pathExists "${path}/topology/default.nix"
-          && builtins.pathExists "${path}/nixos/module.nix"
-          && builtins.pathExists "${path}/pkgs/default.nix"
-        then
-          ecosystemSrc
-        else
-          throw "${context} requires `ecosystemSrc` to be a nix-topology flake or source tree (holding topology, nixos/module.nix and pkgs/default.nix).";
 
       evaluate =
         args:
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertTopologySrc (resolveEcosystemSrc {
+          src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
-          });
+          };
 
           name = manifest.name or null;
           inherit (manifest) system;

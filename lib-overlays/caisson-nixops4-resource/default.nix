@@ -62,34 +62,33 @@
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
       ecosystem = {
         name = "nixops4";
-        context = "caisson.${resourceType}";
+        inherit context;
+        # NixOps4's component modules are files of its source, which the
+        # composite and resource integrations evaluate in caisson's
+        # evaluations; its `local` provider is a module its flake
+        # publishes.
+        holds = [
+          "nix/component/base-modules.nix"
+          "nix/component/resource.nix"
+          "nix/component/provider-values.nix"
+          "nix/component/provider-declarations.nix"
+        ];
+        publishes = [
+          [
+            "modules"
+            "nixops4Provider"
+          ]
+        ];
       };
-
-      # NixOps4's component modules are files of its source, which the
-      # composite and resource integrations evaluate in caisson's
-      # evaluations; its `local` provider is a module its flake
-      # publishes.
-      assertNixops4EcosystemSrc =
-        ecosystemSrc:
-        if
-          ecosystemSrc ? modules
-          && ecosystemSrc.modules ? nixops4Provider
-          && builtins.pathExists "${ecosystemSrc}/nix/component/resource.nix"
-          && builtins.pathExists "${ecosystemSrc}/nix/component/provider-values.nix"
-          && builtins.pathExists "${ecosystemSrc}/nix/component/provider-declarations.nix"
-        then
-          ecosystemSrc
-        else
-          throw "${context} requires `ecosystemSrc.modules.nixops4Provider` and NixOps4's component modules under `nix/component` (a NixOps4 flake).";
 
       # The NixOps4 source of a configuration: `explicit` when given,
       # else what the composition declares or pins under the name
       # `nixops4`, as recorded on `manifest`.
       ecosystemSrcOf =
         { explicit, manifest }:
-        assertNixops4EcosystemSrc (resolveEcosystemSrc {
+        resolveEcosystemSrc {
           inherit explicit manifest;
-        });
+        };
 
       # A component module of NixOps4, by its file name under
       # `nix/component`.

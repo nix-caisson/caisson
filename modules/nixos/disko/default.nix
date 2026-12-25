@@ -17,10 +17,15 @@
 { ... }:
 { lib, ... }:
 let
+  found = lib.caisson-core.ecosystemSrc "disko";
+
+  ecosystem = {
+    name = "disko";
+    context = "caisson's `disko` NixOS module";
+    holds = [ "module.nix" ];
+  };
+
   src =
-    let
-      found = lib.caisson-core.ecosystemSrc "disko";
-    in
     if found == null then
       throw ''
         caisson's `disko` NixOS module needs the disko source.
@@ -28,9 +33,18 @@ let
         source named `disko` in the `dependencies` passed to mkLib.
       ''
     else
-      found;
+      lib.caisson.integrations.resolveEcosystemSrc ecosystem { };
+
+  # The refusal of a source of the wrong kind, which refuses this NixOS
+  # configuration alone (`refusalModule`), or null.
+  refusal =
+    if found == null then null else lib.caisson.integrations.ecosystemSrcRefusalOf ecosystem { };
 in
 {
   _file = "caisson:disko";
-  imports = [ "${src}/module.nix" ];
+  imports =
+    if refusal != null then
+      [ (lib.caisson.integrations.refusalModule refusal) ]
+    else
+      [ "${src}/module.nix" ];
 }

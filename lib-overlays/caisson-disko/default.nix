@@ -55,30 +55,23 @@
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystem = {
         name = "disko";
-        context = "caisson.caisson-disko";
+        context = "lib.caisson.caisson-disko";
+        # A disko flake or a disko source tree holds the type library
+        # at `lib/default.nix`, which reads the types under `lib/types`.
+        holds = [
+          "lib/default.nix"
+          "lib/types/disk.nix"
+        ];
       };
-
-      # A disko source: a disko flake or a disko source tree, either of
-      # which holds the type library at `lib/default.nix` and the NixOS
-      # module at `module.nix`.
-      assertDiskoEcosystemSrc =
-        ecosystemSrc:
-        let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-        in
-        if path != null && builtins.pathExists "${path}/lib/default.nix" then
-          ecosystemSrc
-        else
-          throw "lib.caisson.caisson-disko requires `ecosystemSrc` to be a disko flake or source tree (holding lib/default.nix).";
 
       # The disko source of a configuration: `explicit` when given, else
       # what the composition declares or pins under the name `disko`, as
       # recorded on `manifest`.
       ecosystemSrcOf =
         { explicit, manifest }:
-        assertDiskoEcosystemSrc (resolveEcosystemSrc {
+        resolveEcosystemSrc {
           inherit explicit manifest;
-        });
+        };
 
       # Where that disko source came from, from the same arguments, as
       # a manifest records it under `ecosystems.disko`.

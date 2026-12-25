@@ -43,6 +43,9 @@
       darwinEcosystem = {
         name = "nix-darwin";
         context = "caisson.nix-darwin";
+        # The nix-darwin flake or source tree holds the evaluator at
+        # `eval-config.nix`.
+        holds = [ "eval-config.nix" ];
       };
 
       resolveNixpkgsSrc = final.caisson.integrations.resolveEcosystemSrc nixpkgsEcosystem;
@@ -50,19 +53,13 @@
       nixpkgsEcosystem = {
         name = "nixpkgs";
         context = "caisson.nix-darwin";
+        # The nixpkgs tree, which nix-darwin's `nixpkgs.source` names.
+        holds = [
+          "default.nix"
+          "lib/default.nix"
+          "pkgs/top-level/default.nix"
+        ];
       };
-
-      # A nix-darwin source: the nix-darwin flake or source tree, which
-      # holds the evaluator at `eval-config.nix`.
-      assertDarwinSrc =
-        ecosystemSrc:
-        let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-        in
-        if path != null && builtins.pathExists "${path}/eval-config.nix" then
-          ecosystemSrc
-        else
-          throw "${context} requires `ecosystemSrc` to be a nix-darwin flake or source tree (holding eval-config.nix).";
 
       # The evaluator's call, on the lib and manifest the configuration is evaluated with: eval-config
       # over the framework modules, the selection, the configuration's
@@ -74,10 +71,10 @@
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertDarwinSrc (resolveDarwinSrc {
+          src = resolveDarwinSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
-          });
+          };
           nixpkgsSrc = resolveNixpkgsSrc { inherit manifest; };
           # The two sources, each where it is a flake, which is what
           # `darwinSystem` is called from.

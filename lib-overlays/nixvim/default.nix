@@ -56,31 +56,24 @@
       ecosystem = {
         name = "nixvim";
         context = "caisson.nixvim";
+        # The nixvim flake or source tree holds the library overlay at
+        # `lib/overlay.nix` and the modules at `modules/top-level`.
+        holds = [
+          "lib/overlay.nix"
+          "modules/top-level/default.nix"
+        ];
       };
 
-      # A nixvim source: the nixvim flake or source tree, either of
-      # which holds the library overlay at `lib/overlay.nix` and the
-      # modules at `modules/top-level`. Only the tree is read.
-      assertNixvimSrc =
-        ecosystemSrc:
-        let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-        in
-        if
-          path != null
-          && builtins.pathExists "${path}/lib/overlay.nix"
-          && builtins.pathExists "${path}/modules/top-level"
-        then
-          path
-        else
-          throw "${context} requires `ecosystemSrc` to be the nixvim flake or source tree (holding lib/overlay.nix and modules/top-level).";
+      # The tree of a source: its `outPath` for a flake. Only the tree
+      # is read.
+      pathOf = src: if builtins.isAttrs src then src.outPath else src;
 
       evaluate =
         args:
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertNixvimSrc (resolveEcosystemSrc {
+          src = pathOf (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
           });

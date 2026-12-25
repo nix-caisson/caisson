@@ -135,12 +135,49 @@
           '';
 
       resolveEcosystemSrc =
+        ecosystem: args:
+        let
+          refusal = ecosystemSrcRefusalOf ecosystem args;
+        in
+        if refusal == null then resolvedEcosystemSrc ecosystem args else throw refusal;
+
+      # The message that refuses the source `resolveEcosystemSrc`
+      # resolves from the same arguments, or null where the source holds
+      # every file and publishes every attribute the ecosystem lists. A
+      # miss throws, as in `resolveEcosystemSrc`. The account of a
+      # source (`ecosystemAccountOf`) carries it as `refusal`, which
+      # `mkModuleConfiguration` reads to confine a refused source to
+      # the configuration that reads it.
+      ecosystemSrcRefusalOf =
         {
           # the integration's name for its ecosystem, e.g. "nixpkgs"
           name,
-          # names the caller in the miss message, e.g. "caisson.nixos"
+          # names the caller in the messages, e.g. "caisson.nixos"
           context,
-        }:
+          # the files the integration reads from the source, each a
+          # path relative to its root, or a list of such paths of which
+          # the source holds one
+          holds,
+          # the attributes the integration reads from the source, each
+          # a list of names
+          publishes ? [ ],
+        }@ecosystem:
+        {
+          explicit ? null,
+          manifest ? final.caisson-core.libManifest or { },
+        }@args:
+        checkEcosystemSrc {
+          inherit context holds publishes;
+          key = name;
+          what = ecosystemUserOf manifest;
+          source = ecosystemSourceOf (
+            ecosystemAccountOf { inherit name context; } { inherit explicit manifest; }
+          );
+        } (resolvedEcosystemSrc ecosystem args);
+
+      # The source the layered resolution finds, unchecked, or the miss.
+      resolvedEcosystemSrc =
+        { name, context, ... }:
         {
           explicit ? null,
           manifest ? final.caisson-core.libManifest or { },
@@ -163,6 +200,40 @@
             mkLib call, or pin a dependency named `${name}` in the `dependencies` passed
             to mkLib.
           '';
+
+      # The check of a resolved ecosystem source (./check-ecosystem-src.nix).
+      checkEcosystemSrc = import ./check-ecosystem-src.nix;
+
+      # What an ecosystem source is resolved for, from the manifest it
+      # is resolved with, for the messages: a configuration, or the
+      # library when the manifest is the manifest of the lib.
+      ecosystemUserOf =
+        manifest:
+        let
+          type = manifest.type or "lib";
+          name = if manifest ? name && manifest.name != null then "`${toString manifest.name}`" else null;
+          system = manifest.system or null;
+        in
+        if type == "lib" then
+          if name == null then "the library" else "the library ${name}"
+        else
+          "the ${type} configuration ${if name == null then "at the caisson top" else name}${
+            if system == null then "" else " for ${system}"
+          }";
+
+      # How a configuration came by an ecosystem source, from its
+      # account (`ecosystemAccountOf`), for the messages.
+      ecosystemSourceOf =
+        account:
+        let
+          by = if account.from == "dependencies" then null else "`${account.from}`";
+        in
+        if account.source == null then
+          "the source that ${by} gives"
+        else if by == null then
+          "the dependency `${account.source}`"
+        else
+          "the dependency `${account.source}`, which ${by} selects";
 
       # `src` when it is a flake, as Nix hands a flake input over and as
       # `pins.flake-compat` makes one, and null for any other source: a
@@ -190,34 +261,42 @@
         {
           name,
           context,
-        }:
+          ...
+        }@ecosystem:
         {
           explicit ? null,
           manifest ? final.caisson-core.libManifest or { },
         }:
         let
           dependencies = manifest.dependencies or { };
+          account =
+            if explicit != null then
+              {
+                from = "ecosystemSrc";
+                source = final.caisson-core.selectedSourceName {
+                  inherit dependencies;
+                  selection = dependencies: selectedEcosystemSrc context { inherit dependencies; } explicit;
+                };
+              }
+            else if (manifest.defaultEcosystemSrc or { }) ? ${name} then
+              {
+                from = "defaultEcosystemSrc";
+                source = (manifest.defaultEcosystemSrcNames or { }).${name} or null;
+              }
+            else if dependencies ? ${name} then
+              {
+                from = "dependencies";
+                source = name;
+              }
+            else
+              resolvedEcosystemSrc ecosystem { inherit explicit manifest; };
         in
-        if explicit != null then
-          {
-            from = "ecosystemSrc";
-            source = final.caisson-core.selectedSourceName {
-              inherit dependencies;
-              selection = dependencies: selectedEcosystemSrc context { inherit dependencies; } explicit;
-            };
-          }
-        else if (manifest.defaultEcosystemSrc or { }) ? ${name} then
-          {
-            from = "defaultEcosystemSrc";
-            source = (manifest.defaultEcosystemSrcNames or { }).${name} or null;
-          }
-        else if dependencies ? ${name} then
-          {
-            from = "dependencies";
-            source = name;
-          }
+        # An ecosystem that lists what the integration reads carries
+        # the refusal of its source, which the manifest does not record.
+        if ecosystem ? holds then
+          account // { refusal = ecosystemSrcRefusalOf ecosystem { inherit explicit manifest; }; }
         else
-          resolveEcosystemSrc { inherit name context; } { inherit explicit manifest; };
+          account;
 
       named =
         leaf: name:
@@ -1570,7 +1649,55 @@
           evaluate =
             given:
             let
-              evaluated = evaluate given;
+              # What the integration evaluates. A source the
+              # configuration reads that caisson refuses
+              # (`ecosystemSrcRefusalOf`), carried as the `refusal` of
+              # the account of that source, refuses the configuration
+              # whole: it is read from `standIn`, an evaluation of the
+              # options of caisson alone, so it has no child
+              # configurations and no exports, and its value, its
+              # outputs and its checks fail with the refusal. The
+              # configurations beside it and above it evaluate. An
+              # evaluator read from the source cannot evaluate the
+              # options of caisson at all, and the modules of the child
+              # configurations of another may be read from the source,
+              # so the configuration is the unit the refusal confines.
+              ofIntegration = evaluate given;
+              evaluatedEcosystems = ofIntegration.ecosystems or { };
+              refusals = builtins.concatMap (
+                account:
+                let
+                  # A missing source throws where it is read, as it
+                  # does without the check.
+                  read = builtins.tryEval (account.refusal or null);
+                in
+                if read.success && read.value != null then [ read.value ] else [ ]
+              ) (builtins.attrValues evaluatedEcosystems);
+              refused = refusals != [ ];
+              refusal = builtins.head refusals;
+              standIn =
+                let
+                  evaluation = given.lib.evalModules {
+                    class = if selection == null then null else selection.class;
+                    specialArgs.lib = given.lib;
+                    modules = [
+                      closure-lib.caisson.modules.generic.caisson
+                      uncheckedModule
+                    ];
+                  };
+                in
+                {
+                  value = throw refusal;
+                  inherit (evaluation) config options;
+                  graph = null;
+                  outputs =
+                    let
+                      names = builtins.tryEval (builtins.attrNames (ofIntegration.outputs or { }));
+                    in
+                    final.genAttrs (if names.success then names.value else [ ]) (_: null);
+                  ecosystems = evaluatedEcosystems;
+                };
+              evaluated = if refused then standIn else ofIntegration;
               config = evaluated.config or evaluated.value.config;
               options =
                 evaluated.options
@@ -1595,10 +1722,17 @@
                 caisson = caissonOptions;
               };
 
-              outputs = (evaluated.outputs or { }) // {
-                exports = config.caisson.exports;
-                checks = checksOf given.manifest;
-              };
+              outputs =
+                (
+                  if refused then
+                    builtins.mapAttrs (_: _: throw refusal) (evaluated.outputs or { })
+                  else
+                    evaluated.outputs or { }
+                )
+                // {
+                  exports = config.caisson.exports;
+                  checks = checksOf given.manifest;
+                };
 
               what = "the ${type} configuration ${
                 if given.manifest ? name then "`${toString given.manifest.name}`" else "at the caisson top"
@@ -1684,7 +1818,9 @@
               # reads with the check on may return no `confirm`: the
               # check of that evaluation and its assertions decide.
               confirm =
-                if evaluated ? confirm then
+                if refused then
+                  _: throw refusal
+                else if evaluated ? confirm then
                   evaluated.confirm
                 else if (evaluated.value._type or null) == "configuration" then
                   value: builtins.seq evaluated.value._module (assertionsConfirm evaluated.value value)
@@ -1779,7 +1915,7 @@
               }) config.caisson.checkStages;
             in
             {
-              inherit (evaluated) value;
+              value = if refused then throw refusal else evaluated.value;
               inherit outputs;
               children =
                 evaluated.children or (given.lib.caisson.integrations.childrenOf {
@@ -1842,7 +1978,7 @@
                     context = "the nixpkgs-lib entry";
                   } { manifest = given.lib.caisson-core.libManifest or { }; };
                 }
-                // (evaluated.ecosystems or { });
+                // builtins.mapAttrs (_: account: builtins.removeAttrs account [ "refusal" ]) evaluatedEcosystems;
                 # The names of the namespaces of the lib the configuration
                 # runs on (`namespacesOf`).
                 namespaces = namespacesOf given.lib;
@@ -1883,8 +2019,8 @@
             # The args of a deferred configuration and the program that
             # finds them, where the integration's `evaluate` returns
             # them.
-            // (if evaluated ? argsNeeded then { inherit (evaluated) argsNeeded; } else { })
-            // (if evaluated ? discoverArgs then { inherit (evaluated) discoverArgs; } else { });
+            // (if ofIntegration ? argsNeeded then { inherit (ofIntegration) argsNeeded; } else { })
+            // (if ofIntegration ? discoverArgs then { inherit (ofIntegration) discoverArgs; } else { });
         };
 
       # The body of both entry points, from the caisson arguments a
@@ -2664,11 +2800,13 @@
       # package set gets the library of the composition in a placeholder
       # set there (`pkgSetPlaceholderWithLib`).
       #
-      # An ecosystem source that is not of its ecosystem is a structure
-      # error, as a missing one is, and so is a configuration of one
-      # integration declared under another (`configurationTypeOf`), a
-      # colmena hive whose nodes cannot be read, and a NixOps4 member
-      # that is both a resource and a composite.
+      # An ecosystem source that is not of its ecosystem
+      # (`ecosystemSrcRefusalOf`) fails the configuration that reads it
+      # and nothing beside it (`mkModuleConfiguration`). A configuration
+      # of one integration declared under another (`configurationTypeOf`)
+      # is a structure error, and so is a colmena hive whose nodes cannot
+      # be read, and a NixOps4 member that is both a resource and a
+      # composite.
       #
       # `manifest` is the manifest of the configuration. A caisson top
       # has nothing beside it to keep from failing, since every output is
@@ -5205,6 +5343,7 @@
             publish
             topValue
             resolveEcosystemSrc
+            ecosystemSrcRefusalOf
             selectedEcosystemSrc
             flakeSourceOf
             ecosystemAccountOf

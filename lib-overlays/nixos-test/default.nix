@@ -60,6 +60,7 @@
       ecosystem = {
         name = "nixos";
         context = "caisson.nixos-test";
+        holds = [ "nixos/lib/default.nix" ];
       };
 
       # The evaluator's call, on the lib and manifest the test is

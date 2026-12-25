@@ -43,6 +43,16 @@
       ecosystem = {
         name = "nixpkgs";
         context = "lib.caisson.nixpkgs.mkConfiguration";
+        # What a package set is built from: the library of the tree,
+        # the stages of the package set, the stdenv bootstrap, and the
+        # options of its config.
+        holds = [
+          "lib/default.nix"
+          "pkgs/top-level/stage.nix"
+          "pkgs/top-level/config.nix"
+          "pkgs/stdenv/booter.nix"
+          "pkgs/stdenv/default.nix"
+        ];
       };
 
       # The default package overlay selection: every entry named
@@ -355,6 +365,12 @@
           lib = final;
           src = toString (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
+            # The manifest of the lib, which the package config is
+            # declared on, naming the package config for the messages.
+            manifest = (final.caisson-core.libManifest or { }) // {
+              type = "nixpkgs";
+              inherit name;
+            };
           });
           registry = lib.caisson.modules.nixpkgsConfig or { };
           pkgOverlayRegistry = parent.pkgOverlays or { };
@@ -489,9 +505,13 @@
                 name = "nixpkgs-lib";
                 context = "the nixpkgs-lib entry";
               } { };
-              nixpkgs = ecosystemAccountOf { explicit = args.ecosystemSrc or null; } // {
-                libraries = packageSetNames src;
-              };
+              # A refused source fails the sets built from it, where
+              # they are read, so the account carries no refusal.
+              nixpkgs =
+                builtins.removeAttrs (ecosystemAccountOf { explicit = args.ecosystemSrc or null; }) [ "refusal" ]
+                // {
+                  libraries = packageSetNames src;
+                };
             };
             pkgOverlays = builtins.map (entry: entry.key) appliedPkgOverlays;
             value = configEval;

@@ -43,10 +43,15 @@ let
   manifest = lib.caisson-core.evalManifest;
   integrations = lib.caisson.integrations;
 
+  found = lib.caisson-core.ecosystemSrc "microvm";
+
+  ecosystem = {
+    name = "microvm";
+    context = "caisson's `microvm-host` NixOS module";
+    holds = [ "nixos-modules/host/default.nix" ];
+  };
+
   src =
-    let
-      found = lib.caisson-core.ecosystemSrc "microvm";
-    in
     if found == null then
       throw ''
         caisson's `microvm-host` NixOS module needs the microvm.nix source.
@@ -54,7 +59,11 @@ let
         source named `microvm` in the `dependencies` passed to mkLib.
       ''
     else
-      lib.caisson.caisson-microvm.assertMicrovmEcosystemSrc "caisson's `microvm-host` NixOS module" found;
+      integrations.resolveEcosystemSrc ecosystem { };
+
+  # The refusal of a source of the wrong kind, which refuses this NixOS
+  # configuration alone (`refusalModule`), or null.
+  refusal = if found == null then null else integrations.ecosystemSrcRefusalOf ecosystem { };
 
   # Whether a configuration that this NixOS configuration exports
   # is nested in a caisson-microvm configuration of this NixOS
@@ -123,7 +132,11 @@ in
 {
   _file = "caisson:microvm-host";
 
-  imports = [ "${src}/nixos-modules/host" ];
+  imports =
+    if refusal != null then
+      [ (integrations.refusalModule refusal) ]
+    else
+      [ "${src}/nixos-modules/host" ];
 
   config = {
     microvm.vms = builtins.mapAttrs (
