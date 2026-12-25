@@ -53,8 +53,12 @@ class. Imported in a configuration, the aspect imports the part of the
 class of that configuration. In a configuration of the class nixos,
 darwin or systemManager, it also adds the homeManager part and the hjem
 part to `caisson.forChildren.extraDefaultModuleImports` of their
-classes. A NixOS configuration selects the aspect from the generic
-registry:
+classes. The aspect reads the class of the configuration from the
+`_class` argument of its modules. The evaluation of every caisson
+integration gives its modules the class of the integration as
+`_class`. An evaluation that gives its modules no class refuses the
+aspect, and the error names the configuration. A NixOS configuration
+selects the aspect from the generic registry:
 
 ```nix
 lib.caisson.nixos.mkConfiguration {
@@ -74,9 +78,10 @@ The same aspect with a `darwin` part, registered as
 `modules/darwin/gaming`, gives its home-manager part to the
 home-manager configurations nested in a nix-darwin configuration that
 selects it. With a `systemManager` part, registered as
-`modules/systemManager/gaming`, it gives its parts to the home-manager
-and hjem configurations nested in a system-manager configuration that
-selects it.
+`modules/systemManager/gaming`, it gives that part to a system-manager
+configuration that selects it, and its home-manager and hjem parts to
+the home-manager and hjem configurations nested in that system-manager
+configuration.
 
 A consumer that lists the project selects the aspect as
 `modules.generic."<project>/gaming"`. The parts come from the registry of the

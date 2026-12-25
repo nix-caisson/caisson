@@ -6,7 +6,8 @@
 # aspect ties those modules together. A project registers the aspect
 # in the class generic, so a configuration of any class can select
 # it. Selected in a configuration, the aspect imports the part whose
-# class is the class of that configuration. Selected in a configuration
+# class is the class of that configuration, which the aspect reads from
+# the `_class` argument of its modules. Selected in a configuration
 # of the class nixos, darwin, or systemManager, it also adds the
 # home-manager and hjem parts to the defaults of the child
 # configurations of those classes, through
@@ -90,6 +91,36 @@
             part
         ) parts;
 
+      # The refusal of an aspect imported in an evaluation that gives
+      # its modules no class as `_class`, naming the configuration from
+      # the manifest the lib of the evaluation carries. An evaluation
+      # that is no caisson configuration carries no manifest.
+      unknownClass =
+        lib:
+        let
+          manifest = (lib.caisson-core or { }).evalManifest or null;
+          namePath = final.caisson-core.namePathOf manifest;
+          where =
+            if manifest == null then
+              "a module evaluation that is not a caisson configuration"
+            else if namePath == [ ] then
+              "the ${manifest.type} configuration at the caisson top"
+            else
+              "the ${manifest.type} configuration ${
+                builtins.concatStringsSep "." (
+                  builtins.map (segment: "children.${segment.type}.${segment.name}") namePath
+                )
+              }";
+        in
+        ''
+          lib.caisson.denish.mkAspect: the aspect is imported in ${where},
+          whose evaluation gives its modules no class as `_class`. An aspect imports
+          the part of the class of the configuration it is imported in, so it needs
+          that class. Evaluate the modules with a class, as
+          `lib.evalModules { class = "<class>"; }` does, or give `_class` among the
+          special arguments of the evaluation.
+        '';
+
     in
     {
 
@@ -116,6 +147,13 @@
           # configuration that selected the aspect and the file that
           # registers the aspect. A home-manager or hjem configuration
           # that passes `moduleImports` does not get it.
+          #
+          # The module reads the class of the configuration from its
+          # `_class` argument. The evaluation of every caisson
+          # integration gives its modules the class of the integration
+          # as `_class`. An evaluation that gives its modules no class
+          # refuses the aspect, with the configuration it is imported
+          # in.
           mkAspect =
             parts:
             let
@@ -127,12 +165,13 @@
               );
             in
             builtins.seq allChecked (
-              { _class, ... }:
+              { _class, lib, ... }:
               let
-                children = builtins.filter (child: checked ? ${child}) (childClasses.${_class} or [ ]);
+                class = if builtins.isString _class then _class else throw (unknownClass lib);
+                children = builtins.filter (child: checked ? ${child}) (childClasses.${class} or [ ]);
               in
               {
-                imports = if checked ? ${_class} then [ checked.${_class} ] else [ ];
+                imports = if checked ? ${class} then [ checked.${class} ] else [ ];
               }
               // (
                 if children == [ ] then

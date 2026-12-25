@@ -8842,6 +8842,24 @@ in
           msg = "the part of the class `nixos` is the[[:space:]]+registered module `modules.homeManager.gaming`, of another class";
         };
       };
+
+      # Imported in a module evaluation that states no class and is no
+      # caisson configuration, the aspect is refused, since it cannot
+      # tell which part to import.
+      "test: an aspect imported in an evaluation that gives its modules no class is refused" = {
+        expr =
+          (lib.evalModules {
+            modules = [
+              (aspectLib.caisson.denish.mkAspect {
+                homeManager = aspectLib.caisson.modules.homeManager.gaming;
+              })
+            ];
+          }).config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkAspect: the aspect is imported in a module evaluation that is not a caisson[[:space:]]+configuration,[[:space:]]+whose evaluation gives its modules no class as `_class`";
+        };
+      };
     };
 
   # An integration that a project adds to `lib.caisson` from its
@@ -8931,6 +8949,44 @@ in
       };
     in
     {
+      # The integration evaluates its modules with no class, so an
+      # aspect in one of its configurations is refused with the name
+      # path of the configuration.
+      "test: an aspect in a configuration whose evaluation gives its modules no class is refused with the configuration" =
+        {
+          expr =
+            let
+              aspectListingLib = caisson.mkLib {
+                dependencies = mockDependencies;
+                projects = _dependencies: {
+                  caisson = lib;
+                  greeter-project = {
+                    libOverlays.default = greeterOverlay;
+                  };
+                };
+                extraLibOverlayImports = coreLib: [ coreLib.caisson-core.libManifest.libOverlays."caisson/denish" ];
+              };
+              withAspect = aspectListingLib.caisson.structural.mkTopConfiguration {
+                moduleImports = _modules: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.greeter.configurations.hello = lib.caisson.greeter.mkConfiguration {
+                      configModule = {
+                        imports = [ (lib.caisson.denish.mkAspect { }) ];
+                        greeting = "hello";
+                      };
+                    };
+                  };
+              };
+            in
+            withAspect.caisson.manifest.children.greeter.hello.value.config.greeting;
+          expectedError = {
+            type = "ThrownError";
+            msg = "mkAspect: the aspect is imported in the greeter configuration children.greeter.hello,[[:space:]]+whose evaluation gives its modules no class as `_class`";
+          };
+        };
+
       "test: an integration added by a listed project has its configurations option" = {
         expr = {
           integrations = builtins.filter (name: name == "greeter" || name == "structural") (
