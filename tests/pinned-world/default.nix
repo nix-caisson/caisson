@@ -10627,17 +10627,22 @@ let
       && !checksFail checksTop.checks;
 
     # `mkVolatileCheck` returns a fixed-output derivation whose output
-    # is the file holding `pass`, named for the check and the hash part
-    # of the store path of the program. A changed program changes the
-    # name and the output path; the same program, given again or with
-    # other `impureEnvVars`, keeps them. The `drvAttrs` keep the
-    # program, so their context names its derivation. A program
-    # outside the store is refused.
-    volatileCheckNamesItsMarkerForTheProgram =
+    # is the file holding `pass`, named for the check and the identity
+    # of the build: the system, the builder, its arguments, the full
+    # path of the program, and `impureEnvVars`. The same program, given
+    # again, keeps the name and the output path. A changed program, a
+    # program that is another executable of the same store path, and
+    # the same program with other `impureEnvVars` each change them. A
+    # derivation with `meta.mainProgram`, as `writeShellApplication`
+    # returns, runs the executable `lib.getExe` names, as its
+    # `lib.getExe` does, and a derivation without it runs its output.
+    # The `drvAttrs` keep the program, so their context names its
+    # derivation. A program outside the store is refused.
+    volatileCheckNamesItsMarkerForTheBuild =
       let
         mk = composed.lib.caisson.mkVolatileCheck;
         program = text: pkgs.writeShellScript "probe" text;
-        hashOf = path: builtins.head (builtins.match "${builtins.storeDir}/([0-9a-z]{32})-.*" "${path}");
+        probes = pkgs.runCommand "probes" { } "mkdir -p $out/bin";
         passing = mk {
           inherit pkgs;
           name = "probe";
@@ -10659,12 +10664,27 @@ let
           name = "probe";
           program = program "exit 1";
         };
+        probePass = mk {
+          inherit pkgs;
+          name = "probe";
+          program = "${probes}/bin/pass";
+        };
+        probeFail = mk {
+          inherit pkgs;
+          name = "probe";
+          program = "${probes}/bin/fail";
+        };
         application = pkgs.writeShellApplication {
           name = "probe";
           runtimeInputs = [ pkgs.coreutils ];
           text = "true";
         };
         fromApplication = mk {
+          inherit pkgs;
+          name = "probe";
+          program = application;
+        };
+        fromExe = mk {
           inherit pkgs;
           name = "probe";
           program = pkgs.lib.getExe application;
@@ -10675,14 +10695,16 @@ let
           program = "/usr/bin/true";
         };
       in
-      passing.name == "probe-${hashOf (program "exit 0")}"
-      && fromApplication.name == "probe-${hashOf application}"
+      builtins.match "probe-[0-9a-f]{32}" passing.name != null
       && passing.outPath == again.outPath
       && passing.drvPath == again.drvPath
-      && passing.outPath == withVariables.outPath
-      && passing.drvPath != withVariables.drvPath
+      && passing.outPath != withVariables.outPath
       && passing.name != changed.name
       && passing.outPath != changed.outPath
+      && probePass.outPath != probeFail.outPath
+      && fromApplication.drvAttrs.program == "${application}/bin/probe"
+      && fromApplication.outPath == fromExe.outPath
+      && passing.drvAttrs.program == "${program "exit 0"}"
       && passing.system == pkgs.stdenv.hostPlatform.system
       && passing.drvAttrs.outputHashMode == "flat"
       && passing.drvAttrs.outputHashAlgo == "sha256"
