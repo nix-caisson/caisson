@@ -3537,6 +3537,27 @@ let
     # layout settles, and each gives the registrations and package
     # configs the call site written by hand gives: the same keys, and a
     # package config for each configuration under configs/nixpkgs.
+    # A package config that ends up with no systems is refused when its
+    # systems are read: when the mkLib call declares no systems, when it
+    # declares an empty list, and when the module of the package config
+    # sets an empty list. A package config with systems reads them.
+    packageConfigsWithoutSystemsAreRefused =
+      let
+        throws = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
+        systemsOf =
+          libArgs: configModule:
+          (inputs.caisson.lib.caisson.mkLib (
+            libArgs
+            // {
+              pkgSets = lib: { probe = lib.caisson.nixpkgs.mkConfiguration { inherit configModule; }; };
+            }
+          )).caisson-core.libManifest.pkgSets.probe.systems;
+      in
+      systemsOf conventionsLibArgs { } == [ "x86_64-linux" ]
+      && throws (systemsOf (builtins.removeAttrs conventionsLibArgs [ "systems" ]) { })
+      && throws (systemsOf (conventionsLibArgs // { systems = [ ]; }) { })
+      && throws (systemsOf conventionsLibArgs { caisson.nixpkgs.systems = [ ]; });
+
     conventionsGivesTheHandForms =
       let
         root = ./conventions/with-package-configs;

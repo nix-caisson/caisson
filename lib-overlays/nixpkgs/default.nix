@@ -369,6 +369,19 @@
             ++ (if configModule == null then [ ] else [ configModule ]);
           };
           caissonConfig = configEval.config.caisson.nixpkgs;
+          # The systems of the package config. A package config with no
+          # systems builds no package set, which is a mistake: the
+          # level it is declared at lists no systems, or its module
+          # sets an empty list.
+          systems =
+            if caissonConfig.systems == [ ] then
+              throw ''
+                The nixpkgs package config `${name}` builds a set for each of its systems, but it
+                has none. Declare `systems` in the mkLib call (e.g. `systems = [ "x86_64-linux" ];`),
+                or set `caisson.nixpkgs.systems` in the config's module.
+              ''
+            else
+              caissonConfig.systems;
           # The config handed to nixpkgs: the evaluated config without
           # caisson's options.
           config = checkedConfig lib configEval (builtins.removeAttrs configEval.config [ "caisson" ]);
@@ -439,7 +452,7 @@
             # its sets are built from the config. So its childless and
             # full manifests coincide.
             childless = false;
-            inherit (caissonConfig) systems;
+            inherit systems;
             ecosystemSrc = src;
             # Where each part of the stack the sets use came from. The
             # general utilities and the module system come from the
@@ -458,13 +471,13 @@
             pkgOverlays = builtins.map (entry: entry.key) appliedPkgOverlays;
             value = configEval;
             inherit config;
-            children.nixpkgs = final.genAttrs caissonConfig.systems (setFor {
+            children.nixpkgs = final.genAttrs systems (setFor {
               trace = false;
             });
             # The same sets, traced: each package carries how it was
             # made (trace.nix). Only an inspection reads it, so an
             # ordinary evaluation builds no traced set.
-            traced.children.nixpkgs = final.genAttrs caissonConfig.systems (setFor {
+            traced.children.nixpkgs = final.genAttrs systems (setFor {
               trace = true;
             });
           };
