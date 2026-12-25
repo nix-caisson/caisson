@@ -1279,7 +1279,8 @@
       # evaluated with, `{ lib, manifest }`, and returns `value`, the
       # evaluation result as the evaluator returned it, `outputs`, the references into it that
       # the integration declares, `config` where the evaluated
-      # options are not `value.config`, and `confirm`, a function that
+      # options are not `value.config`, `options` where the options
+      # are not `value.options`, and `confirm`, a function that
       # returns its argument where the configuration passes its check
       # of definitions of options that do not exist and its
       # assertions, and fails where it does not, as
@@ -1291,7 +1292,10 @@
       # declare, and the checks of a test caisson top they declare.
       # A misspelled option, a failed assertion or a refused argument
       # (`refusalModule`) fails each of them where it is read, and the
-      # names of the checks are read without the check. Its module
+      # names of the checks are read without the check. caisson reads
+      # the options under `caisson` from the options of the
+      # evaluation, and refuses a configuration whose `evaluate`
+      # returns none of them. Its module
       # list carries `frameworkModules` of its class.
       #
       # The configurations its modules declare under
@@ -1519,8 +1523,28 @@
             let
               evaluated = evaluate given;
               config = evaluated.config or evaluated.value.config;
-              options = evaluated.options or evaluated.value.options;
-              caissonOptions = options.caisson or { };
+              options =
+                evaluated.options
+                  or (if builtins.isAttrs evaluated.value then evaluated.value.options or { } else { });
+              # The options under `caisson`, which every configuration
+              # declares through the framework module of its class. An
+              # integration whose evaluator keeps the options to itself
+              # returns them as `options`, and one that returns none of
+              # them is refused: caisson reads the checks, categories,
+              # stages, children and additions of the configuration
+              # from them.
+              caissonOptions =
+                options.caisson or (throw ''
+                  caisson: the ${type} integration returns no options under `caisson` from its
+                  `evaluate`, so caisson cannot read ${what}: its checks, check
+                  categories, check stages, child configurations, and what it adds to
+                  them. Return the evaluated options as `options`, with `caisson` among them.
+                '');
+              # The options as the readers of the options under
+              # `caisson` take them.
+              withCaissonOptions = {
+                caisson = caissonOptions;
+              };
 
               outputs = (evaluated.outputs or { }) // {
                 exports = config.caisson.exports;
@@ -1641,14 +1665,10 @@
                 else
                   (last above).system;
 
-              declaredHere =
-                if caissonOptions ? checks then
-                  checkDeclarationsOf {
-                    option = caissonOptions.checks;
-                    value = config.caisson.checks;
-                  }
-                else
-                  { };
+              declaredHere = checkDeclarationsOf {
+                option = caissonOptions.checks;
+                value = config.caisson.checks;
+              };
 
               # The flake-parts and structural integrations return the
               # declarations of each system as `checkDeclarations`, read
@@ -1675,7 +1695,7 @@
               # The positions of the definitions that declare the child
               # configurations of this configuration, by integration
               # and then name (`childrenCodeOf`).
-              recordedChildrenCode = childrenCodeOf options;
+              recordedChildrenCode = childrenCodeOf withCaissonOptions;
 
               # The registry entries this evaluation result evaluated,
               # with the `caisson` options they define
@@ -1691,41 +1711,36 @@
                   { }
                 else
                   registryEntriesOf {
-                    inherit graph options;
+                    inherit graph;
+                    options = withCaissonOptions;
                     inherit (given) lib;
                   };
 
               recordedCategories = categoriesUnion [
                 declaredCategories
-                (
-                  if caissonOptions ? checkCategories then
-                    builtins.mapAttrs (name: category: {
-                      inherit (category) description volatile;
-                      code = definitionCodeOf caissonOptions.checkCategories name;
-                    }) config.caisson.checkCategories
-                  else
-                    { }
-                )
+                (builtins.mapAttrs (name: category: {
+                  inherit (category) description volatile;
+                  code = definitionCodeOf caissonOptions.checkCategories name;
+                }) config.caisson.checkCategories)
               ];
 
-              recordedStages =
-                if caissonOptions ? checkStages then
-                  builtins.mapAttrs (name: stage: {
-                    inherit (stage) description select;
-                    code = definitionCodeOf caissonOptions.checkStages name;
-                  }) config.caisson.checkStages
-                else
-                  { };
+              recordedStages = builtins.mapAttrs (name: stage: {
+                inherit (stage) description select;
+                code = definitionCodeOf caissonOptions.checkStages name;
+              }) config.caisson.checkStages;
             in
             {
               inherit (evaluated) value;
               inherit outputs;
               children =
-                evaluated.children or (given.lib.caisson.integrations.childrenOf { inherit options config; });
+                evaluated.children or (given.lib.caisson.integrations.childrenOf {
+                  options = withCaissonOptions;
+                  inherit config;
+                });
               # What the modules give the child configurations
               # (`caisson.forChildren`).
               forChildren = {
-                extraDefaultModuleImports = additionsOf options.caisson.forChildren config.caisson.forChildren;
+                extraDefaultModuleImports = additionsOf caissonOptions.forChildren config.caisson.forChildren;
                 defaultPkgs = config.caisson.forChildren.defaultPkgs;
                 systems = config.caisson.forChildren.systems;
                 inherit (config.caisson.forChildren) unsafeCrossChildReferences;
@@ -1733,13 +1748,13 @@
               # What the modules give the nearest nested configurations
               # of a class (`caisson.forNearestChildren`).
               forNearestChildren = {
-                extraDefaultModuleImports = additionsOf options.caisson.forNearestChildren config.caisson.forNearestChildren;
+                extraDefaultModuleImports = additionsOf caissonOptions.forNearestChildren config.caisson.forNearestChildren;
                 inherit (config.caisson.forNearestChildren) unsafeCrossChildReferences;
               };
               # What the modules give the direct child configurations
               # of a class (`caisson.forDirectChildren`).
               forDirectChildren = {
-                extraDefaultModuleImports = additionsOf options.caisson.forDirectChildren config.caisson.forDirectChildren;
+                extraDefaultModuleImports = additionsOf caissonOptions.forDirectChildren config.caisson.forDirectChildren;
                 inherit (config.caisson.forDirectChildren) unsafeCrossChildReferences;
               };
               # What the evaluator received, as `declaration` events:
@@ -3943,21 +3958,23 @@
       # system-manager configuration both named `box` are
       # `nixos/box/toplevel` and `system-manager/box/toplevel`. Each
       # entry holds the check as the manifest records it, its name
-      # there as `checkName`, its `namePath`, its `path`, and
-      # `volatile`, from its category.
+      # there as `checkName`, its `namePath`, its `path`, `staged`,
+      # whether that configuration is nested in the configuration of
+      # `manifest` and declares stages, and `volatile`, from its
+      # category.
       #
       # The categories are those the configurations declare, together
-      # (`categoriesUnion`). A check whose category none of them declares
-      # is refused when it is read, and so is a stage declared in
-      # the configuration, and checks that still share a published name
-      # for a system.
+      # (`categoriesUnion`). An entry is refused when it is read in
+      # three cases: no configuration declares its category, its
+      # category is declared with different properties, or `staged`
+      # holds. The names of the checks are read without the entries,
+      # so the derivation of a refused check fails and the other checks
+      # evaluate. Checks that still share a published name for a system
+      # are refused where the names are read.
       gatheredChecksOf =
         manifest:
         let
           nodes = checkNodesOf manifest;
-          staged = builtins.filter (
-            node: node.namePath != [ ] && (node.manifest.checkStages or { }) != { }
-          ) nodes;
           categories = categoriesUnion (builtins.map (node: node.manifest.checkCategories or { }) nodes);
           systems = unique (
             builtins.concatMap (node: builtins.attrNames (node.manifest.checks or { })) nodes
@@ -3966,6 +3983,10 @@
             node:
             let
               recorded = node.manifest.checks or { };
+              # Whether the configuration, nested in the configuration
+              # the checks are gathered at, declares stages, which are
+              # declared where the checks are gathered.
+              staged = node.namePath != [ ] && (node.manifest.checkStages or { }) != { };
             in
             builtins.concatMap (
               system:
@@ -3977,7 +3998,12 @@
                 if check.enable then
                   [
                     {
-                      inherit system check checkName;
+                      inherit
+                        system
+                        check
+                        checkName
+                        staged
+                        ;
                       inherit (node) namePath;
                       path = builtins.filter (segment: segment.type != "system") node.namePath ++ [
                         {
@@ -3996,9 +4022,21 @@
             entry:
             let
               category = entry.check.category;
+              declared = categories.${category};
             in
-            if categories ? ${category} then
-              entry // { inherit (categories.${category}) volatile; }
+            if entry.staged then
+              throw ''
+                caisson: the check `${entry.checkName}` belongs to the configuration at
+                ${showNamePath entry.namePath}, which declares stages of checks
+                (`caisson.checkStages`). Stages are declared at the configuration the
+                checks are gathered at, the caisson top. Declare them there.
+              ''
+            else if categories ? ${category} then
+              # A category declared with different properties fails
+              # here, so each check of the category fails with it.
+              builtins.seq declared.description (
+                builtins.seq declared.volatile (entry // { inherit (declared) volatile; })
+              )
             else
               throw ''
                 caisson: the check `${entry.checkName}` of the configuration at ${showNamePath entry.namePath},
@@ -4020,16 +4058,7 @@
                 )
             );
         in
-        if staged != [ ] then
-          throw ''
-            caisson: ${
-              builtins.concatStringsSep ", " (builtins.map (node: showNamePath node.namePath) staged)
-            } declares stages of checks
-            (`caisson.checkStages`), and stages are declared at the caisson top, the
-            configuration the checks are gathered at. Declare them there.
-          ''
-        else
-          genAttrs systems publishFor;
+        genAttrs systems publishFor;
 
       # The checks gathered at the configuration of `manifest`
       # (`gatheredChecksOf`), as derivations by system and then name:
@@ -4095,9 +4124,8 @@
       # derivation has `drvAttrs` that declare no `outputHash` is
       # refused. The tools that act on volatility, such as `topside
       # check`, read it here, in the check record. The `checks` output
-      # reads no property of a category, so it does not refuse such a
-      # check: reading `volatile` evaluates the declarations of the
-      # category, which `nix flake check` has no use for.
+      # reads the category of a check (`gatheredChecksOf`) and not this
+      # field, so it does not refuse such a check.
       volatileOf =
         entry:
         let

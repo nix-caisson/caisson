@@ -21,9 +21,9 @@
 # set, so the modules receive the composed library as the `lib`
 # argument while terranix merges and checks the options with the
 # library of that package set. terranix returns only the configuration
-# Terraform reads and its `_meta`, so caisson reads the `caisson`
-# options through `_meta.caisson`, and a terranix configuration cannot
-# have child configurations.
+# Terraform reads and its `_meta`, so caisson reads the values of the
+# `caisson` options through `_meta.caisson` and the options themselves
+# through `_meta.caissonOptions`.
 {
   mkLibOverlay,
   ...
@@ -108,16 +108,21 @@
 
           # terranix returns the configuration with the keys Terraform
           # reads alone, and `_meta`, the metadata it passes through
-          # without rendering it. caisson's options reach the result
-          # there.
+          # without rendering it. The values of caisson's options are
+          # passed there as `caisson`, and the options themselves as
+          # `caissonOptions`. terranix merges `_meta` as `anything`,
+          # which merges an attribute set into its attributes, so the
+          # options are passed in a list of one element, which it
+          # passes on unchanged.
           metaModule = selection.caissonModule {
             key = "caisson.terranix.meta";
             file = "caisson-terranix:meta";
             module =
-              { config, ... }:
+              { config, options, ... }:
               {
                 _file = "caisson-terranix:meta";
                 _meta.caisson = config.caisson;
+                _meta.caissonOptions = [ options.caisson ];
               };
           };
 
@@ -195,11 +200,10 @@
           ++ moduleList;
           # What Terraform reads: the `config.tf.json` file.
           outputs.json = value;
-          # caisson's options, from `_meta`. terranix keeps the evaluated
-          # options to itself, so a terranix configuration cannot
-          # have child configurations.
+          # caisson's options and their values, from `_meta`. terranix
+          # keeps the evaluated options to itself.
           config.caisson = deferred.unchecked._meta.caisson;
-          options = { };
+          options.caisson = builtins.head deferred.unchecked._meta.caissonOptions;
           # The core checks the definitions of the configuration where
           # `_meta` of what it returns is read, so the checks of the
           # configuration read it.

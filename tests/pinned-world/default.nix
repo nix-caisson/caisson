@@ -2249,7 +2249,8 @@ let
   # configurations are a configuration of each integration the
   # registered world has none of, other than nix-darwin and NixOps4,
   # whose probes compose on another library or are finalized with
-  # arguments. The package config `class-probe` defines the free-form
+  # arguments. The module `checks-probe`
+  # (tests/pinned-world/class-probe) is added to the same selections. The package config `class-probe` defines the free-form
   # config value `classProbe` as the `_class` its modules see.
   classProbeLib = core.mkLib (
     hiveLibArgs
@@ -2308,7 +2309,10 @@ let
         caisson.forChildren.extraDefaultModuleImports = builtins.listToAttrs (
           builtins.map (integration: {
             name = lib.caisson.${integration}.class;
-            value = lib: [ lib.caisson.modules.generic.class-probe ];
+            value = lib: [
+              lib.caisson.modules.generic.class-probe
+              lib.caisson.modules.generic.checks-probe
+            ];
           }) (lib.caisson.integrations.integrationsOfLib lib)
         );
       };
@@ -2466,6 +2470,95 @@ let
           "terranix"
           "treefmt-nix"
         ];
+
+    # Every configuration whose evaluation result has a system reads
+    # `caisson.checks`, whether caisson calls `evalModules` or the
+    # evaluator of the integration does. The module `checks-probe`
+    # declares a check, declares another check and turns it off, and
+    # turns off the checks the configuration records without it
+    # (tests/pinned-world/class-probe-checks.nix). Each configuration
+    # with a system records the three, and the caisson top gathers the
+    # check `checks-probe` of each and none of the checks turned off.
+    everyIntegrationHonorsCaissonChecks =
+      let
+        recorded = import ./class-probe-checks.nix;
+        # The configurations with a system, other than the caisson top,
+        # whose parent is the manifest of the library.
+        withSystem = builtins.filter (
+          manifest: (manifest.checks or { }) != { } && (manifest.parent.type or "lib") != "lib"
+        ) (manifestsOf classProbeWorld.caisson.manifest);
+        keyOf = manifest: "${manifest.type}.${toString manifest.name}";
+        checksOf = manifest: manifest.checks.x86_64-linux;
+        honored =
+          manifest:
+          let
+            checks = checksOf manifest;
+          in
+          checks.checks-probe.enable
+          && !checks.checks-probe-off.enable
+          && builtins.all (name: !checks.${name}.enable) recorded.${keyOf manifest};
+        gathered = builtins.map (entry: entry.from.check) (
+          builtins.attrValues classProbeWorld.caisson.manifest.checkRecord.x86_64-linux
+        );
+        turnedOff = [ "checks-probe-off" ] ++ builtins.concatLists (builtins.attrValues recorded);
+      in
+      pkgs.lib.unique (builtins.sort builtins.lessThan (builtins.map keyOf withSystem))
+      == builtins.attrNames recorded
+      && builtins.all honored withSystem
+      &&
+        builtins.length (builtins.filter (check: check == "checks-probe") gathered)
+        == builtins.length withSystem
+      && !builtins.any (check: builtins.elem check turnedOff) gathered;
+
+    # A terranix or a nixidy configuration holds the configurations its
+    # modules declare. Their evaluators return no options, and caisson
+    # reads the configurations from the options under `caisson`, which
+    # the integrations pass through the configuration. Each declares
+    # the structural configuration `inner`.
+    terranixAndNixidyHoldConfigurations =
+      let
+        inner =
+          { lib, ... }:
+          {
+            caisson.structural.configurations.inner = lib.caisson.structural.mkConfiguration {
+              configModule = { };
+            };
+          };
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.terranix.configurations.infra = lib.caisson.terranix.mkConfiguration {
+                configModule = {
+                  imports = [ inner ];
+                  resource.null_resource.infra = { };
+                };
+              };
+              caisson.nixidy.configurations.apps = lib.caisson.nixidy.mkConfiguration {
+                configModule = {
+                  imports = [ inner ];
+                  nixidy.target.repository = "https://example.com/manifests.git";
+                  nixidy.target.branch = "main";
+                };
+              };
+            };
+        };
+        innerOf =
+          manifest:
+          builtins.filter (child: child.type == "structural" && child.name == "inner") (
+            builtins.tail (manifestsOf manifest)
+          );
+        parents = builtins.filter (manifest: manifest.type == "terranix" || manifest.type == "nixidy") (
+          manifestsOf top.caisson.manifest
+        );
+        withInner = builtins.filter (manifest: innerOf manifest != [ ]) parents;
+      in
+      builtins.sort builtins.lessThan (pkgs.lib.unique (builtins.map (manifest: manifest.type) withInner))
+      == [
+        "nixidy"
+        "terranix"
+      ];
 
     # Each NixOS module caisson registers evaluates with what it
     # imports. The modules are read from the registry, as a flake that
@@ -10596,7 +10689,9 @@ let
       && (record fixedOutput).volatile;
 
     # A stage declared by a configuration nested in the caisson top,
-    # here the NixOS configuration `nas-1`, is refused.
+    # here the NixOS configuration `nas-1`, is refused in the checks of
+    # `nas-1`. The names of the checks are read, and the check of the
+    # NixOS configuration `pi` beside it evaluates.
     checkStagesDeclaredInsideTheCaissonTopAreRefused =
       let
         top = checksLib.caisson.structural.mkTopConfiguration {
@@ -10605,15 +10700,94 @@ let
             { lib, ... }:
             {
               caisson.nixos.configurations.nas-1 = checksNixosConfiguration lib {
+                caisson.checks.toplevel.enable = false;
+                caisson.checks.smoke = {
+                  derivation = checkMarker "nas-1-smoke";
+                  category = "eval";
+                };
                 caisson.checkStages.inner = {
                   description = "a stage inside the caisson top";
                   select = _: true;
                 };
               };
+              caisson.nixos.configurations.pi = checksNixosConfiguration lib {
+                caisson.checks.toplevel.enable = false;
+                caisson.checks.smoke = {
+                  derivation = checkMarker "pi-smoke";
+                  category = "eval";
+                };
+              };
             };
         };
+        inherit (top.checks) x86_64-linux;
       in
-      checksFail top.checks && checksFail top.caisson.manifest.checkRecord;
+      builtins.attrNames x86_64-linux == [
+        "nas-1/smoke"
+        "pi/smoke"
+        "registries"
+      ]
+      && checksFail { x86_64-linux = { inherit (x86_64-linux) "nas-1/smoke"; }; }
+      && !checksFail { x86_64-linux = { inherit (x86_64-linux) "pi/smoke" registries; }; }
+      && checksFail top.caisson.manifest.checkRecord;
+
+    # A check category declared with different properties fails each
+    # check of that category, in `checks` and in the check record, and
+    # the names of the checks and the checks of other categories
+    # evaluate. The NixOS configurations `nas-1` and `pi` declare the
+    # category `lab` with different descriptions. Two modules of the
+    # NixOS configuration `box` define the description of the category
+    # `bench` differently.
+    checkCategoryConflictsFailTheirChecks =
+      let
+        top = checksLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.nas-1 = checksNixosConfiguration lib {
+                caisson.checks.toplevel.enable = false;
+                caisson.checkCategories.lab.description = "the machine passes the lab tests";
+                caisson.checks.lab = {
+                  derivation = checkMarker "nas-1-lab";
+                  category = "lab";
+                };
+              };
+              caisson.nixos.configurations.pi = checksNixosConfiguration lib {
+                caisson.checks.toplevel.enable = false;
+                caisson.checkCategories.lab.description = "the board passes the lab tests";
+                caisson.checks.smoke = {
+                  derivation = checkMarker "pi-smoke";
+                  category = "eval";
+                };
+              };
+              caisson.nixos.configurations.box = checksNixosConfiguration lib {
+                imports = [
+                  { caisson.checkCategories.bench.description = "the box passes the benchmarks"; }
+                  { caisson.checkCategories.bench.description = "the box is fast"; }
+                ];
+                caisson.checks.toplevel.enable = false;
+                caisson.checks.bench = {
+                  derivation = checkMarker "box-bench";
+                  category = "bench";
+                };
+              };
+            };
+        };
+        inherit (top.checks) x86_64-linux;
+        record = top.caisson.manifest.checkRecord.x86_64-linux;
+      in
+      builtins.attrNames x86_64-linux == [
+        "bench"
+        "lab"
+        "registries"
+        "smoke"
+      ]
+      && checksFail { x86_64-linux = { inherit (x86_64-linux) lab; }; }
+      && checksFail { x86_64-linux = { inherit (x86_64-linux) bench; }; }
+      && checksFail { x86_64-linux = { inherit (record) lab; }; }
+      && checksFail { x86_64-linux = { inherit (record) bench; }; }
+      && !checksFail { x86_64-linux = { inherit (x86_64-linux) smoke registries; }; }
+      && !checksFail { x86_64-linux = { inherit (record) smoke registries; }; };
 
     # `caisson.exportedChecks` keeps a check out of the `checks` the caisson top
     # returns. The check stays in `outputs.checks` of the manifest and
