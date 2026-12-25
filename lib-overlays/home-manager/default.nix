@@ -158,13 +158,31 @@
         base: manifest: explicit:
         let
           named = resolveOutPath (resolveSrc manifest explicit);
+          refusal = secondSourceRefusalOf manifest explicit;
         in
         if declaredSrc == null then
           mkEvaluationLib base named
-        else if explicit == null || named == declaredSrc then
+        else if refusal == null then
           mkEvaluationLib base null
         else
-          throw ''
+          throw refusal;
+
+      # The message that refuses a configuration whose `ecosystemSrc`
+      # names a home-manager source other than the declared one, or null
+      # where it names the declared one, names none, or the composition
+      # declares none. The account of the source of a configuration
+      # carries it as its `refusal`, so the refusal fails the
+      # configuration that names the source and nothing beside it, as a
+      # source of the wrong kind does (`ecosystemSrcRefusalOf`).
+      secondSourceRefusalOf =
+        manifest: explicit:
+        let
+          named = resolveOutPath (resolveSrc manifest explicit);
+        in
+        if declaredSrc == null || explicit == null || named == declaredSrc then
+          null
+        else
+          ''
             caisson.home-manager: this home-manager configuration names
               ${named}
             as its home-manager, and the composed library holds `lib.hm`
@@ -589,11 +607,23 @@
             graph
             confirm
             ;
-          # Where home-manager came from, as `resolveSrc` resolved it.
-          ecosystems.home-manager = ecosystemAccountOf {
-            explicit = args.ecosystemSrc or null;
-            inherit (given) manifest;
-          };
+          # Where home-manager came from, as `resolveSrc` resolved it,
+          # with the refusal of a source of the wrong kind or of a
+          # second source beside the declared one
+          # (`secondSourceRefusalOf`).
+          ecosystems.home-manager =
+            let
+              explicit = args.ecosystemSrc or null;
+              account = ecosystemAccountOf {
+                inherit explicit;
+                inherit (given) manifest;
+              };
+            in
+            account
+            // {
+              refusal =
+                if account.refusal != null then account.refusal else secondSourceRefusalOf given.manifest explicit;
+            };
           # What evalModules received: each module the configuration
           # module imports, then home-manager's module list. A
           # configuration module given through `ecosystemArgs` is
