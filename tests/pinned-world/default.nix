@@ -1116,6 +1116,42 @@ let
         ];
         configModule = topModule;
       };
+      # Two tops that declare no name, each registering a flake module
+      # `shared` that adds a different value, and a top that lists them
+      # as `first` and `second` and selects both modules.
+      readerOfTheUnnamed =
+        let
+          unnamed =
+            value:
+            (core.mkLib (
+              libArgs
+              // {
+                projects = _dependencies: { caisson = inputs.caisson; };
+                modules = lib: {
+                  flake.shared = lib.caisson-core.mkModule "flake" ({ ... }: { ... }: { probe = [ value ]; });
+                };
+              }
+            )).caisson.flake-parts.mkTopConfiguration
+              { configModule.systems = [ "x86_64-linux" ]; };
+        in
+        (core.mkLib (
+          libArgs
+          // {
+            name = "reader";
+            projects = _dependencies: {
+              caisson = inputs.caisson;
+              first = unnamed "first";
+              second = unnamed "second";
+            };
+          }
+        )).caisson.flake-parts.mkTopConfiguration
+          {
+            extraModuleImports = lib: [
+              lib.caisson.modules.flake."first/shared"
+              lib.caisson.modules.flake."second/shared"
+            ];
+            configModule = topModule;
+          };
       readerOfTheRenamed = readerLib.caisson.flake-parts.mkTopConfiguration {
         extraModuleImports = lib: [
           lib.caisson.modules.flake."listed/shared"
@@ -2873,6 +2909,15 @@ let
             file = "tests/pinned-world/added-defaults/nixos/gaming";
           }
         ];
+
+    # The entries of two projects that declare no name stay apart: each
+    # is keyed by the name the reader lists its project under, and a
+    # configuration that selects both imports both.
+    entriesOfUnnamedProjectsStayApart =
+      builtins.sort builtins.lessThan reexportedModules.readerOfTheUnnamed.probe == [
+        "first"
+        "second"
+      ];
 
     # A flake that exports an entry of a project it lists under another
     # name exports the inner module of the entry, keyed

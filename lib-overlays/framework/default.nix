@@ -227,24 +227,34 @@ let
             listedAs = null;
             inherit class name;
           };
-          # A project name holds no `@`, so the project is what follows
-          # the last `@` of the key.
-          project =
-            if carried == null then origin.project else builtins.head (builtins.match ".*@([^@]*)" carried.key);
+          # The name and the project of the inner key that `module`
+          # carries. A project name holds no `@`, so the project is what
+          # follows the last `@` of the key.
+          carriedParts = builtins.match "registered\\.modules\\.[^.]+\\.(.*)@([^@]*)" carried.key;
+          carriedName = builtins.elemAt carriedParts 0;
+          carriedProject = builtins.elemAt carriedParts 1;
+          # A project that declares no name keys the entries it registers
+          # with an empty project. Such an inner module is keyed again
+          # with the project of the entry as this library reads it
+          # (`originOf`), so the entries of two such projects stay apart.
+          inner =
+            if carried == null then
+              {
+                key = "registered.modules.${class}.${origin.name}@${origin.project}";
+                imports = [ module ];
+              }
+            else if carriedProject == "" then
+              {
+                key = "registered.modules.${class}.${carriedName}@${origin.project}";
+                inherit (carried) imports;
+              }
+            else
+              carried;
+          project = builtins.head (builtins.match ".*@([^@]*)" inner.key);
         in
         {
           key = "modules.${class}.${name}@${project}";
-          imports = [
-            (
-              if carried == null then
-                {
-                  key = "registered.modules.${class}.${origin.name}@${origin.project}";
-                  imports = [ module ];
-                }
-              else
-                carried
-            )
-          ];
+          imports = [ inner ];
         }
       )
     );
