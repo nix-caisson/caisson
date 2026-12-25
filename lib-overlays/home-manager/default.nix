@@ -591,7 +591,17 @@
           # `--driver-version`, so that `activate` sets the profile to
           # the activation package, as when a NixOS configuration runs
           # it.
+          #
+          # `username` is the user of the home-manager configuration,
+          # `home.username`, read from the evaluated options without
+          # checking the assertions of the home-manager configuration.
+          # home-manager's assertions read `home.homeDirectory`. A
+          # home-manager configuration whose user has no account in the
+          # configuration above may leave it unset. The configuration
+          # above reads the user from here and refuses that
+          # home-manager configuration with an assertion that names it.
           outputs = {
+            inherit (evaluated.config.home) username;
             inherit (value) activationPackage;
             standaloneActivationPackage = selection.standaloneActivationOf {
               inherit (value) pkgs;
