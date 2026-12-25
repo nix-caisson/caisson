@@ -1023,24 +1023,35 @@
       # passes none runs on what the nearest configuration above it
       # selected. Where no configuration from the caisson top down to this
       # configuration selected, it runs on the set named `default`. Every integration
-      # whose configurations run on a package set selects it here.
+      # whose configurations run on a package set selects it here. An
+      # error from the selection, or from the set it gives, names the
+      # configuration and the package sets available to it.
       pkgSetOf =
         { context, what }:
         manifest: pkgSets:
-        if (manifest.defaultPkgs or null) != null then
-          builtins.addErrorContext "while selecting the package set that ${what} runs on, from the package sets ${if pkgSets == { } then "(none)" else builtins.concatStringsSep ", " (builtins.attrNames pkgSets)}" (
+        builtins.addErrorContext (pkgSetSelectionContext what pkgSets) (
+          if (manifest.defaultPkgs or null) != null then
             manifest.defaultPkgs pkgSets
-          )
-        else
-          pkgSets.default or (throw ''
-            ${context}: ${what} runs on the package set named `default`,
-            since no configuration from the caisson top down to it selects one, and the
-            package sets available here are ${
-              if pkgSets == { } then "none" else builtins.concatStringsSep ", " (builtins.attrNames pkgSets)
-            }. Declare a package config named `default` with `pkgSets` on mkLib,
-            or select a set where a configuration is constructed
-            (`defaultPkgs = pkgSets: pkgSets.<name>;`).
-          '');
+          else
+            pkgSets.default or (throw ''
+              ${context}: ${what} runs on the package set named `default`,
+              since no configuration from the caisson top down to it selects one, and the
+              package sets available here are ${
+                if pkgSets == { } then "none" else builtins.concatStringsSep ", " (builtins.attrNames pkgSets)
+              }. Declare a package config named `default` with `pkgSets` on mkLib,
+              or select a set where a configuration is constructed
+              (`defaultPkgs = pkgSets: pkgSets.<name>;`).
+            '')
+        );
+
+      # The error context of a package set selection: the configuration
+      # `what` and the names of the package sets `pkgSets` it selects
+      # from.
+      pkgSetSelectionContext =
+        what: pkgSets:
+        "while selecting the package set that ${what} runs on, from the package sets ${
+          if pkgSets == { } then "(none)" else builtins.concatStringsSep ", " (builtins.attrNames pkgSets)
+        }";
 
       # Which package config a configuration runs on, as its manifest
       # records it under `pkgSet`. `name` is the name of the package
@@ -1056,15 +1067,21 @@
       # configuration on the set named `default`. `perSystem` says
       # whether the configuration is evaluated per system. A
       # configuration evaluated once for every system runs on no single
-      # set, so its `name` is null, and `pkgSets` is not read.
+      # set, so its `name` is null, and `pkgSets` is not read. `what`
+      # names the configuration in the error context of the selection,
+      # as it does for `pkgSetOf`.
       pkgSetAccountOf =
-        { own, perSystem }:
+        {
+          own,
+          perSystem,
+          what,
+        }:
         manifest: pkgSets:
         let
           selection = manifest.defaultPkgs or null;
           tag = "_caissonPkgSetName";
           tagged = builtins.mapAttrs (name: set: set // { ${tag} = name; }) pkgSets;
-          selected = selection tagged;
+          selected = builtins.addErrorContext (pkgSetSelectionContext what pkgSets) (selection tagged);
         in
         if selection == null then
           {
@@ -1822,7 +1839,7 @@
                   pkgSetAccountOf
                     {
                       own = defaultPkgs != null;
-                      inherit perSystem;
+                      inherit perSystem what;
                     }
                     given.manifest
                     (
