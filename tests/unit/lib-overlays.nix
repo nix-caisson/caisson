@@ -2171,6 +2171,46 @@ in
         nixpkgs = dependencies.nixosStub;
         nixos = dependencies.nixosStub;
       };
+      # A composition with a module registered in the classes nixos,
+      # structural, and generic, and the caisson top `configModule`
+      # makes in it. Each module adds its name to the option `notes`,
+      # which the nixos module declares.
+      classSelectionTop =
+        configModule:
+        let
+          noted = note: { config.notes = [ note ]; };
+          classLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "class-selection";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos.notes = lib.caisson.nixos.mkModule (
+                { ... }:
+                { lib, ... }:
+                {
+                  options.notes = lib.mkOption {
+                    type = lib.types.listOf lib.types.str;
+                    default = [ ];
+                  };
+                  config.notes = [ "nixos" ];
+                }
+              );
+              structural.site = lib.caisson.structural.mkModule ({ ... }: noted "structural");
+              generic.shared = { ... }: noted "generic";
+            };
+          };
+        in
+        classLib.caisson-core.finalizeTop (
+          classLib.caisson.structural.mkConfiguration {
+            moduleImports = _lib: [ ];
+            inherit configModule;
+          }
+        );
       mkComposition =
         extraOverlays:
         caisson.mkLib {
@@ -3667,6 +3707,132 @@ in
             msg = "a nixos configuration, in `[^`]*` at line number [0-9]+: `moduleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `moduleImports = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but it returned a set\\.";
           };
         };
+
+      # A selection takes the modules of the registry of its class. A
+      # module of the registry of another class is refused with its
+      # registry key, its class, and the class of the selection.
+      "test: moduleImports refuses a registered module of another class" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                configModule = { ... }: { };
+                moduleImports = lib: [
+                  lib.caisson.modules.nixos.notes
+                  lib.caisson.modules.structural.site
+                ];
+              };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "a nixos configuration, in `[^`]*` at line number [0-9]+: `moduleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
+          };
+        };
+
+      "test: extraModuleImports refuses a registered module of another class" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                configModule = { ... }: { };
+                extraModuleImports = lib: [ lib.caisson.modules.structural.site ];
+              };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.value.config.notes true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "a nixos configuration, in `[^`]*` at line number [0-9]+: `extraModuleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
+          };
+        };
+
+      "test: an addition to the default selection refuses a registered module of another class" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.forChildren.extraDefaultModuleImports.nixos = lib: [
+                lib.caisson.modules.structural.site
+              ];
+              caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                configModule = { ... }: { };
+              };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.value.config.notes true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "the caisson top, in `[^`]*`: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
+          };
+        };
+
+      # A module of the class generic states no class, so a selection of
+      # any class takes it.
+      "test: every selection takes a registered module of the class generic" = {
+        expr =
+          let
+            top = classSelectionTop (
+              { lib, ... }:
+              {
+                caisson.forChildren.extraDefaultModuleImports.nixos = lib: [
+                  lib.caisson.modules.nixos.notes
+                  lib.caisson.modules.generic.shared
+                ];
+                caisson.nixos.configurations.defaulted = lib.caisson.nixos.mkConfiguration {
+                  configModule = { ... }: { };
+                };
+                caisson.nixos.configurations.given = lib.caisson.nixos.mkConfiguration {
+                  configModule = { ... }: { };
+                  moduleImports = lib: [
+                    lib.caisson.modules.nixos.notes
+                    lib.caisson.modules.generic.shared
+                  ];
+                };
+                caisson.nixos.configurations.added = lib.caisson.nixos.mkConfiguration {
+                  configModule = { ... }: { };
+                  moduleImports = lib: [ lib.caisson.modules.nixos.notes ];
+                  extraModuleImports = lib: [ lib.caisson.modules.generic.shared ];
+                };
+              }
+            );
+            notesOf =
+              name:
+              builtins.sort builtins.lessThan
+                top.children.system.x86_64-linux.children.nixos.${name}.value.config.notes;
+          in
+          {
+            defaulted = notesOf "defaulted";
+            given = notesOf "given";
+            added = notesOf "added";
+          };
+        expected = {
+          defaulted = [
+            "generic"
+            "nixos"
+          ];
+          given = [
+            "generic"
+            "nixos"
+          ];
+          added = [
+            "generic"
+            "nixos"
+          ];
+        };
+      };
 
       # The additions a configuration gives are those of the value of
       # its option: the definitions of the highest priority alone, in
