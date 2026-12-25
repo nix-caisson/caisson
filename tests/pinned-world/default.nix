@@ -1651,6 +1651,23 @@ let
         configModule = { };
       };
 
+  # A structural caisson top whose modules and configs directories hold
+  # symlinks (tests/pinned-world/registries-symlinks): to a directory,
+  # to a file, and to nothing, beside the classes and among the entries
+  # of a class.
+  registriesSymlinksTop =
+    (core.mkLib (
+      checksLibArgs
+      // {
+        modules = lib: lib.caisson-core.mkModules ./registries-symlinks/modules;
+        configs = lib: lib.caisson-core.mkModules ./registries-symlinks/configs;
+      }
+    )).caisson.structural.mkTopConfiguration
+      {
+        moduleImports = _lib: [ ];
+        configModule = { };
+      };
+
   # A structural caisson top on `registriesLib` whose NixOS
   # configuration `nas-1` selects the registered module `entry`, with
   # the modules `nixos.default` selects.
@@ -11676,6 +11693,28 @@ let
       && builtins.elem "exit 1" (
         builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
       );
+
+    # A directory reader reads a symlink as what it points to: a
+    # symlink to a directory is an entry, and a symlink to a file or to
+    # nothing is listed and throws when it is read, as a stray file
+    # does. No configuration reads them, so the caisson top lists its
+    # checks, and the check `registries` names each symlink that is not
+    # a directory and none that is.
+    registriesReadsASymlinkAsWhatItPointsTo =
+      let
+        check = registriesSymlinksTop.checks.x86_64-linux.registries;
+        has = infix: pkgs.lib.hasInfix infix check.message;
+      in
+      builtins.attrNames registriesSymlinksTop.checks.x86_64-linux == [ "registries" ]
+      && has "  modules.\"notes.md\".\"notes.md\"\n"
+      && has "  modules.gone.gone\n"
+      && has "  modules.nixos.\"notes.md\"\n"
+      && has "  modules.nixos.dangling\n"
+      && has "  configs.nixos.\"notes.md\"\n"
+      && !(has "modules.nixos.linked")
+      && !(has "modules.nixos.probe")
+      && !(has "configs.nixos.linked")
+      && !(has "configs.nixos.laptop");
 
     # The check `registries` fails to build where a registry entry
     # defines an option under `caisson` and imports no module that
