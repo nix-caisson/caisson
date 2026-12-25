@@ -4,10 +4,12 @@
 # a module registered in its class, such as
 # `closure-lib.caisson.modules.nixos.gaming` for the NixOS part. The
 # aspect ties those modules together. A project registers the aspect
-# in the class generic, so a configuration of the class nixos, darwin
-# or systemManager selects it. Selected there, the aspect imports the
-# part of that class and adds the home-manager and hjem parts to the
-# defaults of its child configurations of those classes, through
+# in the class generic, so a configuration of any class can select
+# it. Selected in a configuration, the aspect imports the part whose
+# class is the class of that configuration. Selected in a configuration
+# of the class nixos, darwin, or systemManager, it also adds the
+# home-manager and hjem parts to the defaults of the child
+# configurations of those classes, through
 # `caisson.forChildren.extraDefaultModuleImports`.
 #
 # A composition takes this entry by naming it in a selection, since it
