@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
 # The cases of tests/deferred-errors/check.sh: deferred configurations
-# that fail, each with a line of the message it must fail with. `lib`
+# and package set selections that fail, each with a line of the
+# message it must fail with. `lib`
 # is caisson's composed library, and `nixops4` the NixOps4 source,
 # whose component modules the NixOps4 integrations evaluate. The
 # deployments use a provider written here, `probe`, whose resource
@@ -108,6 +109,18 @@ let
         reader = resource lib { inputs.value = members.source.outputs.stdout; };
       };
     };
+
+  # Package sets that fail when they are read, as a package config
+  # with no nixpkgs source fails.
+  failingPkgSets = {
+    default = throw "the package set `default` fails";
+    stable = throw "the package set `stable` fails";
+  };
+  pkgSetMessages = {
+    context = "the check";
+    what = "the probe configuration";
+  };
+  pkgSetContext = "while selecting the package set that the probe configuration runs on, from the package sets default, stable";
 in
 {
   # An output NixOps4 has not passed names its member path from the
@@ -303,5 +316,32 @@ in
           };
       }).nixops4;
     message = "caisson-nixops4-composite deploy";
+  };
+
+  # A package set that fails names the configuration that runs on it
+  # and the package sets it is selected from, on every path of the
+  # selection: a `defaultPkgs` selection, the set named `default` where
+  # no configuration selects, and the account of the selection that a
+  # manifest records under `pkgSet`.
+  pkgSetSelected = {
+    value = lib.caisson.integrations.pkgSetOf pkgSetMessages {
+      defaultPkgs = pkgSets: pkgSets.stable;
+    } failingPkgSets;
+    message = pkgSetContext;
+  };
+
+  pkgSetDefault = {
+    value = lib.caisson.integrations.pkgSetOf pkgSetMessages { } failingPkgSets;
+    message = pkgSetContext;
+  };
+
+  pkgSetAccount = {
+    value =
+      (lib.caisson.integrations.pkgSetAccountOf {
+        own = false;
+        perSystem = true;
+        inherit (pkgSetMessages) what;
+      } { defaultPkgs = pkgSets: pkgSets.stable; } failingPkgSets).name;
+    message = pkgSetContext;
   };
 }

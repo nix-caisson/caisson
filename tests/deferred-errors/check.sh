@@ -3,9 +3,11 @@
 # read as text. A tool reads the error of a deferred configuration to
 # tell an arg it lacks (`caisson-deferred: needs <path>`) from a
 # failure, and the integrations refuse what they cannot evaluate with
-# errors that name the configuration. `builtins.tryEval` hides the
-# text of an error, so this runs the real evaluator on each case of
-# cases.nix and looks for the line the case names in what it prints.
+# errors that name the configuration. A package set that fails names
+# the configuration that runs on it in the error context, which
+# nix-unit does not see. `builtins.tryEval` hides the text of an
+# error, so this runs the real evaluator on each case of cases.nix and
+# looks for the line the case names in what it prints.
 #
 #   check.sh LIB_EXPR NIXOPS4_SRC [nix eval flag...]
 #

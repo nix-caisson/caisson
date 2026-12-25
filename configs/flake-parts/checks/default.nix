@@ -376,8 +376,9 @@ in
           # The errors of deferred configurations and the NixOps4
           # integrations, read as text by the real evaluator, as
           # a tool that finalizes a deferred configuration reads
-          # them. It runs as the argument-error check does, on
-          # the same library.
+          # them, and the error context of a package set
+          # selection. It runs as the argument-error check does,
+          # on the same library.
           deferred-errors =
             pkgs.runCommand "deferred-errors"
               {
