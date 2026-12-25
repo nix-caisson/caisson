@@ -1619,16 +1619,24 @@ let
   # the options. The integration declares the default check `artifact`, of
   # the category `probe`, which it declares as well.
   # The library of the registries probes: `checksLib` with the NixOS
-  # modules of tests/pinned-world/registries registered, `undeclared`,
-  # which defines an option under `caisson` and imports nothing, and
-  # `declared`, which defines the same option and imports the core
-  # module of caisson for the nixos class.
-  registriesLib = core.mkLib (
-    checksLibArgs
-    // {
-      modules = lib: lib.caisson-core.mkModules ./registries/modules;
-    }
-  );
+  # modules of tests/pinned-world/registries that `entries` names
+  # registered, such as `undeclared`, which defines an option under
+  # `caisson` and imports nothing, and `declared`, which defines the
+  # same option and imports the core module of caisson for the nixos
+  # class. The check `registries` reads every entry the library
+  # registers, so each probe registers the entries it reads.
+  registriesLibWith =
+    entries:
+    core.mkLib (
+      checksLibArgs
+      // {
+        modules = lib: {
+          nixos = builtins.intersectAttrs (pkgs.lib.genAttrs entries (
+            _: null
+          )) (lib.caisson-core.mkModules ./registries/modules).nixos;
+        };
+      }
+    );
 
   # A structural caisson top on `checksLib` with the modules and the
   # configurations of tests/pinned-world/registries-stray registered.
@@ -1668,12 +1676,12 @@ let
         configModule = { };
       };
 
-  # A structural caisson top on `registriesLib` whose NixOS
-  # configuration `nas-1` selects the registered module `entry`, with
-  # the modules `nixos.default` selects.
+  # A structural caisson top on `registriesLibWith [ entry ]` whose
+  # NixOS configuration `nas-1` selects the registered module `entry`,
+  # with the modules `nixos.default` selects.
   registriesTopWith =
     entry:
-    registriesLib.caisson.structural.mkTopConfiguration {
+    (registriesLibWith [ entry ]).caisson.structural.mkTopConfiguration {
       moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
@@ -1681,6 +1689,22 @@ let
           caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.nixpkgs;
             extraModuleImports = lib: [ lib.caisson.modules.nixos.${entry} ];
+            configModule = minimalNixosBase;
+          };
+        };
+    };
+
+  # A structural caisson top on `registriesLibWith entries` whose
+  # NixOS configuration `nas-1` selects none of the entries.
+  unselectedRegistriesTopWith =
+    entries:
+    (registriesLibWith entries).caisson.structural.mkTopConfiguration {
+      moduleImports = _lib: [ ];
+      configModule =
+        { lib, ... }:
+        {
+          caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
             configModule = minimalNixosBase;
           };
         };
@@ -10830,17 +10854,22 @@ let
       && !checksFail checksTop.checks;
 
     # `mkVolatileCheck` returns a fixed-output derivation whose output
-    # is the file holding `pass`, named for the check and the hash part
-    # of the store path of the program. A changed program changes the
-    # name and the output path; the same program, given again or with
-    # other `impureEnvVars`, keeps them. The `drvAttrs` keep the
-    # program, so their context names its derivation. A program
-    # outside the store is refused.
-    volatileCheckNamesItsMarkerForTheProgram =
+    # is the file holding `pass`, named for the check and the identity
+    # of the build: the system, the builder, its arguments, the full
+    # path of the program, and `impureEnvVars`. The same program, given
+    # again, keeps the name and the output path. A changed program, a
+    # program that is another executable of the same store path, and
+    # the same program with other `impureEnvVars` each change them. A
+    # derivation with `meta.mainProgram`, as `writeShellApplication`
+    # returns, runs the executable `lib.getExe` names, as its
+    # `lib.getExe` does, and a derivation without it runs its output.
+    # The `drvAttrs` keep the program, so their context names its
+    # derivation. A program outside the store is refused.
+    volatileCheckNamesItsMarkerForTheBuild =
       let
         mk = composed.lib.caisson.mkVolatileCheck;
         program = text: pkgs.writeShellScript "probe" text;
-        hashOf = path: builtins.head (builtins.match "${builtins.storeDir}/([0-9a-z]{32})-.*" "${path}");
+        probes = pkgs.runCommand "probes" { } "mkdir -p $out/bin";
         passing = mk {
           inherit pkgs;
           name = "probe";
@@ -10862,12 +10891,27 @@ let
           name = "probe";
           program = program "exit 1";
         };
+        probePass = mk {
+          inherit pkgs;
+          name = "probe";
+          program = "${probes}/bin/pass";
+        };
+        probeFail = mk {
+          inherit pkgs;
+          name = "probe";
+          program = "${probes}/bin/fail";
+        };
         application = pkgs.writeShellApplication {
           name = "probe";
           runtimeInputs = [ pkgs.coreutils ];
           text = "true";
         };
         fromApplication = mk {
+          inherit pkgs;
+          name = "probe";
+          program = application;
+        };
+        fromExe = mk {
           inherit pkgs;
           name = "probe";
           program = pkgs.lib.getExe application;
@@ -10878,14 +10922,16 @@ let
           program = "/usr/bin/true";
         };
       in
-      passing.name == "probe-${hashOf (program "exit 0")}"
-      && fromApplication.name == "probe-${hashOf application}"
+      builtins.match "probe-[0-9a-f]{32}" passing.name != null
       && passing.outPath == again.outPath
       && passing.drvPath == again.drvPath
-      && passing.outPath == withVariables.outPath
-      && passing.drvPath != withVariables.drvPath
+      && passing.outPath != withVariables.outPath
       && passing.name != changed.name
       && passing.outPath != changed.outPath
+      && probePass.outPath != probeFail.outPath
+      && fromApplication.drvAttrs.program == "${application}/bin/probe"
+      && fromApplication.outPath == fromExe.outPath
+      && passing.drvAttrs.program == "${program "exit 0"}"
       && passing.system == pkgs.stdenv.hostPlatform.system
       && passing.drvAttrs.outputHashMode == "flat"
       && passing.drvAttrs.outputHashAlgo == "sha256"
@@ -11553,7 +11599,7 @@ let
     # entry below the wrappers, and passes.
     registriesIgnoresTheFileThatImportsAnEntry =
       let
-        top = registriesLib.caisson.structural.mkTopConfiguration {
+        top = (registriesLibWith [ "plain" ]).caisson.structural.mkTopConfiguration {
           moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
@@ -11752,6 +11798,48 @@ let
       && builtins.elem "exit 1" (
         builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
       );
+
+    # The check `registries` evaluates each registry entry that no
+    # configuration selects alone, so it fails where such an entry
+    # defines an option under `caisson` and imports no module that
+    # declares it. Here the NixOS configuration `nas-1` selects none
+    # of the registered modules `undeclared` and `conditional`.
+    # `conditional` defines the option behind a condition on an option
+    # of NixOS, which the evaluation alone does not read. The message
+    # names each entry, its file, the option, and the file of caisson
+    # that declares the option.
+    registriesRefusesAnUnselectedEntryWithoutItsDeclaration =
+      let
+        check =
+          (unselectedRegistriesTopWith [
+            "undeclared"
+            "conditional"
+          ]).checks.x86_64-linux.registries;
+        has = infix: pkgs.lib.hasInfix infix check.message;
+      in
+      has "`modules.nixos.undeclared`, file tests/pinned-world/registries/modules/nixos/undeclared, evaluated alone:\n"
+      && has "  defines `caisson.structural.exportNote` in tests/pinned-world/registries/modules/nixos/undeclared, declared in modules/generic/caisson"
+      && has "`modules.nixos.conditional`, file tests/pinned-world/registries/modules/nixos/conditional, evaluated alone:\n"
+      && has "  defines `caisson.structural.exportNote` in tests/pinned-world/registries/modules/nixos/conditional, declared in modules/generic/caisson"
+      && builtins.elem "exit 1" (
+        builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
+      );
+
+    # The check `registries` passes where each registry entry that no
+    # configuration selects imports the declarations of the options
+    # under `caisson` it defines: `declared` imports the core module of
+    # caisson, `importer` imports the declaration of its option, and
+    # `plain` defines no option under `caisson`. The evaluation alone
+    # of `through-modules-path`, which imports a module through
+    # `modulesPath`, throws, and the check reads that entry only where
+    # a configuration selects it.
+    registriesEvaluatesEachUnselectedEntryAlone =
+      (unselectedRegistriesTopWith [
+        "declared"
+        "importer"
+        "plain"
+        "through-modules-path"
+      ]).checks.x86_64-linux.registries.message == "";
 
   };
 

@@ -5,8 +5,13 @@
 # depends on something outside the build, such as a service reached
 # over the network.
 #
-# A configuration declares such a check with the derivation it returns:
+# A configuration declares such a check with the derivation it returns,
+# in a category that it declares volatile:
 #
+#   caisson.checkCategories.online = {
+#     description = "a service answers";
+#     volatile = true;
+#   };
 #   caisson.checks.mirror-answers = {
 #     category = "online";
 #     derivation = lib.caisson.mkVolatileCheck {
@@ -16,7 +21,8 @@
 #         name = "mirror-answers";
 #         runtimeInputs = [ pkgs.curl ];
 #         text = ''
-#           curl --fail --silent --cacert ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt \
+#           curl --fail --silent \
+#             --cacert ${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt \
 #             https://mirror.example.org/health
 #         '';
 #       };
@@ -33,15 +39,23 @@
 #
 # Nix computes the store path of the output of a fixed-output
 # derivation from its name and the declared hash alone. Every pass
-# marker has the same hash, so the name tells markers apart: it is
-# `<name>-<hash>`, where `<hash>` is the hash part of the store path of
-# the program, the 32 characters after `/nix/store/`. A change to the
-# program, or to anything its store path depends on, gives a new store
-# path for the program and so a new marker. While the program stays the
-# same, the marker path stays the same, and a marker already in the
-# store, or in a cache, counts as a pass without the program running.
-# A tool that runs the check again builds the marker with substitution
-# off and `--rebuild`, as `topside check --rerun-volatile` does.
+# marker has the same hash, so the name tells markers apart. The name
+# is `<name>-<identity>`, where `<identity>` is the first 32
+# characters of the SHA-256 hash, in hexadecimal, of every other
+# attribute of the derivation: the system, the builder, its arguments,
+# the program as the full path of the executable, and `impureEnvVars`.
+# The identity of a marker is therefore what the build runs and how:
+# two checks share a marker only when their builds run the same
+# executable with the same builder, for the same system, with the same
+# variables passed to it. Two executables of one store path give two
+# markers, and so do one program run with different `impureEnvVars`.
+# A change to the program, or to anything its store path depends on,
+# gives a new store path for the program and so a new marker. While
+# the build stays the same, the marker path stays the same, and a
+# marker already in the store, or in a cache, counts as a pass without
+# the program running. A tool that runs the check again builds the
+# marker with substitution off and `--rebuild`, as
+# `topside check --rerun-volatile` does.
 #
 # Arguments:
 #
@@ -51,11 +65,17 @@
 # - `name`: the name of the check, the first part of the name of the
 #   marker.
 # - `program`: the executable the check runs, with no arguments. It is
-#   a derivation whose output is an executable file, as
-#   `pkgs.writeShellScript` returns, or a string naming an executable
-#   inside a store path, as `lib.getExe` returns for
-#   `pkgs.writeShellApplication`, or a path, which Nix copies into the
-#   store. The builder sets no `PATH`, so the program reaches only the
+#   one of:
+#   - a derivation with `meta.mainProgram`, such as the derivation
+#     `pkgs.writeShellApplication` returns, whose executable
+#     `lib.getExe` names;
+#   - a derivation without `meta.mainProgram` whose output is an
+#     executable file, such as the derivation `pkgs.writeShellScript`
+#     returns;
+#   - a string naming an executable inside a store path, such as
+#     `"${pkgs.curl}/bin/curl"`;
+#   - a path, which Nix copies into the store.
+#   The builder sets no `PATH`, so the program reaches only the
 #   commands it names by store path or puts on its `PATH` itself, as
 #   `pkgs.writeShellApplication` does with its `runtimeInputs`. A
 #   program that reaches a server over TLS names a CA bundle, such as
@@ -76,20 +96,14 @@
   impureEnvVars ? [ ],
 }:
 let
-  programPath = "${program}";
-  storeHash = builtins.match "${builtins.storeDir}/([0-9a-z]{32})-.*" programPath;
-in
-if storeHash == null then
-  throw ''
-    caisson: mkVolatileCheck: the program of the check `${name}` is
-    ${builtins.toJSON (builtins.unsafeDiscardStringContext programPath)}, which is not
-    inside the Nix store. The name of the pass marker carries the hash of the store
-    path of the program. Pass a derivation, a path, or a string inside a store path,
-    such as `lib.getExe` of a package.
-  ''
-else
-  derivation {
-    name = "${name}-${builtins.head storeHash}";
+  programPath =
+    if pkgs.lib.isDerivation program && program ? meta.mainProgram then
+      pkgs.lib.getExe program
+    else
+      "${program}";
+  # The attributes of the derivation that make up the identity of the
+  # marker.
+  build = {
     inherit (pkgs.stdenv.hostPlatform) system;
     builder = "${pkgs.bash}/bin/bash";
     args = [
@@ -98,7 +112,24 @@ else
     ];
     program = programPath;
     inherit impureEnvVars;
-    outputHashMode = "flat";
-    outputHashAlgo = "sha256";
-    outputHash = builtins.hashString "sha256" "pass\n";
-  }
+  };
+  identity = builtins.substring 0 32 (builtins.hashString "sha256" (builtins.toJSON build));
+in
+if builtins.match "${builtins.storeDir}/[0-9a-z]{32}-.*" programPath == null then
+  throw ''
+    caisson: mkVolatileCheck: the program of the check `${name}` is
+    ${builtins.toJSON (builtins.unsafeDiscardStringContext programPath)}, which is not
+    inside the Nix store. A pass marker stands for a program of the Nix store. Pass a
+    derivation, a path, or a string inside a store path, such as `lib.getExe` of a
+    package.
+  ''
+else
+  derivation (
+    build
+    // {
+      name = "${name}-${identity}";
+      outputHashMode = "flat";
+      outputHashAlgo = "sha256";
+      outputHash = builtins.hashString "sha256" "pass\n";
+    }
+  )

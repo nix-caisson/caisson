@@ -127,7 +127,10 @@ plumbing works.
   a check whose program passes writes its pass marker at the output
   path its derivation declares, building it again with `--rebuild`
   keeps the marker, and a check whose program fails leaves no marker in
-  the store. The pinned-world suite holds what evaluation shows of the
+  the store. Two checks of one name whose programs are two executables
+  of one store path have two markers, and the failing one fails after
+  the passing one has built. A program passed as the derivation
+  `pkgs.writeShellApplication` returns runs and passes. The pinned-world suite holds what evaluation shows of the
   derivation: its name, its fixed output and its `drvAttrs`.
 - **Location:** `tests/volatile-checks/check.sh` and the checks it
   builds in `tests/volatile-checks/default.nix`.

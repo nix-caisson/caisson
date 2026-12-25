@@ -3776,6 +3776,188 @@
         in
         builtins.listToAttrs (builtins.map entryOf entries);
 
+      # The registry entries of the module classes that the library
+      # registers itself, each evaluated alone, by key in the registry
+      # of the library (`modules.<class>.<name>`). The check
+      # `registries` reads the entries that no evaluation result
+      # gathered at the caisson top evaluated (`registriesCheckOf`).
+      #
+      # The evaluation of an entry holds the entry, the modules it
+      # imports, and a module that receives every definition no option
+      # declares, as the value of `_module.freeformType`. A definition
+      # under `caisson` that the module receives is a definition that
+      # no module the entry imports declares. The special arguments of
+      # the evaluation are the library as `lib` and each special
+      # argument that an evaluator caisson integrates passes
+      # (`specialArgNames`), as a value that throws when it is read.
+      # The module system reads the special arguments a module names
+      # while it collects the imports, and it reads any other argument
+      # from `config`, which recurs at that point. Without nixpkgs'
+      # library the library evaluates no module, and the result is
+      # empty.
+      #
+      # Each entry is `{ class, project, file, undeclared }`, with the
+      # project and file of the entry as `registryEntriesOf` records
+      # them, and in `undeclared`, for each option under `caisson` that
+      # the entry defines and imports no declaration of, the option as
+      # `option`, the files of the entry that define it as `files`, and
+      # as `declarations` the files that declare it in the framework
+      # module of the class (`frameworkModules`), empty where that
+      # module declares nothing at the option. A definition is read
+      # along the options the framework module declares, down to the
+      # first option or to the first name the framework module
+      # declares nothing under, so the value of an option is never
+      # read. An entry is null where its evaluation throws, such as an
+      # entry that imports a module through `modulesPath`, or that
+      # needs an ecosystem source the library resolves none for.
+      registryEntriesAlone =
+        let
+          registry = final.caisson.modules or { };
+          # The special arguments of the evaluators of the integrations:
+          # nixpkgs' NixOS, home-manager, nix-darwin, nixvim and
+          # nix-topology pass `modulesPath`, system-manager passes
+          # `nixosModulesPath`, flake-parts passes `self`, `inputs`,
+          # `flake-parts-lib` and `moduleLocation`, colmena passes `name`
+          # and `nodes`, hjem passes `hjem-lib`, `osConfig`, `osOptions`,
+          # `pkgs` and `utils`, and kubenix passes `kubenix` and
+          # `parentConfig`.
+          specialArgNames = [
+            "modulesPath"
+            "nixosModulesPath"
+            "self"
+            "inputs"
+            "flake-parts-lib"
+            "moduleLocation"
+            "name"
+            "nodes"
+            "hjem-lib"
+            "osConfig"
+            "osOptions"
+            "pkgs"
+            "utils"
+            "kubenix"
+            "parentConfig"
+          ];
+          specialArgs = {
+            lib = final;
+          }
+          // genAttrs specialArgNames (
+            name:
+            throw "caisson: the check `registries` evaluates a registry entry alone, with no special argument `${name}`."
+          );
+          receiver = {
+            _file = "caisson:registries";
+            config._module.freeformType = final.mkOptionType {
+              name = "undeclared";
+              description = "the definitions that no option declares";
+              merge = _loc: definitions: { "caisson undeclared" = definitions; };
+            };
+          };
+          evaluate =
+            modules:
+            final.evalModules {
+              inherit specialArgs;
+              modules = modules ++ [ receiver ];
+            };
+          # The options under `caisson` that the framework module of
+          # each class declares.
+          frameworkOptions = builtins.mapAttrs (
+            class: entries: (evaluate (frameworkModules class entries)).options.caisson or { }
+          ) registry;
+          isOption = value: builtins.isAttrs value && (value._type or null) == "option";
+          # The values a definition holds below the properties
+          # `mkIf`, `mkMerge`, `mkOverride`, `mkOrder` and
+          # `mkDefinition`. No condition of `mkIf` is read.
+          contentsOf =
+            value:
+            let
+              type = if builtins.isAttrs value then value._type or null else null;
+            in
+            if type == "if" || type == "override" || type == "order" then
+              contentsOf value.content
+            else if type == "merge" then
+              builtins.concatMap contentsOf value.contents
+            else if type == "definition" then
+              contentsOf value.value
+            else
+              [ value ];
+          # The options a definition at `loc` defines, read along
+          # `options`, each `{ loc, declarations }`.
+          definedAlong =
+            options: loc: value:
+            if isOption options then
+              [
+                {
+                  inherit loc;
+                  inherit (options) declarations;
+                }
+              ]
+            else
+              builtins.concatMap (
+                content:
+                if options != null && builtins.isAttrs content && !(content ? _type) then
+                  builtins.concatMap (
+                    name: definedAlong (options.${name} or null) (loc ++ [ name ]) content.${name}
+                  ) (builtins.attrNames content)
+                else
+                  [
+                    {
+                      inherit loc;
+                      declarations = [ ];
+                    }
+                  ]
+              ) (contentsOf value);
+          aloneOf =
+            class: name:
+            let
+              key = "modules.${class}.${name}";
+              evaluated = evaluate [ registry.${class}.${name} ];
+              received = builtins.filter (
+                definition: builtins.isAttrs definition.value && definition.value ? caisson
+              ) (evaluated.config."caisson undeclared" or [ ]);
+              defined = builtins.concatMap (
+                definition:
+                builtins.map (found: found // { inherit (definition) file; }) (
+                  definedAlong frameworkOptions.${class} [ "caisson" ] definition.value.caisson
+                )
+              ) received;
+              byOption = builtins.groupBy (found: builtins.concatStringsSep "." found.loc) defined;
+              recorded =
+                (registryEntriesOf {
+                  inherit (evaluated) graph options;
+                  lib = final;
+                }).${key} or {
+                  project = null;
+                  file = key;
+                };
+              result = {
+                inherit class;
+                inherit (recorded) project file;
+                undeclared = builtins.map (option: {
+                  inherit option;
+                  files = unique (builtins.map (found: inSource found.file) byOption.${option});
+                  declarations = unique (builtins.map inSource (builtins.head byOption.${option}).declarations);
+                }) (builtins.attrNames byOption);
+              };
+              tried = builtins.tryEval (builtins.deepSeq result result);
+            in
+            {
+              name = key;
+              value = if tried.success then tried.value else null;
+            };
+        in
+        if final ? evalModules then
+          builtins.listToAttrs (
+            builtins.concatMap (
+              class:
+              builtins.map (aloneOf class) (
+                builtins.filter (name: !hasInfix "/" name) (builtins.attrNames registry.${class})
+              )
+            ) (builtins.attrNames registry)
+          )
+        else
+          { };
+
       # The check `registries` of a caisson top for `system`, by name,
       # the default check every caisson top carries.
       #
@@ -3790,15 +3972,19 @@
       # unreported.
       #
       # It checks that every registry entry that defines an option under
-      # `caisson` imports a module that declares that option
-      # (`registryEntriesOf`). The entries it reads are those that the
-      # evaluation results gathered at the caisson top evaluated
-      # (`checkNodesOf`), each evaluation result that is for `system`
-      # or for no system. Its category is `eval`: the derivation builds
-      # nothing, and its build fails, printing the entries and the
-      # options, when any entry defines an option that it imports no
-      # declaration of. The derivation runs `/bin/sh`, so it needs no
-      # package set.
+      # `caisson` imports a module that declares that option. It reads
+      # the entries that the evaluation results gathered at the caisson
+      # top evaluated (`registryEntriesOf`, `checkNodesOf`), each
+      # evaluation result that is for `system` or for no system, as
+      # those results evaluated them. It reads each entry of the module
+      # classes that the library registers itself which none of those
+      # results evaluated as the entry evaluates alone
+      # (`registryEntriesAlone`). It skips such an entry when its
+      # evaluation alone throws. Its
+      # category is `eval`: the derivation builds nothing, and its
+      # build fails, printing the entries and the options, when any
+      # entry defines an option that it imports no declaration of. The
+      # derivation runs `/bin/sh`, so it needs no package set.
       registriesCheckOf =
         { manifest, system }:
         let
@@ -3838,27 +4024,59 @@
                   [
                     {
                       inherit key entry undeclared;
-                      inherit (node) namePath;
+                      where = "evaluated in ${showNamePath node.namePath}";
                     }
                   ]
               ) (builtins.attrNames entries)
           ) nodes;
+          # The entries those evaluation results evaluated, as attribute
+          # names.
+          evaluatedKeys = builtins.listToAttrs (
+            builtins.concatMap (
+              node:
+              builtins.map (key: {
+                name = key;
+                value = true;
+              }) (builtins.attrNames (node.manifest.registryEntries or { }))
+            ) nodes
+          );
+          missingAlone = builtins.concatMap (
+            key:
+            let
+              entry = registryEntriesAlone.${key};
+            in
+            if evaluatedKeys ? ${key} || entry == null || entry.undeclared == [ ] then
+              [ ]
+            else
+              [
+                {
+                  inherit key entry;
+                  inherit (entry) undeclared;
+                  where = "evaluated alone";
+                }
+              ]
+          ) (builtins.attrNames registryEntriesAlone);
           # Each entry is reported for the first evaluation result that
           # evaluated it.
           firstOf = builtins.foldl' (
             seen: found: if seen ? ${found.key} then seen else seen // { ${found.key} = found; }
-          ) { } missing;
+          ) { } (missing ++ missingAlone);
           showFound =
             found:
             let
               project = if found.entry.project == null then "" else " of the project `${found.entry.project}`";
             in
             ''
-              `${found.key}`${project}, file ${found.entry.file}, evaluated in ${showNamePath found.namePath}:
+              `${found.key}`${project}, file ${found.entry.file}, ${found.where}:
               ${builtins.concatStringsSep "\n" (
                 builtins.map (
                   definition:
-                  "  defines `${definition.option}` in ${builtins.concatStringsSep ", " definition.files}, declared in ${builtins.concatStringsSep ", " definition.declarations}"
+                  "  defines `${definition.option}` in ${builtins.concatStringsSep ", " definition.files}, ${
+                      if definition.declarations == [ ] then
+                        "which no module caisson imports declares"
+                      else
+                        "declared in ${builtins.concatStringsSep ", " definition.declarations}"
+                    }"
                 ) found.undeclared
               )}'';
           undeclaredMessage = ''
