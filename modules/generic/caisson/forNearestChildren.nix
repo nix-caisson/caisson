@@ -19,7 +19,7 @@
       default = { };
       example = lib.literalExpression ''
         {
-          nixos = lib: [ lib.caisson.modules.nixos.colmena-deployment ];
+          nixos = lib: [ lib.caisson.modules.nixos."caisson/colmena-deployment" ];
         }
       '';
       description = ''

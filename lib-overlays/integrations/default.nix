@@ -383,6 +383,98 @@
         else
           null;
 
+      # The key of the module that a registered module wraps,
+      # `registered.modules.<class>.<name>@<project>` (`keyedModules`),
+      # null where it wraps none. `module` is a module of the registry
+      # or a node of an import graph, which holds the modules it
+      # imports in the same place.
+      innerKeyOf =
+        module:
+        let
+          imported = if builtins.isAttrs module then module.imports or [ ] else [ ];
+          first = if imported == [ ] then null else builtins.head imported;
+          key = if builtins.isAttrs first then first.key or null else null;
+        in
+        if builtins.isString key && final.hasPrefix "registered.modules." key then key else null;
+
+      # The key of a registered module in the registry of the library
+      # `lib`, the library of the configuration whose record names the
+      # module, null for a module that is not from a registry. `module`
+      # is a module of a registry or a node of an import graph. The key
+      # it carries, `modules.<class>.<name>@<project>`, names it as the
+      # registry it was read from names it. The key of the module it
+      # wraps names it as the registry of the project that registered
+      # it names it, whichever registry it was read from
+      # (`innerKeyOf`).
+      #
+      # A module read from another registry carries the key of that
+      # registry: the NixOS module `default` of caisson adds
+      # `nixos-parent` from the library of caisson, where it has no
+      # prefix. The result is the key of the entry of `lib` that wraps
+      # the same module, `modules.homeManager.caisson/nixos-parent` in a
+      # library that lists caisson as `caisson`. So a key with no prefix
+      # names an entry that the library registers itself.
+      #
+      # A module that no entry of `lib` wraps is keyed by the key of the
+      # module it wraps, `registered.modules.<class>.<name>@<project>`,
+      # with its name in the registry of the project that registered it,
+      # as `registered.modules.homeManager.extra@elsewhere`. A key of an
+      # entry of `lib` starts with `modules.`, whatever the name of the
+      # entry holds, so this key names no entry of `lib`. A project name
+      # holds no `@`, so the project is what follows the last `@`.
+      #
+      # Applied to `lib` alone, it indexes the registry of `lib` once
+      # for every module it is then applied to.
+      readerKeyOf =
+        lib:
+        let
+          registries = lib.caisson.modules or { };
+          # By class, the name of each entry of `lib` by the inner key
+          # of the module it wraps.
+          namesByInnerKey = builtins.mapAttrs (
+            _class: registry:
+            builtins.listToAttrs (
+              builtins.concatMap (
+                name:
+                let
+                  inner = innerKeyOf registry.${name};
+                in
+                if inner == null then
+                  [ ]
+                else
+                  [
+                    {
+                      name = inner;
+                      value = name;
+                    }
+                  ]
+              ) (builtins.attrNames registry)
+            )
+          ) registries;
+        in
+        module:
+        let
+          key = builtins.unsafeDiscardStringContext (toString module.key);
+          parts = registryPartsOf key;
+          matched = builtins.match "modules\\.([^.]+)\\.(.*)" parts.key;
+          class = builtins.head matched;
+          name = builtins.elemAt matched 1;
+          inner = innerKeyOf module;
+          names = namesByInnerKey.${class} or { };
+        in
+        if registryKeyOf module == null then
+          null
+        else if matched == null then
+          parts.key
+        else if ((registries.${class} or { }).${name}.key or null) == key then
+          parts.key
+        else if inner == null then
+          parts.key
+        else if names ? ${inner} then
+          "modules.${class}.${names.${inner}}"
+        else
+          inner;
+
       # A selection of modules of `class` applied to `lib`, the lib of
       # the configuration it selects for. A selection is a function of
       # that lib that returns a list of registered modules. `name` is
@@ -661,11 +753,16 @@
       #   its level and file and `nearest = true`;
       # - `selected`: the registry keys of the modules selected, null
       #   for a module that is not from the registry.
+      #
+      # Each key is the key of the module in the registry of `lib`, the
+      # library of this configuration (`readerKeyOf`), whichever
+      # library the module was read from.
       selectionAccountOf =
         { class, args }:
         { lib, manifest }:
         let
           registry = lib.caisson.modules.${class} or { };
+          keyOf = readerKeyOf lib;
           given = args.moduleImports or null;
           extra = args.extraModuleImports or null;
           given' =
@@ -693,20 +790,18 @@
             pair:
             if pair.entry == null then
               {
-                key = registryKeyOf pair.module;
+                key = keyOf pair.module;
                 level = null;
                 file = null;
               }
             else
               {
-                key = registryKeyOf pair.module;
+                key = keyOf pair.module;
                 inherit (pair.entry) level file;
               }
               // (if pair.entry.nearest or false then { nearest = true; } else { })
           ) (defaultSelectionOf class { inherit lib manifest; } registry);
-          selected = builtins.map registryKeyOf (
-            moduleImportsOf class { inherit lib manifest; } args registry
-          );
+          selected = builtins.map keyOf (moduleImportsOf class { inherit lib manifest; } args registry);
         };
 
       # The arguments a configuration, constructed with `args`, handed
@@ -1517,7 +1612,13 @@
                     evaluated.graph
                       or (if builtins.isAttrs evaluated.value then evaluated.value.graph or null else null);
                 in
-                if graph == null then { } else registryEntriesOf { inherit graph options; };
+                if graph == null then
+                  { }
+                else
+                  registryEntriesOf {
+                    inherit graph options;
+                    inherit (given) lib;
+                  };
 
               recordedCategories = categoriesUnion [
                 declaredCategories
@@ -2997,13 +3098,15 @@
       #
       # `graph` is the import graph `lib.evalModules` returns: for each
       # module, its `key`, its `file`, whether it is `disabled`, and the
-      # modules it imports. `options` are the options of the evaluation.
+      # modules it imports. `options` are the options of the evaluation,
+      # and `lib` its library.
       # A registry entry is a module whose key is
       # `modules.<class>.<name>@<project>` (`keyedModules`). The files
       # of an entry are the files that the modules the entry imports,
       # at any depth, name, where a module stands for every module of
-      # the graph with its key. The result holds each entry by registry
-      # key, with `project`, `file`, and `defines`: for each option
+      # the graph with its key. The result holds each entry by its key
+      # in the registry of `lib` (`readerKeyOf`), with `project`,
+      # `file`, and `defines`: for each option
       # under `caisson` that a file of the entry defines, the option
       # as `option`, the files of the entry that define it as `files`,
       # the files that declare it as `declarations`, and `declared`,
@@ -3011,8 +3114,13 @@
       # module the graph reaches under several paths is read at its
       # first occurrence.
       registryEntriesOf =
-        { graph, options }:
+        {
+          graph,
+          options,
+          lib,
+        }:
         let
+          readerKey = readerKeyOf lib;
           isOption = value: builtins.isAttrs value && (value._type or null) == "option";
           optionsUnder =
             value:
@@ -3140,7 +3248,7 @@
               registered = registryPartsOf node.key;
             in
             {
-              name = registered.key;
+              name = readerKey node;
               value = {
                 inherit (registered) project;
                 file = inSource file;
