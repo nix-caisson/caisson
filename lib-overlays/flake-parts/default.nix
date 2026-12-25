@@ -122,7 +122,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/flake-parts/<name>`), else none.
+          # (`configs/flake-parts/<name>`).
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "flake-parts";

@@ -261,30 +261,52 @@
       # named `name`, in the evaluation whose lib is `lib`:
       # `configModule` when the configuration was given one, else the
       # configuration registered under its name for that integration
-      # (`lib.caisson.configs.<integration>.<name>`), else null. A
-      # nixos-minimal configuration named `small` takes
-      # `configs/nixos-minimal/small` and never `configs/nixos/small`. A
-      # module given is returned as it was given. Every entry of the
-      # registry is keyed `configs.<integration>.<name>@<project>`
-      # (`lib.caisson.configs`), so the `declaration` event of a module
-      # from the registry names its entry, whether it was taken here or
-      # given (`declarationEventsOf`).
+      # (`lib.caisson.configs.<integration>.<name>`). A nixos-minimal
+      # configuration named `small` takes `configs/nixos-minimal/small`
+      # and never `configs/nixos/small`. A configuration with no name
+      # has no config module, and returns null. A named configuration
+      # with nothing registered under its name is refused, with the
+      # names that are registered, so a misspelled name fails here
+      # rather than evaluating an empty configuration. With `optional`,
+      # it has no config module and returns null: the structural
+      # integration and the nixpkgs config `default` pass it. A
+      # configuration declared with no config module passes
+      # `configModule = { };`. A module given is returned as it was
+      # given. Every entry of the registry is keyed
+      # `configs.<integration>.<name>@<project>` (`lib.caisson.configs`),
+      # so the `declaration` event of a module from the registry names
+      # its entry, whether it was taken here or given
+      # (`declarationEventsOf`).
       configModuleOf =
         {
           lib,
           integration,
           name,
           configModule ? null,
+          optional ? false,
         }:
         let
           registered = lib.caisson.configs.${integration} or { };
+          names = builtins.attrNames registered;
         in
         if configModule != null then
           configModule
-        else if name != null then
-          registered.${name} or null
+        else if name == null then
+          null
+        else if registered ? ${name} then
+          registered.${name}
+        else if optional then
+          null
         else
-          null;
+          throw ''
+            caisson: the ${integration} configuration `${name}` is given no `configModule`, and
+            no configuration is registered under its name, at configs/${integration}/${name}.
+            The configurations registered for ${integration} are ${
+              if names == [ ] then "none" else builtins.concatStringsSep ", " names
+            }.
+            Register the configuration under its name, pass the module as `configModule`, or
+            pass `configModule = { };` to declare the configuration with no config module.
+          '';
 
       # A module an integration adds to the modules of a configuration, keyed
       # `key` (`caisson.<class>.<purpose>`) and named by the file `file`

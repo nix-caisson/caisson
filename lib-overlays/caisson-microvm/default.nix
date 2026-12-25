@@ -131,7 +131,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/caisson-microvm/<name>`), else none.
+          # (`configs/caisson-microvm/<name>`).
           name = manifest.name or null;
           configModule = selection.configModuleOf {
             inherit lib name;

@@ -103,7 +103,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/nix-darwin/<name>`), else none.
+          # (`configs/nix-darwin/<name>`).
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "nix-darwin";

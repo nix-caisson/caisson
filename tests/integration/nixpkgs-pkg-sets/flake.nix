@@ -29,6 +29,7 @@
         pkgSets = lib: {
           default = lib.caisson.nixpkgs.mkConfiguration { };
           unfree = lib.caisson.nixpkgs.mkConfiguration {
+            configModule = { };
             moduleImports = lib: [ lib.caisson.modules.nixpkgsConfig.unfree ];
           };
         };

@@ -82,7 +82,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/nixidy/<name>`), else none.
+          # (`configs/nixidy/<name>`).
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "nixidy";

@@ -203,7 +203,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/caisson-facter/<name>`), else none.
+          # (`configs/caisson-facter/<name>`).
           name = manifest.name or null;
           configModule = selection.configModuleOf {
             inherit lib name;

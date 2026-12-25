@@ -274,7 +274,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/caisson-colmena/<name>`), else none.
+          # (`configs/caisson-colmena/<name>`).
           name = manifest.name or null;
           configModule = selection.configModuleOf {
             inherit lib name;

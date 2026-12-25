@@ -1845,7 +1845,7 @@ let
               modules = lib: lib.caisson-core.mkModules ./modules;
             }
           )).caisson.flake-parts.mkTopConfiguration
-            { };
+            { configModule = { }; };
         evaluated = inputs.nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
           modules = [
@@ -2160,6 +2160,7 @@ let
             {
               caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                 ecosystemSrc = dependencies: { };
+                configModule = { };
               };
             };
         }).colmenaHive
@@ -3684,7 +3685,7 @@ let
               lib:
               conventions.pkgSets lib
               // {
-                extra = lib.caisson.nixpkgs.mkConfiguration { };
+                extra = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; };
               };
           }
         );
@@ -5591,7 +5592,9 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-colmena.configurations.other = lib.caisson.caisson-colmena.mkConfiguration { };
+              caisson.caisson-colmena.configurations.other = lib.caisson.caisson-colmena.mkConfiguration {
+                configModule = { };
+              };
             };
         }).colmenaHive
       ).success;
@@ -7361,7 +7364,9 @@ let
                   {
                     facter.reportPath = reportPath;
                     facter.report.uefi.supported = true;
-                    caisson.caisson-disko.configurations.plain = lib.caisson.caisson-disko.mkConfiguration { };
+                    caisson.caisson-disko.configurations.plain = lib.caisson.caisson-disko.mkConfiguration {
+                      configModule = { };
+                    };
                     caisson.caisson-disko.configurations.corrected = lib.caisson.caisson-disko.mkConfiguration {
                       configModule = {
                         facter.report.uefi.supported = false;
@@ -7961,6 +7966,7 @@ let
               };
               caisson.nix-topology.configurations.lab = lib.caisson.nix-topology.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nix-topology;
+                configModule = { };
               };
             };
         };

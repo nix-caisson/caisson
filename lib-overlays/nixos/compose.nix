@@ -70,7 +70,7 @@ let
   # The configuration's module: the module passed, else the
   # configuration registered for the integration under the
   # configuration's name (`configs/nixos/<name>`,
-  # `configs/nixos-minimal/<name>`), else none.
+  # `configs/nixos-minimal/<name>`).
   configModule = selection.configModuleOf {
     inherit lib name integration;
     configModule = args.configModule or null;

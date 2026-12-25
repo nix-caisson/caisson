@@ -2198,6 +2198,59 @@ in
             // extraOverlays;
         };
       myLib = mkComposition { };
+      # A registered NixOS configuration that declares and sets
+      # `registeredAs` to `value`.
+      registeredAs =
+        value:
+        { ... }:
+        { lib, ... }:
+        {
+          options.registeredAs = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+          };
+          config.registeredAs = value;
+        };
+      # A composition that registers `shared` for nixos and
+      # nixos-minimal, `full-only` for nixos alone, and `minimal-only`
+      # for nixos-minimal alone.
+      registeringLib = caisson.mkLib {
+        dependencies = dependenciesWithNixos;
+        name = "registering";
+        defaultEcosystemSrc = nixosEcosystemSrc;
+        systems = [ "x86_64-linux" ];
+        pkgSets = stubPkgSets { default = { }; };
+        libOverlays = _lib: {
+          nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+          nixos-minimal = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos-minimal");
+        };
+        configs = callbackLib: {
+          nixos = {
+            shared = callbackLib.caisson.nixos.mkModule (registeredAs "nixos");
+            full-only = callbackLib.caisson.nixos.mkModule (registeredAs "nixos");
+          };
+          nixos-minimal = {
+            shared = callbackLib.caisson.nixos.mkModule (registeredAs "nixos-minimal");
+            minimal-only = callbackLib.caisson.nixos.mkModule (registeredAs "nixos-minimal");
+          };
+        };
+      };
+      # The `registeredAs` of each NixOS configuration that a structural
+      # caisson top over `registeringLib` declares with
+      # `configurations`.
+      registeringTop =
+        configurations:
+        let
+          top = registeringLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.nixos.configurations = configurations lib;
+              };
+          };
+        in
+        builtins.mapAttrs (_: value: value.config.registeredAs or null) top.nixosConfigurations;
       # A composition that registers a home-manager configuration
       # `alice`, beside the nixos integrations, and that entry of its
       # registry of configurations.
@@ -3035,82 +3088,32 @@ in
       # registered as `configs/nixos/<name>`, and a NixOS configuration
       # of the nixos-minimal integration takes the module registered as
       # `configs/nixos-minimal/<name>`, though both are of the class
-      # `nixos`. Neither takes the module registered for the other: the
-      # registry holds `shared` for both integrations, `full-only` for
-      # nixos alone and `minimal-only` for nixos-minimal alone, and each
-      # registered module declares and sets `registeredAs`.
+      # `nixos`. The registry holds `shared` for both integrations,
+      # `full-only` for nixos alone and `minimal-only` for nixos-minimal
+      # alone, and each registered module declares and sets
+      # `registeredAs`.
       "test: a configuration takes only the module registered for its integration" = {
-        expr =
-          let
-            registeredAs =
-              value:
-              { ... }:
-              { lib, ... }:
-              {
-                options.registeredAs = lib.mkOption {
-                  type = lib.types.nullOr lib.types.str;
-                  default = null;
-                };
-                config.registeredAs = value;
-              };
-            registeringLib = caisson.mkLib {
-              dependencies = dependenciesWithNixos;
-              name = "registering";
-              defaultEcosystemSrc = nixosEcosystemSrc;
-              systems = [ "x86_64-linux" ];
-              pkgSets = stubPkgSets { default = { }; };
-              libOverlays = _lib: {
-                nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
-                nixos-minimal = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos-minimal");
-              };
-              configs = callbackLib: {
-                nixos = {
-                  shared = callbackLib.caisson.nixos.mkModule (registeredAs "nixos");
-                  full-only = callbackLib.caisson.nixos.mkModule (registeredAs "nixos");
-                };
-                nixos-minimal = {
-                  shared = callbackLib.caisson.nixos.mkModule (registeredAs "nixos-minimal");
-                  minimal-only = callbackLib.caisson.nixos.mkModule (registeredAs "nixos-minimal");
-                };
-              };
-            };
-            # The NixOS configurations a structural caisson top declares
-            # with `configurations`, with no module given, by name.
-            evaluatedFrom =
-              configurations:
-              let
-                top = registeringLib.caisson.structural.mkTopConfiguration {
-                  moduleImports = _lib: [ ];
-                  configModule =
-                    { lib, ... }:
-                    {
-                      caisson.nixos.configurations = configurations lib;
-                    };
-                };
-              in
-              builtins.mapAttrs (_: value: value.config.registeredAs or null) top.nixosConfigurations;
-          in
-          {
-            nixos = evaluatedFrom (lib: {
-              shared = lib.caisson.nixos.mkConfiguration { };
-              minimal-only = lib.caisson.nixos.mkConfiguration { };
-            });
-            nixos-minimal = evaluatedFrom (lib: {
-              shared = lib.caisson.nixos-minimal.mkConfiguration { };
-              full-only = lib.caisson.nixos-minimal.mkConfiguration { };
-            });
-            classes = builtins.mapAttrs (
-              _: builtins.mapAttrs (_: entry: entry._class)
-            ) registeringLib.caisson.configs;
-          };
+        expr = {
+          nixos = registeringTop (lib: {
+            shared = lib.caisson.nixos.mkConfiguration { };
+            full-only = lib.caisson.nixos.mkConfiguration { };
+          });
+          nixos-minimal = registeringTop (lib: {
+            shared = lib.caisson.nixos-minimal.mkConfiguration { };
+            minimal-only = lib.caisson.nixos-minimal.mkConfiguration { };
+          });
+          classes = builtins.mapAttrs (
+            _: builtins.mapAttrs (_: entry: entry._class)
+          ) registeringLib.caisson.configs;
+        };
         expected = {
           nixos = {
             shared = "nixos";
-            minimal-only = null;
+            full-only = "nixos";
           };
           nixos-minimal = {
             shared = "nixos-minimal";
-            full-only = null;
+            minimal-only = "nixos-minimal";
           };
           # Each entry states the class of its integration, and the
           # class of nixos-minimal is the class of nixos.
@@ -3124,6 +3127,54 @@ in
               minimal-only = "nixos";
             };
           };
+        };
+      };
+
+      # A configuration given no module, with nothing registered under
+      # its name for its integration, is refused, though a module is
+      # registered under that name for another integration.
+      "test: a configuration with nothing registered under its name for its integration is refused" = {
+        expr = registeringTop (lib: {
+          minimal-only = lib.caisson.nixos.mkConfiguration { };
+        });
+        expectedError = {
+          type = "ThrownError";
+          msg = "the nixos configuration `minimal-only` is given no `configModule`";
+        };
+      };
+
+      # The error names the path the module is expected at, and lists
+      # the configurations registered for the integration.
+      "test: the refusal of a configuration with nothing registered under its name names the expected path" =
+        {
+          expr = registeringTop (lib: {
+            full-only = lib.caisson.nixos-minimal.mkConfiguration { };
+          });
+          expectedError = {
+            type = "ThrownError";
+            msg = "no configuration is registered under its name, at configs/nixos-minimal/full-only";
+          };
+        };
+
+      "test: the refusal of a configuration with nothing registered under its name lists the registered names" =
+        {
+          expr = registeringTop (lib: {
+            full-only = lib.caisson.nixos-minimal.mkConfiguration { };
+          });
+          expectedError = {
+            type = "ThrownError";
+            msg = "The configurations registered for nixos-minimal are minimal-only, shared";
+          };
+        };
+
+      # `configModule = { }` declares a configuration with no config
+      # module, where nothing is registered under its name.
+      "test: a configuration given an empty configModule has no config module" = {
+        expr = registeringTop (lib: {
+          unregistered = lib.caisson.nixos.mkConfiguration { configModule = { }; };
+        });
+        expected = {
+          unregistered = null;
         };
       };
 
@@ -6261,15 +6312,15 @@ in
                             "layered"
                           ];
                           caisson.home-manager.configurations = {
-                            declared = homeManagerConfiguration lib { };
-                            elsewhere = homeManagerConfiguration lib { };
+                            declared = homeManagerConfiguration lib { configModule = { }; };
+                            elsewhere = homeManagerConfiguration lib { configModule = { }; };
                           };
                           caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
                             moduleImports = _lib: [ ];
                             configModule =
                               { lib, ... }:
                               {
-                                caisson.home-manager.configurations.layered = homeManagerConfiguration lib { };
+                                caisson.home-manager.configurations.layered = homeManagerConfiguration lib { configModule = { }; };
                               };
                           };
                           caisson.nixos.configurations.image = lib.caisson.nixos.mkConfiguration {
@@ -6277,7 +6328,7 @@ in
                               { lib, ... }:
                               {
                                 users.users.inner.home = "/home/inner";
-                                caisson.home-manager.configurations.inner = homeManagerConfiguration lib { };
+                                caisson.home-manager.configurations.inner = homeManagerConfiguration lib { configModule = { }; };
                               };
                           };
                         };
@@ -6322,7 +6373,7 @@ in
                         {
                           users.users.twice.home = "/home/twice";
                           caisson.home-manager.activation.usersDeclaredElsewhere = [ "twice" ];
-                          caisson.home-manager.configurations.twice = homeManagerConfiguration lib { };
+                          caisson.home-manager.configurations.twice = homeManagerConfiguration lib { configModule = { }; };
                         };
                     };
                   };
@@ -8250,7 +8301,14 @@ in
         );
       aspectLib = denishLibWith { libOverlayImports = selectAll; };
       homeManagerConfiguration =
-        lib: args: lib.caisson.home-manager.mkConfiguration ({ check = false; } // args);
+        lib: args:
+        lib.caisson.home-manager.mkConfiguration (
+          {
+            check = false;
+            configModule = { };
+          }
+          // args
+        );
       # A caisson top with the NixOS configuration `laptop`, which
       # selects the aspect and has the child home-manager
       # configurations `declared` and `selecting`, the second passing
@@ -8385,6 +8443,7 @@ in
           let
             alone = aspectLib.caisson.home-manager.mkTopConfiguration {
               check = false;
+              configModule = { };
               moduleImports = _lib: [
                 (aspectLib.caisson.denish.mkAspect {
                   homeManager = aspectLib.caisson.modules.homeManager.gaming;

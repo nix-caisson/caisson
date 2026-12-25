@@ -225,7 +225,7 @@
           # configuration registered for the integration under the name
           # of the home-manager configuration
           # (`configs/home-manager/<name>`,
-          # `configs/home-manager-minimal/<name>`), else none.
+          # `configs/home-manager-minimal/<name>`).
           configModule = integrations.configModuleOf {
             inherit lib name integration;
             configModule = args.configModule or null;

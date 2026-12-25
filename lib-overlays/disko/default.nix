@@ -70,7 +70,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/disko/<name>`), else none.
+          # (`configs/disko/<name>`).
           name = manifest.name or null;
           configModule = selection.configModuleOf {
             inherit lib name;
