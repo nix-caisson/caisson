@@ -138,7 +138,11 @@ let
   # depth of the imports. An entry that a configuration selects twice,
   # from one registry or from two, is therefore imported once. Entries
   # of the same name that different projects register stay apart, since
-  # their projects differ.
+  # their projects differ. `mkLib` refuses to list two projects that
+  # would key their modules by the same project, unless they come from
+  # the same source, and a listed project that would key its modules
+  # by the name of the composition. The project of an inner key
+  # therefore names one project among those a library lists.
   keyedModules =
     lib:
     let
@@ -237,6 +241,10 @@ let
           # with an empty project. Such an inner module is keyed again
           # with the project of the entry as this library reads it
           # (`originOf`), so the entries of two such projects stay apart.
+          # `mkLib` refuses a listed project that declares no name,
+          # listed under a name that another listed project declares or
+          # that names the composition, as it refuses two projects that
+          # declare one name.
           inner =
             if carried == null then
               {
