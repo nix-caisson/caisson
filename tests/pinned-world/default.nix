@@ -3130,8 +3130,7 @@ let
         probe = record.nixosConfigurations.probe;
         inIntegration =
           integration: position:
-          pkgs.lib.hasSuffix "/lib-overlays/${integration}/default.nix" position.file
-          && builtins.isInt position.line;
+          position.file == "lib-overlays/${integration}/default.nix" && builtins.isInt position.line;
       in
       builtins.attrNames record == [
         "homeConfigurations"
@@ -3819,7 +3818,9 @@ let
     # each with the name path by the names the configurations are
     # declared under, the note, and the file that defines the
     # selector before the position of the `exportsTo` of the NixOS
-    # integration.
+    # integration. The selector is in a module imported from a
+    # directory, and the record names the `default.nix` of the
+    # directory, with no line number, since the selector is a function.
     exportRecordFollowsTheSelector =
       let
         nixosConfiguration =
@@ -3833,16 +3834,11 @@ let
           configModule =
             { lib, ... }:
             {
+              imports = [ ./export-selector ];
               caisson.nixos.configurations = {
                 nas-1 = nixosConfiguration lib;
                 lab-3 = nixosConfiguration lib;
               };
-              caisson.nixos.exported =
-                configurations:
-                lib.mapAttrs' (name: lib.nameValuePair "office-${name}") (
-                  lib.filterAttrs (name: _: !lib.hasPrefix "lab-" name) configurations
-                );
-              caisson.nixos.exportNote = "office NixOS configurations take the site prefix; lab NixOS configurations stay unpublished";
             };
         };
         entry = top.caisson.manifest.exportRecord.nixosConfigurations.office-nas-1;
@@ -3864,8 +3860,13 @@ let
         entry.notes
         == [ "office NixOS configurations take the site prefix; lab NixOS configurations stay unpublished" ]
       && builtins.length entry.code == 2
-      && (builtins.elemAt entry.code 0).line == null
-      && pkgs.lib.hasSuffix "/lib-overlays/nixos/default.nix" (builtins.elemAt entry.code 1).file;
+      &&
+        builtins.elemAt entry.code 0 == {
+          file = "tests/pinned-world/export-selector/default.nix";
+          line = null;
+        }
+      && (builtins.elemAt entry.code 1).file == "lib-overlays/nixos/default.nix"
+      && builtins.isInt (builtins.elemAt entry.code 1).line;
 
     # The same NixOS configuration activates the home-manager
     # configurations that it declares. It writes a system unit for the

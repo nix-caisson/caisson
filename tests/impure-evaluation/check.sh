@@ -6,7 +6,8 @@
 # name npins' generated default.nix gives it, and replacing a pin with
 # the local path in NPINS_OVERRIDE_<name> as that default.nix does; and
 # `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
-# set for the current system. nix-unit evaluates purely and cannot
+# set for the current system, called by an expression and by a command
+# that evaluates a file. nix-unit evaluates purely and cannot
 # make a git repository, so this makes the repositories and runs the
 # real evaluator on each case.
 #
@@ -235,6 +236,37 @@ holds "mkTopPkgSet gives the set of another system when the current system has n
 refuses "mkTopPkgSet refuses the current system when it has no set" \
   "$elsewhere (top { }).marker" \
   "The package config \`elsewhere\` has no set for"
+
+# The same package config as the `default.nix` of a directory, read by
+# a command that evaluates a file. The command calls the functor with
+# the arguments of `--argstr`, so `system` gives the set of that
+# system. With no arguments it calls the functor for the current
+# system, which is refused. The set it would read without the call
+# has no `marker` either.
+mkdir "$work/top"
+printf 'let lib = %s; in\n%s top\n' "$lib_expr" "$elsewhere" > "$work/top/default.nix"
+other="$(nix eval "${flags[@]}" --raw --expr \
+  'if builtins.currentSystem == "aarch64-linux" then "x86_64-linux" else "aarch64-linux"')"
+
+name="a command calls mkTopPkgSet with the system of --argstr"
+if out="$(nix eval "${flags[@]}" --raw --file "$work/top" marker --argstr system "$other" 2>"$work/stderr")" \
+  && [ "$out" = "$other" ]; then
+  printf 'ok   %s\n' "$name"
+else
+  printf 'FAIL %s: evaluated to %s\n%s\n\n' "$name" "${out:-nothing}" "$(cat "$work/stderr")"
+  failures=$((failures + 1))
+fi
+
+name="a command calls mkTopPkgSet for the current system"
+if out="$(nix eval "${flags[@]}" --raw --file "$work/top" marker 2>&1)"; then
+  printf 'FAIL %s: evaluated without an error:\n%s\n\n' "$name" "$out"
+  failures=$((failures + 1))
+elif grep -qF -- "The package config \`elsewhere\` has no set for" <<< "$out"; then
+  printf 'ok   %s\n' "$name"
+else
+  printf 'FAIL %s: the error does not name the missing set\n%s\n\n' "$name" "$out"
+  failures=$((failures + 1))
+fi
 
 if [ "$failures" -ne 0 ]; then
   printf '%d case(s) failed\n' "$failures"
