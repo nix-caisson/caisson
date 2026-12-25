@@ -1,24 +1,24 @@
 {
   "caisson-overhead": {
-    "nrThunks": 81850,
-    "nrValues": 104266,
-    "nrEnvs": 59898,
-    "nrFunctionCalls": 49839,
-    "nrPrimOpCalls": 30909,
-    "totalAllocBytes": 5333408,
+    "nrThunks": 58780,
+    "nrValues": 74849,
+    "nrEnvs": 41850,
+    "nrFunctionCalls": 34934,
+    "nrPrimOpCalls": 22770,
+    "totalAllocBytes": 3841568,
     "nixpkgsEvals": 0,
     "nixpkgsLibEvals": 0,
-    "moduleSystemEvals": 12
+    "moduleSystemEvals": 9
   },
   "minimal-consumer-total": {
-    "nrThunks": 273585,
-    "nrValues": 760940,
-    "nrEnvs": 153029,
-    "nrFunctionCalls": 124905,
-    "nrPrimOpCalls": 81152,
-    "totalAllocBytes": 48409408,
+    "nrThunks": 250515,
+    "nrValues": 731523,
+    "nrEnvs": 134981,
+    "nrFunctionCalls": 110000,
+    "nrPrimOpCalls": 73013,
+    "totalAllocBytes": 46917568,
     "nixpkgsEvals": 1,
     "nixpkgsLibEvals": 2,
-    "moduleSystemEvals": 29
+    "moduleSystemEvals": 26
   }
 }

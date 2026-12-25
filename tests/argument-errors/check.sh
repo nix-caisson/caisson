@@ -3,7 +3,9 @@
 # at the call site: between `error:` and the message stands the call site and
 # nothing of caisson. nix-unit matches messages and cannot see frames,
 # so this runs the real evaluator against each entry point with a
-# wrong call and reads the trace.
+# wrong call and reads the trace. caisson-core refuses a registered
+# module whose first argument requires more than the closure attrset,
+# and this reads that message as well.
 #
 #   check.sh LIB_EXPR [nix eval flag...]
 #
@@ -137,6 +139,38 @@ for fn in mkConfiguration mkConfigurationWithEcosystemArgs; do
   check "colmena.$fn { bogus, hive }" "lib.caisson.colmena.$fn { bogus = 1; hive = { }; }" \
     "$(printf "$unexpected" "$fn")"
 done
+
+# check_lines LABEL CALL LINE...: the trace of CALL contains each LINE
+# as written. For an error that caisson raises, where the frames are
+# those of caisson.
+check_lines() {
+  local label="$1" call="$2" trace line
+  shift 2
+  if ! trace="$(trace_of "$call")"; then
+    printf 'FAIL %s\n%s\n\n' "$label" "$trace"
+    failures=$((failures + 1))
+    return
+  fi
+  for line in "$@"; do
+    if ! grep -qF -- "$line" <<< "$trace"; then
+      printf 'FAIL %s: the error does not contain\n  %s\n%s\n\n' "$label" "$line" "$trace"
+      failures=$((failures + 1))
+      return
+    fi
+  done
+  printf 'ok   %s\n' "$label"
+}
+
+# A registered module written without the closure layer is refused
+# with a message that names its file and the arguments it requires.
+# The missing-argument error of Nix is lost under `nix eval` of a flake
+# output, which reports the output as an attribute the flake does not
+# provide.
+check_lines "mkModule of a file without the closure layer" \
+  'builtins.head (lib.caisson-core.mkModule "nixos" (builtins.toFile "without-closure.nix" "{ config, lib, ... }: { }")).imports' \
+  'In module of class `nixos` imported from `/nix/store/' \
+  '-without-closure.nix`.' \
+  'module requires `config` and `lib`, which the closure attrset does not hold.'
 
 if [ "$failures" != 0 ]; then
   printf '%s check(s) failed\n' "$failures"
