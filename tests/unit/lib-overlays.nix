@@ -6913,6 +6913,47 @@ in
         };
     in
     {
+      # A registry name may hold an `@`. The key of the registry
+      # wrapper is `modules.<class>.<name>@<project>`, and the selection
+      # and the `declaration` event of the module name the whole name,
+      # `dev@shell`, and the project that registered it.
+      "test: a module whose registry name holds an @ is recorded under its whole name" = {
+        expr =
+          let
+            atLib = caisson.mkLib {
+              dependencies = mockDependencies;
+              name = "at-names";
+              modules = callbackLib: {
+                structural."dev@shell" = callbackLib.caisson.structural.mkModule ({ ... }: { });
+              };
+            };
+            manifest =
+              (atLib.caisson.structural.mkTopConfiguration {
+                moduleImports = lib: [ lib.caisson.modules.structural."dev@shell" ];
+                configModule = { };
+              }).caisson.manifest;
+            declared = builtins.filter (
+              event: event.operation == "declaration" && atLib.hasPrefix "modules." event.key
+            ) manifest.history;
+          in
+          {
+            inherit (manifest.moduleImports) selected;
+            declared = builtins.map (event: {
+              inherit (event) key;
+              inherit (event.origin) project;
+            }) declared;
+          };
+        expected = {
+          selected = [ "modules.structural.dev@shell" ];
+          declared = [
+            {
+              key = "modules.structural.dev@shell";
+              project = "at-names";
+            }
+          ];
+        };
+      };
+
       "test: a caisson top returns the selected exports with the manifest beside them" = {
         expr =
           let

@@ -360,16 +360,18 @@
       # The parts of the key of a module of the registry,
       # `modules.<class>.<name>@<project>`: the registry key and the
       # project that registered the module, null where the library
-      # names no project.
+      # names no project. The project is what follows the last `@`, so
+      # a registry name may hold an `@` of its own.
       registryPartsOf =
         key:
         let
           parts = final.splitString "@" key;
           registered = final.last parts;
+          split = builtins.length parts >= 2;
         in
         {
-          key = builtins.head parts;
-          project = if builtins.length parts < 2 || registered == "" then null else registered;
+          key = if split then builtins.concatStringsSep "@" (final.init parts) else key;
+          project = if !split || registered == "" then null else registered;
         };
 
       # The registry key of a module of the registry, null for any
