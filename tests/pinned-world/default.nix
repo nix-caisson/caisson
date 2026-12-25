@@ -8317,11 +8317,7 @@ let
       # option, so its system reads them and fails. Its guest `guest`
       # misspells nothing, and nor does `good`. The check `registries`
       # reads the records of the configurations, which hold no option
-      # values. The check `unit` of the nix-unit configuration records
-      # every source of the composition before it reads the
-      # configuration, and the sources of this composition nest deeper
-      # than the call depth of Nix allows under `nix flake check`, so
-      # the test reads its name alone.
+      # values.
       && (
         let
           top = misspelledInEveryIntegrationTop;
@@ -8333,7 +8329,7 @@ let
           ];
         in
         builtins.all (name: fails top.checks.x86_64-linux.${name}.drvPath) (
-          builtins.filter (name: !(builtins.elem name (evaluating ++ [ "unit" ]))) (
+          builtins.filter (name: !(builtins.elem name evaluating)) (
             builtins.attrNames top.checks.x86_64-linux
           )
         )

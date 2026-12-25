@@ -13,9 +13,10 @@
 #   `core`, the store path of the caisson-core source that composed
 #   the library;
 # - `nodes`, every pinned source the library and the configuration
-#   reach, by an identifier: its store path, whether it is a flake, the
-#   identifiers of its inputs, and its source information (`rev`,
-#   `narHash` and the like);
+#   reach, by an identifier: its store path, whether it is a flake, its
+#   inputs, each an identifier or a position on the chain of flakes
+#   that leads to it, whether it is closed, and its source information
+#   (`rev`, `narHash` and the like);
 # - `composition`, what the mkLib call that composed the library
 #   declared, with each registry entry named by the file it was
 #   registered from;
@@ -36,27 +37,40 @@ let
   # Each source, as Nix hands a flake its inputs: a flake as its
   # outputs with its source information, `inputs`, `outPath` and
   # `sourceInfo`, and a source that is no flake as its source
-  # information and `outPath`.
-  nodes = builtins.mapAttrs (
-    _: node:
+  # information and `outPath`. `chain` is the list of flakes that leads
+  # to the node, nearest first. An input of the node that is `back` is
+  # the flake at that position of the chain, the node itself at 0.
+  sourceOf =
+    chain: id:
     let
+      node = spec.nodes.${id};
       sourceInfo = node.info // {
         outPath = node.path;
       };
+      within = [ source ] ++ chain;
+      source =
+        if node.flake then
+          callFlake {
+            src = node.path;
+            inputs = builtins.mapAttrs (
+              _: edge: if edge ? back then builtins.elemAt within edge.back else nodeOf within edge.id
+            ) node.inputs;
+            sourceInfo = node.info // {
+              inherit sourceInfo;
+            };
+          }
+        else
+          sourceInfo;
     in
-    if node.flake then
-      callFlake {
-        src = node.path;
-        inputs = builtins.mapAttrs (_: id: nodes.${id}) node.inputs;
-        sourceInfo = node.info // {
-          inherit sourceInfo;
-        };
-      }
-    else
-      sourceInfo
-  ) spec.nodes;
+    source;
 
-  sourcesOf = builtins.mapAttrs (_: id: nodes.${id});
+  # A closed node reaches no flake above it, so every chain gives it the
+  # same source, which is evaluated once.
+  closed = builtins.mapAttrs (id: _: sourceOf [ ] id) spec.nodes;
+
+  nodeOf = chain: id: if spec.nodes.${id}.closed then closed.${id} else sourceOf chain id;
+
+  sourcesOf = builtins.mapAttrs (_: id: closed.${id});
 
   inherit (spec) composition;
 

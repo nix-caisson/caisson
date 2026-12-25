@@ -108,24 +108,40 @@
           # A file inside the root of the caisson top is named under the
           # store path of the root. Any other file in the store is named
           # under the store path its name begins with.
+          #
+          # Nix copies a flake source to the store when a derivation
+          # depends on it, so a source can be read in an evaluation before
+          # it is in the store. The store path a file names gets its
+          # context from Nix: a string keeps the context it carries, a
+          # path is named through the string of the store path that holds
+          # it, and a string without context is named through
+          # `builtins.path` over that store path.
           inStore =
             entry: file:
             let
               string = toString file;
-              parts = final.splitString "/" string;
-              storePath = builtins.unsafeDiscardStringContext (
-                builtins.concatStringsSep "/" (final.take 4 parts)
-              );
+              plain = builtins.unsafeDiscardStringContext string;
+              parts = final.splitString "/" plain;
+              storePath = builtins.concatStringsSep "/" (final.take 4 parts);
+              below = builtins.substring (builtins.stringLength storePath) (builtins.stringLength plain) plain;
+              storePathOf =
+                path: if toString (dirOf path) == builtins.storeDir then path else storePathOf (dirOf path);
+              storeName = builtins.substring 33 (builtins.stringLength storePath) (baseNameOf storePath);
             in
-            if rootString != null && (string == rootString || final.hasPrefix "${rootString}/" string) then
+            if rootString != null && (plain == rootString || final.hasPrefix "${rootString}/" plain) then
               toString root.outPath
-              + builtins.substring (builtins.stringLength rootString) (builtins.stringLength string) string
-            else if final.hasPrefix "${builtins.storeDir}/" string && builtins.length parts >= 4 then
-              builtins.appendContext string {
-                ${storePath} = {
-                  path = true;
-                };
-              }
+              + builtins.substring (builtins.stringLength rootString) (builtins.stringLength plain) plain
+            else if final.hasPrefix "${builtins.storeDir}/" plain && builtins.length parts >= 4 then
+              if builtins.isPath file then
+                "${storePathOf file}" + below
+              else if builtins.hasContext string then
+                string
+              else
+                "${builtins.path {
+                  path = /. + storePath;
+                  name = storeName;
+                }}"
+                + below
             else
               throw ''
                 caisson: ${what} runs nix-unit in the build sandbox, which holds only files in
@@ -134,38 +150,79 @@
                 move the file into a source the caisson top pins.
               '';
 
+          isFlakeSource = source: builtins.isAttrs source && (source._type or null) == "flake";
+
+          # What identifies a flake on the chain of inputs that leads to
+          # it: its store path and the store paths of its inputs.
+          flakeKeyOf =
+            source:
+            let
+              pathOf = value: builtins.unsafeDiscardStringContext (toString (value.outPath or value));
+            in
+            {
+              path = pathOf source;
+              inputs = builtins.mapAttrs (_: pathOf) (source.inputs or { });
+            };
+
           # A source and every source it reaches through its inputs, as
           # the nodes of a graph keyed by an identifier: the hash of the
-          # store path and of the identifiers of the inputs.
+          # node. An input of a node is the identifier of the node of the
+          # input, or `back`, the position of the input on the chain of
+          # flakes that leads to the node, counted from the node itself
+          # at 0. A flake whose inputs lead back to it is a cycle, which
+          # a lock file holds when an input of a flake follows a flake
+          # that has the first flake among its inputs. `reach` is how
+          # many flakes above the node its back inputs and those of the
+          # nodes below it lead to. A node of reach 0 is `closed`: the
+          # flakes it reaches are the node and the nodes below it.
           graphOf =
-            entry: source:
+            entry: chain: source:
             let
-              isFlake = builtins.isAttrs source && (source._type or null) == "flake";
+              isFlake = isFlakeSource source;
               outPath = inStore entry (if builtins.isAttrs source then source.outPath else source);
-              inputs =
-                if isFlake then
-                  builtins.mapAttrs (name: graphOf "the input `${name}` of ${entry}") (source.inputs or { })
+              within = [ (flakeKeyOf source) ] ++ chain;
+              edgeOf =
+                name: input:
+                let
+                  back =
+                    if isFlakeSource input then
+                      final.lists.findFirstIndex (key: key == flakeKeyOf input) null within
+                    else
+                      null;
+                in
+                if back != null then
+                  { inherit back; }
                 else
-                  { };
+                  { graph = graphOf "the input `${name}` of ${entry}" within input; };
+              edges = if isFlake then builtins.mapAttrs edgeOf (source.inputs or { }) else { };
+              graphs = builtins.concatMap (edge: if edge ? graph then [ edge.graph ] else [ ]) (
+                builtins.attrValues edges
+              );
+              reach = builtins.foldl' final.max 0 (
+                builtins.map (edge: if edge ? graph then edge.graph.reach - 1 else edge.back) (
+                  builtins.attrValues edges
+                )
+              );
               # `builtins.toJSON` writes an attribute set that has an
               # `outPath` as that string alone, so the store path of a
               # node is its `path`.
               node = {
                 path = outPath;
                 flake = isFlake;
-                inputs = builtins.mapAttrs (_: graph: graph.id) inputs;
+                inputs = builtins.mapAttrs (
+                  _: edge: if edge ? graph then { inherit (edge.graph) id; } else { inherit (edge) back; }
+                ) edges;
                 info = sourceInfoOf source;
+                closed = reach == 0;
               };
               id = builtins.hashString "sha256" (builtins.unsafeDiscardStringContext (builtins.toJSON node));
             in
             {
-              inherit id;
-              nodes = builtins.foldl' (nodes: graph: nodes // graph.nodes) { ${id} = node; } (
-                builtins.attrValues inputs
-              );
+              inherit id reach;
+              nodes = builtins.foldl' (nodes: graph: nodes // graph.nodes) { ${id} = node; } graphs;
             };
 
-          graphsOf = kind: builtins.mapAttrs (name: graphOf "the ${kind} `${name}`");
+          graphsOf = kind: builtins.mapAttrs (name: graphOf "the ${kind} `${name}`" [ ]);
           idsOf = builtins.mapAttrs (_: graph: graph.id);
           nodesOf =
             graphs: builtins.foldl' (nodes: graph: nodes // graph.nodes) { } (builtins.attrValues graphs);

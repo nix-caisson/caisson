@@ -14,6 +14,11 @@
 # library composed again there. The check of `failing` fails to build,
 # and its log reports the failing case as failed and the passing case
 # as passed.
+#
+# A second caisson top (input-cycle) depends on the flake `a`, whose
+# input `b` has `a` as its input. Its nix-unit configuration
+# `input-cycle` builds: the sandbox evaluates the cycle again and its
+# cases read around it.
 { inputs }:
 let
   core = inputs.caisson.lib.caisson-core;
@@ -82,6 +87,35 @@ let
 
   importedProjectCheck =
     (importedProjectLib.caisson.flake-parts.mkTopConfiguration { }).checks.${system}."passing/unit";
+
+  inherit (inputs.caisson.lib.caisson) callFlake;
+  cycleA = callFlake {
+    src = ./input-cycle/sources/a;
+    inputs.b = cycleB;
+  };
+  cycleB = callFlake {
+    src = ./input-cycle/sources/b;
+    inputs.a = cycleA;
+  };
+
+  inputCycleLib = core.mkLib {
+    name = "input-cycle";
+    dependencies = {
+      inherit (inputs) nixpkgs flake-parts;
+      cycle = cycleA;
+    };
+    systems = [ "x86_64-linux" ];
+    projects = _dependencies: { caisson = inputs.caisson; };
+    defaultEcosystemSrc = dependencies: {
+      nixpkgs-lib = dependencies.nixpkgs;
+    };
+    inherit (inputs.caisson.lib.caisson.conventions ./input-cycle) configs;
+    pkgSets = lib: {
+      default = lib.caisson.nixpkgs.mkConfiguration { };
+    };
+  };
+
+  inputCycleCheck = (inputCycleLib.caisson.flake-parts.mkTopConfiguration { }).checks.${system}.unit;
 in
 assert
   !(builtins.tryEval importedProjectCheck.drvPath).success
@@ -96,6 +130,7 @@ pkgs.runCommand "nix-unit-integration"
   {
     passing = top.checks.${system}."passing/unit";
     inherit failing;
+    inputCycle = inputCycleCheck;
   }
   ''
     grep -qF '❌ testFailsOnPurpose' $failing/testBuildFailure.log
