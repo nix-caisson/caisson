@@ -9261,7 +9261,9 @@ in
       # entry `undeclared` imports no module that declares the option,
       # and the check refuses it with the option and the file that
       # declares it. The entry `declared` imports the core module of
-      # caisson for its class, and the check passes.
+      # caisson for its class, and the check passes. The check
+      # evaluates each entry that no configuration selects as well, so
+      # each library registers the one entry it reads.
       "test: the check registries holds the configurations option of an integration from a project to the core module" =
         let
           # The core module of caisson for the class `structural`. The
@@ -9273,29 +9275,35 @@ in
               configModule.greeting = "hello from an entry";
             };
           };
-          entriesLib = caisson.mkLib {
-            dependencies = mockDependencies;
-            systems = [ "x86_64-linux" ];
-            projects = _dependencies: {
-              greeter-project = {
-                libOverlays.default = greeterOverlay;
+          entries = {
+            undeclared = { lib, ... }: greeting lib;
+            declared =
+              { lib, ... }:
+              {
+                imports = [ structuralCore ];
+              }
+              // greeting lib;
+          };
+          # The library that registers the entry `entry` alone.
+          entriesLibWith =
+            entry:
+            caisson.mkLib {
+              dependencies = mockDependencies;
+              systems = [ "x86_64-linux" ];
+              projects = _dependencies: {
+                greeter-project = {
+                  libOverlays.default = greeterOverlay;
+                };
+              };
+              modules = _lib: {
+                structural.${entry} = entries.${entry};
               };
             };
-            modules = _lib: {
-              structural.undeclared = { lib, ... }: greeting lib;
-              structural.declared =
-                { lib, ... }:
-                {
-                  imports = [ structuralCore ];
-                }
-                // greeting lib;
-            };
-          };
           # The message of the check `registries` of a caisson top whose
           # structural configuration `child` selects the entry.
           messageOf =
             entry:
-            (entriesLib.caisson.structural.mkTopConfiguration {
+            ((entriesLibWith entry).caisson.structural.mkTopConfiguration {
               moduleImports = _lib: [ ];
               configModule =
                 { lib, ... }:
@@ -9306,6 +9314,14 @@ in
                   };
                 };
             }).caisson.manifest.checks.x86_64-linux.registries.derivation.message;
+          # The message of the check `registries` of a caisson top that
+          # selects no entry.
+          unselectedMessageOf =
+            entry:
+            ((entriesLibWith entry).caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = { };
+            }).caisson.manifest.checks.x86_64-linux.registries.derivation.message;
         in
         {
           expr = {
@@ -9313,10 +9329,18 @@ in
               messageOf "undeclared"
             );
             accepted = messageOf "declared";
+            refusedAlone =
+              lib.hasInfix "`modules.structural.undeclared`" (unselectedMessageOf "undeclared")
+              && lib.hasInfix "evaluated alone:\n  defines `caisson.greeter.configurations` in " (
+                unselectedMessageOf "undeclared"
+              );
+            acceptedAlone = unselectedMessageOf "declared";
           };
           expected = {
             refused = true;
             accepted = "";
+            refusedAlone = true;
+            acceptedAlone = "";
           };
         };
     };
