@@ -22,7 +22,9 @@
       };
 
       # The entries of `checks` that no entry of `caisson.checks` with
-      # a `derivation` defines: the checks other modules define.
+      # a `derivation` defines: the checks other modules define. Each
+      # names its option, `checks.<name>`, for the messages of the
+      # integration.
       plainNames = builtins.filter (name: (declared.${name}.derivation or null) == null) (
         builtins.attrNames config.checks
       );
@@ -33,6 +35,7 @@
         enable = true;
         code = integrations.definitionCodeOf options.checks name;
         top = null;
+        option = "checks.${name}";
       });
 
       # An entry of `caisson.checks` without a `derivation` annotates
@@ -96,7 +99,9 @@
           flake-parts integration records them: the entries of `checks`
           and of `caisson.checks`, each with its `derivation`, `category`,
           `description`, `enable` and `code`, the positions of the
-          definitions that declare it.
+          definitions that declare it. An entry of `checks` that no
+          entry of `caisson.checks` with a `derivation` defines also
+          names its option, `checks.<name>`, in `option`.
         '';
       };
 

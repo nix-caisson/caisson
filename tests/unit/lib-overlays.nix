@@ -4857,7 +4857,82 @@ in
           top.checks.x86_64-linux.toplevel.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.checks\\.toplevel` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets a `derivation`, and the nixos integration declares a\\s+default check named `toplevel`";
+          msg = "`caisson\\.checks\\.toplevel` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets a `derivation`, and the nixos integration declares a\\s+default check named `toplevel`, which checks this:\\s+the system closure of the NixOS configuration builds";
+        };
+      };
+
+      # The flake-parts integration adds the check `<package>-package`
+      # for each package of the flake. An entry of flake-parts' `checks`
+      # under that name is refused with the option the flake defines,
+      # its position, and the check the integration adds, and the
+      # message names the fixes that apply to an entry of `checks`.
+      "test: a flake-parts check under the name of the check of a package is refused with its option" = {
+        expr =
+          let
+            flake = checksLib.caisson.flake-parts.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                perSystem = {
+                  packages.hello = check "hello";
+                  checks.hello-package = check "cowsay";
+                };
+              };
+            };
+          in
+          flake.checks.x86_64-linux.hello-package.drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "`checks\\.hello-package` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check: the flake-parts integration\\s+adds the check `hello-package` itself, which checks this:\\s+the package `hello` of the flake builds\\s+Rename `checks\\.hello-package`\\. To give the default check a category or a\\s+description, or to turn it off, define `caisson\\.checks\\.hello-package` without a\\s+`derivation` in place of `checks\\.hello-package`\\.";
+        };
+      };
+
+      # An entry of `checks` that `caisson.checks` annotates is still
+      # the entry the flake defines, and the refusal names it.
+      "test: an annotated flake-parts check under the name of the check of a package is refused with its option" =
+        {
+          expr =
+            let
+              flake = checksLib.caisson.flake-parts.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = {
+                  perSystem = {
+                    packages.hello = check "hello";
+                    checks.hello-package = check "cowsay";
+                    caisson.checks.hello-package.category = "eval";
+                  };
+                };
+              };
+            in
+            flake.checks.x86_64-linux.hello-package.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`checks\\.hello-package` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+, [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check";
+          };
+        };
+
+      # An entry of `caisson.checks` with a `derivation` under the name
+      # of the check of a package is refused with its option, and the
+      # message says what the default check checks.
+      "test: a flake-parts caisson.checks entry under the name of the check of a package is refused" = {
+        expr =
+          let
+            flake = checksLib.caisson.flake-parts.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                perSystem = {
+                  packages.hello = check "hello";
+                  caisson.checks.hello-package = {
+                    derivation = check "cowsay";
+                    category = "eval";
+                  };
+                };
+              };
+            };
+          in
+          flake.checks.x86_64-linux.hello-package.drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "`caisson\\.checks\\.hello-package` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets a `derivation`, and the flake-parts integration declares a\\s+default check named `hello-package`, which checks this:\\s+the package `hello` of the flake builds\\s+Declare the check under another name, or leave `derivation` out to\\s+annotate the default check\\.";
         };
       };
 
