@@ -159,15 +159,18 @@
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special = selection.ecosystemSpecialArgs {
+            context = "lib.caisson.nix-darwin.mkConfigurationWithEcosystemArgs";
+          } { inherit lib; } args;
           evaluation = import "${src}/eval-config.nix" (
             {
               inherit lib;
-              modules = darwinModules;
+              modules = darwinModules ++ special.modules;
               # The composed library, which is what the modules receive
               # as `lib`.
-              specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.nix-darwin.mkConfigurationWithEcosystemArgs";
-              } { inherit lib; } args;
+              specialArgs = special.value;
             }
             // selection.ecosystemArgsBeside { } args
           );

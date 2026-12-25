@@ -505,6 +505,20 @@
             ++ [ systemModule ]
             ++ compatModulesFor { inherit src nixpkgsSrc; };
 
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies. The
+          # module system takes a special argument before an entry of
+          # `_module.args`, so `pkgs` and `userborn` here are the values
+          # every module receives, and the default of the read-only
+          # `nixpkgs.pkgs`.
+          special = selection.ecosystemSpecialArgs { inherit context; } {
+            inherit
+              lib
+              pkgs
+              userborn
+              ;
+          } args;
+
           evaluated =
             if (ecosystemArgs.overlays or [ ]) != [ ] then
               throw "${context}: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`."
@@ -521,18 +535,8 @@
                 }
                 (
                   {
-                    modules = moduleList;
-                    # The module system takes a special argument before an
-                    # entry of `_module.args`, so `pkgs` and `userborn`
-                    # here are the values every module receives, and the
-                    # default of the read-only `nixpkgs.pkgs`.
-                    specialArgs = selection.ecosystemSpecialArgs { inherit context; } {
-                      inherit
-                        lib
-                        pkgs
-                        userborn
-                        ;
-                    } args;
+                    modules = moduleList ++ special.modules;
+                    specialArgs = special.value;
                   }
                   // selection.ecosystemArgsBeside { } args
                 );

@@ -391,13 +391,16 @@
           # class reads it while the module system resolves `imports`.
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special = selection.ecosystemSpecialArgs {
+            context = "lib.caisson.nix-unit.mkConfigurationWithEcosystemArgs";
+          } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
               class = "nixUnit";
-              specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.nix-unit.mkConfigurationWithEcosystemArgs";
-              } { inherit lib; } args;
-              modules = moduleList;
+              specialArgs = special.value;
+              modules = moduleList ++ special.modules;
             }
             // selection.ecosystemArgsBeside { } args
           );

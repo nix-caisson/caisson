@@ -200,42 +200,45 @@
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special =
+            selection.ecosystemSpecialArgs
+              {
+                context = "lib.caisson.hjem.mkConfigurationWithEcosystemArgs";
+              }
+              (
+                {
+                  inherit
+                    lib
+                    pkgs
+                    ;
+                  hjem-lib = hjemLib;
+                }
+                # The name of the user, which hjem's OS modules hand a user
+                # as the name of its entry in `hjem.users`. A configuration
+                # without a name gets the default of hjem's user module,
+                # `_module.args.name`.
+                // lib.optionalAttrs (name != null) { inherit name; }
+                # hjem's OS modules hand a user the evaluated options of the
+                # system configuration as `osConfig` and their declarations
+                # as `osOptions`, and the NixOS module also hands it `utils`.
+                # hjem evaluates a user nowhere else, so a hjem configuration
+                # with no system configuration above it gets neither.
+                // lib.optionalAttrs (systemConfiguration != null) {
+                  osConfig = systemConfiguration.value.config;
+                  osOptions = systemConfiguration.value.options;
+                }
+                // lib.optionalAttrs nixosUser {
+                  inherit (systemConfigurationArgs) utils;
+                }
+              )
+              args;
           evaluation = lib.evalModules (
             {
               class = "hjem";
-              specialArgs =
-                selection.ecosystemSpecialArgs
-                  {
-                    context = "lib.caisson.hjem.mkConfigurationWithEcosystemArgs";
-                  }
-                  (
-                    {
-                      inherit
-                        lib
-                        pkgs
-                        ;
-                      hjem-lib = hjemLib;
-                    }
-                    # The name of the user, which hjem's OS modules hand a user
-                    # as the name of its entry in `hjem.users`. A configuration
-                    # without a name gets the default of hjem's user module,
-                    # `_module.args.name`.
-                    // lib.optionalAttrs (name != null) { inherit name; }
-                    # hjem's OS modules hand a user the evaluated options of the
-                    # system configuration as `osConfig` and their declarations
-                    # as `osOptions`, and the NixOS module also hands it `utils`.
-                    # hjem evaluates a user nowhere else, so a hjem configuration
-                    # with no system configuration above it gets neither.
-                    // lib.optionalAttrs (systemConfiguration != null) {
-                      osConfig = systemConfiguration.value.config;
-                      osOptions = systemConfiguration.value.options;
-                    }
-                    // lib.optionalAttrs nixosUser {
-                      inherit (systemConfigurationArgs) utils;
-                    }
-                  )
-                  args;
-              modules = moduleList;
+              specialArgs = special.value;
+              modules = moduleList ++ special.modules;
             }
             // selection.ecosystemArgsBeside { } args
           );

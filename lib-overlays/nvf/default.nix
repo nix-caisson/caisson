@@ -152,22 +152,25 @@
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special =
+            selection.ecosystemSpecialArgs
+              {
+                context = "lib.caisson.nvf.mkConfigurationWithEcosystemArgs";
+              }
+              {
+                inherit inputs;
+                self = src;
+                modulesPath = toString "${src}/modules";
+                lib = nvfLib;
+              }
+              args;
           evaluation = nvfLib.evalModules (
             {
               class = "nvf";
-              specialArgs =
-                selection.ecosystemSpecialArgs
-                  {
-                    context = "lib.caisson.nvf.mkConfigurationWithEcosystemArgs";
-                  }
-                  {
-                    inherit inputs;
-                    self = src;
-                    modulesPath = toString "${src}/modules";
-                    lib = nvfLib;
-                  }
-                  args;
-              modules = nvfModuleList;
+              specialArgs = special.value;
+              modules = nvfModuleList ++ special.modules;
             }
             // selection.ecosystemArgsBeside { } args
           );

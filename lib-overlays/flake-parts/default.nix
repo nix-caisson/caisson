@@ -148,11 +148,15 @@
             (if name != null then { moduleLocation = name; } else { })
             // {
               inputs = manifest.dependencies;
-              specialArgs = selection.ecosystemSpecialArgs {
-                context = "lib.caisson.flake-parts.mkConfigurationWithEcosystemArgs";
-              } { inherit lib; } args;
+              specialArgs = special.value;
             }
             // selection.ecosystemArgsBeside { } args;
+
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special = selection.ecosystemSpecialArgs {
+            context = "lib.caisson.flake-parts.mkConfigurationWithEcosystemArgs";
+          } { inherit lib; } args;
 
           # The package set `perSystem` runs on, its `pkgs`: the package
           # set selection that applies to the flake, applied to the package
@@ -195,7 +199,8 @@
             frameworkModules
             ++ [ pkgSetModule ]
             ++ moduleImports registry
-            ++ (if configModule == null then [ ] else [ configModule ]);
+            ++ (if configModule == null then [ ] else [ configModule ])
+            ++ special.modules;
 
           # `evalFlakeModule` takes a single module: flake-parts' core
           # modules followed by the modules of the composition.

@@ -134,28 +134,31 @@
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special =
+            selection.ecosystemSpecialArgs
+              {
+                context = "lib.caisson.kubenix.mkConfigurationWithEcosystemArgs";
+              }
+              {
+                inherit pkgs;
+                lib = kubenixLib;
+                kubenix = {
+                  lib = import "${src}/lib" {
+                    inherit pkgs;
+                    inherit (pkgs) lib;
+                  };
+                  evalModules = import "${src}/lib/eval-modules.nix" { inherit pkgs; };
+                  modules = import "${src}/modules";
+                };
+              }
+              args;
           evaluation = kubenixLib.evalModules (
             {
               class = "kubenix";
-              specialArgs =
-                selection.ecosystemSpecialArgs
-                  {
-                    context = "lib.caisson.kubenix.mkConfigurationWithEcosystemArgs";
-                  }
-                  {
-                    inherit pkgs;
-                    lib = kubenixLib;
-                    kubenix = {
-                      lib = import "${src}/lib" {
-                        inherit pkgs;
-                        inherit (pkgs) lib;
-                      };
-                      evalModules = import "${src}/lib/eval-modules.nix" { inherit pkgs; };
-                      modules = import "${src}/modules";
-                    };
-                  }
-                  args;
-              modules = moduleList;
+              specialArgs = special.value;
+              modules = moduleList ++ special.modules;
             }
             // selection.ecosystemArgsBeside { } args
           );

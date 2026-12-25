@@ -127,26 +127,30 @@
             ++ (if configModule == null then [ ] else [ configModule ])
             ++ [ metaModule ];
 
+          # The special arguments, and the module that refuses the
+          # configuration where they name one caisson supplies.
+          special =
+            selection.ecosystemSpecialArgs
+              {
+                context = "lib.caisson.terranix.mkConfigurationWithEcosystemArgs";
+                attr = "extraArgs";
+              }
+              {
+                inherit lib;
+                _class = "terranix";
+              }
+              args;
+
           callArgsWith =
             extra:
             {
               inherit pkgs;
-              modules = moduleList ++ extra;
+              modules = moduleList ++ special.modules ++ extra;
               # terranix names the special arguments `extraArgs`. The
               # core evaluates the modules without a class, so `_class`
               # among them gives the modules the class of the
               # integration as `_class`.
-              extraArgs =
-                selection.ecosystemSpecialArgs
-                  {
-                    context = "lib.caisson.terranix.mkConfigurationWithEcosystemArgs";
-                    attr = "extraArgs";
-                  }
-                  {
-                    inherit lib;
-                    _class = "terranix";
-                  }
-                  args;
+              extraArgs = special.value;
             }
             // selection.ecosystemArgsBeside { attr = "extraArgs"; } args;
           callArgs = callArgsWith [ ];
