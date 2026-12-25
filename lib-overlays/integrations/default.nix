@@ -388,7 +388,14 @@
       # that lib that returns a list of registered modules. `name` is
       # the argument or the option that gives the selection, and
       # `context` names where it is given, for the message of a
-      # selection that is not a function or returns no list.
+      # selection that is not a function or returns no list, or that
+      # holds a module of the registry of another class.
+      #
+      # Guard: a module of the registry whose class
+      # (`classOfModule`) is not `class` is refused with its registry
+      # key and its class. A module of the class generic states no
+      # class, so any selection takes it. A module that is not from the
+      # registry is taken as it is.
       appliedSelection =
         {
           context,
@@ -398,6 +405,19 @@
         lib: selection:
         let
           shape = "`${name} = lib: [ lib.caisson.modules.${class}.<name> ];`";
+          checked =
+            module:
+            let
+              key = registryKeyOf module;
+              stated = if key == null then null else classOfModule module;
+            in
+            if stated == null || stated == class then
+              module
+            else
+              throw ''
+                ${context}: `${name}` selects the registered module `${key}`,
+                a module of the class `${stated}`, and the selection takes modules of the class `${class}`.
+              '';
           selected = selection lib;
         in
         if !final.isFunction selection then
@@ -413,7 +433,7 @@
             but it returned a ${builtins.typeOf selected}.
           ''
         else
-          selected;
+          builtins.map checked selected;
 
       # The default selection of `class` for a configuration, by the
       # rule of `moduleImportsOf`, as `{ module; entry; }` pairs: each

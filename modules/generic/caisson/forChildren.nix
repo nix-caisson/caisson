@@ -38,7 +38,9 @@
         additions to the nearest configurations of a class alone.
 
         A module listed here is a module registered in the
-        composition, on `mkLib` or by a project.
+        composition, on `mkLib` or by a project, in the class it is
+        added for or in the class generic. A module registered in
+        another class is refused.
       '';
     };
 
