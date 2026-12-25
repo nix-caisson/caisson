@@ -7676,6 +7676,55 @@ in
         expected = false;
       };
 
+      # A caisson top whose mkLib call passes no `name`, with a
+      # flake-parts configuration registered, is refused, with the
+      # registered names, rather than evaluated with no config module.
+      "test: a caisson top with no name and registered configurations of its integration is refused" = {
+        expr =
+          (caisson.mkLib {
+            dependencies = mockDependencies;
+            systems = [ "x86_64-linux" ];
+            configs = callbackLib: {
+              flake-parts.my-project = callbackLib.caisson.flake-parts.mkModule (
+                { ... }:
+                {
+                  perSystem.packages.probe = derivation {
+                    name = "probe";
+                    system = "x86_64-linux";
+                    builder = "/bin/sh";
+                  };
+                }
+              );
+            };
+          }).caisson.flake-parts.mkTopConfiguration
+            { moduleImports = _lib: [ ]; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "the flake-parts configuration at the caisson top has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for flake-parts are my-project.[[:space:]]+Set `name` in the mkLib call";
+        };
+      };
+
+      # A caisson top whose mkLib call passes no `name`, with nothing
+      # registered for its integration, has no config module: a
+      # project that only registers modules evaluates.
+      "test: a caisson top with no name and nothing registered for its integration has no config module" =
+        {
+          expr =
+            let
+              outputs =
+                (caisson.mkLib {
+                  dependencies = mockDependencies;
+                  systems = [ "x86_64-linux" ];
+                  modules = callbackLib: {
+                    flake.thing = callbackLib.caisson.flake-parts.mkModule ({ ... }: { });
+                  };
+                }).caisson.flake-parts.mkTopConfiguration
+                  { moduleImports = _lib: [ ]; };
+            in
+            builtins.attrNames outputs.packages;
+          expected = [ "x86_64-linux" ];
+        };
+
       "test: an evaluator argument is refused" = {
         expr = registeringLib.caisson.structural.mkConfiguration {
           configModule = { };

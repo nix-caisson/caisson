@@ -342,8 +342,13 @@
       # configuration registered under its name for that integration
       # (`lib.caisson.configs.<integration>.<name>`). A nixos-minimal
       # configuration named `small` takes `configs/nixos-minimal/small`
-      # and never `configs/nixos/small`. A configuration with no name
-      # has no config module, and returns null. A named configuration
+      # and never `configs/nixos/small`. A configuration with no name is
+      # a caisson top whose mkLib call passes no `name`. It has no config
+      # module, and returns null, when nothing is registered for its
+      # integration, as in a project that only registers modules. With
+      # configurations registered for its integration, it is refused,
+      # with their names: the `name` left out of mkLib would otherwise
+      # evaluate an empty caisson top. A named configuration
       # with nothing registered under its name is refused, with the
       # names that are registered, so a misspelled name fails here
       # rather than evaluating an empty configuration. With `optional`,
@@ -382,7 +387,17 @@
         if configModule != null then
           configModule
         else if name == null then
-          null
+          if optional || names == [ ] then
+            null
+          else
+            refusalModule ''
+              caisson: the ${integration} configuration at the caisson top has no name, since the mkLib call
+              passes no `name`, and it is given no `configModule`. The configurations
+              registered for ${integration} are ${builtins.concatStringsSep ", " names}.
+              Set `name` in the mkLib call to the name of the configuration registered
+              as the caisson top, pass the module as `configModule`, or pass
+              `configModule = { };` to declare the caisson top with no config module.
+            ''
         else if registered ? ${name} then
           registered.${name}
         else if optional then
