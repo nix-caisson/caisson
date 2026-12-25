@@ -370,6 +370,23 @@
         else
           string;
 
+      # The file that holds a definition the module system records as
+      # coming from `file`, as the record writes it (`inSource`). The
+      # module system records a module imported from a directory under
+      # the directory, and Nix reads that module from the `default.nix`
+      # of the directory, so a directory gives that file.
+      definitionFileOf =
+        file:
+        let
+          string = toString file;
+        in
+        inSource (
+          if final.hasPrefix "/" string && builtins.pathExists "${string}/default.nix" then
+            "${string}/default.nix"
+          else
+            string
+        );
+
       # The parts of the key of a module of the registry,
       # `modules.<class>.<name>@<project>`: the registry key and the
       # project that registered the module, null where the library
@@ -3339,10 +3356,19 @@
         path:
         builtins.concatStringsSep " / " (builtins.map (segment: "${segment.type} ${segment.name}") path);
 
-      # A position as the export record holds it: the file and the
-      # line number (`line`) of what `builtins.unsafeGetAttrPos` returns, null
-      # when it returns none.
-      positionOf = position: if position == null then null else { inherit (position) file line; };
+      # A position as the export record holds it: the file, as the
+      # record writes it (`inSource`), and the line number (`line`) of
+      # what `builtins.unsafeGetAttrPos` returns, null when it returns
+      # none.
+      positionOf =
+        position:
+        if position == null then
+          null
+        else
+          {
+            file = inSource position.file;
+            inherit (position) line;
+          };
 
       # The positions of the definitions of the entry `name` of
       # `option`, an option of a configuration whose value is an
@@ -3363,7 +3389,7 @@
               (
                 if position == null then
                   {
-                    file = inSource definition.file;
+                    file = definitionFileOf definition.file;
                     line = null;
                   }
                 else
@@ -4524,7 +4550,7 @@
             definition:
             let
               result = definition.value configurations;
-              where = "${selector} of ${declaring}, defined in ${toString definition.file},";
+              where = "${selector} of ${declaring}, defined in ${definitionFileOf definition.file},";
               refused = builtins.filter (name: !(isDeclared result.${name})) (builtins.attrNames result);
               first = builtins.head refused;
             in
@@ -4920,6 +4946,7 @@
             isRefusalModule
             raiseRefusal
             definitionCodeOf
+            definitionFileOf
             showCode
             displayName
             declarationEventsOf

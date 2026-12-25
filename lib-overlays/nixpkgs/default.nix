@@ -555,18 +555,26 @@
           # ./. { }`, `nix-build -A`, `nix-shell -p`, `nix-env -f`,
           # `nix repl -f`): the set for the current system, with
           # `__functor` taking the legacy arguments and returning the
-          # set for the system asked for. Nix auto-calls a lambda and
-          # not a functor, so `nix-build -A hello` indexes the set and
-          # `import ./. { system = "aarch64-linux"; }` calls it.
-          # `builtins.currentSystem` is the legacy default and absent in
-          # pure evaluation, where the result is the functor alone and
-          # a caller passes `system`. The result is the functor alone
-          # as well where the package config builds no set for the
-          # current system, so a call for a system it builds a set for
-          # still gives that set. `overlays` are applied over the
-          # config's selection with the set's `appendOverlays`; a
-          # `config` is refused, since the config is the package
-          # config's module. Nothing beyond `__functor` is added: the
+          # set for the system asked for. The commands that evaluate a
+          # file (`nix-build`, `nix-instantiate`, `nix repl -f`, and
+          # `nix eval -f`) call a functor the way they call a lambda,
+          # with the arguments of `--arg` and `--argstr`, in every Nix
+          # release since 1.11 and in Lix. So `nix-build -A hello`
+          # builds from the set the functor returns for the current
+          # system, and `nix-build -A hello --argstr system aarch64-linux`
+          # from the set for that system. An expression that imports the
+          # file and does not call it reads the set for the current
+          # system, and `import ./. { system = "aarch64-linux"; }` calls
+          # the functor. `builtins.currentSystem` is the legacy default
+          # and absent in pure evaluation. There the result is the
+          # functor alone, and a call without `system` is refused, so a
+          # command passes `--argstr system` and an expression passes
+          # `system`. The result is the functor alone as well where the
+          # package config builds no set for the current system, so a
+          # call for a system it builds a set for still gives that set.
+          # `overlays` are applied over the config's selection with the
+          # set's `appendOverlays`; a `config` is refused, since the
+          # config is the package config's module. Nothing beyond `__functor` is added: the
           # set carries its manifest in `pkgs.lib`.
           mkTopPkgSet =
             packageConfig:

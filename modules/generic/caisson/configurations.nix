@@ -49,8 +49,12 @@ let
 
   # What this configuration adds to the export record of what it
   # exports, by integration: its `exportNote`, and the files that
-  # define its `exported`. The module system records the file of each
-  # definition of an option but not its line number, so a position
+  # define its `exported` (`definitionFileOf`). The module system
+  # records the file of each definition of an option and not the
+  # attribute set the definition is written in. Nix gives the position
+  # of an attribute from the attribute set that holds it
+  # (`builtins.unsafeGetAttrPos`) and has no builtin that gives the
+  # position of a function. A selector is a function, so a position
   # here has the file and a `line` of null. The module
   # system counts the default of an option among its definitions, at
   # the priority of `mkOptionDefault`, with the file that declares the
@@ -70,7 +74,7 @@ let
           [ ]
         else
           builtins.map (definition: {
-            inherit (definition) file;
+            file = lib.caisson.integrations.definitionFileOf definition.file;
             line = null;
           }) exported.definitionsWithLocations;
     }
