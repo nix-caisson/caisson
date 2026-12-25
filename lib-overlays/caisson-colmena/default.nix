@@ -44,11 +44,25 @@
     final: prev:
     let
 
-      resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
-      ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
+      # The name of the integration a colmena configuration was built
+      # with, from its manifest, for the messages: this integration, or
+      # the `colmena` integration, which builds on it.
+      contextOf = manifest: "lib.caisson.${manifest.type or "caisson-colmena"}";
+      # The colmena source of a configuration and its account, from its
+      # manifest, with the messages naming the integration the
+      # configuration was built with.
+      resolveEcosystemSrc =
+        args:
+        final.caisson.integrations.resolveEcosystemSrc (
+          ecosystem // { context = contextOf args.manifest; }
+        ) args;
+      ecosystemAccountOf =
+        args:
+        final.caisson.integrations.ecosystemAccountOf (
+          ecosystem // { context = contextOf args.manifest; }
+        ) args;
       ecosystem = {
         name = "colmena";
-        context = "lib.caisson.caisson-colmena";
         # A colmena flake publishes the hive schema as `lib.makeHive`
         # and the modules of a node as `nixosModules`.
         holds = [ ];
@@ -147,7 +161,7 @@
       # not select it, and when it does not declare the `deployment`
       # options colmena reads.
       nodesOf =
-        allEntries:
+        context: allEntries:
         let
           entries = builtins.filter (
             entry:
@@ -162,7 +176,7 @@
               node
             else
               throw ''
-                lib.caisson.caisson-colmena: the node `${name}` declares no `deployment` options,
+                ${context}: the node `${name}` declares no `deployment` options,
                 which colmena reads. A NixOS configuration nested in a colmena
                 configuration gets them from caisson's `colmena-deployment` module by
                 default; a configuration that passes `moduleImports` lists that module itself.
@@ -170,7 +184,7 @@
         in
         if repeated != [ ] then
           throw ''
-            lib.caisson.caisson-colmena: a node is a single evaluation result of a NixOS configuration,
+            ${context}: a node is a single evaluation result of a NixOS configuration,
             and these NixOS configurations are evaluated per system, for more than one system:
             ${builtins.concatStringsSep "\n" (
               builtins.map (
@@ -183,7 +197,7 @@
           builtins.mapAttrs checked published
         else
           throw ''
-            lib.caisson.caisson-colmena: colmena's node filter cannot address ${
+            ${context}: colmena's node filter cannot address ${
               builtins.concatStringsSep ", " (map (n: "\"${n}\"") bad)
             }. A node name is non-empty, does not start with `@` (a tag) and contains no `,` (a separator).
           '';
@@ -199,15 +213,16 @@
       introspectPkgsOf =
         manifest:
         let
+          context = contextOf manifest;
           system =
             manifest.system or builtins.currentSystem or (throw ''
-              lib.caisson.caisson-colmena: `colmena eval` reads the package set of the colmena
+              ${context}: `colmena eval` reads the package set of the colmena
               configuration for the system evaluating it, since the colmena configuration
               states no `system`, and pure evaluation has no current system.
               Construct the colmena configuration with `system`, or run `colmena eval --impure`.
             '');
           messages = {
-            context = "lib.caisson.caisson-colmena";
+            inherit context;
             what = "`colmena eval` of the colmena configuration for ${system}";
           };
           pkgSets = final.caisson.integrations.pkgSetsForSystem messages manifest system;
@@ -220,19 +235,21 @@
       # the target host that caisson's `colmena-deployment` module
       # defaults (modules/nixos/colmena-deployment). `pkgs` is the
       # package set `colmena eval` hands its expression, read only by
-      # `introspect`.
+      # `introspect`. `context` names the integration the colmena
+      # configuration was built with, in the messages.
       hiveOf =
         {
+          context,
           src,
           config,
           pkgs,
         }:
         let
-          nodes = nodesOf config.caisson.exports.configurations;
+          nodes = nodesOf context config.caisson.exports.configurations;
           upstreamSchema = (src.lib.makeHive { }).__schema;
         in
         if upstreamSchema != schema then
-          throw "lib.caisson.caisson-colmena emits hive schema ${schema}, but this colmena expects ${upstreamSchema}."
+          throw "${context} emits hive schema ${schema}, but this colmena expects ${upstreamSchema}."
         else
           rec {
             __schema = schema;
@@ -328,6 +345,7 @@
           # records the modules NixOS received.
           modules = moduleList;
           outputs.hive = hiveOf {
+            context = contextOf manifest;
             inherit src;
             inherit (evaluated) config;
             pkgs = introspectPkgsOf manifest;
@@ -425,11 +443,13 @@
           # The module declaring `meta`, the keys colmena's command reads.
           metaOptions = colmenaOptions;
           # The hive of an evaluated colmena configuration, from its
-          # `config`, the colmena source and the package set of
-          # `colmena eval`.
+          # `config`, the colmena source, the package set of
+          # `colmena eval`, and the `context` its messages name, such as
+          # `lib.caisson.colmena`.
           inherit hiveOf;
           # The package set of `colmena eval` for a colmena
-          # configuration, from its manifest.
+          # configuration, from its manifest. Its messages name the
+          # integration of the manifest's `type`.
           inherit introspectPkgsOf;
           # How a colmena configuration is published: as `colmenaHive`.
           inherit exportsTo;

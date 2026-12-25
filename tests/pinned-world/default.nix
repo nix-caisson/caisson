@@ -9721,7 +9721,13 @@ let
     # - `overlays` in the `ecosystemArgs` of a system-manager
     #   configuration;
     # - a `meta.nodeNixpkgs` of a colmena hive that is not a package
-    #   set, for the node `refused`, beside the node `alpha`.
+    #   set, for the node `refused`, beside the node `alpha`;
+    # - an `ecosystemSrc` that is not a function;
+    # - an `ecosystemSrc` that selects a source of the wrong kind;
+    # - the `ecosystemSrc` of a home-manager configuration that selects
+    #   a home-manager other than the one the composition declares,
+    #   tests/pinned-world/second-home-manager, whose files throw when
+    #   they are read.
     refusedArgumentsFailTheirConfigurationAlone =
       let
         fails = value: !(builtins.tryEval (builtins.deepSeq value value)).success;
@@ -9834,6 +9840,30 @@ let
           };
           home-manager = lib.caisson.home-manager.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.home-manager;
+          };
+        })
+      )
+      && confined (
+        nixosAndHome (lib: {
+          nixos = lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = ./class-probe;
+            configModule = minimalNixosBase;
+          };
+          home-manager = lib.caisson.home-manager.mkConfiguration {
+            ecosystemSrc = ./second-home-manager;
+            configModule = aliceHomeModule;
+          };
+        })
+      )
+      && confined (
+        nixosAndHome (lib: {
+          nixos = lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = _dependencies: ./class-probe;
+            configModule = minimalNixosBase;
+          };
+          home-manager = lib.caisson.home-manager.mkConfiguration {
+            ecosystemSrc = _dependencies: ./second-home-manager;
+            configModule = aliceHomeModule;
           };
         })
       )

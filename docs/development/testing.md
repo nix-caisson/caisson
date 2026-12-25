@@ -109,7 +109,7 @@ plumbing works.
   the local path in `NPINS_OVERRIDE_<name>` as that default.nix does,
   and
   `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
-  set for the current system.
+  set for the current system, called with `system` or `localSystem`.
 - **Location:** `tests/impure-evaluation/check.sh`
 - **Mechanism:** nix-unit evaluates purely and cannot make a git
   repository, so the script makes the repositories and runs `nix eval

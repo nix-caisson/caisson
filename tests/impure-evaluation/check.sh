@@ -6,8 +6,8 @@
 # name npins' generated default.nix gives it, and replacing a pin with
 # the local path in NPINS_OVERRIDE_<name> as that default.nix does; and
 # `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
-# set for the current system, called by an expression and by a command
-# that evaluates a file. nix-unit evaluates purely and cannot
+# set for the current system, called by an expression with `system` or
+# `localSystem` and by a command that evaluates a file. nix-unit evaluates purely and cannot
 # make a git repository, so this makes the repositories and runs the
 # real evaluator on each case.
 #
@@ -235,7 +235,15 @@ holds "mkTopPkgSet gives the set of another system when the current system has n
 
 refuses "mkTopPkgSet refuses the current system when it has no set" \
   "$elsewhere (top { }).marker" \
-  "The package config \`elsewhere\` has no set for"
+  "lib.caisson.nixpkgs.mkTopPkgSet: the package config \`elsewhere\` has no set for"
+
+holds "mkTopPkgSet gives the set of the system of a localSystem" \
+  "$elsewhere (top { localSystem = other; }).marker == other
+     && (top { localSystem = { system = other; }; }).marker == other"
+
+refuses "mkTopPkgSet refuses system and localSystem together" \
+  "$elsewhere (top { system = other; localSystem = other; }).marker" \
+  "lib.caisson.nixpkgs.mkTopPkgSet: \`system\` and \`localSystem\` name the same platform"
 
 # The same package config as the `default.nix` of a directory, read by
 # a command that evaluates a file. The command calls the functor with
@@ -261,7 +269,7 @@ name="a command calls mkTopPkgSet for the current system"
 if out="$(nix eval "${flags[@]}" --raw --file "$work/top" marker 2>&1)"; then
   printf 'FAIL %s: evaluated without an error:\n%s\n\n' "$name" "$out"
   failures=$((failures + 1))
-elif grep -qF -- "The package config \`elsewhere\` has no set for" <<< "$out"; then
+elif grep -qF -- "lib.caisson.nixpkgs.mkTopPkgSet: the package config \`elsewhere\` has no set for" <<< "$out"; then
   printf 'ok   %s\n' "$name"
 else
   printf 'FAIL %s: the error does not name the missing set\n%s\n\n' "$name" "$out"

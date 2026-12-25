@@ -37,6 +37,18 @@
         inherit system;
         overlays = [ (_final: _prev: { topMarker = "ok"; }) ];
       };
+      # `localSystem` and `crossSystem`, as `import nixpkgs` takes
+      # them. A `localSystem` that elaborates to the platform of
+      # `system` gives the set of `system`.
+      cross = "aarch64-linux";
+      tuned = {
+        inherit system;
+        gcc.arch = "x86-64-v3";
+      };
+      sameAsUpstream =
+        args: path:
+        (lib.getAttrFromPath path (top args)).drvPath
+        == (lib.getAttrFromPath path (import inputs.nixpkgs args)).drvPath;
       # The traced set of the same package config, and a package made
       # from it by two further steps.
       traced = configs.default.traced.children.nixpkgs.${system}.value;
@@ -76,6 +88,41 @@
         assert (top { inherit system; }).hello.drvPath == pkgs.hello.drvPath;
         assert (top { inherit system; }).lib.caisson.pkgsManifest.name == system;
         assert marked.topMarker == "ok" && marked ? nixpkgs-pkg-sets;
+        assert (top { localSystem = system; }).hello.drvPath == pkgs.hello.drvPath;
+        assert (top { localSystem = { inherit system; }; }).hello.drvPath == pkgs.hello.drvPath;
+        assert sameAsUpstream {
+          inherit system;
+          crossSystem = cross;
+        } [ "hello" ];
+        assert sameAsUpstream {
+          localSystem = { inherit system; };
+          crossSystem = {
+            system = cross;
+          };
+        } [ "hello" ];
+        assert sameAsUpstream { localSystem = tuned; } [ "hello" ];
+        assert
+          (top {
+            inherit system;
+            crossSystem = system;
+          }).hello.drvPath == pkgs.hello.drvPath;
+        assert
+          (top {
+            inherit system;
+            crossSystem = cross;
+            overlays = [ (_final: _prev: { topMarker = "ok"; }) ];
+          }).topMarker == "ok";
+        assert
+          (top {
+            inherit system;
+            crossSystem = cross;
+          })
+            ? nixpkgs-pkg-sets;
+        assert fails
+          (top {
+            inherit system;
+            localSystem = system;
+          }).hello.drvPath;
         assert fails (top { system = "riscv64-linux"; }).hello.drvPath;
         assert fails
           (top {

@@ -128,7 +128,16 @@
         else if builtins.isFunction explicit then
           explicit (manifest.dependencies or { })
         else
-          throw ''
+          throw (notAFunctionRefusalOf context explicit);
+
+      # The message that refuses an `ecosystemSrc` that is not a
+      # function, or null where it is one or is absent.
+      notAFunctionRefusalOf =
+        context: explicit:
+        if explicit == null || builtins.isFunction explicit then
+          null
+        else
+          ''
             ${context}: `ecosystemSrc` is a function of the dependencies passed to mkLib that
             returns the source to use, `ecosystemSrc = dependencies: dependencies.<name>;`,
             but got a ${builtins.typeOf explicit}.
@@ -143,8 +152,10 @@
 
       # The message that refuses the source `resolveEcosystemSrc`
       # resolves from the same arguments, or null where the source holds
-      # every file and publishes every attribute the ecosystem lists. A
-      # miss throws, as in `resolveEcosystemSrc`. The account of a
+      # every file and publishes every attribute the ecosystem lists. An
+      # `ecosystemSrc` that is not a function is refused before any
+      # source is resolved (`notAFunctionRefusalOf`). A miss throws, as
+      # in `resolveEcosystemSrc`. The account of a
       # source (`ecosystemAccountOf`) carries it as `refusal`, which
       # `mkModuleConfiguration` reads to confine a refused source to
       # the configuration that reads it.
@@ -166,14 +177,20 @@
           explicit ? null,
           manifest ? final.caisson-core.libManifest or { },
         }@args:
-        checkEcosystemSrc {
-          inherit context holds publishes;
-          key = name;
-          what = ecosystemUserOf manifest;
-          source = ecosystemSourceOf (
-            ecosystemAccountOf { inherit name context; } { inherit explicit manifest; }
-          );
-        } (resolvedEcosystemSrc ecosystem args);
+        let
+          notAFunction = notAFunctionRefusalOf context explicit;
+        in
+        if notAFunction != null then
+          notAFunction
+        else
+          checkEcosystemSrc {
+            inherit context holds publishes;
+            key = name;
+            what = ecosystemUserOf manifest;
+            source = ecosystemSourceOf (
+              ecosystemAccountOf { inherit name context; } { inherit explicit manifest; }
+            );
+          } (resolvedEcosystemSrc ecosystem args);
 
       # The source the layered resolution finds, unchecked, or the miss.
       resolvedEcosystemSrc =
@@ -342,8 +359,13 @@
       # configuration registered under its name for that integration
       # (`lib.caisson.configs.<integration>.<name>`). A nixos-minimal
       # configuration named `small` takes `configs/nixos-minimal/small`
-      # and never `configs/nixos/small`. A configuration with no name
-      # has no config module, and returns null. A named configuration
+      # and never `configs/nixos/small`. A configuration with no name is
+      # a caisson top whose mkLib call passes no `name`. It has no config
+      # module, and returns null, when nothing is registered for its
+      # integration, as in a project that only registers modules. With
+      # configurations registered for its integration, it is refused,
+      # with their names: the `name` left out of mkLib would otherwise
+      # evaluate an empty caisson top. A named configuration
       # with nothing registered under its name is refused, with the
       # names that are registered, so a misspelled name fails here
       # rather than evaluating an empty configuration. With `optional`,
@@ -382,7 +404,17 @@
         if configModule != null then
           configModule
         else if name == null then
-          null
+          if optional || names == [ ] then
+            null
+          else
+            refusalModule ''
+              caisson: the ${integration} configuration at the caisson top has no name, since the mkLib call
+              passes no `name`, and it is given no `configModule`. The configurations
+              registered for ${integration} are ${builtins.concatStringsSep ", " names}.
+              Set `name` in the mkLib call to the name of the configuration registered
+              as the caisson top, pass the module as `configModule`, or pass
+              `configModule = { };` to declare the caisson top with no config module.
+            ''
         else if registered ? ${name} then
           registered.${name}
         else if optional then
@@ -1662,6 +1694,11 @@
               # options of caisson at all, and the modules of the child
               # configurations of another may be read from the source,
               # so the configuration is the unit the refusal confines.
+              # The stand-in declares `caisson.checks`, which the checks
+              # of every configuration are read from where the
+              # integration returns no `checkDeclarations`, so the
+              # default checks of the integration are published under
+              # their names and fail with the refusal.
               ofIntegration = evaluate given;
               evaluatedEcosystems = ofIntegration.ecosystems or { };
               refusals = builtins.concatMap (
@@ -1682,6 +1719,7 @@
                     specialArgs.lib = given.lib;
                     modules = [
                       closure-lib.caisson.modules.generic.caisson
+                      closure-lib.caisson.modules.generic.top-level-checks
                       uncheckedModule
                     ];
                   };
@@ -2800,9 +2838,15 @@
       # package set gets the library of the composition in a placeholder
       # set there (`pkgSetPlaceholderWithLib`).
       #
-      # An ecosystem source that is not of its ecosystem
-      # (`ecosystemSrcRefusalOf`) fails the configuration that reads it
-      # and nothing beside it (`mkModuleConfiguration`). A configuration
+      # An ecosystem source that is not of its ecosystem, and an
+      # `ecosystemSrc` that is not a function (`ecosystemSrcRefusalOf`),
+      # fail the configuration that reads them and nothing beside it
+      # (`mkModuleConfiguration`). So does the `ecosystemSrc` of a
+      # home-manager configuration that names a home-manager other than
+      # the declared one, which the account of its source carries as its
+      # refusal. A caisson top with no name, with configurations
+      # registered for its integration, is refused (`configModuleOf`),
+      # and so fails every output, as every refusal of a caisson top does. A configuration
       # of one integration declared under another (`configurationTypeOf`)
       # is a structure error, and so is a colmena hive whose nodes cannot
       # be read, and a NixOps4 member that is both a resource and a

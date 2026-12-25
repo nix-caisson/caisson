@@ -7279,6 +7279,22 @@ in
   # selectors chose.
   structural =
     let
+      # The package set of `colmena eval` for a colmena configuration
+      # of the integration `type` evaluated for x86_64-linux, in a
+      # composition with no package config.
+      introspectPkgsOfType =
+        type:
+        (caisson.mkLib {
+          dependencies = mockDependencies;
+          libOverlays = _lib: {
+            caisson-colmena = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/caisson-colmena");
+          };
+        }).caisson.caisson-colmena.introspectPkgsOf
+          {
+            inherit type;
+            system = "x86_64-linux";
+            pkgSets = { };
+          };
       registeringLib = caisson.mkLib {
         dependencies = mockDependencies;
         modules = callbackLib: {
@@ -7675,6 +7691,77 @@ in
           (builtins.tryEval (builtins.deepSeq stamped._file true)).success;
         expected = false;
       };
+
+      # A caisson top whose mkLib call passes no `name`, with a
+      # flake-parts configuration registered, is refused, with the
+      # registered names, rather than evaluated with no config module.
+      "test: a caisson top with no name and registered configurations of its integration is refused" = {
+        expr =
+          (caisson.mkLib {
+            dependencies = mockDependencies;
+            systems = [ "x86_64-linux" ];
+            configs = callbackLib: {
+              flake-parts.my-project = callbackLib.caisson.flake-parts.mkModule (
+                { ... }:
+                {
+                  perSystem.packages.probe = derivation {
+                    name = "probe";
+                    system = "x86_64-linux";
+                    builder = "/bin/sh";
+                  };
+                }
+              );
+            };
+          }).caisson.flake-parts.mkTopConfiguration
+            { moduleImports = _lib: [ ]; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "the flake-parts configuration at the caisson top has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for flake-parts are my-project.[[:space:]]+Set `name` in the mkLib call";
+        };
+      };
+
+      # A caisson top whose mkLib call passes no `name`, with nothing
+      # registered for its integration, has no config module: a
+      # project that only registers modules evaluates.
+      "test: a caisson top with no name and nothing registered for its integration has no config module" =
+        {
+          expr =
+            let
+              outputs =
+                (caisson.mkLib {
+                  dependencies = mockDependencies;
+                  systems = [ "x86_64-linux" ];
+                  modules = callbackLib: {
+                    flake.thing = callbackLib.caisson.flake-parts.mkModule ({ ... }: { });
+                  };
+                }).caisson.flake-parts.mkTopConfiguration
+                  { moduleImports = _lib: [ ]; };
+            in
+            builtins.attrNames outputs.packages;
+          expected = [ "x86_64-linux" ];
+        };
+
+      # The package set of `colmena eval` is refused with the name of
+      # the integration the colmena configuration was built with, the
+      # `type` of its manifest: the colmena integration builds its hive
+      # with the functions of caisson-colmena.
+      "test: the package set of colmena eval of a colmena configuration is refused under the name colmena" =
+        {
+          expr = introspectPkgsOfType "colmena";
+          expectedError = {
+            type = "ThrownError";
+            msg = "lib\\.caisson\\.colmena: `colmena eval` of the colmena configuration for x86_64-linux";
+          };
+        };
+
+      "test: the package set of colmena eval of a caisson-colmena configuration is refused under the name caisson-colmena" =
+        {
+          expr = introspectPkgsOfType "caisson-colmena";
+          expectedError = {
+            type = "ThrownError";
+            msg = "lib\\.caisson\\.caisson-colmena: `colmena eval` of the colmena configuration for x86_64-linux";
+          };
+        };
 
       "test: an evaluator argument is refused" = {
         expr = registeringLib.caisson.structural.mkConfiguration {
