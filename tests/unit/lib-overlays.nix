@@ -4587,6 +4587,30 @@ in
           moduleImports = _lib: [ ];
           configModule = module;
         };
+      # A structural caisson top with the NixOS configurations `nas-1`
+      # and `pi`, each declaring the check `smoke`. `nas-1` declares the
+      # stage `inner`.
+      stagedTop = topWith (
+        { lib, ... }:
+        {
+          caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+            caisson.checks.smoke = {
+              derivation = check "nas-1-smoke";
+              category = "eval";
+            };
+            caisson.checkStages.inner = {
+              description = "a stage inside the caisson top";
+              select = _: true;
+            };
+          };
+          caisson.nixos.configurations.pi = nixosConfiguration lib {
+            caisson.checks.smoke = {
+              derivation = check "pi-smoke";
+              category = "eval";
+            };
+          };
+        }
+      );
       # A structural caisson top with the NixOS configuration `nas-1`, which
       # declares the checks `smoke` and `off`, and turns `off` off, and
       # the structural configuration `lab`. `lab` declares the NixOS
@@ -5103,25 +5127,64 @@ in
         };
       };
 
-      "test: a stage declared inside the caisson top is refused" = {
+      # A stage declared in the NixOS configuration `nas-1` fails the
+      # checks of `nas-1` with the refusal. The names of the checks are
+      # read, and the check of `pi` evaluates.
+      "test: a stage declared inside the caisson top is refused in the checks of its configuration" = {
+        expr =
+          let
+            top = stagedTop;
+          in
+          top.checks.x86_64-linux."nas-1/smoke".drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "the check `smoke` belongs to the configuration at\\s+children\\.system\\.x86_64-linux\\.children\\.nixos\\.nas-1, which declares stages of checks\\s+\\(`caisson\\.checkStages`\\)";
+        };
+      };
+
+      "test: a stage declared inside the caisson top leaves the other checks" = {
+        expr = {
+          names = builtins.attrNames stagedTop.checks.x86_64-linux;
+          pi = stagedTop.checks.x86_64-linux."pi/smoke".drvPath;
+        };
+        expected = {
+          names = [
+            "nas-1/smoke"
+            "nas-1/toplevel"
+            "pi/smoke"
+            "pi/toplevel"
+            "registries"
+          ];
+          pi = (check "pi-smoke").drvPath;
+        };
+      };
+
+      # A category that the NixOS configurations `nas-1` and `pi`
+      # declare with different descriptions fails each check of the
+      # category with the refusal, in `checks`.
+      "test: a check category declared with different properties fails its checks" = {
         expr =
           let
             top = topWith (
               { lib, ... }:
               {
                 caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
-                  caisson.checkStages.inner = {
-                    description = "a stage inside the caisson top";
-                    select = _: true;
+                  caisson.checkCategories.lab.description = "the machine passes the lab tests";
+                  caisson.checks.lab = {
+                    derivation = check "nas-1-lab";
+                    category = "lab";
                   };
+                };
+                caisson.nixos.configurations.pi = nixosConfiguration lib {
+                  caisson.checkCategories.lab.description = "the board passes the lab tests";
                 };
               }
             );
           in
-          builtins.attrNames top.checks;
+          top.checks.x86_64-linux.lab.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "children\\.system\\.x86_64-linux\\.children\\.nixos\\.nas-1 declares stages of checks";
+          msg = "the check category `lab` is declared with different properties";
         };
       };
 

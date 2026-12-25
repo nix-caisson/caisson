@@ -12,8 +12,8 @@
 # modules nixidy's library extended by its `libOverlay`, here the
 # namespaces of the composed library that nixidy's library does not
 # have, such as `caisson`. nixidy returns the evaluated configuration
-# and its packages but not its options, so a nixidy configuration
-# cannot have child configurations.
+# and its packages but not its options, so caisson passes the options
+# under `caisson` through the configuration, as `_caissonOptions`.
 #
 # The outputs are nixidy's packages: `environmentPackage`, the
 # rendered manifests, `activationPackage` and `bootstrapPackage`. A
@@ -89,10 +89,31 @@
             configModule = args.configModule or null;
           };
 
+          # `mkEnv` returns the `config` of its evaluation and not its
+          # options. This module passes caisson's options through that
+          # `config`, as `_caissonOptions`.
+          optionsModule = selection.caissonModule {
+            key = "caisson.nixidy.options";
+            file = "caisson-nixidy:options";
+            module =
+              { lib, options, ... }:
+              {
+                _file = "caisson-nixidy:options";
+                options._caissonOptions = lib.mkOption {
+                  type = lib.types.raw;
+                  internal = true;
+                  readOnly = true;
+                  description = "The options under `caisson`, which caisson reads.";
+                };
+                config._caissonOptions = options.caisson;
+              };
+          };
+
           moduleList =
             frameworkModules
             ++ moduleImports registry
-            ++ (if configModule == null then [ ] else [ configModule ]);
+            ++ (if configModule == null then [ ] else [ configModule ])
+            ++ [ optionsModule ];
 
           # `mkEnv` returns the `config` of its evaluation, which
           # checks the definitions of the modules on every read, and
@@ -147,7 +168,7 @@
             inherit (value) environmentPackage activationPackage bootstrapPackage;
           };
           inherit (deferred.unchecked) config;
-          options = { };
+          options.caisson = deferred.unchecked.config._caissonOptions;
           # nixidy checks the definitions and the assertions of the
           # configuration where a package of what `mkEnv` returns is
           # read, so the checks of the configuration read one.
