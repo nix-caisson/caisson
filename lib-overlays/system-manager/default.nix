@@ -457,7 +457,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/system-manager/<name>`), else none.
+          # (`configs/system-manager/<name>`).
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "system-manager";

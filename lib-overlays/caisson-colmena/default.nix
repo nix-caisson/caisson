@@ -212,9 +212,12 @@
         final.caisson.integrations.pkgSetOf messages manifest pkgSets;
 
       # The hive: the attributes colmena's command reads, under the
-      # schema version it asserts. A `targetHost` left at `null` is the
-      # node's name. `pkgs` is the package set `colmena eval` hands its
-      # expression, read only by `introspect`.
+      # schema version it asserts. The deployment settings of a node are
+      # its `deployment` options as its configuration defines them, with
+      # the target host that caisson's `colmena-deployment` module
+      # defaults (modules/nixos/colmena-deployment). `pkgs` is the
+      # package set `colmena eval` hands its expression, read only by
+      # `introspect`.
       hiveOf =
         {
           src,
@@ -232,14 +235,7 @@
             __schema = schema;
             inherit nodes;
             toplevel = builtins.mapAttrs (_: node: node.config.system.build.toplevel) nodes;
-            deploymentConfig = builtins.mapAttrs (
-              name: node:
-              node.config.deployment
-              // {
-                targetHost =
-                  if node.config.deployment.targetHost == null then name else node.config.deployment.targetHost;
-              }
-            ) nodes;
+            deploymentConfig = builtins.mapAttrs (_: node: node.config.deployment) nodes;
             deploymentConfigSelected =
               names: final.filterAttrs (name: _: builtins.elem name names) deploymentConfig;
             evalSelected = names: final.filterAttrs (name: _: builtins.elem name names) toplevel;
@@ -274,7 +270,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/caisson-colmena/<name>`), else none.
+          # (`configs/caisson-colmena/<name>`).
           name = manifest.name or null;
           configModule = selection.configModuleOf {
             inherit lib name;

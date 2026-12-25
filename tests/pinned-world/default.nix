@@ -1845,7 +1845,7 @@ let
               modules = lib: lib.caisson-core.mkModules ./modules;
             }
           )).caisson.flake-parts.mkTopConfiguration
-            { };
+            { configModule = { }; };
         evaluated = inputs.nixpkgs.lib.nixosSystem {
           system = "x86_64-linux";
           modules = [
@@ -2160,6 +2160,7 @@ let
             {
               caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                 ecosystemSrc = dependencies: { };
+                configModule = { };
               };
             };
         }).colmenaHive
@@ -3684,7 +3685,7 @@ let
               lib:
               conventions.pkgSets lib
               // {
-                extra = lib.caisson.nixpkgs.mkConfiguration { };
+                extra = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; };
               };
           }
         );
@@ -3897,7 +3898,7 @@ let
     # A node is the NixOS configuration nixos.mkConfiguration builds from
     # the same module, with colmena's deployment options declared by
     # default: the deployment module leaves the system untouched. A
-    # `targetHost` the node leaves unset is the node's name in the hive.
+    # `targetHost` the node leaves unset is the node's host name.
     colmenaNodesAreNixosConfigurations =
       let
         nixosModule = {
@@ -3913,9 +3914,72 @@ let
       in
       node.config.system.build.toplevel.drvPath == system.config.system.build.toplevel.drvPath
       && node.options ? deployment
-      && node.config.deployment.targetHost == null
+      && node.config.deployment.targetHost == "probe"
       && top.colmenaHive.deploymentConfig.probe.targetHost == "probe"
       && node.pkgs.hello.drvPath == pkgs.hello.drvPath;
+
+    # The `targetHost` of a node defaults to its
+    # `networking.fqdnOrHostName`. A node named with dots has its whole
+    # name, a node with a domain has its host name and domain, and the
+    # nodes `web` that the structural configurations `a` and `b` each
+    # declare, published as `a/web` and `b/web`, have their host name
+    # `web`. A node that sets `targetHost` to `null` keeps it, which
+    # leaves the node to local deployment.
+    colmenaTargetHostIsTheHostName =
+      let
+        nodeBase = {
+          imports = [ minimalNixosBase ];
+        };
+        group =
+          lib:
+          lib.caisson.structural.mkConfiguration {
+            configModule =
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.web = lib.caisson.nixos.mkConfiguration {
+                  configModule = nodeBase;
+                };
+              };
+          };
+        hive =
+          (hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+                  configModule =
+                    { lib, ... }:
+                    {
+                      caisson.structural.configurations = {
+                        a = group lib;
+                        b = group lib;
+                      };
+                      caisson.nixos.configurations = {
+                        "db.example.org" = lib.caisson.nixos.mkConfiguration { configModule = nodeBase; };
+                        cache = lib.caisson.nixos.mkConfiguration {
+                          configModule = nodeBase // {
+                            networking.domain = "example.net";
+                          };
+                        };
+                        local = lib.caisson.nixos.mkConfiguration {
+                          configModule = nodeBase // {
+                            deployment.targetHost = null;
+                          };
+                        };
+                      };
+                    };
+                };
+              };
+          }).colmenaHive;
+      in
+      builtins.mapAttrs (_: deployment: deployment.targetHost) hive.deploymentConfig == {
+        "a/web" = "web";
+        "b/web" = "web";
+        "db.example.org" = "db.example.org";
+        cache = "cache.example.net";
+        local = null;
+      };
 
     # A node without colmena's deployment options is refused when the
     # hive reads it. A NixOS configuration that selects its modules
@@ -5591,7 +5655,9 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-colmena.configurations.other = lib.caisson.caisson-colmena.mkConfiguration { };
+              caisson.caisson-colmena.configurations.other = lib.caisson.caisson-colmena.mkConfiguration {
+                configModule = { };
+              };
             };
         }).colmenaHive
       ).success;
@@ -7361,7 +7427,9 @@ let
                   {
                     facter.reportPath = reportPath;
                     facter.report.uefi.supported = true;
-                    caisson.caisson-disko.configurations.plain = lib.caisson.caisson-disko.mkConfiguration { };
+                    caisson.caisson-disko.configurations.plain = lib.caisson.caisson-disko.mkConfiguration {
+                      configModule = { };
+                    };
                     caisson.caisson-disko.configurations.corrected = lib.caisson.caisson-disko.mkConfiguration {
                       configModule = {
                         facter.report.uefi.supported = false;
@@ -7961,6 +8029,7 @@ let
               };
               caisson.nix-topology.configurations.lab = lib.caisson.nix-topology.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nix-topology;
+                configModule = { };
               };
             };
         };

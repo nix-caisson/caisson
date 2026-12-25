@@ -95,7 +95,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the name of the test
-          # (`configs/nixos-test/<name>`), else none.
+          # (`configs/nixos-test/<name>`).
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "nixos-test";

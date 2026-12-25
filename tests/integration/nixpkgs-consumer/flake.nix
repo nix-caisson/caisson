@@ -31,12 +31,12 @@
         };
         inherit (parent.lib.caisson.conventions ./.) pkgOverlays configs;
         # `default` finds its module by name, configs/nixpkgs/default;
-        # `slim` has none registered and applies the default selection
+        # `slim` is given no module and applies the default selection
         # alone; `explicit` names the `default` configuration as its
         # module.
         pkgSets = lib: {
           default = lib.caisson.nixpkgs.mkConfiguration { };
-          slim = lib.caisson.nixpkgs.mkConfiguration { };
+          slim = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; };
           explicit = lib.caisson.nixpkgs.mkConfiguration {
             configModule = lib.caisson.configs.nixpkgs.default;
           };

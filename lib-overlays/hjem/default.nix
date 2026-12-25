@@ -133,7 +133,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/hjem/<name>`), else none.
+          # (`configs/hjem/<name>`).
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "hjem";

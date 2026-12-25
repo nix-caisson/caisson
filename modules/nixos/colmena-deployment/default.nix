@@ -14,15 +14,29 @@
 #
 # colmena's `deploymentOptions` takes the node's name as a module
 # argument, and `deployment.targetHost` defaults to it. A NixOS
-# configuration has no such argument, so this module passes `null`.
-# The colmena integration fills a `targetHost` left at `null` with the
-# node's name when it builds the hive, where the name is known.
+# configuration has no such argument, so this module passes `null`, and
+# defines `deployment.targetHost` as the node's
+# `networking.fqdnOrHostName` at `mkDefault` priority. The node
+# `nas-1` has the target host `nas-1`, and the node `db.example.org`
+# has the target host `db.example.org`, since its host name is `db`
+# and its domain `example.org`. A node published under a name that
+# names its parent too, such as `a/web`, has the target host `web`. A
+# node evaluated without NixOS's networking module has the name it is
+# declared under as its target host. A definition of
+# `deployment.targetHost` in a module of the node replaces the default,
+# and `null` there leaves the node to local deployment, as it does in
+# colmena.
 #
 # The colmena source is the source the composition declares or pins under
 # the name `colmena`, read from the library of the NixOS configuration, so these
 # options match the colmena whose command deploys the node.
 { ... }:
-{ lib, ... }:
+{
+  config,
+  lib,
+  options,
+  ...
+}:
 let
   src =
     let
@@ -54,4 +68,10 @@ in
     src.nixosModules.keyChownModule
     src.nixosModules.keyServiceModule
   ];
+  config.deployment.targetHost = lib.mkDefault (
+    if options ? networking.fqdnOrHostName then
+      config.networking.fqdnOrHostName
+    else
+      lib.caisson-core.evalManifest.name or null
+  );
 }

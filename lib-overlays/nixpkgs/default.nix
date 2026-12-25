@@ -347,11 +347,14 @@
               args.moduleImports lib;
           # The config's module: the module passed, else the configuration
           # registered under the config's name
-          # (`configs/nixpkgs/<name>`), else none.
+          # (`configs/nixpkgs/<name>`). The config `default` has no
+          # module where nothing is registered under its name, so the
+          # config `default` that mkLib implies needs no registration.
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "nixpkgs";
             configModule = args.configModule or null;
+            optional = name == "default";
           };
           configEval = lib.evalModules {
             class = "nixpkgsConfig";

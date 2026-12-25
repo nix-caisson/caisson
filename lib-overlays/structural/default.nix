@@ -51,12 +51,15 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/structural/<name>`), else none.
+          # (`configs/structural/<name>`), else none: a structural
+          # configuration groups the configurations nested in it, and
+          # may hold nothing else.
           name = manifest.name or null;
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "structural";
             configModule = args.configModule or null;
+            optional = true;
           };
 
           moduleList =

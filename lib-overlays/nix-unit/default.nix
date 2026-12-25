@@ -357,7 +357,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/nix-unit/<name>`), else none.
+          # (`configs/nix-unit/<name>`).
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "nix-unit";

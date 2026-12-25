@@ -75,7 +75,7 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/nemacs/<name>`), else none.
+          # (`configs/nemacs/<name>`).
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "nemacs";
