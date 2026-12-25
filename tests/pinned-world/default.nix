@@ -1505,6 +1505,22 @@ let
     }
   );
 
+  # A structural caisson top on `checksLib` with the configurations
+  # of tests/pinned-world/registries-stray registered: the NixOS
+  # configuration `laptop`, the file `notes.md` beside it, and the
+  # directory `no-default`, which holds no default.nix.
+  registriesStrayTop =
+    (core.mkLib (
+      checksLibArgs
+      // {
+        configs = lib: lib.caisson-core.mkModules ./registries-stray/configs;
+      }
+    )).caisson.structural.mkTopConfiguration
+      {
+        moduleImports = _lib: [ ];
+        configModule = { };
+      };
+
   # A structural caisson top on `registriesLib` whose NixOS
   # configuration `nas-1` selects the registered module `entry`, with
   # the modules `nixos.default` selects.
@@ -10849,6 +10865,24 @@ let
       && builtins.any (
         definition: definition.option == "caisson.structural.exportNote" && definition.declared
       ) entries."modules.nixos.copied-core".defines;
+
+    # A directory reader lists every entry of the directory it reads,
+    # and an entry that is not a directory holding a default.nix
+    # throws when it is read. No configuration reads the configs
+    # `notes.md` and `no-default`, and the check `registries` reads
+    # them: it fails to build, and its message names each of them.
+    registriesRefusesAnEntryThatThrowsWhenRead =
+      let
+        check = registriesStrayTop.checks.x86_64-linux.registries;
+        has = infix: pkgs.lib.hasInfix infix check.message;
+      in
+      has "caisson: these registry entries throw when they are read:"
+      && has "  configs.nixos.\"notes.md\"\n"
+      && has "  configs.nixos.no-default\n"
+      && !(has "configs.nixos.laptop")
+      && builtins.elem "exit 1" (
+        builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
+      );
 
     # The check `registries` fails to build where a registry entry
     # defines an option under `caisson` and imports no module that

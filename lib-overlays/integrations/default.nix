@@ -3337,6 +3337,14 @@
       # The check `registries` of a caisson top for `system`, by name,
       # the default check every caisson top carries.
       #
+      # It checks that every entry of the registries of the library can
+      # be read. A directory reader (`mkModules`, `mkLibOverlays`,
+      # `mkPkgOverlays`) lists every entry of the directory it reads,
+      # and an entry that is not a directory holding a default.nix
+      # throws when it is read. Nothing else reads every entry of
+      # `configs`, so without this check a stray file there would
+      # vanish from the registry unreported.
+      #
       # It checks that every registry entry that defines an option under
       # `caisson` imports a module that declares that option
       # (`registryEntriesOf`). The entries it reads are those that the
@@ -3409,7 +3417,7 @@
                   "  defines `${definition.option}` in ${builtins.concatStringsSep ", " definition.files}, declared in ${builtins.concatStringsSep ", " definition.declarations}"
                 ) found.undeclared
               )}'';
-          message = ''
+          undeclaredMessage = ''
             caisson: these registry entries define options under `caisson` and import no
             module that declares them:
 
@@ -3425,7 +3433,56 @@
             `core` of the class, which a flake that lists caisson in `projects` reads as
             `closure-lib.caisson.modules.<class>."caisson/core"`.
           '';
-          passes = firstOf == { };
+          # The entries of the registries of the library that throw when
+          # they are read, as `<registry>.<class>.<name>` or
+          # `<registry>.<name>`, a name quoted where Nix would quote it.
+          registered = final.caisson-core.libManifest or { };
+          showName =
+            name: if builtins.match "[a-zA-Z_][a-zA-Z0-9_'-]*" name != null then name else builtins.toJSON name;
+          unreadableIn =
+            prefix: entries:
+            builtins.map (name: "${prefix}.${showName name}") (
+              builtins.filter (name: !(builtins.tryEval (builtins.seq entries.${name} true)).success) (
+                builtins.attrNames entries
+              )
+            );
+          unreadable =
+            builtins.concatMap
+              (
+                registry:
+                builtins.concatMap (
+                  class: unreadableIn "${registry}.${showName class}" registered.${registry}.${class}
+                ) (builtins.attrNames (registered.${registry} or { }))
+              )
+              [
+                "modules"
+                "configs"
+              ]
+            ++ builtins.concatMap (registry: unreadableIn registry (registered.${registry} or { })) [
+              "libOverlays"
+              "pkgOverlays"
+            ];
+          unreadableMessage = ''
+            caisson: these registry entries throw when they are read:
+
+            ${builtins.concatStringsSep "\n" (builtins.map (name: "  ${name}") unreadable)}
+
+            Each entry of a directory that `mkModules`, `mkLibOverlays` or `mkPkgOverlays`
+            reads is a directory that holds a default.nix, or a symlink to such a directory,
+            and any other entry of the directory throws when it is read. Reading one of these
+            entries gives its error, which names the file. Move each out of its directory, or
+            register the entries by hand.
+          '';
+          # Finding the undeclared definitions reads the entries, so it
+          # waits until every entry can be read.
+          passes = unreadable == [ ] && firstOf == { };
+          message =
+            if unreadable != [ ] then
+              unreadableMessage
+            else if firstOf == { } then
+              ""
+            else
+              undeclaredMessage;
           position = positionOf (builtins.unsafeGetAttrPos "registries" declared);
           declared = {
             registries = {
@@ -3440,7 +3497,7 @@
                 message = if passes then "" else message;
               };
               category = "eval";
-              description = "every registry entry that defines an option under `caisson` imports a module that declares it";
+              description = "every registry entry can be read, and every registry entry that defines an option under `caisson` imports a module that declares it";
               # The position of the attribute `registries` in this file.
               code = if position == null then [ ] else [ (position // { file = inSource position.file; }) ];
             };
