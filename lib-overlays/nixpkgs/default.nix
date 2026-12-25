@@ -292,7 +292,9 @@
       # declares as a free-form config value, and so would take a
       # misspelled option under `caisson`. `caisson` is an option of a
       # submodule type, so the module system refuses a definition under
-      # it that no option declares, and suggests the option meant.
+      # it that no option declares. The error names the undeclared
+      # option, and it suggests a declared option when one has a close
+      # name.
       caissonConfigModule =
         { parent, pkgOverlayRegistry }:
         { lib, ... }:
