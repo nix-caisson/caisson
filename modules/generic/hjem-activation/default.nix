@@ -285,11 +285,15 @@ in
         }
       ];
 
+      # A user with no account here gets no entry. An entry would
+      # declare an account that sets no group and neither
+      # `isNormalUser` nor `isSystemUser`, and the assertions of NixOS
+      # about that account would follow the assertion above.
       users.users = builtins.listToAttrs (
         builtins.map (user: {
           name = user.user;
           value.packages = user.packages;
-        }) users
+        }) (builtins.filter (user: declaredAccounts ? ${user.user}) users)
       );
 
       system = lib.optionalAttrs hasExtraDependencies {

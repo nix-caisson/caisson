@@ -2279,6 +2279,42 @@ let
       && pkgs.lib.hasInfix "the home-manager configuration `unlisted` is for the user `unlisted`" message
       && pkgs.lib.hasInfix "caisson.home-manager.activation.usersDeclaredElsewhere" message;
 
+    # A home-manager configuration whose user has no account in
+    # `users.users` and that leaves its home directory unset fails the
+    # assertions of home-manager, which read `home.homeDirectory`. The
+    # NixOS configuration refuses it with the assertion of caisson all the
+    # same: reading the assertions of the NixOS configuration reads no
+    # evaluated option of the home-manager configuration, so the
+    # assertions of home-manager are not checked.
+    homeManagerConfigurationsWithoutAnAccountOrAHomeDirectoryAreRefusedByTheNixosConfiguration =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.nixpkgs;
+                configModule =
+                  { lib, ... }:
+                  {
+                    imports = [ minimalNixosBase ];
+                    caisson.home-manager.configurations.unlisted = lib.caisson.home-manager.mkConfiguration {
+                      ecosystemSrc = dependencies: dependencies.home-manager;
+                      configModule.home.stateVersion = "25.05";
+                    };
+                  };
+              };
+            };
+        };
+        refused = builtins.filter (
+          assertion: !assertion.assertion
+        ) top.nixosConfigurations.probe.config.assertions;
+        message = (builtins.head refused).message;
+      in
+      builtins.length refused == 1
+      && pkgs.lib.hasInfix "the home-manager configuration `unlisted` is for the user `unlisted`" message;
+
     # The manifest a caisson top publishes holds the export record, an entry
     # for each name the caisson top publishes, keyed as the outputs are. The
     # name path of an entry, followed from that manifest through
@@ -3501,6 +3537,27 @@ let
     # layout settles, and each gives the registrations and package
     # configs the call site written by hand gives: the same keys, and a
     # package config for each configuration under configs/nixpkgs.
+    # A package config that ends up with no systems is refused when its
+    # systems are read: when the mkLib call declares no systems, when it
+    # declares an empty list, and when the module of the package config
+    # sets an empty list. A package config with systems reads them.
+    packageConfigsWithoutSystemsAreRefused =
+      let
+        throws = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
+        systemsOf =
+          libArgs: configModule:
+          (inputs.caisson.lib.caisson.mkLib (
+            libArgs
+            // {
+              pkgSets = lib: { probe = lib.caisson.nixpkgs.mkConfiguration { inherit configModule; }; };
+            }
+          )).caisson-core.libManifest.pkgSets.probe.systems;
+      in
+      systemsOf conventionsLibArgs { } == [ "x86_64-linux" ]
+      && throws (systemsOf (builtins.removeAttrs conventionsLibArgs [ "systems" ]) { })
+      && throws (systemsOf (conventionsLibArgs // { systems = [ ]; }) { })
+      && throws (systemsOf conventionsLibArgs { caisson.nixpkgs.systems = [ ]; });
+
     conventionsGivesTheHandForms =
       let
         root = ./conventions/with-package-configs;
@@ -6954,7 +7011,9 @@ let
     # assertion that names the hjem configuration and the user: one that
     # takes its default modules, one that sets its directory itself, and
     # one that selects its modules itself and so leaves out the hjem
-    # module `nixos-parent`.
+    # module `nixos-parent`. That assertion is the only one that fails:
+    # the NixOS configuration declares no account for the user, so
+    # the assertions of NixOS about accounts do not fail.
     nixosRefusesHjemUsersWithoutAnAccount =
       let
         probe = import ../hjem-system { inherit inputs pkgs; };
@@ -6976,11 +7035,14 @@ let
                 };
               };
           }).nixosConfigurations.probe-nixos.config.assertions;
-        refused = builtins.any (
-          item:
-          !item.assertion
-          && hasInfix "no enabled account in `users.users` for the user of the hjem configuration `guest`, `guest`" item.message
-        );
+        refused =
+          assertions:
+          let
+            failed = builtins.filter (item: !item.assertion) assertions;
+          in
+          builtins.length failed == 1
+          && hasInfix "no enabled account in `users.users` for the user of the hjem configuration `guest`, `guest`" (builtins.head failed)
+          .message;
         withDirectory = {
           imports = [ probe.user ];
           directory = "/home/guest";

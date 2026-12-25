@@ -6236,8 +6236,11 @@ in
       # refused with a single assertion.
       # `clash` has two home-manager configurations for one user.
       # `stray` has a home-manager configuration whose user has no
-      # account and is not listed. `both` lists a user that it also
-      # declares.
+      # account and is not listed, and that fails an assertion of the
+      # home-manager configuration; `stray` refuses it without reading
+      # the evaluated options of the home-manager configuration, so
+      # that assertion is not what stops the evaluation. `both` lists a
+      # user that it also declares.
       "test: a NixOS configuration writes a unit for each home-manager configuration declared inside it" =
         {
           expr =
@@ -6295,7 +6298,21 @@ in
                         { lib, ... }:
                         {
                           caisson.home-manager.configurations.typo = homeManagerConfiguration lib {
-                            configModule.home.username = "nobody";
+                            configModule = {
+                              home.username = "nobody";
+                              # It also fails an assertion declared in it,
+                              # as a home-manager configuration with no
+                              # home directory fails an assertion of
+                              # home-manager. Reading the evaluated
+                              # options of the home-manager
+                              # configuration would throw.
+                              assertions = [
+                                {
+                                  assertion = false;
+                                  message = "the home-manager configuration fails";
+                                }
+                              ];
+                            };
                           };
                         };
                     };

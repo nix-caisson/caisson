@@ -177,7 +177,15 @@ let
     # The name the home-manager configuration is published under, for
     # messages.
     name = entry.manifest.name;
-    inherit (entry.value.config.home) username homeDirectory;
+    # The user, from the outputs of the home-manager configuration.
+    # Reading the evaluated options of the home-manager configuration
+    # checks its assertions, and home-manager's assertions read
+    # `home.homeDirectory`, which a home-manager configuration whose
+    # user has no account may leave unset. The output is read without
+    # that check, so the assertion of this module names the
+    # home-manager configuration first.
+    inherit (entry.manifest.outputs) username;
+    inherit (entry.value.config.home) homeDirectory;
     inherit (entry.manifest.outputs) activationPackage;
     inherit (entry.value.config.xdg) configHome;
     # Whether home-manager starts, stops and restarts the user units of
@@ -230,7 +238,7 @@ let
 
   # True when the NixOS configuration declares the account of the user
   # of the home-manager configuration in `users.users`.
-  isDeclared = homeManagerConfiguration: config.users.users ? ${homeManagerConfiguration.username};
+  isDeclared = homeManagerConfiguration: declaredAccounts ? ${homeManagerConfiguration.username};
 
   # The users that have an account on the computers that run this NixOS
   # configuration although `users.users` does not declare it.
@@ -245,9 +253,19 @@ let
     !(isDeclared homeManagerConfiguration) && !(isElsewhere homeManagerConfiguration)
   ) homeManagerConfigurations;
 
+  # True when every home-manager configuration has an account the
+  # NixOS configuration knows of. The definitions below that read the
+  # evaluated options of a home-manager configuration are made only
+  # then. Reading those options checks the assertions of the
+  # home-manager configuration, and a home-manager configuration whose
+  # user has no account can fail them, which would stop the evaluation
+  # before the assertion of this module names that home-manager
+  # configuration.
+  accountsKnown = withoutAccount == [ ];
+
   # The users that are listed as declared elsewhere and are also in
   # `users.users`. The two statements contradict each other.
-  inBoth = builtins.filter (username: config.users.users ? ${username}) elsewhere;
+  inBoth = builtins.filter (username: declaredAccounts ? ${username}) elsewhere;
 
   unitName =
     homeManagerConfiguration:
@@ -468,7 +486,7 @@ in
             '';
           }
           {
-            assertion = !onSystemManager || installedHere == [ ];
+            assertion = !onSystemManager || !accountsKnown || installedHere == [ ];
             message = ''
               caisson: this system-manager configuration has a home-manager configuration that sets `caisson.useUserPackages`.
               ${lib.concatMapStringsSep "\n" (
@@ -499,49 +517,57 @@ in
           }
         ];
 
-        systemd.services = unitsOf systemUnit (builtins.filter isDeclared homeManagerConfigurations);
-        systemd.user.services = unitsOf userUnit (
-          builtins.filter (
-            homeManagerConfiguration:
-            !(isDeclared homeManagerConfiguration) && isElsewhere homeManagerConfiguration
-          ) homeManagerConfigurations
+        systemd.services = lib.mkIf accountsKnown (
+          unitsOf systemUnit (builtins.filter isDeclared homeManagerConfigurations)
+        );
+        systemd.user.services = lib.mkIf accountsKnown (
+          unitsOf userUnit (
+            builtins.filter (
+              homeManagerConfiguration:
+              !(isDeclared homeManagerConfiguration) && isElsewhere homeManagerConfiguration
+            ) homeManagerConfigurations
+          )
         );
       }
       // lib.optionalAttrs hasUserPackages {
         # An account the NixOS configuration declares gets `home.path` among its
         # packages. A home-manager configuration whose user has no
         # account gets no entry here, so the assertion above names it.
-        users.users = builtins.listToAttrs (
-          builtins.map
-            (homeManagerConfiguration: {
-              name = homeManagerConfiguration.username;
-              value.packages = [ homeManagerConfiguration.packages.holds ];
-            })
-            (
-              builtins.filter (
-                homeManagerConfiguration: declaredAccounts ? ${homeManagerConfiguration.username}
-              ) installedHere
-            )
+        users.users = lib.mkIf accountsKnown (
+          builtins.listToAttrs (
+            builtins.map
+              (homeManagerConfiguration: {
+                name = homeManagerConfiguration.username;
+                value.packages = [ homeManagerConfiguration.packages.holds ];
+              })
+              (
+                builtins.filter (
+                  homeManagerConfiguration: declaredAccounts ? ${homeManagerConfiguration.username}
+                ) installedHere
+              )
+          )
         );
-        environment.etc = builtins.listToAttrs (
-          builtins.map
-            (homeManagerConfiguration: {
-              name = "profiles/per-user/${homeManagerConfiguration.username}";
-              value.source = userEnvironment homeManagerConfiguration;
-            })
-            (
-              builtins.filter (
-                homeManagerConfiguration:
-                !(declaredAccounts ? ${homeManagerConfiguration.username}) && isElsewhere homeManagerConfiguration
-              ) installedHere
-            )
+        environment.etc = lib.mkIf accountsKnown (
+          builtins.listToAttrs (
+            builtins.map
+              (homeManagerConfiguration: {
+                name = "profiles/per-user/${homeManagerConfiguration.username}";
+                value.source = userEnvironment homeManagerConfiguration;
+              })
+              (
+                builtins.filter (
+                  homeManagerConfiguration:
+                  !(declaredAccounts ? ${homeManagerConfiguration.username}) && isElsewhere homeManagerConfiguration
+                ) installedHere
+              )
+          )
         );
         # home-manager puts the file that sets the session variables of
         # the home-manager configuration in `etc/profile.d` of `home.path`.
         # Its `xsession` module reads the file from
         # `home.profileDirectory`, here `/etc/profiles/per-user/<user>`.
         # home-manager's NixOS module links the same directory.
-        environment.pathsToLink = lib.mkIf (installedHere != [ ]) [ "/etc/profile.d" ];
+        environment.pathsToLink = lib.mkIf (accountsKnown && installedHere != [ ]) [ "/etc/profile.d" ];
       }
     )
   );
