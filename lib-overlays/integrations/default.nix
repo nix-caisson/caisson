@@ -2215,11 +2215,15 @@
       # option value. Nothing else of `evaluation` is evaluated.
       #
       # This keeps a misspelled option or a failed assertion confined
-      # to its configuration. A configuration whose modules fail to load,
-      # through a missing import or a missing file, fails every output
-      # of the caisson top. The output names of a caisson top include
-      # the outputs of the configurations nested in it, and Nix needs
-      # every name of an attribute set before it selects one of them.
+      # to its configuration. An error in the structure of the
+      # configuration tree fails every output of the caisson top. The
+      # output names of a caisson top include the outputs of the
+      # configurations nested in it, and Nix needs every name of an
+      # attribute set before it returns any of them. A missing import or
+      # a missing file is such an error. A refused
+      # `caisson.forChildren.systems` (`inheritedFrom` in caisson-core)
+      # is one, and so is a missing ecosystem source
+      # (`resolveEcosystemSrc`).
       #
       # `manifest` is the manifest of the configuration. A caisson top
       # has nothing beside it to keep from failing, since every output is
