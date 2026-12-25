@@ -7279,6 +7279,22 @@ in
   # selectors chose.
   structural =
     let
+      # The package set of `colmena eval` for a colmena configuration
+      # of the integration `type` evaluated for x86_64-linux, in a
+      # composition with no package config.
+      introspectPkgsOfType =
+        type:
+        (caisson.mkLib {
+          dependencies = mockDependencies;
+          libOverlays = _lib: {
+            caisson-colmena = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/caisson-colmena");
+          };
+        }).caisson.caisson-colmena.introspectPkgsOf
+          {
+            inherit type;
+            system = "x86_64-linux";
+            pkgSets = { };
+          };
       registeringLib = caisson.mkLib {
         dependencies = mockDependencies;
         modules = callbackLib: {
@@ -7723,6 +7739,28 @@ in
             in
             builtins.attrNames outputs.packages;
           expected = [ "x86_64-linux" ];
+        };
+
+      # The package set of `colmena eval` is refused with the name of
+      # the integration the colmena configuration was built with, the
+      # `type` of its manifest: the colmena integration builds its hive
+      # with the functions of caisson-colmena.
+      "test: the package set of colmena eval of a colmena configuration is refused under the name colmena" =
+        {
+          expr = introspectPkgsOfType "colmena";
+          expectedError = {
+            type = "ThrownError";
+            msg = "lib\\.caisson\\.colmena: `colmena eval` of the colmena configuration for x86_64-linux";
+          };
+        };
+
+      "test: the package set of colmena eval of a caisson-colmena configuration is refused under the name caisson-colmena" =
+        {
+          expr = introspectPkgsOfType "caisson-colmena";
+          expectedError = {
+            type = "ThrownError";
+            msg = "lib\\.caisson\\.caisson-colmena: `colmena eval` of the colmena configuration for x86_64-linux";
+          };
         };
 
       "test: an evaluator argument is refused" = {
