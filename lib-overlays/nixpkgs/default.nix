@@ -288,38 +288,58 @@
 
       # Caisson's options in the nixpkgs config class, under `caisson`
       # so that none shadows an upstream option, present or future.
+      # `config.nix` of nixpkgs takes a definition of an option nothing
+      # declares as a free-form config value, and so would take a
+      # misspelled option under `caisson`. `caisson` is an option of a
+      # submodule type, so the module system refuses a definition under
+      # it that no option declares, and suggests the option meant.
       caissonConfigModule =
         { parent, pkgOverlayRegistry }:
         { lib, ... }:
         {
           _file = "lib.caisson.nixpkgs.mkConfiguration";
-          options.caisson.nixpkgs = {
-            systems = lib.mkOption {
-              description = "The systems this package config builds a package set for, one child per system.";
-              type = lib.types.listOf lib.types.str;
-              default =
-                if (parent.systems or null) == null then
-                  throw ''
-                    The nixpkgs package config builds a set for each system of the level it is
-                    declared at, but that level declares none. Declare `systems` in the mkLib call
-                    (e.g. `systems = [ "x86_64-linux" ];`), or set `caisson.nixpkgs.systems`
-                    in the config's module.
-                  ''
-                else
-                  parent.systems;
-              defaultText = lib.literalMD "the systems of the level the config is declared at";
+          options.caisson = lib.mkOption {
+            description = "The options of caisson in a nixpkgs package config.";
+            default = { };
+            type = lib.types.submodule {
+              options.nixpkgs = caissonNixpkgsOptions { inherit lib parent pkgOverlayRegistry; };
             };
-            overlays = lib.mkOption {
-              description = "The package overlay registry entries the sets of this package config apply, each after the entries it imports and each key once. The entries named `core` or `<project>/core` apply before them whatever this selects.";
-              type = lib.types.listOf lib.types.raw;
-              default = defaultPkgOverlays pkgOverlayRegistry;
-              defaultText = lib.literalMD "every registry entry named `default` or `<project>/default`";
-            };
-            extraOverlays = lib.mkOption {
-              description = "Package overlay registry entries applied in addition to `overlays`. A definition of `overlays` replaces its default, and a definition here adds to the selection `overlays` holds, its default or its definition.";
-              type = lib.types.listOf lib.types.raw;
-              default = [ ];
-            };
+          };
+        };
+
+      # The options under `caisson.nixpkgs` of a package config.
+      caissonNixpkgsOptions =
+        {
+          lib,
+          parent,
+          pkgOverlayRegistry,
+        }:
+        {
+          systems = lib.mkOption {
+            description = "The systems this package config builds a package set for, one child per system.";
+            type = lib.types.listOf lib.types.str;
+            default =
+              if (parent.systems or null) == null then
+                throw ''
+                  The nixpkgs package config builds a set for each system of the level it is
+                  declared at, but that level declares none. Declare `systems` in the mkLib call
+                  (e.g. `systems = [ "x86_64-linux" ];`), or set `caisson.nixpkgs.systems`
+                  in the config's module.
+                ''
+              else
+                parent.systems;
+            defaultText = lib.literalMD "the systems of the level the config is declared at";
+          };
+          overlays = lib.mkOption {
+            description = "The package overlay registry entries the sets of this package config apply, each after the entries it imports and each key once. The entries named `core` or `<project>/core` apply before them whatever this selects.";
+            type = lib.types.listOf lib.types.raw;
+            default = defaultPkgOverlays pkgOverlayRegistry;
+            defaultText = lib.literalMD "every registry entry named `default` or `<project>/default`";
+          };
+          extraOverlays = lib.mkOption {
+            description = "Package overlay registry entries applied in addition to `overlays`. A definition of `overlays` replaces its default, and a definition here adds to the selection `overlays` holds, its default or its definition.";
+            type = lib.types.listOf lib.types.raw;
+            default = [ ];
           };
         };
 

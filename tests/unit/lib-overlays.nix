@@ -125,6 +125,22 @@ let
   stubPkgSets =
     sets: stubPkgSetsBySystem (builtins.mapAttrs (_: pkgs: { x86_64-linux = pkgs; }) sets);
 
+  # The manifest of the package config `probe` with the module
+  # `configModule`, evaluated over `config.nix` of the nixpkgs of the
+  # unit test flake, for x86_64-linux.
+  packageConfigWith =
+    configModule:
+    (mkTestLib {
+      dependencies = mockDependencies // {
+        inherit (inputs) nixpkgs;
+      };
+      systems = [ "x86_64-linux" ];
+      libOverlays = _lib: {
+        nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+      };
+      pkgSets = lib: { probe = lib.caisson.nixpkgs.mkConfiguration { inherit configModule; }; };
+    }).caisson-core.libManifest.pkgSets.probe;
+
   # The value of an option of the type `type` that a single module defines
   # as `value`.
   moduleOption =
@@ -1259,6 +1275,52 @@ in
       expectedError = {
         type = "ThrownError";
         msg = "The option `caisson\\.nixpkgs\\.overlays' does not exist";
+      };
+    };
+
+    # A package config evaluates over `config.nix` of nixpkgs, which
+    # takes an undeclared name as a free-form config value. A
+    # definition under `caisson` that no option declares is refused
+    # with the module system's error and its suggestion, for one
+    # misspelled option and for two. The package config reads
+    # `config.nix` of the nixpkgs of the unit test flake and builds no
+    # package set.
+    "test: a misspelled caisson.nixpkgs option in a package config is refused with a suggestion" = {
+      expr = (packageConfigWith { caisson.nixpkgs.extraOverlay = [ ]; }).systems;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The option `caisson\\.nixpkgs\\.extraOverlay' does not exist\\.(.|\n)*Did you mean `caisson\\.nixpkgs\\.extraOverlays'";
+      };
+    };
+
+    "test: two misspelled caisson.nixpkgs options in a package config are refused" = {
+      expr =
+        (packageConfigWith {
+          caisson.nixpkgs.extraOverlay = [ ];
+          caisson.nixpkgs.system = [ "x86_64-linux" ];
+        }).systems;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The option `caisson\\.nixpkgs\\.(extraOverlay|system)' does not exist";
+      };
+    };
+
+    "test: a package config keeps the free-form names of nixpkgs config" = {
+      expr =
+        let
+          probe = packageConfigWith {
+            allowUnfree = true;
+            unitFreeForm = "kept";
+          };
+        in
+        {
+          inherit (probe) systems;
+          inherit (probe.config) allowUnfree unitFreeForm;
+        };
+      expected = {
+        systems = [ "x86_64-linux" ];
+        allowUnfree = true;
+        unitFreeForm = "kept";
       };
     };
 

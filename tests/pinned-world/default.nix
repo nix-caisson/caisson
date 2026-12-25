@@ -1687,9 +1687,9 @@ let
 
   # The NixOS configuration `good` on the package set `default`, beside
   # the NixOS configuration `on-refusing` on the set of the package
-  # config `refusing`, whose assertion fails. The options of a package
-  # config are those of nixpkgs' `config.nix`, which takes any name,
-  # so a package config has no misspelled option.
+  # config `refusing`, whose assertion fails, and the NixOS
+  # configuration `on-misspelled` on the set of the package config
+  # `misspelled`, which misspells an option under `caisson.nixpkgs`.
   refusingPackageConfigTop =
     let
       lib = core.mkLib (
@@ -1707,6 +1707,9 @@ let
                   }
                 ];
               };
+              misspelled = lib.caisson.nixpkgs.mkConfiguration {
+                configModule.caisson.nixpkgs.extraOverlay = [ ];
+              };
             };
         }
       );
@@ -1720,6 +1723,10 @@ let
             good = lib.caisson.nixos.mkConfiguration { configModule = minimalNixosBase; };
             on-refusing = lib.caisson.nixos.mkConfiguration {
               defaultPkgs = sets: sets.refusing;
+              configModule = minimalNixosBase;
+            };
+            on-misspelled = lib.caisson.nixos.mkConfiguration {
+              defaultPkgs = sets: sets.misspelled;
               configModule = minimalNixosBase;
             };
           };
@@ -3562,6 +3569,59 @@ let
       && throws (systemsOf (builtins.removeAttrs conventionsLibArgs [ "systems" ]) { })
       && throws (systemsOf (conventionsLibArgs // { systems = [ ]; }) { })
       && throws (systemsOf conventionsLibArgs { caisson.nixpkgs.systems = [ ]; });
+
+    # A definition under `caisson` in a package config that no option
+    # declares is refused, though `config.nix` of nixpkgs takes any
+    # other undeclared name as a free-form config value. One misspelled
+    # option is refused, and so are two. The config handed to nixpkgs
+    # holds `allowUnfree` and a free-form name that `config.nix` does
+    # not declare. The overlay that `extraOverlays` names is applied.
+    packageConfigsRefuseUndeclaredCaissonOptions =
+      let
+        throws = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
+        probeOf =
+          configModule:
+          (inputs.caisson.lib.caisson.mkLib (
+            conventionsLibArgs
+            // {
+              pkgOverlays = _lib: {
+                marker.overlay = _final: _prev: { pinnedWorldMarker = "applied"; };
+              };
+              pkgSets = lib: { probe = lib.caisson.nixpkgs.mkConfiguration { inherit configModule; }; };
+            }
+          )).caisson-core.libManifest.pkgSets.probe;
+        spelled = probeOf (
+          { lib, ... }:
+          {
+            caisson.nixpkgs.extraOverlays = [ lib.caisson.pkgOverlays.marker ];
+            allowUnfree = true;
+            pinnedWorldFreeForm = "kept";
+          }
+        );
+      in
+      spelled.systems == [ "x86_64-linux" ]
+      && spelled.config.allowUnfree
+      && spelled.config.pinnedWorldFreeForm == "kept"
+      && !(spelled.config ? caisson)
+      && spelled.children.nixpkgs.x86_64-linux.value.pinnedWorldMarker == "applied"
+      &&
+        throws
+          (probeOf (
+            { lib, ... }:
+            {
+              caisson.nixpkgs.extraOverlay = [ lib.caisson.pkgOverlays.marker ];
+            }
+          )).systems
+      &&
+        throws
+          (probeOf (
+            { lib, ... }:
+            {
+              caisson.nixpkgs.extraOverlay = [ lib.caisson.pkgOverlays.marker ];
+              caisson.nixpkgs.system = [ "x86_64-linux" ];
+            }
+          )).systems
+      && throws (probeOf { caisson.overlays = [ ]; }).systems;
 
     conventionsGivesTheHandForms =
       let
@@ -8418,6 +8478,7 @@ let
       &&
         builtins.attrNames refusingPackageConfigTop.nixosConfigurations == [
           "good"
+          "on-misspelled"
           "on-refusing"
         ]
       && builtins.isString refusingPackageConfigTop.nixosConfigurations.good.config.system.build.toplevel.drvPath
@@ -8490,6 +8551,7 @@ let
       && fails misspelledUpstreamHiveTop.colmenaHive.nodes.alpha.config.system.stateVersion
       && fails (nixops4Export misspelledNixops4Top.nixops4).members.address
       && fails refusingPackageConfigTop.nixosConfigurations.on-refusing.config.system.build.toplevel.drvPath
+      && fails refusingPackageConfigTop.nixosConfigurations.on-misspelled.config.system.build.toplevel.drvPath
       && fails failingDarwinTop.darwinConfigurations.misspelled.system.drvPath
       && fails failingDarwinTop.darwinConfigurations.refusing.system.drvPath;
 
