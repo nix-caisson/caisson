@@ -127,6 +127,7 @@
             config
             options
             graph
+            confirm
             ;
           # What evalModules received, in that order.
           modules = moduleList;

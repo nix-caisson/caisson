@@ -200,6 +200,10 @@
           # have child configurations.
           config.caisson = deferred.unchecked._meta.caisson;
           options = { };
+          # The core checks the definitions of the configuration where
+          # `_meta` of what it returns is read, so the checks of the
+          # configuration read it.
+          confirm = builtins.seq core._meta;
         };
 
       # A terranix configuration is published as

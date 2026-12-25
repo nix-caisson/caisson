@@ -312,6 +312,7 @@
                 config
                 options
                 graph
+                confirm
                 ;
               ecosystems.nixops4 = resources.ecosystemAccountOf {
                 explicit = settings.ecosystemSrc or null;

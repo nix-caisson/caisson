@@ -173,6 +173,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where nixvim came from, as `src` was resolved.
           ecosystems.nixvim = ecosystemAccountOf {

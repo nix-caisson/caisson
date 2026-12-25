@@ -258,6 +258,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where flake-parts came from, as `flakeParts` was resolved.
           ecosystems.flake-parts = ecosystemAccountOf {

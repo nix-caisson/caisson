@@ -169,6 +169,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where kubenix came from, as `src` was resolved.
           ecosystems.kubenix = ecosystemAccountOf {

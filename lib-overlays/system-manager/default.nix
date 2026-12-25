@@ -400,7 +400,12 @@
         in
         {
           value = checkNixpkgsRelease (returnIfNoAssertions config.build.toplevel);
-          inherit (deferred) config options graph;
+          inherit (deferred)
+            config
+            options
+            graph
+            confirm
+            ;
         };
 
       # The evaluator's call, on the lib and manifest the configuration is evaluated with:
@@ -557,6 +562,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where system-manager came from, as `src` was resolved, and
           # where the NixOS module collection came from, as `nixpkgsSrc`

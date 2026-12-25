@@ -1749,6 +1749,83 @@ let
         };
     };
 
+  # A flake-parts caisson top whose NixOS configurations each declare
+  # the check `smoke` in `caisson.checks`, and whose flake-parts
+  # configurations each declare the check `<name>-check` under
+  # `perSystem`. The NixOS configuration `good` and the flake-parts
+  # configuration `fine` fail nothing. Beside them:
+  #
+  # - the NixOS configuration `misspelled` defines
+  #   `services.opensshh.enable`, an option that does not exist;
+  # - the NixOS configuration `refusing` has an assertion that fails;
+  # - the NixOS configuration `refused` is constructed with special
+  #   arguments that name one caisson supplies;
+  # - the flake-parts configuration `sub` defines `misspeled`, an
+  #   option that does not exist.
+  failingChecksTop = hiveLib.caisson.flake-parts.mkTopConfiguration {
+    configModule =
+      { lib, ... }:
+      let
+        smoke =
+          { pkgs, ... }:
+          {
+            caisson.checks.smoke = {
+              derivation = pkgs.runCommand "smoke" { } "touch $out";
+              category = "build";
+            };
+          };
+        nixos =
+          module:
+          lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
+            configModule.imports = [
+              minimalNixosBase
+              smoke
+              module
+            ];
+          };
+        flakeParts =
+          name: module:
+          lib.caisson.flake-parts.mkConfiguration {
+            configModule = {
+              imports = [ module ];
+              perSystem =
+                { pkgs, ... }:
+                {
+                  checks."${name}-check" = pkgs.runCommand "${name}-check" { } "touch $out";
+                };
+            };
+          };
+      in
+      {
+        systems = [ "x86_64-linux" ];
+        caisson.nixos.configurations = {
+          good = nixos { };
+          misspelled = nixos { services.opensshh.enable = true; };
+          refusing = nixos {
+            assertions = [
+              {
+                assertion = false;
+                message = "refusing is refused";
+              }
+            ];
+          };
+          refused = lib.caisson.nixos.mkConfigurationWithEcosystemArgs {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
+            configModule.imports = [
+              minimalNixosBase
+              smoke
+            ];
+            ecosystemArgs.specialArgs.lib = lib;
+          };
+        };
+        caisson.flake-parts.configurations = {
+          fine = flakeParts "fine" { };
+          sub = flakeParts "sub" { misspeled = 1; };
+        };
+      };
+  };
+
   # A structural caisson top with configurations that fail when their
   # values are read, beside the NixOS configuration `good`:
   #
@@ -9269,6 +9346,38 @@ let
         ]
       && builtins.isString colmena.colmenaHive.nodes.alpha.config.system.build.toplevel.drvPath
       && fails colmena.colmenaHive.nodes.refused.config.system.stateVersion;
+
+    # A configuration with a misspelled option, a failed assertion or
+    # a refused argument fails every check it declares, and the
+    # names of its checks are read: the checks of `caisson.checks`,
+    # the checks under `perSystem` of a flake-parts configuration, and
+    # the default checks of the integration. The checks of the
+    # configurations beside it evaluate.
+    checksFailWithTheirConfiguration =
+      let
+        top = failingChecksTop;
+        fails = value: !(builtins.tryEval (builtins.deepSeq value value)).success;
+        drvPathOf = name: top.checks.x86_64-linux.${name}.drvPath;
+        failing = [
+          "misspelled/smoke"
+          "misspelled/toplevel"
+          "refused/smoke"
+          "refused/toplevel"
+          "refusing/smoke"
+          "refusing/toplevel"
+          "sub-check"
+        ];
+        evaluating = [
+          "fine-check"
+          "good/smoke"
+          "good/toplevel"
+          "registries"
+        ];
+      in
+      builtins.attrNames top.checks.x86_64-linux
+      == builtins.sort builtins.lessThan (failing ++ evaluating)
+      && builtins.all (name: fails (drvPathOf name)) failing
+      && builtins.all (name: builtins.isString (drvPathOf name)) evaluating;
 
     # The configuration that fails still fails where its value is
     # read: a NixOS configuration with a misspelled option where its

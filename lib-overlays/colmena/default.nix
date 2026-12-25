@@ -270,6 +270,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where colmena came from, as `src` was resolved.
           ecosystems.colmena = native.ecosystemAccountOf {

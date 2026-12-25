@@ -148,6 +148,10 @@
           };
           inherit (deferred.unchecked) config;
           options = { };
+          # nixidy checks the definitions and the assertions of the
+          # configuration where a package of what `mkEnv` returns is
+          # read, so the checks of the configuration read one.
+          confirm = builtins.seq value.environmentPackage;
         };
 
       # A nixidy configuration is published as

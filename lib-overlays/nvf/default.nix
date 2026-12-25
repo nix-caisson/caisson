@@ -188,6 +188,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where nvf came from, as `src` was resolved.
           ecosystems.nvf = ecosystemAccountOf {

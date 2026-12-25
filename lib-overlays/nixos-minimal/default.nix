@@ -69,6 +69,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where the module collection came from, as `src` was resolved.
           ecosystems.nixos = common.srcAccount;

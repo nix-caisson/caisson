@@ -529,6 +529,7 @@
             config
             options
             graph
+            confirm
             ;
         };
 
@@ -555,6 +556,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where home-manager came from, as `resolveSrc` resolved it.
           ecosystems.home-manager = ecosystemAccountOf {

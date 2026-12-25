@@ -181,6 +181,7 @@
             config
             options
             graph
+            confirm
             ;
           # Where nix-darwin came from, as `src` was resolved, and where
           # the nixpkgs of `nixpkgs.source` came from, as `nixpkgsSrc`
