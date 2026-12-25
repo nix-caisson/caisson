@@ -125,11 +125,20 @@ let
   # lists a flake that exports `caisson/default` reads the same entry
   # as `<that flake>/caisson/default`, with the same inner key.
   #
-  # The module system imports the modules that share a key once. An
-  # entry that a configuration selects twice, from one registry or from
-  # two, is therefore imported once. Entries of the same name that
-  # different projects register stay apart, since their projects
-  # differ.
+  # A project exports the inner module of each entry it exports
+  # (`caisson.modules.<class>.exported`), so an exported entry carries
+  # its inner key. The inner module of an entry from a listed project is
+  # the module that entry carries, found under the modules that the
+  # option holding the exports wraps it in (`carriedOf`). It keeps its
+  # key under any name a project exports it as. An entry that carries
+  # no inner module, from a project that exports none, gets a key from
+  # its name (`originOf`).
+  #
+  # The module system imports the modules that share a key once, at any
+  # depth of the imports. An entry that a configuration selects twice,
+  # from one registry or from two, is therefore imported once. Entries
+  # of the same name that different projects register stay apart, since
+  # their projects differ.
   keyedModules =
     lib:
     let
@@ -182,25 +191,59 @@ let
             inherit class;
             name = builtins.substring length (builtins.stringLength name - length) name;
           };
+      # The inner module that `module` carries, null where it carries
+      # none. The option that holds the exports of a project wraps each
+      # module it holds in modules of the form `{ _file; imports; }`
+      # with one import, and an option that holds such a module wraps it
+      # again. The inner module is under those wrappers, with a key that
+      # starts with `registered.modules.`.
+      carriedOf =
+        module:
+        let
+          key = module.key or null;
+          imported = module.imports or [ ];
+          others = builtins.removeAttrs module [
+            "_file"
+            "imports"
+          ];
+        in
+        if !builtins.isAttrs module then
+          null
+        else if builtins.isString key then
+          if builtins.substring 0 19 key == "registered.modules." then module else null
+        else if others == { } && builtins.isList imported && builtins.length imported == 1 then
+          carriedOf (builtins.head imported)
+        else
+          null;
     in
     builtins.mapAttrs (
       class:
       builtins.mapAttrs (
         name: module:
         let
+          carried = carriedOf module;
           origin = originOf {
             inherit manifest;
             listedAs = null;
             inherit class name;
           };
+          # A project name holds no `@`, so the project is what follows
+          # the last `@` of the key.
+          project =
+            if carried == null then origin.project else builtins.head (builtins.match ".*@([^@]*)" carried.key);
         in
         {
-          key = "modules.${class}.${name}@${origin.project}";
+          key = "modules.${class}.${name}@${project}";
           imports = [
-            {
-              key = "registered.modules.${class}.${origin.name}@${origin.project}";
-              imports = [ module ];
-            }
+            (
+              if carried == null then
+                {
+                  key = "registered.modules.${class}.${origin.name}@${origin.project}";
+                  imports = [ module ];
+                }
+              else
+                carried
+            )
           ];
         }
       )

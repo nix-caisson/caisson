@@ -1039,11 +1039,13 @@ let
   # Three flake-parts caisson tops. `listed` registers the flake
   # module `shared`, written inline, so no path key of the module system
   # tells its two imports apart from one. `reexporting` lists `listed`
-  # under the name `renamed` and exports `renamed/shared`. The top
-  # `reader` lists `listed` and `reexporting`, and selects the module
-  # as `listed/shared` and as `reexporting/renamed/shared`. The module
-  # adds to a list option that `reader` declares. `readerOfTheLibrary`
-  # selects the entry `shared` from the library of `listed`.
+  # under the name `renamed` and exports `renamed/shared`, under that
+  # name and as `motd`. The top `reader` lists `listed` and
+  # `reexporting`, and selects the module as `listed/shared` and as
+  # `reexporting/renamed/shared`. The module adds to a list option that
+  # `reader` declares. `readerOfTheLibrary` selects the entry `shared`
+  # from the library of `listed`. `readerOfTheRenamed` selects the
+  # module as `listed/shared` and as `reexporting/motd`.
   reexportedModules =
     let
       libArgs = {
@@ -1088,7 +1090,10 @@ let
           {
             configModule = {
               systems = [ "x86_64-linux" ];
-              caisson.modules.flake.exported = modules: { inherit (modules) "renamed/shared"; };
+              caisson.modules.flake.exported = modules: {
+                inherit (modules) "renamed/shared";
+                motd = modules."renamed/shared";
+              };
             };
           };
       readerLib = core.mkLib (
@@ -1108,6 +1113,13 @@ let
         extraModuleImports = lib: [
           lib.caisson.modules.flake."listed/shared"
           lib.caisson.modules.flake."reexporting/renamed/shared"
+        ];
+        configModule = topModule;
+      };
+      readerOfTheRenamed = readerLib.caisson.flake-parts.mkTopConfiguration {
+        extraModuleImports = lib: [
+          lib.caisson.modules.flake."listed/shared"
+          lib.caisson.modules.flake."reexporting/motd"
         ];
         configModule = topModule;
       };
@@ -2860,6 +2872,26 @@ let
             inherit level;
             file = "tests/pinned-world/added-defaults/nixos/gaming";
           }
+        ];
+
+    # A flake that exports an entry of a project it lists under another
+    # name exports the inner module of the entry, keyed
+    # `registered.modules.flake.shared@listed`. The reader reads it as
+    # `reexporting/motd`, wrapping that module, and the outer key names
+    # `listed` as the project. A configuration that selects the module
+    # as `listed/shared` and as `reexporting/motd` imports it once.
+    aRenamedReexportIsImportedOnce =
+      let
+        inherit (reexportedModules) readerLib readerOfTheRenamed;
+        entry = readerLib.caisson.modules.flake."reexporting/motd";
+      in
+      (builtins.head entry.imports).key == "registered.modules.flake.shared@listed"
+      && entry.key == "modules.flake.reexporting/motd@listed"
+      && readerOfTheRenamed.probe == [ "shared" ]
+      &&
+        builtins.tail (core.manifestOf readerOfTheRenamed).moduleImports.selected == [
+          "modules.flake.listed/shared"
+          "modules.flake.reexporting/motd"
         ];
 
     # A flake that re-exports an entry of a project it lists hands out
