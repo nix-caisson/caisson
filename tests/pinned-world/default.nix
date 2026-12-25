@@ -1604,16 +1604,24 @@ let
   # the options. The integration declares the default check `artifact`, of
   # the category `probe`, which it declares as well.
   # The library of the registries probes: `checksLib` with the NixOS
-  # modules of tests/pinned-world/registries registered, `undeclared`,
-  # which defines an option under `caisson` and imports nothing, and
-  # `declared`, which defines the same option and imports the core
-  # module of caisson for the nixos class.
-  registriesLib = core.mkLib (
-    checksLibArgs
-    // {
-      modules = lib: lib.caisson-core.mkModules ./registries/modules;
-    }
-  );
+  # modules of tests/pinned-world/registries that `entries` names
+  # registered, such as `undeclared`, which defines an option under
+  # `caisson` and imports nothing, and `declared`, which defines the
+  # same option and imports the core module of caisson for the nixos
+  # class. The check `registries` reads every entry the library
+  # registers, so each probe registers the entries it reads.
+  registriesLibWith =
+    entries:
+    core.mkLib (
+      checksLibArgs
+      // {
+        modules = lib: {
+          nixos = builtins.intersectAttrs (pkgs.lib.genAttrs entries (
+            _: null
+          )) (lib.caisson-core.mkModules ./registries/modules).nixos;
+        };
+      }
+    );
 
   # A structural caisson top on `checksLib` with the modules and the
   # configurations of tests/pinned-world/registries-stray registered.
@@ -1636,12 +1644,12 @@ let
         configModule = { };
       };
 
-  # A structural caisson top on `registriesLib` whose NixOS
-  # configuration `nas-1` selects the registered module `entry`, with
-  # the modules `nixos.default` selects.
+  # A structural caisson top on `registriesLibWith [ entry ]` whose
+  # NixOS configuration `nas-1` selects the registered module `entry`,
+  # with the modules `nixos.default` selects.
   registriesTopWith =
     entry:
-    registriesLib.caisson.structural.mkTopConfiguration {
+    (registriesLibWith [ entry ]).caisson.structural.mkTopConfiguration {
       moduleImports = _lib: [ ];
       configModule =
         { lib, ... }:
@@ -1649,6 +1657,22 @@ let
           caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.nixpkgs;
             extraModuleImports = lib: [ lib.caisson.modules.nixos.${entry} ];
+            configModule = minimalNixosBase;
+          };
+        };
+    };
+
+  # A structural caisson top on `registriesLibWith entries` whose
+  # NixOS configuration `nas-1` selects none of the entries.
+  unselectedRegistriesTopWith =
+    entries:
+    (registriesLibWith entries).caisson.structural.mkTopConfiguration {
+      moduleImports = _lib: [ ];
+      configModule =
+        { lib, ... }:
+        {
+          caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
             configModule = minimalNixosBase;
           };
         };
@@ -11372,7 +11396,7 @@ let
     # entry below the wrappers, and passes.
     registriesIgnoresTheFileThatImportsAnEntry =
       let
-        top = registriesLib.caisson.structural.mkTopConfiguration {
+        top = (registriesLibWith [ "plain" ]).caisson.structural.mkTopConfiguration {
           moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
@@ -11549,6 +11573,48 @@ let
       && builtins.elem "exit 1" (
         builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
       );
+
+    # The check `registries` evaluates each registry entry that no
+    # configuration selects alone, so it fails where such an entry
+    # defines an option under `caisson` and imports no module that
+    # declares it. Here the NixOS configuration `nas-1` selects none
+    # of the registered modules `undeclared` and `conditional`.
+    # `conditional` defines the option behind a condition on an option
+    # of NixOS, which the evaluation alone does not read. The message
+    # names each entry, its file, the option, and the file of caisson
+    # that declares the option.
+    registriesRefusesAnUnselectedEntryWithoutItsDeclaration =
+      let
+        check =
+          (unselectedRegistriesTopWith [
+            "undeclared"
+            "conditional"
+          ]).checks.x86_64-linux.registries;
+        has = infix: pkgs.lib.hasInfix infix check.message;
+      in
+      has "`modules.nixos.undeclared`, file tests/pinned-world/registries/modules/nixos/undeclared, evaluated alone:\n"
+      && has "  defines `caisson.structural.exportNote` in tests/pinned-world/registries/modules/nixos/undeclared, declared in modules/generic/caisson"
+      && has "`modules.nixos.conditional`, file tests/pinned-world/registries/modules/nixos/conditional, evaluated alone:\n"
+      && has "  defines `caisson.structural.exportNote` in tests/pinned-world/registries/modules/nixos/conditional, declared in modules/generic/caisson"
+      && builtins.elem "exit 1" (
+        builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
+      );
+
+    # The check `registries` passes where each registry entry that no
+    # configuration selects imports the declarations of the options
+    # under `caisson` it defines: `declared` imports the core module of
+    # caisson, `importer` imports the declaration of its option, and
+    # `plain` defines no option under `caisson`. The evaluation alone
+    # of `through-modules-path`, which imports a module through
+    # `modulesPath`, throws, and the check reads that entry only where
+    # a configuration selects it.
+    registriesEvaluatesEachUnselectedEntryAlone =
+      (unselectedRegistriesTopWith [
+        "declared"
+        "importer"
+        "plain"
+        "through-modules-path"
+      ]).checks.x86_64-linux.registries.message == "";
 
   };
 
