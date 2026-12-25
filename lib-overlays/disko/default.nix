@@ -78,16 +78,20 @@
             configModule = args.configModule or null;
           };
 
-          moduleList = [
-            (selection.caissonModule {
-              key = "caisson.disko.devicesOptions";
-              file = "caisson-disko:devicesOptions";
-              module = native.devicesOptions diskoLib;
-            })
-          ]
-          ++ frameworkModules
-          ++ moduleImports registry
-          ++ (if configModule == null then [ ] else [ configModule ]);
+          # The devices option is built from the source, so every
+          # evaluation of the module list checks the source before it
+          # starts, as an evaluator read from its source does.
+          moduleList =
+            builtins.seq src [
+              (selection.caissonModule {
+                key = "caisson.disko.devicesOptions";
+                file = "caisson-disko:devicesOptions";
+                module = native.devicesOptions diskoLib;
+              })
+            ]
+            ++ frameworkModules
+            ++ moduleImports registry
+            ++ (if configModule == null then [ ] else [ configModule ]);
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           evaluated = deferred.value;

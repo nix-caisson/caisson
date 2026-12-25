@@ -54,7 +54,11 @@ let
         source named `microvm` in the `dependencies` passed to mkLib.
       ''
     else
-      lib.caisson.caisson-microvm.assertMicrovmEcosystemSrc "caisson's `microvm-host` NixOS module" found;
+      integrations.resolveEcosystemSrc {
+        name = "microvm";
+        context = "caisson's `microvm-host` NixOS module";
+        holds = [ "nixos-modules/host/default.nix" ];
+      } { };
 
   # Whether a configuration that this NixOS configuration exports
   # is nested in a caisson-microvm configuration of this NixOS

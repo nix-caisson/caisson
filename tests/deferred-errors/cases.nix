@@ -318,6 +318,26 @@ in
     message = "caisson-nixops4-composite deploy";
   };
 
+  # A source of another ecosystem is refused with the configuration,
+  # the key, and the file it lacks: here the NixOps4 source as the
+  # flake-parts source of a flake-parts configuration. It holds a
+  # `flake.nix`, and not the `lib.nix` of flake-parts.
+  ecosystemSrcOfTheWrongKind = {
+    value =
+      (lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.flake-parts.configurations.inner = lib.caisson.flake-parts.mkConfiguration {
+              ecosystemSrc = _dependencies: nixops4;
+              configModule = { };
+            };
+          };
+      }).caisson.manifest.children;
+    message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`.";
+  };
+
   # A package set that fails names the configuration that runs on it
   # and the package sets it is selected from, on every path of the
   # selection: a `defaultPkgs` selection, the set named `default` where

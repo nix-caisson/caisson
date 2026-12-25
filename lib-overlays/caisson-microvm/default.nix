@@ -48,34 +48,24 @@
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystem = {
         name = "microvm";
-        context = "caisson.caisson-microvm";
+        context = "lib.caisson.caisson-microvm";
+        # A microvm.nix flake or source tree holds the guest module at
+        # `nixos-modules/microvm` and the host module at
+        # `nixos-modules/host`.
+        holds = [
+          "nixos-modules/microvm/default.nix"
+          "nixos-modules/host/default.nix"
+        ];
       };
-
-      # A microvm.nix source: a microvm.nix flake or source tree, either
-      # of which holds the guest module at `nixos-modules/microvm` and
-      # the host module at `nixos-modules/host`.
-      assertMicrovmEcosystemSrc =
-        context: ecosystemSrc:
-        let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-        in
-        if
-          path != null
-          && builtins.pathExists "${path}/nixos-modules/microvm/default.nix"
-          && builtins.pathExists "${path}/nixos-modules/host/default.nix"
-        then
-          ecosystemSrc
-        else
-          throw "${context} requires `ecosystemSrc` to be a microvm.nix flake or source tree (holding nixos-modules/microvm and nixos-modules/host).";
 
       # The microvm.nix source of a configuration: `explicit` when
       # given, else what the composition declares or pins under the
       # name `microvm`, as recorded on `manifest`.
       ecosystemSrcOf =
         { explicit, manifest }:
-        assertMicrovmEcosystemSrc "lib.caisson.caisson-microvm" (resolveEcosystemSrc {
+        resolveEcosystemSrc {
           inherit explicit manifest;
-        });
+        };
 
       # Where that microvm.nix source came from, from the same
       # arguments, as a manifest records it under `ecosystems.microvm`.
@@ -265,9 +255,6 @@
           # Where that microvm.nix source came from, from the same
           # arguments.
           inherit ecosystemAccountOf;
-          # The check that a value is a microvm.nix source, with the
-          # name of the caller for the message.
-          inherit assertMicrovmEcosystemSrc;
         };
       };
     in

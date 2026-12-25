@@ -55,30 +55,23 @@
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystem = {
         name = "disko";
-        context = "caisson.caisson-disko";
+        context = "lib.caisson.caisson-disko";
+        # A disko flake or a disko source tree holds the type library
+        # at `lib/default.nix`, which reads the types under `lib/types`.
+        holds = [
+          "lib/default.nix"
+          "lib/types/disk.nix"
+        ];
       };
-
-      # A disko source: a disko flake or a disko source tree, either of
-      # which holds the type library at `lib/default.nix` and the NixOS
-      # module at `module.nix`.
-      assertDiskoEcosystemSrc =
-        ecosystemSrc:
-        let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-        in
-        if path != null && builtins.pathExists "${path}/lib/default.nix" then
-          ecosystemSrc
-        else
-          throw "lib.caisson.caisson-disko requires `ecosystemSrc` to be a disko flake or source tree (holding lib/default.nix).";
 
       # The disko source of a configuration: `explicit` when given, else
       # what the composition declares or pins under the name `disko`, as
       # recorded on `manifest`.
       ecosystemSrcOf =
         { explicit, manifest }:
-        assertDiskoEcosystemSrc (resolveEcosystemSrc {
+        resolveEcosystemSrc {
           inherit explicit manifest;
-        });
+        };
 
       # Where that disko source came from, from the same arguments, as
       # a manifest records it under `ecosystems.disko`.
@@ -297,21 +290,25 @@
             configModule = args.configModule or null;
           };
 
-          moduleList = [
-            (selection.caissonModule {
-              key = "caisson.caisson-disko.devicesOptions";
-              file = "caisson-caisson-disko:devicesOptions";
-              module = devicesOptions diskoLib;
-            })
-            (selection.caissonModule {
-              key = "caisson.caisson-disko.assertionsOptions";
-              file = "caisson-caisson-disko:assertionsOptions";
-              module = assertionsOptions;
-            })
-          ]
-          ++ frameworkModules
-          ++ moduleImports registry
-          ++ (if configModule == null then [ ] else [ configModule ]);
+          # The devices option is built from the source, so every
+          # evaluation of the module list checks the source before it
+          # starts, as an evaluator read from its source does.
+          moduleList =
+            builtins.seq src [
+              (selection.caissonModule {
+                key = "caisson.caisson-disko.devicesOptions";
+                file = "caisson-caisson-disko:devicesOptions";
+                module = devicesOptions diskoLib;
+              })
+              (selection.caissonModule {
+                key = "caisson.caisson-disko.assertionsOptions";
+                file = "caisson-caisson-disko:assertionsOptions";
+                module = assertionsOptions;
+              })
+            ]
+            ++ frameworkModules
+            ++ moduleImports registry
+            ++ (if configModule == null then [ ] else [ configModule ]);
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           evaluated = deferred.value;

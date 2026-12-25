@@ -66,7 +66,24 @@
             the flake (`inputs.nixpkgs-lib.follows = "nixpkgs";`).
           ''
         else
-          "${src}";
+          "${builtins.import ../integrations/check-ecosystem-src.nix {
+            context = "caisson";
+            key = "nixpkgs-lib";
+            what = "the library";
+            source = "the source the composition supplies";
+            # A source tree holding the `lib` directory, or that
+            # directory.
+            holds = [
+              [
+                "lib/default.nix"
+                "default.nix"
+              ]
+              [
+                "lib/fixed-points.nix"
+                "fixed-points.nix"
+              ]
+            ];
+          } src}";
       # A source tree holding the `lib` directory, or that directory.
       libDir = if builtins.pathExists "${root}/lib/default.nix" then "${root}/lib" else root;
     in

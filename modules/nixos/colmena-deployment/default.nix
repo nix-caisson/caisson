@@ -49,7 +49,23 @@ let
         source named `colmena` in the `dependencies` passed to mkLib.
       ''
     else
-      found;
+      lib.caisson.integrations.resolveEcosystemSrc {
+        name = "colmena";
+        context = "caisson's `colmena-deployment` NixOS module";
+        holds = [ ];
+        publishes =
+          builtins.map
+            (module: [
+              "nixosModules"
+              module
+            ])
+            [
+              "deploymentOptions"
+              "assertionModule"
+              "keyChownModule"
+              "keyServiceModule"
+            ];
+      } { };
 
   upstream = src.nixosModules.deploymentOptions;
 

@@ -206,6 +206,9 @@ for itself and the configurations declared inside it, so `ecosystemSrc`
 can select an added dependency there, and an ecosystem that neither
 `defaultEcosystemSrc` nor the `dependencies` of `mkLib` names resolves
 to the added dependency of that name.
+Each integration refuses a source that lacks a file or an attribute it
+reads, with a message that names the configuration, the key, the
+source, and what the source lacks.
 caisson pins none of these ecosystems. caisson's flake inputs are
 caisson-core, nixpkgs-lib and flake-parts, used when caisson itself is
 evaluated.

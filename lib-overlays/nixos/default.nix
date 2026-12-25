@@ -34,6 +34,14 @@
       ecosystem = {
         name = "nixos";
         context = "caisson.nixos";
+        # What the evaluators of the class read: eval-config and NixOS'
+        # module list for nixos and a microvm guest, and the library of
+        # NixOS for nixos-minimal.
+        holds = [
+          "nixos/lib/default.nix"
+          "nixos/lib/eval-config.nix"
+          "nixos/modules/module-list.nix"
+        ];
       };
 
       composeNixos = import ./compose.nix;

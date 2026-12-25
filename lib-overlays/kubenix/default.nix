@@ -44,34 +44,25 @@
       ecosystem = {
         name = "kubenix";
         context = "caisson.kubenix";
+        # The kubenix flake or source tree holds its library at `lib`
+        # and its modules at `modules`.
+        holds = [
+          "lib/default.nix"
+          "lib/upstreamables.nix"
+          "lib/eval-modules.nix"
+          "modules/default.nix"
+        ];
       };
-
-      # A kubenix source: the kubenix flake or source tree, which holds
-      # its library at `lib` and its modules at `modules`.
-      assertKubenixSrc =
-        ecosystemSrc:
-        let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-        in
-        if
-          path != null
-          && builtins.pathExists "${path}/lib/upstreamables.nix"
-          && builtins.pathExists "${path}/lib/eval-modules.nix"
-          && builtins.pathExists "${path}/modules/default.nix"
-        then
-          ecosystemSrc
-        else
-          throw "${context} requires `ecosystemSrc` to be a kubenix flake or source tree (holding lib/upstreamables.nix, lib/eval-modules.nix and modules).";
 
       evaluate =
         args:
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertKubenixSrc (resolveEcosystemSrc {
+          src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
-          });
+          };
 
           name = manifest.name or null;
           inherit (manifest) system;

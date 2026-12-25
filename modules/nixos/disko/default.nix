@@ -28,7 +28,11 @@ let
         source named `disko` in the `dependencies` passed to mkLib.
       ''
     else
-      found;
+      lib.caisson.integrations.resolveEcosystemSrc {
+        name = "disko";
+        context = "caisson's `disko` NixOS module";
+        holds = [ "module.nix" ];
+      } { };
 in
 {
   _file = "caisson:disko";

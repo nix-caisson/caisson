@@ -64,23 +64,13 @@
       ecosystem = {
         name = "hjem";
         context = "caisson.hjem";
+        # The hjem flake or source tree holds the user module and
+        # hjem's library.
+        holds = [
+          "modules/common/user.nix"
+          "lib.nix"
+        ];
       };
-
-      # A hjem source: the hjem flake or source tree, which holds the
-      # user module and hjem's library.
-      assertHjemSrc =
-        ecosystemSrc:
-        let
-          path = if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath or null else ecosystemSrc;
-        in
-        if
-          path != null
-          && builtins.pathExists "${path}/modules/common/user.nix"
-          && builtins.pathExists "${path}/lib.nix"
-        then
-          ecosystemSrc
-        else
-          throw "${context} requires `ecosystemSrc` to be a hjem flake or source tree (holding modules/common/user.nix and lib.nix).";
 
       # The manifest of an evaluated user, as hjem's OS modules write
       # it: version 3, with an entry for every enabled file of the
@@ -109,10 +99,10 @@
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertHjemSrc (resolveEcosystemSrc {
+          src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
-          });
+          };
 
           name = manifest.name or null;
           inherit (manifest) system;

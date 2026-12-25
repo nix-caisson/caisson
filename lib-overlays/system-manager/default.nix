@@ -58,6 +58,15 @@
       ecosystem = {
         name = "system-manager";
         context = "caisson.system-manager";
+        # The system-manager flake holds `nix/lib.nix` and pins the
+        # userborn flake its modules run.
+        holds = [ "nix/lib.nix" ];
+        publishes = [
+          [
+            "inputs"
+            "userborn"
+          ]
+        ];
       };
 
       # The source of the NixOS module collection the evaluation reads
@@ -68,20 +77,13 @@
       nixosEcosystem = {
         name = "nixos";
         context = "caisson.system-manager";
+        # NixOS' utilities and the modules system-manager imports from
+        # NixOS.
+        holds = [
+          "nixos/lib/utils.nix"
+          "nixos/modules/module-list.nix"
+        ];
       };
-
-      # A system-manager source: the system-manager flake, which holds
-      # `nix/lib.nix` and pins the userborn flake its modules run.
-      assertSystemManagerEcosystemSrc =
-        ecosystemSrc:
-        if
-          builtins.isAttrs ecosystemSrc
-          && (ecosystemSrc.inputs or { }) ? userborn
-          && builtins.pathExists "${ecosystemSrc}/nix/lib.nix"
-        then
-          ecosystemSrc
-        else
-          throw "${context} requires `ecosystemSrc` to be the system-manager flake (with its inputs, holding nix/lib.nix).";
 
       # system-manager imports selected NixOS modules from the nixpkgs
       # the evaluation runs on. The nixos/modules/config/nix.nix of
@@ -421,10 +423,10 @@
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertSystemManagerEcosystemSrc (resolveEcosystemSrc {
+          src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
-          });
+          };
 
           name = manifest.name or null;
           inherit (manifest) system;

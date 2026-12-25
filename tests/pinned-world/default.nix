@@ -26,7 +26,18 @@
 # pins, and the suite composes no other. `pkgs` is nixpkgs for
 # x86_64-linux, which the checks configuration imports for all of its
 # tests.
-{ inputs, pkgs }:
+#
+# `extraDependencies` are added to the dependencies of the compositions
+# of the class probe, and the sources `extraEcosystemSrc` returns
+# replace those their `defaultEcosystemSrc` returns, so a result can
+# read that world with an ecosystem given a source of the wrong kind
+# (`classProbeRoots`).
+{
+  inputs,
+  pkgs,
+  extraDependencies ? { },
+  extraEcosystemSrc ? _dependencies: { },
+}:
 
 let
 
@@ -314,15 +325,19 @@ let
         nixops4
         nixops4-nixos
         ;
-    };
+    }
+    // extraDependencies;
     projects = _dependencies: {
       caisson = inputs.caisson;
       nemacs = inputs.nemacs;
     };
-    defaultEcosystemSrc = dependencies: {
-      nixpkgs-lib = dependencies.nixpkgs;
-      nixos = dependencies.nixpkgs;
-    };
+    defaultEcosystemSrc =
+      dependencies:
+      {
+        nixpkgs-lib = dependencies.nixpkgs;
+        nixos = dependencies.nixpkgs;
+      }
+      // extraEcosystemSrc dependencies;
   };
 
   # The registered world: the composition of `hiveLib` under the name
@@ -2363,6 +2378,52 @@ let
       };
   };
 
+  # The manifests at the root of the class probe: the caisson top of
+  # `classProbeWorld`, a caisson top holding a nix-darwin configuration
+  # over the composition of tests/darwin-system, and the root
+  # composites of two NixOps4 deployments, each finalized as NixOps4
+  # finalizes it. Every configuration below them imports the module
+  # `class-probe`.
+  classProbeRoots =
+    let
+      # The module `class-probe` as a module, for the configurations
+      # that import it themselves.
+      probe = import ./class-probe/generic/class-probe { };
+      darwin = import ../darwin-system {
+        inherit inputs extraDependencies extraEcosystemSrc;
+        pkgs = darwinPkgs;
+      };
+      darwinTop = darwin.lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.nix-darwin.configurations.probe = lib.caisson.nix-darwin.mkConfiguration {
+              configModule.imports = [
+                darwin.baseModule
+                probe
+              ];
+            };
+          };
+      };
+    in
+    [
+      classProbeWorld.caisson.manifest
+      darwinTop.caisson.manifest
+      (nixops4RootManifest (
+        nixops4UpstreamTopWith { } [
+          nixops4UpstreamRoot
+          probe
+        ]
+      ))
+      (nixops4RootManifest (
+        nixops4TopWith {
+          root = probe;
+          resources.probe = probe;
+        } { probe = minimalNixosBase; }
+      ))
+    ];
+
   results = {
 
     # Every configuration gives its modules the class of its integration
@@ -2370,49 +2431,7 @@ let
     # of the integration does.
     everyIntegrationGivesItsModulesItsClass =
       let
-        # The module `class-probe` as a module, for the configurations
-        # that import it themselves.
-        probe = import ./class-probe/generic/class-probe { };
-        darwin = import ../darwin-system {
-          inherit inputs;
-          pkgs = darwinPkgs;
-        };
-        darwinTop = darwin.lib.caisson.structural.mkTopConfiguration {
-          moduleImports = _lib: [ ];
-          configModule =
-            { lib, ... }:
-            {
-              caisson.nix-darwin.configurations.probe = lib.caisson.nix-darwin.mkConfiguration {
-                configModule.imports = [
-                  darwin.baseModule
-                  probe
-                ];
-              };
-            };
-        };
-        # The deployments of NixOps4, each finalized as NixOps4
-        # finalizes it.
-        nixops4Manifests =
-          manifestsOf (
-            nixops4RootManifest (
-              nixops4UpstreamTopWith { } [
-                nixops4UpstreamRoot
-                probe
-              ]
-            )
-          )
-          ++ manifestsOf (
-            nixops4RootManifest (
-              nixops4TopWith {
-                root = probe;
-                resources.probe = probe;
-              } { probe = minimalNixosBase; }
-            )
-          );
-        manifests =
-          manifestsOf classProbeWorld.caisson.manifest
-          ++ manifestsOf darwinTop.caisson.manifest
-          ++ nixops4Manifests;
+        manifests = builtins.concatMap manifestsOf classProbeRoots;
         seen = builtins.listToAttrs (
           builtins.concatMap (
             manifest:
@@ -2515,6 +2534,153 @@ let
           "terranix"
           "treefmt-nix"
         ];
+
+    # Every integration refuses an ecosystem source of the wrong kind,
+    # for each key it reads. For each key a configuration of the class
+    # probe records under `ecosystems`, the class probe is read again
+    # with that key given the directory tests/pinned-world/class-probe,
+    # which holds the files of no ecosystem and publishes no attribute.
+    # Each configuration that reads the
+    # key is refused there with an error `tryEval` catches, or sits
+    # inside a configuration that is. A source an integration does not
+    # check fails with an error of Nix, such as a path that does not
+    # exist, which `tryEval` does not catch, and the suite fails with
+    # it.
+    everyIntegrationRefusesAnEcosystemSourceOfTheWrongKind =
+      let
+        # Every manifest below `manifest`, each with a path that names
+        # it among the configurations of the same roots, and whether
+        # listing its child configurations threw. The child
+        # configurations of one whose listing threw are not listed.
+        entriesOf =
+          path: manifest:
+          let
+            listed = builtins.tryEval (
+              let
+                children = manifest.children or { };
+              in
+              builtins.deepSeq (builtins.mapAttrs (
+                _: byName:
+                builtins.mapAttrs (
+                  _: value: if (value._type or null) == "caisson-manifest" then null else builtins.attrNames value
+                ) byName
+              ) children) children
+            );
+            childEntries =
+              if !listed.success then
+                [ ]
+              else
+                builtins.concatMap (
+                  kind:
+                  builtins.concatMap (
+                    name:
+                    let
+                      value = listed.value.${kind}.${name};
+                    in
+                    if (value._type or null) == "caisson-manifest" then
+                      entriesOf "${path}/${kind}.${name}" value
+                    else
+                      builtins.concatMap (system: entriesOf "${path}/${kind}.${name}.${system}" value.${system}) (
+                        builtins.attrNames value
+                      )
+                  ) (builtins.attrNames listed.value.${kind})
+                ) (builtins.attrNames listed.value);
+          in
+          [
+            {
+              inherit path manifest;
+              listingRefused = !listed.success;
+            }
+          ]
+          ++ childEntries;
+        rootEntriesOf =
+          roots:
+          builtins.concatLists (
+            builtins.genList (i: entriesOf "${toString i}" (builtins.elemAt roots i)) (builtins.length roots)
+          );
+
+        recorded = rootEntriesOf classProbeRoots;
+        # The keys the configurations record, but the library's own.
+        keys = pkgs.lib.unique (
+          builtins.concatMap (
+            entry:
+            builtins.filter (key: key != "nixpkgs-lib") (builtins.attrNames (entry.manifest.ecosystems or { }))
+          ) recorded
+        );
+
+        # The class probe with `key` given the source of the wrong kind.
+        rootsWithWrongKind =
+          key:
+          (import ./. {
+            inherit inputs pkgs;
+            extraDependencies.wrong-kind = ./class-probe;
+            extraEcosystemSrc = dependencies: { ${key} = dependencies.wrong-kind; };
+          }).classProbeRoots;
+
+        # The paths of the configurations that read `key` and are not
+        # refused when it is given the source of the wrong kind.
+        unrefusedFor =
+          key:
+          let
+            entries = rootEntriesOf (rootsWithWrongKind key);
+            byPath = builtins.listToAttrs (
+              builtins.map (entry: {
+                name = entry.path;
+                value = entry;
+              }) entries
+            );
+            refused =
+              entry:
+              entry.listingRefused
+              || !(builtins.tryEval (
+                builtins.deepSeq (((entry.manifest.outputs or { }).exports or { }).modules.class-probe or { }) true
+              )).success;
+            # Whether the configuration at `path`, or one it sits
+            # inside, is refused.
+            refusedAt =
+              path:
+              if byPath ? ${path} then
+                refused byPath.${path}
+              else
+                let
+                  parts = pkgs.lib.splitString "/" path;
+                in
+                builtins.length parts > 1 && refusedAt (builtins.concatStringsSep "/" (pkgs.lib.init parts));
+          in
+          builtins.map (entry: entry.path) (
+            builtins.filter (
+              entry: (entry.manifest.ecosystems or { }) ? ${key} && !refusedAt entry.path
+            ) recorded
+          );
+        unrefused = builtins.listToAttrs (
+          builtins.map (key: {
+            name = key;
+            value = unrefusedFor key;
+          }) keys
+        );
+      in
+      # Every key the class probe reads is among them.
+      includesAll [
+        "colmena"
+        "disko"
+        "flake-parts"
+        "hjem"
+        "home-manager"
+        "kubenix"
+        "microvm"
+        "nix-darwin"
+        "nix-topology"
+        "nixidy"
+        "nixops4"
+        "nixos"
+        "nixpkgs"
+        "nixvim"
+        "nvf"
+        "system-manager"
+        "terranix"
+        "treefmt-nix"
+      ] keys
+      && builtins.all (paths: paths == [ ]) (builtins.attrValues unrefused);
 
     # Every configuration whose evaluation result has a system reads
     # `caisson.checks`, whether caisson calls `evalModules` or the
@@ -11540,7 +11706,7 @@ let
 
 in
 {
-  inherit results failures;
+  inherit results failures classProbeRoots;
   # What the checks that build from the same world read.
   fixtures = {
     inherit

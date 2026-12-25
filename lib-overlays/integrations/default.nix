@@ -138,8 +138,15 @@
         {
           # the integration's name for its ecosystem, e.g. "nixpkgs"
           name,
-          # names the caller in the miss message, e.g. "caisson.nixos"
+          # names the caller in the messages, e.g. "caisson.nixos"
           context,
+          # the files the integration reads from the source, each a
+          # path relative to its root, or a list of such paths of which
+          # the source holds one
+          holds,
+          # the attributes the integration reads from the source, each
+          # a list of names
+          publishes ? [ ],
         }:
         {
           explicit ? null,
@@ -154,7 +161,14 @@
           };
         in
         if resolved != null then
-          resolved
+          checkEcosystemSrc {
+            inherit context holds publishes;
+            key = name;
+            what = ecosystemUserOf manifest;
+            source = ecosystemSourceOf (
+              ecosystemAccountOf { inherit name context; } { inherit explicit manifest; }
+            );
+          } resolved
         else
           throw ''
             ${context}: no ${name} ecosystem source. Select one with
@@ -163,6 +177,40 @@
             mkLib call, or pin a dependency named `${name}` in the `dependencies` passed
             to mkLib.
           '';
+
+      # The check of a resolved ecosystem source (./check-ecosystem-src.nix).
+      checkEcosystemSrc = import ./check-ecosystem-src.nix;
+
+      # What an ecosystem source is resolved for, from the manifest it
+      # is resolved with, for the messages: a configuration, or the
+      # library when the manifest is the manifest of the lib.
+      ecosystemUserOf =
+        manifest:
+        let
+          type = manifest.type or "lib";
+          name = if manifest ? name && manifest.name != null then "`${toString manifest.name}`" else null;
+          system = manifest.system or null;
+        in
+        if type == "lib" then
+          if name == null then "the library" else "the library ${name}"
+        else
+          "the ${type} configuration ${if name == null then "at the caisson top" else name}${
+            if system == null then "" else " for ${system}"
+          }";
+
+      # How a configuration came by an ecosystem source, from its
+      # account (`ecosystemAccountOf`), for the messages.
+      ecosystemSourceOf =
+        account:
+        let
+          by = if account.from == "dependencies" then null else "`${account.from}`";
+        in
+        if account.source == null then
+          "the source that ${by} gives"
+        else if by == null then
+          "the dependency `${account.source}`"
+        else
+          "the dependency `${account.source}`, which ${by} selects";
 
       # `src` when it is a flake, as Nix hands a flake input over and as
       # `pins.flake-compat` makes one, and null for any other source: a
@@ -190,6 +238,7 @@
         {
           name,
           context,
+          ...
         }:
         {
           explicit ? null,
@@ -217,7 +266,10 @@
             source = name;
           }
         else
-          resolveEcosystemSrc { inherit name context; } { inherit explicit manifest; };
+          resolveEcosystemSrc {
+            inherit name context;
+            holds = [ ];
+          } { inherit explicit manifest; };
 
       named =
         leaf: name:

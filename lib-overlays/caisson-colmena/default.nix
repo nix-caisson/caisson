@@ -48,15 +48,18 @@
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
       ecosystem = {
         name = "colmena";
-        context = "caisson.caisson-colmena";
+        context = "lib.caisson.caisson-colmena";
+        # A colmena flake publishes the hive schema as `lib.makeHive`
+        # and the modules of a node as `nixosModules`.
+        holds = [ ];
+        publishes = [
+          [
+            "lib"
+            "makeHive"
+          ]
+          [ "nixosModules" ]
+        ];
       };
-
-      assertColmenaEcosystemSrc =
-        ecosystemSrc:
-        if ecosystemSrc ? lib && ecosystemSrc.lib ? makeHive && ecosystemSrc ? nixosModules then
-          ecosystemSrc
-        else
-          throw "lib.caisson.caisson-colmena requires `ecosystemSrc.lib.makeHive` and `ecosystemSrc.nixosModules` (a colmena flake).";
 
       # The hive schema this integration emits. Colmena's command asserts
       # the version; the evaluator step asserts it against the makeHive
@@ -260,10 +263,10 @@
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertColmenaEcosystemSrc (resolveEcosystemSrc {
+          src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
-          });
+          };
           registry = lib.caisson.modules.caisson-colmena or { };
           frameworkModules = selection.frameworkModules "caisson-colmena" registry;
           moduleImports = selection.moduleImportsOf "caisson-colmena" { inherit lib manifest; } args;
@@ -436,9 +439,9 @@
           # colmena flake.
           ecosystemSrcOf =
             { explicit, manifest }:
-            assertColmenaEcosystemSrc (resolveEcosystemSrc {
+            resolveEcosystemSrc {
               inherit explicit manifest;
-            });
+            };
           # Where that colmena source came from, from the same
           # arguments, as a manifest records it under
           # `ecosystems.colmena`.

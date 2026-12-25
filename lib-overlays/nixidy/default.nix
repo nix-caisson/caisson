@@ -45,25 +45,25 @@
       ecosystem = {
         name = "nixidy";
         context = "caisson.nixidy";
+        # The nixidy flake publishes `lib.mkEnv`.
+        holds = [ ];
+        publishes = [
+          [
+            "lib"
+            "mkEnv"
+          ]
+        ];
       };
-
-      # A nixidy source: the nixidy flake, which publishes `lib.mkEnv`.
-      assertNixidySrc =
-        ecosystemSrc:
-        if builtins.isAttrs ecosystemSrc && (ecosystemSrc.lib or { }) ? mkEnv then
-          ecosystemSrc
-        else
-          throw "${context} requires `ecosystemSrc` to be the nixidy flake (publishing lib.mkEnv).";
 
       evaluate =
         args:
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = assertNixidySrc (resolveEcosystemSrc {
+          src = resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
             inherit manifest;
-          });
+          };
 
           name = manifest.name or null;
           inherit (manifest) system;

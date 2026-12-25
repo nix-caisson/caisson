@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: MIT
+#
+# The check of an ecosystem source: the source a key supplies, given
+# back when it holds every file and publishes every attribute that the
+# integration reading the key reads from it, and refused otherwise.
+# The refusal names the configuration, the key, the source, and each
+# file or attribute the source lacks, and says which source the key
+# takes.
+#
+# `resolveEcosystemSrc` of the integrations entry applies it to every
+# source it resolves, with the files and attributes the ecosystem of
+# the integration declares. The nixpkgs-lib entry, which supplies the
+# library every other entry runs on, applies it to the `nixpkgs-lib`
+# source. It uses builtins only, so that entry can read it before a
+# library exists.
+{
+  # names the caller, e.g. "caisson.nixos"
+  context,
+  # the ecosystem key, e.g. "nixos"
+  key,
+  # the configuration the source is resolved for, e.g. "the nixos
+  # configuration `host` for x86_64-linux"
+  what,
+  # how the source was selected, e.g. "the dependency `nixpkgs`, which
+  # `ecosystemSrc` selects"
+  source,
+  # the files the source holds, each a path relative to its root; a
+  # list of alternatives is satisfied by any one of them
+  holds,
+  # the attributes the source publishes, each a list of names
+  publishes ? [ ],
+}:
+src:
+let
+  path = if builtins.isAttrs src then src.outPath or null else src;
+  location = if path == null then "" else " (`${builtins.toString path}`)";
+
+  isHeld =
+    file:
+    path != null
+    && (
+      if builtins.isPath path then
+        builtins.pathExists (path + "/${file}")
+      else
+        builtins.pathExists "${builtins.toString path}/${file}"
+    );
+  showAlternatives = files: builtins.concatStringsSep " or " (builtins.map (file: "`${file}`") files);
+  showHeld = entry: if builtins.isList entry then showAlternatives entry else "`${entry}`";
+  entryHeld = entry: if builtins.isList entry then builtins.any isHeld entry else isHeld entry;
+
+  isPublished =
+    names:
+    (builtins.foldl'
+      (
+        found: name:
+        if found.ok && builtins.isAttrs found.value && found.value ? ${name} then
+          {
+            ok = true;
+            value = found.value.${name};
+          }
+        else
+          {
+            ok = false;
+            value = null;
+          }
+      )
+      {
+        ok = true;
+        value = src;
+      }
+      names
+    ).ok;
+  showPublished = names: "`${builtins.concatStringsSep "." names}`";
+
+  missingFiles = builtins.filter (entry: !entryHeld entry) holds;
+  missingAttributes = builtins.filter (names: !isPublished names) publishes;
+
+  joined =
+    items:
+    let
+      n = builtins.length items;
+    in
+    if n == 1 then
+      builtins.head items
+    else if n == 2 then
+      "${builtins.head items} and ${builtins.elemAt items 1}"
+    else
+      builtins.concatStringsSep ", " (builtins.genList (i: builtins.elemAt items i) (n - 1))
+      + ", and ${builtins.elemAt items (n - 1)}";
+
+  lacks = builtins.concatLists [
+    (
+      if missingFiles == [ ] then
+        [ ]
+      else
+        [ "does not hold ${joined (builtins.map showHeld missingFiles)}" ]
+    )
+    (
+      if missingAttributes == [ ] then
+        [ ]
+      else
+        [ "does not publish ${joined (builtins.map showPublished missingAttributes)}" ]
+    )
+  ];
+
+  takes = builtins.concatLists [
+    (if holds == [ ] then [ ] else [ "holds ${joined (builtins.map showHeld holds)}" ])
+    (if publishes == [ ] then [ ] else [ "publishes ${joined (builtins.map showPublished publishes)}" ])
+  ];
+in
+if lacks == [ ] then
+  src
+else
+  builtins.throw ''
+    ${context}: the `${key}` ecosystem source of ${what} ${joined lacks}.
+    The source is ${source}${location}.
+    The `${key}` key takes a source that ${joined takes}.
+    Select such a source with `ecosystemSrc = dependencies: dependencies.<name>;` on the
+    configuration, return it as `${key}` from the `defaultEcosystemSrc` function of the mkLib
+    call, or pin it under the name `${key}` in the `dependencies` passed to mkLib.
+  ''

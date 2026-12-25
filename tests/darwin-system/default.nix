@@ -16,7 +16,17 @@
 # set and the derivations are evaluated for aarch64-darwin on whatever
 # computer runs the evaluation. Building
 # the system needs a darwin builder.
-{ inputs, pkgs }:
+#
+# `extraDependencies` are added to the dependencies of the
+# composition, and the sources `extraEcosystemSrc` returns replace
+# those its `defaultEcosystemSrc` returns, so a test can hand an
+# ecosystem a source of the wrong kind.
+{
+  inputs,
+  pkgs,
+  extraDependencies ? { },
+  extraEcosystemSrc ? _dependencies: { },
+}:
 let
   core = inputs.caisson.lib.caisson-core;
 
@@ -31,10 +41,12 @@ let
         hjem
         nvf
         ;
-    };
+    }
+    // extraDependencies;
     systems = [ system ];
     projects = _dependencies: { caisson = inputs.caisson; };
-    defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
+    defaultEcosystemSrc =
+      dependencies: { nixpkgs-lib = dependencies.nixpkgs; } // extraEcosystemSrc dependencies;
     pkgSets = _lib: {
       default =
         { name, parent }:

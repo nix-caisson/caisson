@@ -28,7 +28,18 @@ let
         source named `nixops4-nixos` in the `dependencies` passed to mkLib.
       ''
     else
-      found;
+      lib.caisson.integrations.resolveEcosystemSrc {
+        name = "nixops4-nixos";
+        context = "caisson's `nixops4-apply` NixOS module";
+        holds = [ ];
+        publishes = [
+          [
+            "modules"
+            "nixos"
+            "apply"
+          ]
+        ];
+      } { };
 in
 {
   _file = "caisson:nixops4-apply";
