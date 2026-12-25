@@ -931,9 +931,9 @@ let
 
   # An aspect, from the lib overlay `denish`, which this composition
   # names in its selection. The aspect `gaming` is registered in the
-  # class nixos with a NixOS part, and its home-manager part as `gaming`
-  # in the class homeManager (tests/pinned-world/aspect). The NixOS
-  # configuration selects the aspect. Of its child home-manager
+  # class generic, and its NixOS part and home-manager part as `gaming`
+  # in the classes nixos and homeManager (tests/pinned-world/aspect).
+  # The NixOS configuration selects the aspect. Of its child home-manager
   # configurations, `declared` takes the default of
   # its class and `selecting` selects caisson's modules itself.
   nixosConfigurationWithAnAspect =
@@ -952,7 +952,7 @@ let
           {
             caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.nixpkgs;
-              extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
+              extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
               configModule =
                 { lib, ... }:
                 let
@@ -2658,7 +2658,11 @@ let
         declared = probe.children.system.x86_64-linux.children.home-manager.declared;
         gaming = name: top.homeConfigurations."${name}@probe".config.home.file.gaming.text or null;
       in
-      top.nixosConfigurations.probe.config.environment.etc.gaming.text == "from the NixOS part"
+      probe.moduleImports.selected == [
+        "modules.nixos.caisson/default"
+        "modules.generic.gaming"
+      ]
+      && top.nixosConfigurations.probe.config.environment.etc.gaming.text == "from the NixOS part"
       && gaming "declared" == "from the home-manager part"
       && gaming "selecting" == null
       &&
@@ -2676,7 +2680,7 @@ let
                 name = "probe";
               }
             ];
-            file = "tests/pinned-world/aspect/nixos/gaming";
+            file = "tests/pinned-world/aspect/generic/gaming";
           }
         ];
 

@@ -1661,8 +1661,10 @@
       # in lib-overlays/framework). A module read from the registry
       # (`lib.caisson.modules.<class>.<name>`) carries the class in its
       # key, `modules.<class>.<name>@<project>` (`keyedModules` in
-      # lib-overlays/framework). A function or a path states no class,
-      # because reading one would call the function or import the file.
+      # lib-overlays/framework). A module registered in the class
+      # generic states no class, since a module of any class may import
+      # it. A function or a path states no class, because reading one
+      # would call the function or import the file.
       classOfModule =
         module:
         let
@@ -1677,7 +1679,7 @@
           null
         else if (module._class or null) != null then
           module._class
-        else if registered != null then
+        else if registered != null && builtins.elemAt registered 1 != "generic" then
           builtins.elemAt registered 1
         else
           null;
