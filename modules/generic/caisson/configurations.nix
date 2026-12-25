@@ -32,13 +32,19 @@ let
   # What each integration's `exported` selected of the configurations
   # declared here, by integration and then name: nothing in the
   # childless evaluation, and nothing in a module evaluation that
-  # carries no manifest.
+  # carries no manifest. A selector that returns anything but
+  # configurations declared here is refused.
   selected =
     if manifest == null || manifest.childless then
       { }
     else
       lib.genAttrs integrations (
-        integration: config.caisson.${integration}.exported config.caisson.${integration}.configurations
+        integration:
+        lib.caisson.integrations.exportedSelectionOf {
+          inherit integration manifest;
+          option = options.caisson.${integration}.exported;
+          inherit (config.caisson.${integration}) configurations;
+        }
       );
 
   # What this configuration adds to the export record of what it
