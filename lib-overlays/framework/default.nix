@@ -108,9 +108,12 @@ let
   # `<project>/<name>`, and the registry of that project names the
   # same entry `<name>`. The outer key tells which registry entry a
   # module of a configuration is, as the registry it was read from
-  # names it, for the `declaration` events of the configuration and its
-  # selection record (`lib.caisson.integrations.declarationEventsOf`,
-  # `lib.caisson.integrations.selectionAccountOf`).
+  # names it, for the `declaration` events of the configuration
+  # (`lib.caisson.integrations.declarationEventsOf`). The selection
+  # record of the configuration names the entry as the registry of the
+  # library of the configuration names it
+  # (`lib.caisson.integrations.selectionAccountOf`),
+  # and finds that entry by the inner key.
   #
   # The inner module is keyed `registered.modules.<class>.<name>@<project>`,
   # with the name the entry has in the registry of the project that

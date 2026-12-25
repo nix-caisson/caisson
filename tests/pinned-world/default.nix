@@ -1036,6 +1036,61 @@ let
           };
       };
 
+  # A composition that lists caisson and registers a home-manager module
+  # named `nixos-parent` (tests/pinned-world/selection-keys/local),
+  # with a NixOS configuration and a home-manager configuration nested
+  # in it. caisson's `default` NixOS module adds caisson's
+  # `nixos-parent` to the defaults of the home-manager configuration.
+  # The NixOS configuration also adds `extra`, a module of the library
+  # `elsewhere`, which the composition does not list
+  # (tests/pinned-world/selection-keys/elsewhere).
+  nixosConfigurationWithACollidingName =
+    let
+      elsewhere = core.mkLib (
+        hiveLibArgs
+        // {
+          name = "elsewhere";
+          modules = lib: lib.caisson-core.mkModules ./selection-keys/elsewhere;
+        }
+      );
+    in
+    (core.mkLib (
+      hiveLibArgs
+      // {
+        name = "selection-keys";
+        modules = lib: lib.caisson-core.mkModules ./selection-keys/local;
+      }
+    )).caisson.structural.mkTopConfiguration
+      {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+              ecosystemSrc = dependencies: dependencies.nixpkgs;
+              configModule =
+                { lib, ... }:
+                {
+                  imports = [ minimalNixosBase ];
+                  caisson.forChildren.extraDefaultModuleImports.homeManager = _lib: [
+                    elsewhere.caisson.modules.homeManager.extra
+                  ];
+                  users.users.declared = {
+                    isNormalUser = true;
+                    home = "/home/declared";
+                    uid = 1001;
+                  };
+                  caisson.home-manager.configurations.declared = lib.caisson.home-manager.mkConfiguration {
+                    ecosystemSrc = dependencies: dependencies.home-manager;
+                    configModule = {
+                      home.stateVersion = "25.05";
+                    };
+                  };
+                };
+            };
+          };
+      };
+
   # The same NixOS configuration, with home-manager configurations that
   # set `caisson.useUserPackages`: a home-manager configuration for the
   # account the NixOS configuration declares, another for the user
@@ -2643,11 +2698,11 @@ let
       &&
         declared.moduleImports.selected == [
           "modules.homeManager.caisson/default"
-          "modules.homeManager.nixos-parent"
+          "modules.homeManager.caisson/nixos-parent"
         ]
       &&
         builtins.elemAt declared.moduleImports.default 1 == {
-          key = "modules.homeManager.nixos-parent";
+          key = "modules.homeManager.caisson/nixos-parent";
           level = probePath;
           file = "modules/nixos/default/caisson";
         };
@@ -2715,7 +2770,7 @@ let
       &&
         builtins.tail declared.moduleImports.default == [
           {
-            key = "modules.homeManager.nixos-parent";
+            key = "modules.homeManager.caisson/nixos-parent";
             inherit level;
             file = "modules/nixos/default/caisson";
           }
@@ -2725,6 +2780,61 @@ let
             file = "tests/pinned-world/added-defaults/nixos/gaming";
           }
         ];
+
+    # A selection record names each module by its key in the registry
+    # of the configuration that holds the record. caisson's `default`
+    # NixOS module adds `nixos-parent` from the library of caisson, and
+    # the composition reads that module as `caisson/nixos-parent`. The
+    # composition also registers a module named `nixos-parent`, which
+    # no configuration selects, and the record of the home-manager
+    # configuration does not name it. `extra` is from a library the
+    # composition does not list, and the record names it by the key of
+    # the module that the entry of that library wraps,
+    # `registered.modules.homeManager.extra@elsewhere`, which names no
+    # entry of the registry of the composition. The
+    # registry entries of the home-manager configuration are keyed the
+    # same way.
+    selectionsKeyModulesByTheRegistryOfTheReader =
+      let
+        top = nixosConfigurationWithACollidingName;
+        probe = top.caisson.manifest.children.system.x86_64-linux.children.nixos.probe;
+        declared = probe.children.system.x86_64-linux.children.home-manager.declared;
+        level = [
+          {
+            type = "system";
+            name = "x86_64-linux";
+          }
+          {
+            type = "nixos";
+            name = "probe";
+          }
+        ];
+        home = top.homeConfigurations."declared@probe".config.home.file;
+        entries = declared.registryEntries;
+      in
+      declared.moduleImports.selected == [
+        "modules.homeManager.caisson/default"
+        "modules.homeManager.caisson/nixos-parent"
+        "registered.modules.homeManager.extra@elsewhere"
+      ]
+      &&
+        builtins.map (entry: entry.key) declared.moduleImports.default == [
+          "modules.homeManager.caisson/default"
+          "modules.homeManager.caisson/nixos-parent"
+          "registered.modules.homeManager.extra@elsewhere"
+        ]
+      &&
+        builtins.elemAt declared.moduleImports.default 1 == {
+          key = "modules.homeManager.caisson/nixos-parent";
+          inherit level;
+          file = "modules/nixos/default/caisson";
+        }
+      && home.extra.text == "from elsewhere"
+      && !(home ? local-nixos-parent)
+      && entries ? "modules.homeManager.caisson/nixos-parent"
+      && entries."modules.homeManager.caisson/nixos-parent".project == "caisson"
+      && !(entries ? "modules.homeManager.nixos-parent")
+      && entries ? "registered.modules.homeManager.extra@elsewhere";
 
     # Each configuration records where each part of the stack it used
     # came from. Every configuration here is evaluated on the library
@@ -6313,7 +6423,7 @@ let
         ]
       &&
         builtins.elemAt b.moduleImports.default 3 == {
-          key = "modules.nixos.caisson-disko-layout";
+          key = "modules.nixos.caisson/caisson-disko-layout";
           level = layoutLevel;
           file = "modules/caisson-disko/default";
           nearest = true;
@@ -6518,7 +6628,7 @@ let
       && builtins.elem "modules.nixos.caisson/default" default.selected
       &&
         pkgs.lib.last default.default == {
-          key = "modules.nixos.microvm-guest";
+          key = "modules.nixos.caisson/microvm-guest";
           level = [
             {
               type = "system";
