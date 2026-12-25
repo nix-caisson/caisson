@@ -3,7 +3,8 @@
 # readers fetch from local repositories: `pins.gitRoot` in the
 # top-level directory of a git working tree and in a directory below
 # it, clean and dirty; `pins.npins` fetching each pin under the store
-# name npins' generated default.nix gives it; and
+# name npins' generated default.nix gives it, and replacing a pin with
+# the local path in NPINS_OVERRIDE_<name> as that default.nix does; and
 # `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
 # set for the current system. nix-unit evaluates purely and cannot
 # make a git repository, so this makes the repositories and runs the
@@ -159,6 +160,56 @@ holds "npins fetches a tarball under the name source" \
 holds "npins fetches a git pin under the name npins gives it" \
   "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
      lib.hasSuffix \"-repo-${rev:0:7}\" d.repo.outPath"
+
+# A pin whose repository does not exist, so only an override gives
+# it a tree. npins' generated default.nix reads the override of
+# `local-repo.v2` from NPINS_OVERRIDE_local_repo_v2.
+mkdir "$work/npins-override" "$work/local"
+printf 'local\n' > "$work/local/file"
+cat > "$work/npins-override/sources.json" <<EOF
+{
+  "pins": {
+    "local-repo.v2": {
+      "type": "Git",
+      "repository": { "type": "Git", "url": "file://$work/missing" },
+      "branch": "main",
+      "submodules": false,
+      "revision": "$rev",
+      "url": null,
+      "hash": "$treeHash"
+    }
+  },
+  "version": 8
+}
+EOF
+overridden="(lib.caisson.pins.npins (/. + \"$work/npins-override\")).dependencies.\"local-repo.v2\""
+overrideTrace="Overriding path of \"local-repo.v2\" with \"$work/local\" due to set \"NPINS_OVERRIDE_local_repo_v2\""
+
+NPINS_OVERRIDE_local_repo_v2="$work/local" holds \
+  "npins replaces a pin with the absolute path in NPINS_OVERRIDE_<name>, unfetched" \
+  "let d = $overridden; in
+     d.outPath == /. + \"$work/local\"
+     && builtins.readFile (d.outPath + \"/file\") == \"local\n\"
+     && d.pin.overridden && !(d.pin ? rev) && !(d.pin ? narHash)
+     && d.pin.url == \"file://$work/missing\""
+
+if grep -qF -- "$overrideTrace" "$work/stderr"; then
+  printf 'ok   %s\n' "npins traces an override as npins' generated default.nix does"
+else
+  printf 'FAIL %s: the trace does not contain\n  %s\n%s\n\n' \
+    "npins traces an override as npins' generated default.nix does" "$overrideTrace" "$(cat "$work/stderr")"
+  failures=$((failures + 1))
+fi
+
+cd "$work"
+NPINS_OVERRIDE_local_repo_v2=local holds \
+  "npins reads a relative NPINS_OVERRIDE_<name> from the directory in PWD" \
+  "($overridden).outPath == /. + \"$work/local\""
+cd - > /dev/null
+
+refuses "npins fetches a pin when NPINS_OVERRIDE_<name> is not set" \
+  "($overridden).outPath" \
+  "missing"
 
 # The working tree, dirty.
 printf 'two\n' > "$repo/sub/file"

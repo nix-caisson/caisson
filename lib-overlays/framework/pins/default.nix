@@ -18,7 +18,10 @@
 #                                has no `self`; returns { dependencies; }
 #   pins.npins ./npins           npins' sources.json in `dir`, each pin
 #                                fetched as npins' generated default.nix
-#                                fetches it; returns { dependencies; }
+#                                fetches it, or replaced by the local
+#                                path in NPINS_OVERRIDE_<name> as that
+#                                default.nix replaces it; returns
+#                                { dependencies; }
 #   pins.gitRoot ./.             the `root` of a flakeless caisson top in a git
 #                                working tree: its revision when clean,
 #                                marked dirty otherwise
@@ -49,9 +52,10 @@
 # The names of a flake input's `pin` are fixed and its values lazy, as
 # with the fields of a root (below), since `pins.flake` reads the lock
 # from `self`.
-#   pin.overridden `pins.flake` only: the resolved tree differs from
-#                  the lock (an `--override-input` was passed), so
-#                  `pin.url` describes the lock, not the tree
+#   pin.overridden `pins.flake` and `pins.npins`: the resolved tree
+#                  differs from the pin files (an `--override-input`
+#                  was passed, or NPINS_OVERRIDE_<name> is set), so
+#                  `pin.url` describes the pin files, not the tree
 #
 # A root is { outPath; dirty; rev; shortRev; dirtyRev; dirtyShortRev;
 # lastModified; lastModifiedDate; narHash; }, the source-info fields a
@@ -271,9 +275,17 @@ let
           builtins.fromJSON (builtins.readFile file)
         else
           builtins.throw "caisson:pins.npins reads `${builtins.toString file}`, which does not exist.";
+      # A pin that NPINS_OVERRIDE_<name> replaces is the local tree,
+      # unfetched, and its `pin` keeps the ref and the hash that
+      # sources.json records but not the identity of a tree it no
+      # longer describes.
       sourceOf =
-        _name: descriptor:
-        npins.fetch descriptor
+        name: descriptor:
+        let
+          replacement = npins.override name;
+          overridden = replacement != null;
+        in
+        (if overridden then replacement else npins.fetch descriptor)
         // {
           pin = {
             system = "npins";
@@ -281,13 +293,18 @@ let
               refs = "sources.json";
               revisions = "sources.json";
             };
-            inherit dir;
+            inherit dir overridden;
             inherit (descriptor) url hash;
           }
-          // present [
-            "rev"
-            "narHash"
-          ] descriptor;
+          // (
+            if overridden then
+              { }
+            else
+              present [
+                "rev"
+                "narHash"
+              ] descriptor
+          );
         };
     in
     {

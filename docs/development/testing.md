@@ -105,7 +105,9 @@ plumbing works.
   the pin readers fetch from local repositories: `pins.gitRoot` in the
   top-level directory of a git working tree and in a directory below
   it, clean and dirty, `pins.npins` fetching each pin under the store
-  name npins' generated default.nix gives it, and
+  name npins' generated default.nix gives it and replacing a pin with
+  the local path in `NPINS_OVERRIDE_<name>` as that default.nix does,
+  and
   `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
   set for the current system.
 - **Location:** `tests/impure-evaluation/check.sh`

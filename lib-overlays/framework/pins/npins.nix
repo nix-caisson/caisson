@@ -7,7 +7,9 @@
 # its generated default.nix accepts.
 #
 # `describe` is pure (JSON to descriptors); `fetch` fetches one
-# descriptor. Builtins only.
+# descriptor; `override` reads the environment variable that replaces
+# a pin's tree with a local path, as that default.nix does. Builtins
+# only.
 let
 
   supportedVersion = 8;
@@ -176,7 +178,49 @@ let
     else
       { outPath = builtins.fetchurl how.file; };
 
+  # The tree that replaces the pin `name`, { outPath; }, or null when
+  # nothing replaces it. npins' generated default.nix reads a local path
+  # from the environment variable NPINS_OVERRIDE_<name>, each byte of
+  # the name that is not an ASCII letter or digit written as `_`, and
+  # traces the replacement when `outPath` is read. An absolute value is
+  # that path; any other value is relative to the directory in PWD.
+  # `outPath` is a path, not copied to the store, and the pin is not
+  # fetched. `builtins.getEnv` gives "" in a pure evaluation, so a pure
+  # evaluation is never overridden.
+  override =
+    name:
+    let
+      saneName = builtins.concatStringsSep "" (
+        builtins.genList (
+          i:
+          let
+            c = builtins.substring i 1 name;
+          in
+          if builtins.match "[a-zA-Z0-9]" c == null then "_" else c
+        ) (builtins.stringLength name)
+      );
+      envVarName = "NPINS_OVERRIDE_${saneName}";
+      ersatz = builtins.getEnv envVarName;
+      message = "Overriding path of \"${name}\" with \"${ersatz}\" due to set \"${envVarName}\"";
+    in
+    if ersatz == "" then
+      null
+    else
+      {
+        outPath = builtins.trace message (
+          if builtins.substring 0 1 ersatz == "/" then
+            /. + ersatz
+          else
+            /. + builtins.getEnv "PWD" + "/${ersatz}"
+        );
+      };
+
 in
 {
-  inherit describe fetch supportedVersion;
+  inherit
+    describe
+    fetch
+    override
+    supportedVersion
+    ;
 }

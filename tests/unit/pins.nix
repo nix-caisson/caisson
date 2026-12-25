@@ -463,6 +463,7 @@ let
           revisions = "sources.json";
         };
         dir = ./fixtures/pins-npins;
+        overridden = false;
         url = "https://github.com/nixos/nixpkgs.git";
         hash = "sha256-GITHUB";
         rev = "5555555555555555555555555555555555555555";
