@@ -6532,6 +6532,74 @@ in
       };
     };
 
+  # The nemacs integration takes the core module of the class from the
+  # registry, where the nemacs project registers it. This composition
+  # lists no nemacs project, so no module declares `build.package`. Its
+  # caisson top declares the nemacs configuration `ed`, which leaves it
+  # at that, and `stand-in`, whose module declares `build.package` in
+  # place of the core module of nemacs.
+  nemacs =
+    let
+      nemacsLib = caisson.mkLib {
+        dependencies = mockDependencies;
+        name = "nemacs-probe";
+        systems = [ "x86_64-linux" ];
+        pkgSets = stubPkgSets { default = { }; };
+        libOverlays = _lib: {
+          nemacs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nemacs");
+        };
+      };
+      top = nemacsLib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.nemacs.configurations = {
+              ed = lib.caisson.nemacs.mkConfiguration { configModule = { }; };
+              stand-in = lib.caisson.nemacs.mkConfiguration {
+                configModule =
+                  { lib, ... }:
+                  {
+                    options.build.package = lib.mkOption { default = "the editor"; };
+                  };
+              };
+            };
+          };
+      };
+      children = top.caisson.manifest.children.system.x86_64-linux.children.nemacs;
+    in
+    {
+      "test: a nemacs configuration with no core module is refused with the project to list" = {
+        expr = children.ed.outputs.package;
+        expectedError = {
+          type = "ThrownError";
+          msg = "the nemacs configuration `ed` for x86_64-linux has no option `build\\.package`: no core module of nemacs is\\s+registered for the class nemacs\\.[\\s\\S]*List the nemacs project in the `projects` of mkLib";
+        };
+      };
+
+      "test: the refusal of a nemacs configuration with no core module fails its value" = {
+        expr = children.ed.value.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "no core module of nemacs is\\s+registered for the class nemacs";
+        };
+      };
+
+      "test: a nemacs configuration with no core module leaves those beside it" = {
+        expr = {
+          package = children.stand-in.outputs.package;
+          published = builtins.attrNames top.nemacsConfigurations.x86_64-linux;
+        };
+        expected = {
+          package = "the editor";
+          published = [
+            "ed"
+            "stand-in"
+          ];
+        };
+      };
+    };
+
   # `systems` on `lib.caisson.mkLib`: a list of system strings. An
   # element that is not a string is named by its index and its type.
   mkLibSystems = {

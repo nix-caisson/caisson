@@ -9,8 +9,13 @@
 # The integration needs no ecosystem source. The core module of nemacs
 # is the module named `core` that the flake of nemacs registers for the
 # class, and the evaluator is the module system on the composed
-# library, with `pkgs` supplied as a module argument, as nemacs's own
-# `evalNemacs` supplies it.
+# library, with `pkgs` supplied as a module argument, as the
+# `evalNemacs` of nemacs supplies it. The nemacs flake registers that
+# module when the nemacs project is listed in the `projects` of mkLib.
+# A nemacs configuration whose evaluation has no option `build.package`,
+# because no core module of nemacs is registered for the class, is
+# refused: its outputs and its checks fail with the refusal, and the
+# configurations beside it evaluate.
 #
 # The output is `package`, the editor, the `config.build.package` of
 # the evaluation. A configuration is published as
@@ -73,6 +78,33 @@
           frameworkModules = selection.frameworkModules "nemacs" registry;
           moduleImports = selection.moduleImportsOf "nemacs" { inherit lib manifest; } args;
 
+          # The module that refuses the configuration when no core
+          # module of nemacs is registered for the class. The core
+          # module of nemacs declares `build.package`, the editor, and
+          # the nemacs project registers it, so a composition that does
+          # not list that project in `projects` evaluates the options of
+          # caisson alone. The refusal is a definition of the check of
+          # definitions, as `refusalModule` makes it, so the outputs and
+          # the checks of the configuration fail with it and the
+          # configurations beside it evaluate.
+          coreRefusal = selection.caissonModule {
+            key = "caisson.nemacs.core";
+            file = "caisson-nemacs:core";
+            module =
+              { options, ... }:
+              {
+                _module.check = final.mkIf (!(options ? build && options.build ? package)) (
+                  final.mkOverride 50 (throw ''
+                    ${context}: ${what} has no option `build.package`: no core module of nemacs is
+                    registered for the class nemacs. The core module of nemacs is the module that the
+                    nemacs project registers for the class, and it declares `build.package`, the editor.
+                    List the nemacs project in the `projects` of mkLib, as in
+                    `projects = dependencies: { inherit (dependencies) caisson nemacs; };`.
+                  '')
+                );
+              };
+          };
+
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
           # (`configs/nemacs/<name>`).
@@ -97,7 +129,8 @@
           ]
           ++ frameworkModules
           ++ moduleImports registry
-          ++ (if configModule == null then [ ] else [ configModule ]);
+          ++ (if configModule == null then [ ] else [ configModule ])
+          ++ [ coreRefusal ];
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
