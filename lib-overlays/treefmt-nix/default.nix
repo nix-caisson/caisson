@@ -205,10 +205,18 @@
           inherit exportsTo;
           # The configuration that has a check over the source tree of
           # the caisson top checks that the tree is formatted, so
-          # `nix flake check` fails when it is not.
+          # `nix flake check` fails when it is not. Whether it has the
+          # check is read from its name and the root, as `rootCheck` is,
+          # so a configuration `formatter` whose package set or source
+          # fails fails the derivation of its check `treefmt` alone.
           checks =
-            { outputs, ... }:
-            if outputs.rootCheck == null then
+            {
+              outputs,
+              name,
+              root,
+              ...
+            }:
+            if name != "formatter" || root == null then
               { }
             else
               {

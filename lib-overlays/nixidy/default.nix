@@ -109,8 +109,32 @@
               };
           };
 
+          # The environment of a nixidy configuration is the name it is
+          # declared under, and its manifests are written under
+          # `./manifests/<name>` of the target repository, as the
+          # `mkEnvs` of nixidy sets them for each of its `envs`, at the
+          # priority of `mkDefault`. A module of the configuration may
+          # set others. A nixidy configuration nested in another
+          # configuration takes the name it is declared under there,
+          # not the name it is published under. A caisson top is
+          # declared under no name: the name it holds is the name of
+          # the composition, and it keeps the defaults of nixidy.
+          declaredUnderAName = name != null && (manifest.parent.parent.type or "lib") != "lib";
+          envModule = selection.caissonModule {
+            key = "caisson.nixidy.env";
+            file = "caisson-nixidy:env";
+            module =
+              { lib, ... }:
+              {
+                _file = "caisson-nixidy:env";
+                nixidy.env = lib.mkDefault name;
+                nixidy.target.rootPath = lib.mkDefault "./manifests/${name}";
+              };
+          };
+
           moduleList =
-            frameworkModules
+            (if declaredUnderAName then [ envModule ] else [ ])
+            ++ frameworkModules
             ++ moduleImports registry
             ++ (if configModule == null then [ ] else [ configModule ])
             ++ [ optionsModule ];
