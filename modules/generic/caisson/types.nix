@@ -5,13 +5,48 @@
 # publishes it as `lib.caisson-core.types`.
 { lib }:
 let
+  # Whether `v` is a library overlay: an attribute set whose `overlay`
+  # is a function and whose `imports` is a list of library overlays.
+  # The check reads each key once, the first time it reaches the key,
+  # so imports that form a cycle of keys end the check as they end the
+  # walk of caisson-core, and an import that many entries share is
+  # read once. An import without a key is read where it is imported.
+  # caisson-core checks every entry it composes, including an entry
+  # that replaces another under the same key.
   isLibOverlay =
     v:
-    builtins.isAttrs v
-    && builtins.hasAttr "overlay" v
-    && builtins.isFunction v.overlay
-    && builtins.isList (v.imports or [ ])
-    && builtins.all isLibOverlay (v.imports or [ ]);
+    let
+      shaped =
+        e:
+        builtins.isAttrs e && builtins.isFunction (e.overlay or null) && builtins.isList (e.imports or [ ]);
+      idOf =
+        fallback: e:
+        if builtins.isAttrs e && builtins.isString (e.key or null) then "key:${e.key}" else fallback;
+      reached = builtins.genericClosure {
+        startSet = [
+          {
+            key = idOf "import" v;
+            entry = v;
+          }
+        ];
+        operator =
+          item:
+          if shaped item.entry then
+            builtins.genList (
+              index:
+              let
+                imported = builtins.elemAt item.entry.imports index;
+              in
+              {
+                key = idOf "${item.key}#${builtins.toString index}" imported;
+                entry = imported;
+              }
+            ) (builtins.length item.entry.imports)
+          else
+            [ ];
+      };
+    in
+    builtins.all (item: shaped item.entry) reached;
 
   isPkgOverlay = v: builtins.isAttrs v && builtins.isFunction (v.overlay or null);
 
