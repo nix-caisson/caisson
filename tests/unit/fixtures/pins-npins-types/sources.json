@@ -1,0 +1,98 @@
+{
+  "pins": {
+    "channel": {
+      "type": "Channel",
+      "name": "nixos-unstable",
+      "url": "https://releases.nixos.org/nixos/unstable/nixos-26.11pre/nixexprs.tar.xz",
+      "hash": "sha256-CHANNEL"
+    },
+    "file": {
+      "type": "Url",
+      "url": "https://example.com/data/file.txt",
+      "unpack": false,
+      "hash": "sha256-FILE"
+    },
+    "forgejo": {
+      "type": "Git",
+      "repository": {
+        "type": "Forgejo",
+        "server": "https://codeberg.org",
+        "owner": "someone",
+        "repo": "project"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "7777777777777777777777777777777777777777",
+      "url": null,
+      "hash": "sha256-FORGEJO"
+    },
+    "github": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "nixos",
+        "repo": "nixpkgs"
+      },
+      "branch": "nixpkgs-unstable",
+      "submodules": false,
+      "revision": "5555555555555555555555555555555555555555",
+      "url": "https://github.com/nixos/nixpkgs/archive/5555555555555555555555555555555555555555.tar.gz",
+      "hash": "sha256-GITHUB"
+    },
+    "gitlab-release": {
+      "type": "GitRelease",
+      "repository": {
+        "type": "GitLab",
+        "repo_path": "group/project",
+        "server": "https://gitlab.com"
+      },
+      "pre_releases": false,
+      "version_upper_bound": null,
+      "release_prefix": null,
+      "submodules": true,
+      "version": "v1.0.0",
+      "revision": "8888888888888888888888888888888888888888",
+      "url": "https://gitlab.com/api/v4/projects/group%2Fproject/repository/archive.tar.gz?sha=v1.0.0",
+      "hash": "sha256-GITLAB"
+    },
+    "mutable-file": {
+      "type": "MutableUrl",
+      "url": "https://example.com/latest/tool.bin",
+      "unpack": false,
+      "hash": "sha256-MUTABLEFILE"
+    },
+    "mutable-tarball": {
+      "type": "MutableUrl",
+      "url": "https://example.com/latest/tool.tar.gz",
+      "unpack": true,
+      "hash": "sha256-MUTABLETARBALL"
+    },
+    "plain-git": {
+      "type": "Git",
+      "repository": {
+        "type": "Git",
+        "url": "https://example.com/plain.git"
+      },
+      "branch": "main",
+      "submodules": true,
+      "revision": "6666666666666666666666666666666666666666",
+      "url": null,
+      "hash": "sha256-PLAIN"
+    },
+    "pypi": {
+      "type": "PyPi",
+      "name": "six",
+      "version_upper_bound": null,
+      "version": "1.16.0",
+      "url": "https://files.pythonhosted.org/packages/71/39/171f1c67cd00715f190ba0b100d606d440a28c93c7714febeca8b79af85e/six-1.16.0.tar.gz",
+      "hash": "sha256-HmHDdHehYmRY4297HYKqXJsJT6SAKJIHLknenGDEySY="
+    },
+    "tarball": {
+      "type": "Url",
+      "url": "https://example.com/release/tool-1.0.tar.gz",
+      "unpack": true,
+      "hash": "sha256-TARBALL"
+    }
+  },
+  "version": 8
+}
