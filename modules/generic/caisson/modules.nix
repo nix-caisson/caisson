@@ -34,19 +34,9 @@ let
   # a selector names it.
   localModules = class: lib.filterAttrs (name: _: (moduleProjects.${class}.${name} or null) == null);
 
-  # The classes that have a registered module, in the registry of the
-  # library and in the registry the manifest of this configuration
-  # holds. Both manifests are in the library, so the classes are known
-  # before the module evaluation starts. A setting for a class that is not in the
-  # list is refused.
-  evalManifest = lib.caisson-core.evalManifest;
-  classes = lib.lists.unique (
-    builtins.attrNames lib.caisson.modules
-    ++ builtins.attrNames (if evalManifest == null then { } else evalManifest.modules or { })
-  );
-
+  # A setting for a class that has no registered module is refused
+  # (classKeys.nix), and is never read here.
   settings = config.caisson.modules;
-  unknown = builtins.filter (class: !(builtins.elem class classes)) (builtins.attrNames settings);
   settingsNames = [
     "export"
     "exported"
@@ -72,20 +62,13 @@ let
         exported = set.exported or (localModules class);
       };
 
-  exportedClassModules =
-    if unknown != [ ] then
-      throw ''
-        `caisson.modules` sets the export of ${lib.concatMapStringsSep ", " (class: "`${class}`") unknown},
-        which no module is registered for. The classes are: ${lib.concatStringsSep ", " classes}.
-      ''
-    else
-      builtins.mapAttrs (
-        class: classModules:
-        let
-          classSettings = settingsOf class;
-        in
-        if classSettings.enabled then classSettings.exported classModules else { }
-      ) registeredModules;
+  exportedClassModules = builtins.mapAttrs (
+    class: classModules:
+    let
+      classSettings = settingsOf class;
+    in
+    if classSettings.enabled then classSettings.exported classModules else { }
+  ) registeredModules;
 in
 {
   # The export settings of each class, in a single option holding all

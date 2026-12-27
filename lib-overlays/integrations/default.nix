@@ -2522,6 +2522,21 @@
       # system less than a module for each.
       configurationsModuleOfLib = configurationsModuleFor (integrationsOfLib final);
 
+      # The classes of the configurations of the integrations of this
+      # library, each once: the `class` of each integration that
+      # `integrationsOfLib` finds. These are the keys an option keyed by
+      # the class of a configuration takes
+      # (modules/generic/caisson/classKeys.nix).
+      configurationClasses = final.lists.unique (
+        builtins.concatMap (
+          name:
+          let
+            class = final.caisson.${name}.class or null;
+          in
+          if builtins.isString class then [ class ] else [ ]
+        ) (integrationsOfLib final)
+      );
+
       # The integrations whose configurations a configuration can
       # declare as child configurations: those whose `configurationsModule` its modules
       # import, read from its options. The module declares both
@@ -5358,6 +5373,7 @@
             configurationsModuleFor
             integrationsOfLib
             configurationsModuleOfLib
+            configurationClasses
             integrationsIn
             integrationsDeclaringIn
             nearestOf

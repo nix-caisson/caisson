@@ -24,7 +24,7 @@
 # to an evaluator that runs on a library of its making, as
 # home-manager's NixOS module does for the home-manager configurations
 # it embeds.
-{ ... }:
+{ closure-lib, ... }:
 { lib, ... }:
 {
   imports =
@@ -33,6 +33,7 @@
         ./manifest.nix
         ./checkCategories.nix
         ./checkStages.nix
+        (import ./classKeys.nix { inherit closure-lib; })
         ./configurations.nix
         ./exportedChecks.nix
         ./exports.nix

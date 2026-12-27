@@ -39,8 +39,15 @@
 
         A module listed here is a module registered in the
         composition, on `mkLib` or by a project, in the class it is
-        added for or in the class generic. A module registered in
-        another class is refused.
+        added for or in the class generic. A configuration that gets
+        the additions of a class refuses a module registered in
+        another class.
+
+        A key is the class of the configurations of an integration of
+        the library or of caisson, such as `nixos` or `homeManager`,
+        or a class other than generic with a registered module. This
+        configuration refuses any other key, with the closest class,
+        and the refusal fails the outputs of this configuration alone.
       '';
     };
 
@@ -122,6 +129,12 @@
         nested in this configuration at any depth, so
         `caisson.forDirectChildren` or `caisson.forNearestChildren`
         usually fits better.
+
+        A key is the class of the configurations of an integration of
+        the library or of caisson, such as `nixos` or `homeManager`,
+        or a class other than generic with a registered module. This
+        configuration refuses any other key, with the closest class,
+        and the refusal fails the outputs of this configuration alone.
       '';
     };
 
