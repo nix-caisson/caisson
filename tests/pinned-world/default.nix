@@ -2988,6 +2988,120 @@ let
         "terranix"
       ];
 
+    # terranix merges `_meta`, the metadata it passes through, as
+    # `anything`, and a read through that merge evaluates each value
+    # beside the one read. caisson's options pass through `_meta`
+    # unmerged, so a terranix configuration evaluates no more of the
+    # configurations it holds than a structural configuration does.
+    #
+    # A package set selection that fails fails the configuration that
+    # makes it alone where a terranix configuration holds that
+    # configuration. The package set selection of `inner` throws, and
+    # the terranix configurations `ok` and `outer` and their checks
+    # evaluate.
+    aFailingPkgSetSelectionNestedInTerranixFailsItsConfigurationAlone =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.terranix.configurations.ok = lib.caisson.terranix.mkConfiguration {
+                configModule.resource.null_resource.ok = { };
+              };
+              caisson.terranix.configurations.outer = lib.caisson.terranix.mkConfiguration {
+                configModule = {
+                  resource.null_resource.outer = { };
+                  caisson.terranix.configurations.inner = lib.caisson.terranix.mkConfiguration {
+                    defaultPkgs = _pkgSets: throw "no package set";
+                    configModule.resource.null_resource.inner = { };
+                  };
+                };
+              };
+            };
+        };
+        checks = top.checks.x86_64-linux;
+        fails = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
+      in
+      builtins.attrNames top.terranixConfigurations == [
+        "inner"
+        "ok"
+        "outer"
+      ]
+      && builtins.isString top.terranixConfigurations.ok.drvPath
+      && builtins.isString top.terranixConfigurations.outer.drvPath
+      && fails top.terranixConfigurations.inner.drvPath
+      && builtins.isString checks."ok/json".drvPath
+      && builtins.isString checks."outer/json".drvPath
+      && fails checks."outer/inner/json".drvPath;
+
+    # `caisson.forChildren.defaultPkgs` of a terranix configuration
+    # selects the package set of the configurations it holds, and the
+    # selected set is the set itself: a read of one of its packages
+    # evaluates no other package.
+    terranixForChildrenDefaultPkgsSelectsTheSetOfItsChildren =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.terranix.configurations.outer = lib.caisson.terranix.mkConfiguration {
+                configModule = {
+                  caisson.forChildren.defaultPkgs = pkgSets: pkgSets.default;
+                  caisson.terranix.configurations.inner = lib.caisson.terranix.mkConfiguration {
+                    configModule =
+                      { pkgs, ... }:
+                      {
+                        output.probe.value = pkgs.pinnedWorldProbe;
+                      };
+                  };
+                };
+              };
+            };
+        };
+      in
+      top.terranixConfigurations.inner.passthru.config.output.probe.value
+      == "the set the composition declares";
+
+    # terranix configurations nest to any depth: twelve levels, each
+    # holding the next, in a composition that declares no
+    # home-manager, so the composed library's `hm` throws where it is
+    # read. The innermost configuration evaluates, and each level has
+    # its check `json`.
+    terranixConfigurationsNestTwelveLevelsDeep =
+      let
+        lib = core.mkLib (
+          hiveLibArgs
+          // {
+            dependencies = { inherit (inputs) nixpkgs terranix; };
+          }
+        );
+        levels = 12;
+        chain =
+          lib: depth:
+          if depth == 0 then
+            { resource.null_resource.leaf = { }; }
+          else
+            {
+              caisson.terranix.configurations."t${toString depth}" = lib.caisson.terranix.mkConfiguration {
+                configModule = { lib, ... }: chain lib (depth - 1);
+              };
+            };
+        top = lib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule = { lib, ... }: chain lib levels;
+        };
+        checks = top.checks.x86_64-linux;
+      in
+      !(builtins.tryEval lib.hm).success
+      && builtins.length (builtins.attrNames top.terranixConfigurations) == levels
+      && top.terranixConfigurations.t1.passthru.config.resource.null_resource ? leaf
+      &&
+        builtins.length (builtins.filter (pkgs.lib.hasSuffix "json") (builtins.attrNames checks)) == levels
+      && checks ? "t11/t10/t9/t8/t7/t6/t5/t4/t3/t2/t1/json"
+      && builtins.all (name: builtins.isString checks.${name}.drvPath) (builtins.attrNames checks);
+
     # Each NixOS module caisson registers evaluates with what it
     # imports. The modules are read from the registry, as a flake that
     # lists caisson in `projects` has them.
