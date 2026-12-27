@@ -64,6 +64,20 @@ let
     mkLib = testMkLib;
   };
 
+  # Two lib overlays that import each other, by key.
+  cyclicLibOverlays = rec {
+    a = {
+      key = "a";
+      imports = [ b ];
+      overlay = final: prev: { cyclic-a = true; };
+    };
+    b = {
+      key = "b";
+      imports = [ a ];
+      overlay = final: prev: { cyclic-b = true; };
+    };
+  };
+
   mockDependencies = {
     # The real nixpkgs.lib mirror, a source tree with lib/, which the
     # nixpkgs-lib entry reads by input name. Its `lib` is what test
@@ -1984,6 +1998,26 @@ in
   };
 
   errorPaths = {
+    "test: callConsumerFlake names an input whose follows paths form a cycle" = {
+      expr = (lib.caisson.callConsumerFlake { path = ./fixtures/follows-cycle; }).value;
+      expectedError = {
+        type = "ThrownError";
+        msg = "input `second` of .* follows\\s+`first`, and the follows paths of `first`, `second` form a cycle";
+      };
+    };
+
+    "test: callConsumerFlake names an input whose follows path reaches no input" = {
+      expr =
+        (lib.caisson.callConsumerFlake {
+          path = ./fixtures/follows-unresolved;
+          pool.dependency = { };
+        }).value;
+      expectedError = {
+        type = "ThrownError";
+        msg = "input `nested` of .* is declared\\s+as `follows = \"dependency/absent\"` but could not be resolved";
+      };
+    };
+
     "test: mkLibOverlay with null throws" = {
       expr = builtins.tryEval ((caisson.mkLibOverlay null) { } { });
       expected = {
@@ -2035,6 +2069,97 @@ in
         overlay = final: prev: { };
       };
       expected = false;
+    };
+
+    # Two lib overlays that import each other: a cycle of keys, which
+    # caisson-core composes.
+    "test: libOverlay type accepts imports that form a cycle of keys" = {
+      expr = lib.caisson-core.types.libOverlay.check cyclicLibOverlays.a;
+      expected = true;
+    };
+
+    # Each step builds the entry it imports again, as `mkLibOverlay`
+    # does when two files import each other, so the entries differ and
+    # only their keys repeat.
+    "test: libOverlay type accepts imports that build a cycle of keys again at each step" = {
+      expr =
+        let
+          entryNamed = name: other: {
+            key = name;
+            imports = [ (entryNamed other name) ];
+            overlay = final: prev: { };
+          };
+        in
+        lib.caisson-core.types.libOverlay.check (entryNamed "a" "b");
+      expected = true;
+    };
+
+    "test: libOverlay type rejects a malformed import inside a cycle of keys" = {
+      expr =
+        let
+          a = {
+            key = "a";
+            imports = [ b ];
+            overlay = final: prev: { };
+          };
+          b = {
+            key = "b";
+            imports = [
+              a
+              {
+                key = "c";
+                overlay = { };
+              }
+            ];
+            overlay = final: prev: { };
+          };
+        in
+        lib.caisson-core.types.libOverlay.check a;
+      expected = false;
+    };
+
+    # Each entry imports the next two, built again at each step. The
+    # check reads each key once, so it reads 202 entries here, where
+    # reading every path through the imports would read more than 2^100.
+    "test: libOverlay type reads an import that many entries share once" = {
+      expr =
+        let
+          entry = index: {
+            key = "e${builtins.toString index}";
+            imports =
+              if index >= 200 then
+                [ ]
+              else
+                [
+                  (entry (index + 1))
+                  (entry (index + 2))
+                ];
+            overlay = final: prev: { };
+          };
+        in
+        lib.caisson-core.types.libOverlay.check (entry 0);
+      expected = true;
+    };
+
+    # The exports of a configuration are checked entry by entry, when an
+    # entry is read.
+    "test: an exported lib overlay whose imports form a cycle of keys is read" = {
+      expr =
+        builtins.map (imported: imported.key)
+          (lib.caisson-core.types.libOverlays.merge
+            [
+              "caisson"
+              "exports"
+              "libOverlays"
+            ]
+            [
+              {
+                file = "exports";
+                value = cyclicLibOverlays;
+              }
+            ]
+          ).a.imports;
+      expected = [ "b" ];
     };
 
     # `mkIntegration` generates the types of every integration from its
@@ -7380,6 +7505,43 @@ in
             libOverlays = [ "producer/nixos" ];
             nixosModules = [ ];
             pkgOverlays = [ ];
+          };
+        };
+
+      # A project exports two lib overlays that import each other, and a
+      # flake that lists the project selects one of them.
+      "test: a project that lists a project whose exported lib overlays import each other composes them" =
+        {
+          expr =
+            let
+              producerLib = caisson.mkLib {
+                dependencies = mockDependencies;
+                name = "producer";
+                systems = [ "x86_64-linux" ];
+                libOverlays = _lib: cyclicLibOverlays;
+              };
+              producer = producerLib.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = {
+                  caisson.libOverlays.exported = overlays: { inherit (overlays) a b; };
+                };
+              };
+              consumer = caisson.mkLib {
+                dependencies = mockDependencies;
+                projects = _dependencies: { inherit producer; };
+                extraLibOverlayImports = lib: [ lib.caisson-core.libManifest.libOverlays."producer/a" ];
+              };
+            in
+            {
+              inherit (consumer) cyclic-a cyclic-b;
+              imports = builtins.map (
+                imported: imported.key
+              ) consumer.caisson-core.libManifest.libOverlays."producer/a".imports;
+            };
+          expected = {
+            cyclic-a = true;
+            cyclic-b = true;
+            imports = [ "producer/b" ];
           };
         };
 

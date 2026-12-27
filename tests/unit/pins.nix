@@ -78,6 +78,19 @@ let
       && wired._type == "flake"
       && wired.inputs.greeting.text == "hello";
 
+    # `follows = ""` is the flake itself, as in Nix, and a follows path
+    # through it steps into the inputs of the flake.
+    callConsumerFlakeFollowsTheFlakeItself =
+      let
+        called = lib.caisson.callConsumerFlake {
+          path = ./fixtures/follows-self;
+          pool.dependency = {
+            text = "dependency";
+          };
+        };
+      in
+      called.meIsTheFlake && called.throughMe == "dependency";
+
     # A lockfile'd flake with no inputs has no dependencies.
     pinsFlakeCompatNoInputs = (pins.flake-compat ./fixtures/deps-flake).dependencies == { };
 
@@ -441,13 +454,12 @@ let
       && d.channel.narHash == "sha256-CHANNEL"
       && !(d.channel ? rev)
       # A file that is not unpacked has a flat hash, no narHash, and is
-      # fetched under the name `source`, as npins fetches it.
+      # fetched with no name, as npins fetches it.
       &&
         d.file.fetch == {
           file = {
             url = "https://example.com/file.txt";
             sha256 = "sha256-FILE";
-            name = "source";
           };
         }
       && !(d.file ? narHash);
@@ -469,6 +481,44 @@ let
         rev = "5555555555555555555555555555555555555555";
         narHash = "sha256-GITHUB";
       };
+
+    # Each pin of every type the builtin fetchers produce is fetched
+    # with the arguments npins' generated default.nix gives the same
+    # builtin fetcher, so the store path and its name are the ones
+    # npins gives. Both files are read with fetchers that return their
+    # arguments, so nothing is fetched.
+    pinsNpinsFetchesAsNpins =
+      let
+        recorded = builtins // {
+          fetchTarball = arguments: { tarball = arguments; };
+          fetchurl = arguments: { file = arguments; };
+          fetchGit = arguments: {
+            outPath.git = arguments;
+          };
+        };
+        fixture = ./fixtures/pins-npins-types;
+        viaNpins = scopedImport { builtins = recorded; } (fixture + "/default.nix") { };
+        npinsReader = scopedImport { builtins = recorded; } (
+          parent + "/lib-overlays/framework/pins/npins.nix"
+        );
+        viaCaisson = builtins.mapAttrs (_name: descriptor: (npinsReader.fetch descriptor).outPath) (
+          npinsReader.describe "test" (builtins.fromJSON (builtins.readFile (fixture + "/sources.json")))
+        );
+      in
+      builtins.mapAttrs (_name: pin: pin.outPath) viaNpins == viaCaisson
+      &&
+        builtins.attrNames viaCaisson == [
+          "channel"
+          "file"
+          "forgejo"
+          "github"
+          "gitlab-release"
+          "mutable-file"
+          "mutable-tarball"
+          "plain-git"
+          "pypi"
+          "tarball"
+        ];
 
     pinsNpinsRefusals =
       throws (pins.npins ./fixtures/pins-npins).dependencies.container.pin

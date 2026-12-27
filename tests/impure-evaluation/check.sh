@@ -143,14 +143,14 @@ cat > "$work/npins/sources.json" <<EOF
 }
 EOF
 
-holds "npins fetches a file under the name source" \
+holds "npins fetches a file under its file name, as npins does" \
   "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
-     lib.hasSuffix \"-source\" d.file.outPath
+     lib.hasSuffix \"-hello-1.0.txt\" d.file.outPath
      && builtins.readFile d.file.outPath == \"hello\n\""
 
-holds "npins fetches a PyPI package under the name source" \
+holds "npins fetches a PyPI package under its file name, as npins does" \
   "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
-     lib.hasSuffix \"-source\" d.package.outPath
+     lib.hasSuffix \"-hello-1.0.txt\" d.package.outPath
      && builtins.readFile d.package.outPath == \"hello\n\""
 
 holds "npins fetches a tarball under the name source" \

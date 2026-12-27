@@ -118,7 +118,7 @@ unitTestOutputs = callConsumer { path = self.outPath + "/tests/unit"; };
 expression and applies its `outputs` function to explicitly constructed
 inputs. Each input the flake declares resolves by name: an entry in
 `overrides` wins, then a `follows` chain, then the `pool`; a name that
-resolves nowhere throws. Nothing is fetched and no lockfile is read or
+resolves nowhere throws. `follows = ""` is the flake itself, as in Nix. Nothing is fetched and no lockfile is read or
 written. The [library reference](https://nix-caisson.github.io/docs/reference/lib.html) documents the full
 signature.
 
