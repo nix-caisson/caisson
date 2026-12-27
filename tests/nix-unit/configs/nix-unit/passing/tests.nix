@@ -24,6 +24,13 @@
     expr = manifest.name;
     expected = "nix-unit";
   };
+  testTheEvaluationManifestRefusesToBeRead = {
+    expr = lib.caisson-core.evalManifest;
+    expectedError = {
+      type = "ThrownError";
+      msg = "in the sandbox has no evaluation manifest";
+    };
+  };
   testADependencyIsTheFlakeItPins = {
     expr = dependencies.nixpkgs.lib.trivial.release == lib.trivial.release;
     expected = true;

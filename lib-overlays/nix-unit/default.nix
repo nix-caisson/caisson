@@ -34,10 +34,21 @@
 # - The lib overlays applied are named by registry name, in the order
 #   the library applied them.
 #
-# The record does not hold the declarations of the package configs of
-# the library, which are functions, so the library composed in the
-# sandbox has the names of its package configs, and a test that reads a
-# package config fails.
+# The library composed in the sandbox differs from the library of a
+# module of the declaring configuration in two places, and a test that
+# reads either fails with a message that names it:
+#
+# - The record does not hold the declarations of the package configs of
+#   the library, which are functions, so the library has the names of
+#   its package configs and no package config.
+# - The record holds no evaluation, so the library has no evaluation
+#   manifest, `lib.caisson-core.evalManifest`. That manifest holds the
+#   evaluation of the declaring configuration, the configurations above
+#   it, and those nested in it. Evaluating them again in the sandbox
+#   takes the arguments of every configuration from the caisson top
+#   down, which are functions and modules, and the pin reader of the
+#   caisson top, which fetches.
+#
 # A registry entry that was given as a value, with no file, cannot be
 # registered again, and a file outside the Nix store is not in the
 # sandbox: either makes the check fail at evaluation, naming the
@@ -332,6 +343,7 @@
           };
           dependencies = idsOf dependencies;
           tests = inStore "the file of the tests" tests;
+          inherit what;
         };
 
       evaluate =

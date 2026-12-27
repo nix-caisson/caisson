@@ -20,8 +20,9 @@
 # - `composition`, what the mkLib call that composed the library
 #   declared, with each registry entry named by the file it was
 #   registered from;
-# - `dependencies`, the dependencies of the nix-unit configuration, and
-#   `tests`, the file nix-unit reads.
+# - `dependencies`, the dependencies of the nix-unit configuration,
+#   `tests`, the file nix-unit reads, and `what`, the nix-unit
+#   configuration as messages name it.
 #
 # A source that is a flake is evaluated again here with `callFlake`,
 # over its inputs, so a registration that reads the outputs of a flake
@@ -78,7 +79,23 @@ let
 
   given = name: value: if value == null then { } else { ${name} = value; };
 
-  lib = core.mkLib (
+  # A module of the configuration that declares the nix-unit
+  # configuration receives the library with its evaluation manifest
+  # filled in. That manifest holds the evaluation of the configuration,
+  # the configurations above it, and those nested in it. The record
+  # holds none of them, so the library here has an evaluation manifest
+  # that refuses to be read.
+  evalManifest = throw ''
+    caisson: a nix-unit test of ${spec.what} read `lib.caisson-core.evalManifest`.
+    nix-unit runs the tests in the build sandbox over the library composed again
+    from its record. The evaluation manifest of the library holds the evaluation of
+    the configuration that declares the nix-unit configuration, the configurations
+    above it, and those nested in it. The record holds no evaluation, so the library
+    in the sandbox has no evaluation manifest. Test what that evaluation holds with
+    a check of the configuration that declares the nix-unit configuration.
+  '';
+
+  composed = core.mkLib (
     {
       dependencies = sourcesOf composition.dependencies;
       root =
@@ -150,6 +167,8 @@ let
         }
     )
   );
+
+  lib = composed.caisson-core.withManifests { inherit evalManifest; };
 
   suite = import spec.tests;
 in
