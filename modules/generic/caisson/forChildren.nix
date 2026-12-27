@@ -85,9 +85,16 @@
         Set it on a NixOS configuration that holds a configuration
         for another architecture, such as an image, or on a
         structural or flake-parts configuration to narrow the systems
-        of the configurations nested in that configuration. The
-        systems have to be among those allowed where this
-        configuration is declared, and one that is not is refused.
+        of the configurations nested in that configuration. A
+        configuration evaluated per system, such as a NixOS
+        configuration, may list any systems. A configuration
+        evaluated once, such as a structural or flake-parts
+        configuration, may list only systems in force where it is
+        declared. caisson-core refuses a system that is not among
+        them when it works out the systems of the configurations
+        nested in this configuration. The refusal is an error in the
+        structure of the configuration tree, so it fails every output
+        of the caisson top.
       '';
     };
 
