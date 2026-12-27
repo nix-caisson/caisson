@@ -70,10 +70,10 @@ configurations
 This is the example of
 [Getting started](https://nix-caisson.github.io/docs/getting-started.html),
 a flake with a library function, a package built from it, and a check.
-Getting started explains each file, adds a development shell, and
-builds the same `mkLib` call
-[without flakes](https://nix-caisson.github.io/docs/getting-started.html#without-flakes),
-pinned with npins.
+Getting started explains each file and adds a development shell. Its
+section
+[Without flakes](https://nix-caisson.github.io/docs/getting-started.html#without-flakes)
+calls the same `mkLib` with dependencies pinned with npins.
 
 ```
 flake.nix
@@ -86,10 +86,14 @@ pkg-overlays/default/default.nix
 
 ```nix
 {
+  description = "A first project that uses caisson";
+
   inputs = {
     caisson.url = "github:nix-caisson/caisson";
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # The library of nixpkgs, from the same checkout as the package sets.
+    # caisson takes the library of nixpkgs from the input named
+    # nixpkgs-lib. This input follows the nixpkgs input, so the library
+    # comes from the same nixpkgs checkout.
     nixpkgs-lib.follows = "nixpkgs";
     flake-parts.url = "github:hercules-ci/flake-parts";
   };
@@ -98,16 +102,26 @@ pkg-overlays/default/default.nix
     inputs@{ caisson, ... }:
     let
       lib = caisson.lib.caisson.mkLib {
-        # The inputs as the pinned dependencies, and `self` as the root.
+        # The pinned dependencies of the project and its identity, read
+        # from the inputs of the flake.
         inherit (caisson.lib.caisson.pins.flake inputs)
           dependencies
           root
           ;
-        # The namespace `lib.my-project`, and the name of the caisson top.
+
+        # The name of the project: the namespace its lib overlays
+        # contribute to (`lib.my-project`) and the name of the
+        # configuration registered in configs/flake-parts/my-project.
         name = "my-project";
+
+        # The systems the configurations are evaluated for.
         systems = [ "x86_64-linux" ];
-        # caisson's integrations and modules join the registries.
+
+        # The integrations of caisson join the library under
+        # `lib.caisson`, and its modules join the module registry under
+        # `caisson/<name>`.
         projects = dependencies: { inherit (dependencies) caisson; };
+
         # The registrations, read from the directories.
         inherit (caisson.lib.caisson.conventions ./.)
           modules
@@ -117,7 +131,6 @@ pkg-overlays/default/default.nix
           ;
       };
     in
-    # Evaluates configs/flake-parts/my-project and returns the outputs.
     lib.caisson.flake-parts.mkTopConfiguration { };
 }
 ```
@@ -242,7 +255,9 @@ An integration refuses a source that lacks a file or an attribute it
 reads. The message names the configuration, the key, the source, and
 what the source lacks. The refusal fails that configuration, its
 outputs, and its checks, and the configurations beside it and above it
-keep working.
+keep working. A refused `nixpkgs-lib` source fails every output, and a
+refused nixpkgs source of a package config fails the package sets built
+from it.
 
 caisson pins none of these ecosystems. caisson's flake inputs are
 caisson-core, nixpkgs-lib, and flake-parts, and they are used when
@@ -280,13 +295,14 @@ features of den onto caisson.
   dependencies, module classes, library overlays, and ecosystem
   sources.
 - [Guides](https://nix-caisson.github.io/docs/guides/nixos-home-manager-colmena.html):
-  worked examples, each evaluated in CI against caisson's main branch.
+  worked examples, whose example projects are evaluated in CI against
+  caisson's main branch.
 - [Reference](https://nix-caisson.github.io/docs/reference/lib.html):
   the `lib.caisson` functions and the module options.
 - [Deep dives](https://nix-caisson.github.io/docs/deep-dives/how-lib-is-composed.html):
   how `lib` is composed and how dependencies are closed over.
 - [`examples/literate-flake/`](examples/literate-flake/): an annotated
-  flake that uses the whole structure.
+  flake with modules, configurations, and lib overlays.
 
 The documentation is maintained in
 [nix-caisson/nix-caisson.github.io](https://github.com/nix-caisson/nix-caisson.github.io).
@@ -299,10 +315,12 @@ This repository carries the contributor notes under
 nix flake check
 ```
 
-builds the checks of `configs/flake-parts/checks`: the nix-unit tests
-in `tests/unit`, the integration flakes in `tests/integration`, the
-pinned-world suite in `tests/pinned-world`, the VM tests, and the
-nixfmt check. The integration flakes are consumer flakes that use
+builds the checks of `configs/flake-parts/checks`. They include the
+nix-unit tests in `tests/unit`, the integration flakes in
+`tests/integration`, the pinned-world suite in `tests/pinned-world`,
+the VM tests, the `eval-weight` check of evaluation cost against
+`tests/eval-weight/baseline.json`, and the nixfmt check. The
+integration flakes are consumer flakes that use
 caisson and assert that composition behaves as documented. The
 pinned-world suite evaluates caisson against the upstreams pinned in
 `tests/dependencies/flake.lock`.
