@@ -21,8 +21,9 @@ let
   ];
 
   # Small-integer counters where a single extra occurrence *is* the
-  # regression (one more full nixpkgs instantiation, say). These are gated
-  # exactly: no growth allowance, no slack.
+  # regression (one more full nixpkgs instantiation, say). These may not
+  # rise above the baseline: no growth allowance, no slack. A count below
+  # the baseline passes with a note to tighten the baseline.
   exactMetricsDefault = [
     "nixpkgsEvals"
     "nixpkgsLibEvals"
