@@ -5065,6 +5065,31 @@ in
         };
       };
 
+      # The paths of the checks `toplevel` of the NixOS configuration
+      # `laptop` and of the NixOS configuration `installer` nested in it
+      # fork beneath `laptop`, where the path of the check of `laptop`
+      # ends, so that check keeps its name.
+      "test: a check whose path ends where the paths fork keeps its name" = {
+        expr = names (
+          topWith (
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.laptop = nixosConfiguration lib (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.installer = nixosConfiguration lib { };
+                }
+              );
+            }
+          )
+        );
+        expected.x86_64-linux = [
+          "installer/toplevel"
+          "registries"
+          "toplevel"
+        ];
+      };
+
       "test: a check turned off stays in the manifest and is not gathered" = {
         expr =
           let
