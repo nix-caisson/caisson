@@ -2604,6 +2604,63 @@ in
           };
         in
         builtins.mapAttrs (_: value: value.config.registeredAs or null) top.nixosConfigurations;
+      # A composition that registers configurations that declare a
+      # configuration of their integration by a registered name: for
+      # nixos and for structural, `loop` declares `loop`, `ping`
+      # declares `pong`, `pong` declares `ping`, and `host` declares
+      # `host` with a module given as `configModule`.
+      selfNestingLib =
+        let
+          declaring =
+            integration: name: configModule:
+            { ... }:
+            { lib, ... }:
+            {
+              caisson.${integration}.configurations.${name} = lib.caisson.${integration}.mkConfiguration (
+                if configModule == null then { } else { inherit configModule; }
+              );
+            };
+          registered = mkModule: integration: {
+            loop = mkModule (declaring integration "loop" null);
+            ping = mkModule (declaring integration "pong" null);
+            pong = mkModule (declaring integration "ping" null);
+            host = mkModule (declaring integration "host" (registeredAs "given" { }));
+          };
+        in
+        caisson.mkLib {
+          dependencies = dependenciesWithNixos;
+          name = "self-nesting";
+          defaultEcosystemSrc = nixosEcosystemSrc;
+          systems = [ "x86_64-linux" ];
+          pkgSets = stubPkgSets { default = { }; };
+          libOverlays = _lib: {
+            nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+          };
+          configs = callbackLib: {
+            nixos = registered callbackLib.caisson.nixos.mkModule "nixos";
+            structural = registered callbackLib.caisson.structural.mkModule "structural";
+          };
+        };
+      # A structural caisson top over `selfNestingLib` with the config
+      # module `configModule`.
+      selfNestingTop =
+        configModule:
+        selfNestingLib.caisson-core.finalizeTop (
+          selfNestingLib.caisson.structural.mkConfiguration {
+            moduleImports = _lib: [ ];
+            inherit configModule;
+          }
+        );
+      # The NixOS configuration at `names` beneath `manifest`, each
+      # evaluated for x86_64-linux.
+      nixosAt =
+        manifest: names:
+        builtins.foldl' (
+          above: name: above.children.system.x86_64-linux.children.nixos.${name}
+        ) manifest names;
+      # The structural configuration at `names` beneath `manifest`.
+      structuralAt =
+        manifest: names: builtins.foldl' (above: name: above.children.structural.${name}) manifest names;
       # A composition that registers a home-manager configuration
       # `alice`, beside the nixos integrations, and that entry of its
       # registry of configurations.
@@ -3545,6 +3602,169 @@ in
           };
         };
 
+      # A configuration takes no file by its name that a configuration
+      # it is nested in took by its name. The NixOS configuration `loop`
+      # declares `loop`, which is refused with its path and the path of
+      # the configuration whose file it is.
+      "test: a NixOS configuration that declares itself by its name is refused" = {
+        expr =
+          let
+            top = selfNestingTop (
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.loop = lib.caisson.nixos.mkConfiguration { };
+              }
+            );
+          in
+          builtins.deepSeq
+            (nixosAt top [
+              "loop"
+              "loop"
+            ]).value.config.caisson.exports
+            true;
+        expectedError = {
+          type = "ThrownError";
+          msg = "the nixos configuration `loop` at children\\.system\\.x86_64-linux\\.children\\.nixos\\.loop\\.children\\.system\\.x86_64-linux\\.children\\.nixos\\.loop\\s+is given no `configModule`, and the configuration registered under its name,\\s+at configs/nixos/loop, is the file of the nixos configuration `loop`\\s+it is nested in, at children\\.system\\.x86_64-linux\\.children\\.nixos\\.loop\\. The file of a configuration is not\\s+available to the configurations nested inside it";
+        };
+      };
+
+      # The refusal is confined to the configuration refused: the
+      # configuration that declares it evaluates, and the refused
+      # configuration, evaluated without a config module, declares
+      # nothing.
+      "test: a NixOS configuration that declares itself by its name evaluates" = {
+        expr =
+          let
+            top = selfNestingTop (
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.loop = lib.caisson.nixos.mkConfiguration { };
+              }
+            );
+            loop = nixosAt top [ "loop" ];
+            nested = nixosAt top [
+              "loop"
+              "loop"
+            ];
+          in
+          {
+            evaluates = builtins.deepSeq loop.value.config.caisson.forChildren true;
+            nested = builtins.attrNames nested.children;
+          };
+        expected = {
+          evaluates = true;
+          nested = [ ];
+        };
+      };
+
+      # Two NixOS configurations that declare each other by their names
+      # are refused where the first is declared again.
+      "test: two NixOS configurations that declare each other by their names are refused" = {
+        expr =
+          let
+            top = selfNestingTop (
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.ping = lib.caisson.nixos.mkConfiguration { };
+              }
+            );
+          in
+          builtins.deepSeq
+            (nixosAt top [
+              "ping"
+              "pong"
+              "ping"
+            ]).value.config.caisson.exports
+            true;
+        expectedError = {
+          type = "ThrownError";
+          msg = "the nixos configuration `ping` at children\\.system\\.x86_64-linux\\.children\\.nixos\\.ping\\.children\\.system\\.x86_64-linux\\.children\\.nixos\\.pong\\.children\\.system\\.x86_64-linux\\.children\\.nixos\\.ping\\s+is given no `configModule`, and the configuration registered under its name,\\s+at configs/nixos/ping, is the file of the nixos configuration `ping`\\s+it is nested in, at children\\.system\\.x86_64-linux\\.children\\.nixos\\.ping\\.";
+        };
+      };
+
+      "test: a structural configuration that declares itself by its name is refused" = {
+        expr =
+          let
+            top = selfNestingTop (
+              { lib, ... }:
+              {
+                caisson.structural.configurations.loop = lib.caisson.structural.mkConfiguration { };
+              }
+            );
+          in
+          builtins.deepSeq
+            (structuralAt top [
+              "loop"
+              "loop"
+            ]).value.config.caisson.exports
+            true;
+        expectedError = {
+          type = "ThrownError";
+          msg = "the structural configuration `loop` at children\\.structural\\.loop\\.children\\.structural\\.loop\\s+is given no `configModule`, and the configuration registered under its name,\\s+at configs/structural/loop, is the file of the structural configuration `loop`\\s+it is nested in, at children\\.structural\\.loop\\.";
+        };
+      };
+
+      "test: two structural configurations that declare each other by their names are refused" = {
+        expr =
+          let
+            top = selfNestingTop (
+              { lib, ... }:
+              {
+                caisson.structural.configurations.ping = lib.caisson.structural.mkConfiguration { };
+              }
+            );
+          in
+          builtins.deepSeq
+            (structuralAt top [
+              "ping"
+              "pong"
+              "ping"
+            ]).value.config.caisson.exports
+            true;
+        expectedError = {
+          type = "ThrownError";
+          msg = "the structural configuration `ping` at children\\.structural\\.ping\\.children\\.structural\\.pong\\.children\\.structural\\.ping\\s+is given no `configModule`, and the configuration registered under its name,\\s+at configs/structural/ping, is the file of the structural configuration `ping`\\s+it is nested in, at children\\.structural\\.ping\\.";
+        };
+      };
+
+      # A configuration given `configModule` takes no file by its name:
+      # `host` declares `host` with a module given, which evaluates.
+      # The configurations beside a configuration take its file by its
+      # name: the structural configuration `side`, beside `host`,
+      # declares the NixOS configuration `host`, which takes
+      # configs/nixos/host.
+      "test: a configuration given configModule under the name of a configuration it is nested in evaluates" =
+        {
+          expr =
+            let
+              top = selfNestingTop (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration { };
+                  caisson.structural.configurations.side = lib.caisson.structural.mkConfiguration {
+                    configModule = {
+                      caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration { };
+                    };
+                  };
+                }
+              );
+            in
+            {
+              nested =
+                (nixosAt top [
+                  "host"
+                  "host"
+                ]).value.config.registeredAs;
+              beside =
+                builtins.attrNames
+                  (nixosAt (structuralAt top [ "side" ]) [ "host" ]).children.system.x86_64-linux.children.nixos;
+            };
+          expected = {
+            nested = "given";
+            beside = [ "host" ];
+          };
+        };
+
       # `configModule = { }` declares a configuration with no config
       # module, where nothing is registered under its name.
       "test: a configuration given an empty configModule has no config module" = {
@@ -4131,7 +4351,57 @@ in
           expr = builtins.deepSeq top.children.structural.rack.value.config.caisson.forChildren true;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.forChildren\\.extraDefaultModuleImports` has the key `nixso`, in `[^`]*`, and no integration evaluates configurations of that class, and no module is registered for it\\. The closest class is `nixos`\\. The classes are: .*nixos.*structural";
+            msg = "`caisson\\.forChildren\\.extraDefaultModuleImports` has the key `nixso`, in the inline module of the structural configuration `rack`, at children\\.structural\\.rack, and no integration evaluates configurations of that class, and no module is registered for it\\. The closest class is `nixos`\\. The classes are: .*nixos.*structural";
+          };
+        };
+
+      # No configuration is of the class generic, though modules of that
+      # class are registered. A key `generic` is refused with that
+      # reason, with no closest class, and with the configuration whose
+      # inline module sets it.
+      "test: an addition to the default selection refuses the key generic as the class of no configuration" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
+                configModule =
+                  { ... }:
+                  {
+                    caisson.forChildren.extraDefaultModuleImports.generic = lib: [ lib.caisson.modules.generic.shared ];
+                  };
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.deepSeq top.children.structural.rack.value.config.caisson.forChildren true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.extraDefaultModuleImports` has the key `generic`, in the inline module of the structural configuration `rack`, at children\\.structural\\.rack, and no configuration is of the class `generic`\\. A module of the class `generic` is taken in a configuration of any class, so add it under the class of the configurations it is for\\. The classes are: [a-zA-Z0-9, -]*nixos[a-zA-Z0-9, -]*\\.";
+          };
+        };
+
+      # A key set in a file is refused with the file.
+      "test: the refusal of a key that is not a class names the file that sets it" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
+                configModule = {
+                  _file = "configs/structural/rack/default.nix";
+                  caisson.forChildren.extraDefaultModuleImports.nixso = _lib: [ ];
+                };
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.deepSeq top.children.structural.rack.value.config.caisson.forChildren true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.extraDefaultModuleImports` has the key `nixso`, in `configs/structural/rack/default\\.nix`, and no integration";
           };
         };
 

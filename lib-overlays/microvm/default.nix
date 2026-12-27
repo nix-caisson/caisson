@@ -131,6 +131,7 @@
           # them.
           selection = {
             class = "nixos";
+            integration = "microvm";
             inherit args;
           };
           # A configuration this alt integration makes is a

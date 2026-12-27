@@ -17,10 +17,15 @@
 # the library composes those integrations: the default module of a
 # NixOS configuration adds a module for the hjem configurations nested
 # in it, in a library with no hjem integration too. No configuration
-# is of the class generic, so a key `generic` is refused.
+# is of the class generic, so a key `generic` is refused with that
+# reason and with no closest class: a module of the class generic is
+# taken in a configuration of any class, so it is added under the
+# class of the configurations it is for.
 #
 # The refusal names the option, the key, the files that set it, the
-# classes there are, and the class closest to the key. It is raised
+# classes there are, and the class closest to the key. A definition
+# the module system knows no file of is one of the inline module of
+# this configuration, which the refusal names with its path. It is raised
 # where the check of definitions of options that do not exist runs
 # (`lib.caisson.integrations.refusalModuleRaising`), so it fails the
 # outputs of this configuration alone. caisson reads the child
@@ -65,6 +70,9 @@ let
             ];
             classes = configurationClasses;
             what = "no integration evaluates configurations of that class, and no module is registered for it";
+            # A key that names the class of modules and of no
+            # configuration, with what it lacks.
+            generic = "no configuration is of the class `generic`. A module of the class `generic` is taken in a configuration of any class, so add it under the class of the configurations it is for";
           })
           [
             "extraDefaultModuleImports"
@@ -81,6 +89,7 @@ let
         path = [ "modules" ];
         classes = moduleClasses;
         what = "no module is registered for that class";
+        generic = null;
       }
     ];
 
@@ -139,23 +148,50 @@ let
       if best == null || distance < best.distance then { inherit class distance; } else best
     ) null (builtins.sort builtins.lessThan classes)).class;
 
+  # Where a definition is, by its file: the file, or, for a definition
+  # the module system knows no file of, the inline module of this
+  # configuration, named with its path.
+  showFile =
+    file:
+    if file != "<unknown-file>" then
+      "`${file}`"
+    else if evalManifest == null then
+      "an inline module"
+    else
+      let
+        namePath = lib.caisson-core.namePathOf evalManifest;
+        named = if evalManifest ? name then " `${toString evalManifest.name}`" else "";
+        at =
+          if namePath == [ ] then
+            "the caisson top"
+          else
+            builtins.concatStringsSep "." (
+              builtins.map (segment: "children.${segment.type}.${segment.name}") namePath
+            );
+      in
+      "the inline module of the ${evalManifest.type} configuration${named}, at ${at}";
+
   messageOf =
     {
       path,
       classes,
       what,
+      generic,
     }:
     unknown:
     let
       option = "caisson.${builtins.concatStringsSep "." path}";
       sorted = builtins.sort builtins.lessThan classes;
+      isGeneric = generic != null && unknown.key == "generic";
     in
     ''
       `${option}` has the key `${unknown.key}`, in ${
-        lib.concatMapStringsSep ", " (file: "`${file}`") unknown.files
-      }, and ${what}. ${
+        lib.concatMapStringsSep ", " showFile (lib.lists.unique unknown.files)
+      }, and ${if isGeneric then generic else what}. ${
         if classes == [ ] then
           "There are no classes."
+        else if isGeneric then
+          "The classes are: ${builtins.concatStringsSep ", " sorted}."
         else
           "The closest class is `${closestOf unknown.key classes}`. The classes are: ${builtins.concatStringsSep ", " sorted}."
       }

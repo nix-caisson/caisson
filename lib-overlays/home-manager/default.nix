@@ -821,6 +821,7 @@
         selection.mkModuleConfiguration {
           selection = {
             class = "homeManager";
+            integration = variant.integration or "home-manager";
             inherit args;
           };
           type = "home-manager";
