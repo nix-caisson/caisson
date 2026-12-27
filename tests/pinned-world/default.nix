@@ -1872,6 +1872,37 @@ let
       };
   };
 
+  # A structural caisson top with a terranix configuration and a
+  # flake-parts configuration, each annotating a check it does not
+  # have with `enable = false`: `jsno` beside the default check `json`
+  # of the terranix configuration, and `mien` beside the check `mine`
+  # under `perSystem` of the flake-parts configuration.
+  misnamedDisabledAnnotationTop = hiveLib.caisson.structural.mkTopConfiguration {
+    moduleImports = _lib: [ ];
+    configModule =
+      { lib, ... }:
+      {
+        caisson.terranix.configurations.infra = lib.caisson.terranix.mkConfiguration {
+          ecosystemSrc = dependencies: dependencies.terranix;
+          configModule = {
+            terraform.required_version = ">= 1.0";
+            caisson.checks.jsno.enable = false;
+          };
+        };
+        caisson.flake-parts.configurations.tools = lib.caisson.flake-parts.mkConfiguration {
+          moduleImports = _lib: [ ];
+          configModule = {
+            perSystem =
+              { pkgs, ... }:
+              {
+                checks.mine = pkgs.runCommand "mine" { } "touch $out";
+                caisson.checks.mien.enable = false;
+              };
+          };
+        };
+      };
+  };
+
   stubChecksTopWith =
     module:
     let
@@ -11870,6 +11901,31 @@ let
       && builtins.any (
         definition: definition.option == "caisson.structural.exportNote" && definition.declared
       ) entries."modules.nixos.copied-core".defines;
+
+    # An entry of `caisson.checks` that annotates a check the
+    # configuration does not have is listed under its name whatever its
+    # `enable` says, and only its derivation fails. The other checks of
+    # the caisson top evaluate.
+    misnamedDisabledAnnotationFailsItsEntryAlone =
+      let
+        checks = misnamedDisabledAnnotationTop.checks.x86_64-linux;
+        fails = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
+      in
+      builtins.attrNames checks == [
+        "jsno"
+        "json"
+        "mien"
+        "mine"
+        "registries"
+      ]
+      && fails checks.jsno.drvPath
+      && fails checks.mien.drvPath
+      && fails misnamedDisabledAnnotationTop.caisson.manifest.checkRecord.x86_64-linux.jsno.category
+      && builtins.all (name: builtins.isString checks.${name}.drvPath) [
+        "json"
+        "mine"
+        "registries"
+      ];
 
     # A package set selection that fails fails the configuration that
     # makes it alone. home-manager and hjem import modules from the

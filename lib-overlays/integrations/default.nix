@@ -4390,11 +4390,13 @@
       # declaration with a `derivation` under the name of a default
       # check, a declaration without a `derivation` that has no default check to
       # annotate, and a check with no category are refused, each when
-      # the `derivation` or the `category` of its entry is read. Listing
-      # the checks that are gathered evaluates none of their derivations.
-      # Nothing reads the derivation of a check that is not
-      # gathered, so a refused entry with `enable = false` is refused when
-      # its `enable` is read.
+      # the `derivation` or the `category` of its entry is read. A
+      # refused entry is gathered under its name whatever its `enable`
+      # says, so the names of the checks are the same whether or not a
+      # declaration is refused, and listing them throws no refusal.
+      # Listing the checks that are gathered builds none of their
+      # derivations: it reads whether a declaration with
+      # `enable = false` sets a `derivation`, and no more of it.
       #
       # A declaration with a `top` declares the checks of a test caisson
       # top for `system`, the system of the evaluation result
@@ -4417,48 +4419,58 @@
               default = defaults.${name} or null;
               declaration = declarations.${name} or null;
               option = "`caisson.checks.${name}` of ${what}, defined at ${showCode declaration.code},";
-              # The message that refuses the entry, null for an entry
-              # that is not refused.
+              # `{ message; }`, the message that refuses the entry, or
+              # null for an entry that is not refused. Whether an entry
+              # with `enable = false` is refused is read where the
+              # checks are listed, without its message.
               refusal =
                 if default == null then
                   if declaration.derivation == null then
-                    ''
-                      caisson: ${option} annotates the check `${name}`, and the configuration
-                      has no check of that name: the ${type} integration declares no default
-                      check `${name}`${
-                        if type == "flake-parts" then ", and no module defines `checks.${name}` for the system" else ""
-                      }. Give the entry a `derivation` and a `category` to declare a check.
-                    ''
+                    {
+                      message = ''
+                        caisson: ${option} annotates the check `${name}`, and the configuration
+                        has no check of that name: the ${type} integration declares no default
+                        check `${name}`${
+                          if type == "flake-parts" then ", and no module defines `checks.${name}` for the system" else ""
+                        }. Give the entry a `derivation` and a `category` to declare a check.
+                      '';
+                    }
                   else if declaration.category == null then
-                    ''
-                      caisson: ${option} declares a check and names no `category`. Name a
-                      category declared in `caisson.checkCategories`, such as `build` or `eval`.
-                    ''
+                    {
+                      message = ''
+                        caisson: ${option} declares a check and names no `category`. Name a
+                        category declared in `caisson.checkCategories`, such as `build` or `eval`.
+                      '';
+                    }
                   else
                     null
                 else if declaration != null && declaration.derivation != null then
                   if (declaration.option or null) == null then
-                    ''
-                      caisson: ${option} sets a `derivation`, and the ${type} integration declares a
-                      default check named `${name}`, which checks this:
-                        ${default.description}
-                      Declare the check under another name, or leave `derivation` out to
-                      annotate the default check.
-                    ''
+                    {
+                      message = ''
+                        caisson: ${option} sets a `derivation`, and the ${type} integration declares a
+                        default check named `${name}`, which checks this:
+                          ${default.description}
+                        Declare the check under another name, or leave `derivation` out to
+                        annotate the default check.
+                      '';
+                    }
                   else
-                    ''
-                      caisson: `${declaration.option}` of ${what}, defined at ${showCode declaration.code},
-                      defines a check under the name of a default check: the ${type} integration
-                      adds the check `${name}` itself, which checks this:
-                        ${default.description}
-                      Rename `${declaration.option}`. To give the default check a category or a
-                      description, or to turn it off, define `caisson.checks.${name}` without a
-                      `derivation` in place of `${declaration.option}`.
-                    ''
+                    {
+                      message = ''
+                        caisson: `${declaration.option}` of ${what}, defined at ${showCode declaration.code},
+                        defines a check under the name of a default check: the ${type} integration
+                        adds the check `${name}` itself, which checks this:
+                          ${default.description}
+                        Rename `${declaration.option}`. To give the default check a category or a
+                        description, or to turn it off, define `caisson.checks.${name}` without a
+                        `derivation` in place of `${declaration.option}`.
+                      '';
+                    }
                 else
                   null;
-              refused = value: if refusal == null then value else throw refusal;
-              enable = declaration.enable || refused false;
+              refused = value: if refusal == null then value else throw refusal.message;
+              enable = declaration.enable || refusal != null;
             in
             if default == null then
               builtins.removeAttrs declaration [ "option" ]
@@ -4533,8 +4545,13 @@
       # `name`, the name of the declaration, `check`, the name of the
       # check in the test caisson top, and `record`, the entry of its
       # check record, null for a test caisson top that publishes none. A
-      # declaration with a `top` that also sets a `derivation`, or that
-      # has the name of a default check of the integration, is refused.
+      # declaration with a `top` that also sets a `derivation`, that
+      # has the name of a default check of the integration, or that
+      # carries a `refusal`, the message of the integration that
+      # recorded it, is refused. Each check of its test caisson top is
+      # still listed under its name, whatever the `enable` of the
+      # declaration says, and is refused when its `derivation` or its
+      # `category` is read.
       topChecksOf =
         {
           what,
@@ -4550,6 +4567,29 @@
           published = (top.checks or { }).${system} or { };
           manifest = (top.caisson or { }).manifest or null;
           records = if builtins.isAttrs manifest then (manifest.checkRecord or { }).${system} or { } else { };
+          # `{ message; }`, the message that refuses the declaration,
+          # or null for a declaration that is not refused.
+          refusal =
+            if (declaration.refusal or null) != null then
+              { message = declaration.refusal; }
+            else if declaration.derivation != null then
+              {
+                message = ''
+                  caisson: ${option} sets both a `derivation` and a `top`. An entry with a
+                  `top` declares the checks of that caisson top; declare a single check in a
+                  separate entry.
+                '';
+              }
+            else if defaults ? ${name} then
+              {
+                message = ''
+                  caisson: ${option} sets a `top`, and the ${type} integration declares a
+                  default check named `${name}`. Declare the test caisson top under another name.
+                '';
+              }
+            else
+              null;
+          refused = value: if refusal == null then value else throw refusal.message;
           entryFor =
             check: derivation:
             let
@@ -4566,29 +4606,19 @@
             {
               name = "${name}-${check}";
               value = {
-                inherit derivation category;
+                derivation = refused derivation;
+                category = refused category;
                 description =
                   if declaration.description != null then declaration.description else fromRecord "description";
-                inherit (declaration) enable code;
+                enable = declaration.enable || refusal != null;
+                inherit (declaration) code;
                 top = {
                   inherit name check record;
                 };
               };
             };
         in
-        if declaration.derivation != null then
-          throw ''
-            caisson: ${option} sets both a `derivation` and a `top`. An entry with a
-            `top` declares the checks of that caisson top; declare a single check in a
-            separate entry.
-          ''
-        else if defaults ? ${name} then
-          throw ''
-            caisson: ${option} sets a `top`, and the ${type} integration declares a
-            default check named `${name}`. Declare the test caisson top under another name.
-          ''
-        else
-          builtins.listToAttrs (builtins.attrValues (builtins.mapAttrs entryFor published));
+        builtins.listToAttrs (builtins.attrValues (builtins.mapAttrs entryFor published));
 
       # The categories of checks that `declarations` declare, a list of
       # attribute sets of categories by name, each
