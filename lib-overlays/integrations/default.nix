@@ -1559,6 +1559,13 @@
       # with the entry of the same name in `caisson.checks`. An
       # evaluation result that has no system carries no default checks.
       #
+      # An evaluation result that declares no other check for a system
+      # carries the check `evaluation` for that system
+      # (`evaluationCheckFor`), so that one of its checks fails where
+      # it misspells an option, fails an assertion, or is refused. An
+      # evaluation result that has no system carries it for each
+      # system in force where the configuration is declared.
+      #
       # The record writes two code positions for a default check: the
       # position where the integration passes `checks`, and the
       # position of the definition in the parent that declares the
@@ -1799,10 +1806,50 @@
                 else
                   (recorded.${type} or { }).${toString given.manifest.name} or [ ];
 
+              # The check `evaluation` of the configuration for a
+              # system, by name, which a configuration declares for a
+              # system where it declares no other check for that
+              # system, so that one of its checks fails where its
+              # evaluation does (`confirm`). Its category is `eval`, and
+              # its derivation builds nothing. The derivation runs
+              # `/bin/sh`, so it needs no package set.
+              evaluationCheckFor =
+                system:
+                let
+                  declared = {
+                    evaluation = {
+                      derivation = builtins.derivation {
+                        name = "evaluation";
+                        inherit system;
+                        builder = "/bin/sh";
+                        args = [
+                          "-c"
+                          "echo pass > $out"
+                        ];
+                      };
+                      category = "eval";
+                      description = "the configuration defines no option that does not exist, its assertions hold, and caisson refuses none of its arguments";
+                      # The position of the attribute `evaluation` in
+                      # this file, and the position of the definition
+                      # that declares the configuration.
+                      code =
+                        (
+                          let
+                            position = positionOf (builtins.unsafeGetAttrPos "evaluation" declared);
+                          in
+                          if position == null then [ ] else [ (position // { file = inSource position.file; }) ]
+                        )
+                        ++ declaringCode;
+                    };
+                  };
+                in
+                declared;
+
               # The checks of the configuration for a system, from the
               # declarations of its modules: the default checks of the
               # integration for that system, the check `registries` at a
-              # caisson top, and the checks the modules declare. caisson
+              # caisson top, the checks the modules declare, and, where
+              # it declares none of those, the check `evaluation`. caisson
               # calls `checks` with the outputs, the system, the package
               # sets for that system, by the name of the package config,
               # as `pkgSets`, and the set the selection of the
@@ -1841,12 +1888,24 @@
                       }
                     else
                       { };
+                  # The check `evaluation` (`evaluationCheckFor`) where
+                  # the configuration declares no other check for the
+                  # system. The names are read without the check, so
+                  # whether it is declared is read the same way.
+                  ofEvaluation =
+                    declarations:
+                    if
+                      ofTop == { } && ofIntegration == { } && builtins.removeAttrs declarations [ "evaluation" ] == { }
+                    then
+                      evaluationCheckFor system
+                    else
+                      { };
                 in
                 declarations:
                 builtins.mapAttrs (_: check: check // { derivation = confirm check.derivation; }) (
                   checksOfConfiguration {
                     inherit what type system;
-                    defaults = ofTop // ofIntegration;
+                    defaults = ofTop // ofIntegration // ofEvaluation declarations;
                   } declarations
                 );
 
@@ -1904,7 +1963,18 @@
                 else if system != null then
                   { ${system} = checksFor system declaredHere; }
                 else if declaredHere == { } then
-                  { }
+                  # An evaluation result that has no system declares
+                  # the check `evaluation` for each system in force
+                  # where the configuration is declared.
+                  genAttrs (given.manifest.systems or [ ]) (
+                    system:
+                    builtins.mapAttrs (_: check: check // { derivation = confirm check.derivation; }) (
+                      checksOfConfiguration {
+                        inherit what type system;
+                        defaults = evaluationCheckFor system;
+                      } { }
+                    )
+                  )
                 else
                   throw ''
                     caisson: ${what} has the checks ${
@@ -3846,12 +3916,9 @@
       # declares, as the value of `_module.freeformType`. A definition
       # under `caisson` that the module receives is a definition that
       # no module the entry imports declares. The special arguments of
-      # the evaluation are the library as `lib` and each special
-      # argument that an evaluator caisson integrates passes
-      # (`specialArgNames`), as a value that throws when it is read.
-      # The module system reads the special arguments a module names
-      # while it collects the imports, and it reads any other argument
-      # from `config`, which recurs at that point. Without nixpkgs'
+      # the evaluation are the library as `lib` and each name that a
+      # module of the evaluation asks for (`specialArgsOf`), as a value
+      # that throws when it is read. Without nixpkgs'
       # library the library evaluates no module, and the result is
       # empty.
       #
@@ -3872,38 +3939,111 @@
       registryEntriesAlone =
         let
           registry = final.caisson.modules or { };
-          # The special arguments of the evaluators of the integrations:
-          # nixpkgs' NixOS, home-manager, nix-darwin, nixvim and
-          # nix-topology pass `modulesPath`, system-manager passes
-          # `nixosModulesPath`, flake-parts passes `self`, `inputs`,
-          # `flake-parts-lib` and `moduleLocation`, colmena passes `name`
-          # and `nodes`, hjem passes `hjem-lib`, `osConfig`, `osOptions`,
-          # `pkgs` and `utils`, and kubenix passes `kubenix` and
-          # `parentConfig`.
-          specialArgNames = [
-            "modulesPath"
-            "nixosModulesPath"
-            "self"
-            "inputs"
-            "flake-parts-lib"
-            "moduleLocation"
-            "name"
-            "nodes"
-            "hjem-lib"
-            "osConfig"
-            "osOptions"
-            "pkgs"
-            "utils"
-            "kubenix"
-            "parentConfig"
+          # The arguments the module system gives every module itself.
+          moduleSystemArgs = [
+            "config"
+            "options"
+            "lib"
+            "specialArgs"
+            "_class"
+            "_prefix"
           ];
-          specialArgs = {
-            lib = final;
-          }
-          // genAttrs specialArgNames (
+          throwing =
             name:
-            throw "caisson: the check `registries` evaluates a registry entry alone, with no special argument `${name}`."
-          );
+            throw "caisson: the check `registries` evaluates a registry entry alone, with no special argument `${name}`.";
+          isCallable = value: builtins.isFunction value || (builtins.isAttrs value && value ? __functor);
+          # A module as the module system reads it: a path or a string
+          # is the file it names, imported.
+          loaded =
+            module: if builtins.isPath module || builtins.isString module then import module else module;
+          # The names a module asks for, as `builtins.functionArgs`
+          # gives them, beyond those the module system gives.
+          askedBy =
+            module:
+            if isCallable module then
+              builtins.filter (name: !builtins.elem name moduleSystemArgs) (
+                builtins.attrNames (functionArgs module)
+              )
+            else
+              [ ];
+          # The modules a module imports, read with every name it asks
+          # for and `config` and `options` as values that throw, and
+          # with the library as `lib`.
+          importsOf =
+            module:
+            let
+              applied =
+                if isCallable module then
+                  module (
+                    genAttrs (askedBy module) throwing
+                    // {
+                      lib = final;
+                      config = throwing "config";
+                      options = throwing "options";
+                    }
+                  )
+                else
+                  module;
+            in
+            if builtins.isAttrs applied then applied.imports or [ ] else [ ];
+          # The special arguments of an evaluation of `modules`: the
+          # library as `lib`, and each name that a module of `modules`
+          # or a module it imports at any depth asks for, beyond those
+          # the module system gives, as a value that throws when it is
+          # read. The module system reads a name the special arguments
+          # hold from them, and any other name from `config`, which
+          # recurs while the module system collects the imports. An
+          # evaluator passes some names as special arguments, such as
+          # `modulesPath` or `osClass`, and a configuration may pass
+          # more through `ecosystemArgs`, so the names are read from the
+          # modules. A module whose imports throw, read this way,
+          # contributes the names it asks for and no import, and its
+          # evaluation throws too. A file is read once, so a cycle of
+          # imports ends.
+          specialArgsOf =
+            modules:
+            let
+              itemsOf =
+                position: imported:
+                builtins.genList (
+                  index:
+                  let
+                    module = builtins.elemAt imported index;
+                  in
+                  {
+                    key =
+                      if builtins.isPath module || builtins.isString module then
+                        "file:${builtins.unsafeDiscardStringContext (toString module)}"
+                      else
+                        "${position}/${toString index}";
+                    inherit module;
+                  }
+                ) (builtins.length imported);
+              closure = builtins.genericClosure {
+                startSet = itemsOf "" modules;
+                operator =
+                  item:
+                  let
+                    tried = builtins.tryEval (
+                      let
+                        imported = importsOf (loaded item.module);
+                      in
+                      builtins.seq (builtins.length imported) imported
+                    );
+                  in
+                  if tried.success then itemsOf item.key tried.value else [ ];
+              };
+              names = unique (
+                builtins.concatMap (
+                  item:
+                  let
+                    tried = builtins.tryEval (askedBy (loaded item.module));
+                  in
+                  if tried.success then tried.value else [ ]
+                ) closure
+              );
+            in
+            genAttrs names throwing // { lib = final; };
           receiver = {
             _file = "caisson:registries";
             config._module.freeformType = final.mkOptionType {
@@ -3915,7 +4055,7 @@
           evaluate =
             modules:
             final.evalModules {
-              inherit specialArgs;
+              specialArgs = specialArgsOf modules;
               modules = modules ++ [ receiver ];
             };
           # The options under `caisson` that the framework module of
