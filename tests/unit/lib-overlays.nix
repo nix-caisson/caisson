@@ -155,6 +155,24 @@ let
       pkgSets = lib: { probe = lib.caisson.nixpkgs.mkConfiguration { inherit configModule; }; };
     }).caisson-core.libManifest.pkgSets.probe;
 
+  # The package config `default` with no module, built from the stub
+  # nixpkgs source of tests/unit/nixpkgs-stub for x86_64-darwin and
+  # aarch64-darwin.
+  stubSourcePkgSets =
+    (mkTestLib {
+      dependencies = mockDependencies // {
+        nixpkgs = ./nixpkgs-stub;
+      };
+      systems = [
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+      libOverlays = _lib: {
+        nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+      };
+      pkgSets = lib: { default = lib.caisson.nixpkgs.mkConfiguration { }; };
+    }).caisson-core.libManifest.pkgSets.default;
+
   # The value of an option of the type `type` that a single module defines
   # as `value`.
   moduleOption =
@@ -1391,6 +1409,28 @@ in
         systems = [ "x86_64-linux" ];
         allowUnfree = true;
         unitFreeForm = "kept";
+      };
+    };
+
+    # `pkgs/top-level/default.nix` of the nixpkgs source builds the
+    # package sets of a package config, so the systems it supports are
+    # those of the source. The stub source builds a set for
+    # x86_64-darwin and refuses aarch64-darwin, and the stdenv stages it
+    # boots run on the composed lib.
+    "test: the nixpkgs source decides which systems a package config builds a set for" = {
+      expr = (stubSourcePkgSets.children.nixpkgs.x86_64-darwin).value;
+      expected = {
+        system = "x86_64-darwin";
+        stageLibIsComposed = true;
+        stdenvLibIsComposed = true;
+      };
+    };
+
+    "test: a system the nixpkgs source refuses is refused with its error" = {
+      expr = (stubSourcePkgSets.children.nixpkgs.aarch64-darwin).value.system;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The stub nixpkgs does not support aarch64-darwin\\.";
       };
     };
 
