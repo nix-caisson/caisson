@@ -23,7 +23,7 @@
 # library of that package set. terranix returns only the configuration
 # Terraform reads and its `_meta`, so caisson reads the values of the
 # `caisson` options through `_meta.caisson` and the options themselves
-# through `_meta.caissonOptions`.
+# through `_meta.caissonOptions`, each a list that holds them.
 {
   mkLibOverlay,
   ...
@@ -105,9 +105,13 @@
           # without rendering it. The values of caisson's options are
           # passed there as `caisson`, and the options themselves as
           # `caissonOptions`. terranix merges `_meta` as `anything`,
-          # which merges an attribute set into its attributes, so the
-          # options are passed in a list of one element, which it
-          # passes on unchanged.
+          # which merges an attribute set into its attributes and a
+          # function into a function whose result it merges again. A
+          # read through that merge evaluates every attribute beside
+          # the one read, at each level of the path, so it would
+          # evaluate the package sets and the child configurations
+          # that caisson's options hold. Each value is passed in a list
+          # of one element, which `anything` passes on unchanged.
           metaModule = selection.caissonModule {
             key = "caisson.terranix.meta";
             file = "caisson-terranix:meta";
@@ -115,7 +119,7 @@
               { config, options, ... }:
               {
                 _file = "caisson-terranix:meta";
-                _meta.caisson = config.caisson;
+                _meta.caisson = [ config.caisson ];
                 _meta.caissonOptions = [ options.caisson ];
               };
           };
@@ -213,7 +217,7 @@
           outputs.json = value;
           # caisson's options and their values, from `_meta`. terranix
           # keeps the evaluated options to itself.
-          config.caisson = deferred.unchecked._meta.caisson;
+          config.caisson = builtins.head deferred.unchecked._meta.caisson;
           options.caisson = builtins.head deferred.unchecked._meta.caissonOptions;
           # The entry point returns no import graph of the modules, and
           # reading one from `value` would read the package set.
