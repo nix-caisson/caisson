@@ -10689,6 +10689,29 @@ let
       && withPackages.probeScope.probe.pname == "hello"
       && withPolyfill.polyfillProbe.pname == "hello";
 
+    # A scope function with named arguments gets those of `callPackage`
+    # and `lib` it names, alone or together, and a plain function gets
+    # `callPackage`.
+    mkPackagesOverlayPassesTheArgumentsTheScopeNames =
+      let
+        cn = composed.lib.caisson.nixpkgs;
+        scopeOf =
+          scopeFunction: (pkgs.extend ((cn.mkPackagesOverlay scopeFunction) "probeScope")).probeScope;
+      in
+      (scopeOf ({ callPackage }: { probe = callPackage ({ hello }: hello) { }; })).probe.pname == "hello"
+      && (scopeOf ({ lib }: { libIsComposed = lib ? caisson; })).libIsComposed
+      && (scopeOf (
+        { callPackage, lib, ... }:
+        {
+          probe = callPackage ({ hello }: hello) { };
+          libIsComposed = lib ? caisson;
+        }
+      )).libIsComposed
+      &&
+        (scopeOf (callPackage: {
+          probe = callPackage ({ hello }: hello) { };
+        })).probe.pname == "hello";
+
     # The structural integration: a caisson top over the empty class returns
     # the selected registries with the manifest beside them, and the
     # same selectors under flake-parts export the same registries.

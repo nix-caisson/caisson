@@ -432,6 +432,10 @@ in
                 entry = self.outPath + "/tests/eval-weight/minimal-consumer.nix";
                 args = evalWeightArgs;
               };
+              caisson-pkg-set = {
+                entry = self.outPath + "/tests/eval-weight/caisson-pkg-set.nix";
+                args = evalWeightArgs;
+              };
             };
             gates = [
               # The framework's cost, isolated from nixpkgs churn:
@@ -452,6 +456,13 @@ in
               {
                 name = "minimal-consumer-total";
                 scenario = "minimal-consumer";
+                maxGrowth = 0.25;
+              }
+              # A package set of a package config, which is one full
+              # nixpkgs instantiation.
+              {
+                name = "caisson-pkg-set-total";
+                scenario = "caisson-pkg-set";
                 maxGrowth = 0.25;
               }
             ];

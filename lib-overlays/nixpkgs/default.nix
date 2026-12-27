@@ -10,12 +10,10 @@
 # (`stable` for `pkgSets.stable`) and its parent manifest. That call evaluates the config module over upstream's
 # `config.nix`, with caisson's options under `caisson.nixpkgs`, and
 # builds a package set per system in `caisson.nixpkgs.systems` as the
-# config's children. caisson performs the instantiation itself rather
-# than calling `pkgs/top-level/default.nix`, which would evaluate the
-# config again and build the set on the lib it imports from the nixpkgs
-# tree: it resolves the systems, boots the stdenv stages and hands
-# `stage.nix` the composed lib with `pkgsManifest` filled in, so
-# `pkgs.lib` carries the set's manifest.
+# config's children. `pkgs/top-level/default.nix` of the nixpkgs tree
+# builds each set, with stdenv stages that caisson boots on the composed
+# lib with `pkgsManifest` filled in, so `pkgs.lib` carries the set's
+# manifest.
 {
   mkLibOverlay,
   ...
@@ -44,10 +42,11 @@
         name = "nixpkgs";
         context = "lib.caisson.nixpkgs.mkConfiguration";
         # What a package set is built from: the library of the tree,
-        # the stages of the package set, the stdenv bootstrap, and the
-        # options of its config.
+        # the instantiation of nixpkgs, the stages of the package set,
+        # the stdenv bootstrap, and the options of its config.
         holds = [
           "lib/default.nix"
+          "pkgs/top-level/default.nix"
           "pkgs/top-level/stage.nix"
           "pkgs/top-level/config.nix"
           "pkgs/stdenv/booter.nix"
@@ -171,31 +170,31 @@
         in
         libraries ++ present packageSetData ++ reExports;
 
-      # The package set of nixpkgs at `src`, instantiated as
-      # `pkgs/top-level/default.nix` instantiates it, from arguments
-      # caisson has already resolved: `lib` is the composed lib the
-      # stages and `stage.nix` run on, and `config` the evaluated
-      # config. `nixpkgsFun`, which upstream's variants and
-      # `appendOverlays` call to build a set with other arguments,
+      # The package set of nixpkgs at `src`, built by
+      # `pkgs/top-level/default.nix` of `src` from arguments caisson has
+      # already resolved: `lib` is the composed lib the stages and
+      # `stage.nix` run on, and `config` the evaluated config.
+      # `pkgs/top-level/default.nix` checks the arguments, elaborates
+      # the systems, boots the stdenv stages, and removes the attribute
+      # paths the config disallows, as `import nixpkgs` does at the
+      # revision of `src`. caisson passes the stdenv stages as
+      # `stdenvStages`: they are booted on `lib` and the evaluated
+      # config, and each stage that `stage.nix` builds runs on `lib` and
+      # the `nixpkgsFun` below. `nixpkgsFun`, which upstream's variants
+      # and `appendOverlays` call to build a set with other arguments,
       # re-enters here; a call that passes a `config` has it evaluated
-      # over `config.nix` the way upstream evaluates it, and every
-      # other call keeps the evaluated config.
+      # over `config.nix` the way upstream evaluates it, and every other
+      # call keeps the evaluated config.
+      #
+      # `pkgs/top-level/default.nix` evaluates its `config` argument
+      # over `config.nix` again. It gets the values of the evaluated
+      # config, each at a priority above the definitions `config.nix`
+      # makes, so the evaluation gives the same values. Its `warnings`
+      # and `assertions` are empty: `checkedConfig` has applied them.
       instantiate =
         src: args:
         let
           inherit (args) lib config;
-          overlays = args.overlays or [ ];
-          crossOverlays = args.crossOverlays or [ ];
-          localSystem = lib.systems.elaborate args.localSystem;
-          # Condition preserves sharing, as upstream's does.
-          crossSystem =
-            let
-              system = lib.systems.elaborate args.crossSystem;
-            in
-            if (args.crossSystem or null) == null || lib.systems.equals system localSystem then
-              localSystem
-            else
-              system;
           nixpkgsFun =
             newArgs:
             instantiate src (
@@ -203,63 +202,41 @@
               // newArgs
               // (if newArgs ? config then { config = evaluateConfig src lib newArgs.config; } else { })
             );
-          allPackages =
-            newArgs:
-            import "${src}/pkgs/top-level/stage.nix" (
-              {
-                inherit lib nixpkgsFun;
-              }
-              // newArgs
-            );
-          boot = import "${src}/pkgs/stdenv/booter.nix" { inherit lib allPackages; };
           stdenvStages = args.stdenvStages or (import "${src}/pkgs/stdenv");
-          stages = stdenvStages {
-            inherit
-              lib
-              localSystem
-              crossSystem
-              config
-              overlays
-              crossOverlays
-              ;
-          };
-          fixedPoint = boot stages;
-          disallowed = config.attrPathsDisallowedForInternalUse or [ ];
-          # Upstream removes these attribute paths from the set; only
-          # CI sets them.
-          removeAttrPaths =
-            attrPaths: set:
+          # A stage the booter builds with `stage.nix` gets `lib` and
+          # `nixpkgsFun` among its arguments, which take precedence over
+          # those of upstream. A raw stage is not built with `stage.nix`.
+          onLib =
+            stage: prevStage:
             let
-              split = lib.partition (attrPath: lib.length attrPath == 1) attrPaths;
-              nested =
-                set
-                // lib.mapAttrs (name: paths: removeAttrPaths (map lib.tail paths) set.${name}) (
-                  lib.groupBy lib.head split.wrong
-                );
+              stageArgs = stage prevStage;
             in
-            lib.removeAttrs nested (map lib.head split.right);
-          pkgs =
-            if disallowed == [ ] then
-              fixedPoint
-            else
-              removeAttrPaths (map (x: x.attrPath) disallowed) fixedPoint;
-          x86Darwin = system: system.isDarwin && system.isx86;
+            if stageArgs.__raw or false then stageArgs else stageArgs // { inherit lib nixpkgsFun; };
+          settledConfig = lib.mkForce (
+            builtins.removeAttrs config [
+              "_module"
+              "_undeclared"
+            ]
+            // lib.optionalAttrs (config ? warnings) { warnings = [ ]; }
+            // lib.optionalAttrs (config ? assertions) { assertions = [ ]; }
+          );
         in
-        if !(builtins.isList overlays) then
-          throw "The overlays of a nixpkgs package set must be a list."
-        else if !(builtins.all builtins.isFunction overlays) then
-          throw "Every overlay of a nixpkgs package set must be a function."
-        else if !(builtins.isList crossOverlays) then
-          throw "The crossOverlays of a nixpkgs package set must be a list."
-        else if !(builtins.all builtins.isFunction crossOverlays) then
-          throw "Every crossOverlay of a nixpkgs package set must be a function."
-        else if
-          (x86Darwin localSystem || x86Darwin crossSystem)
-          && (config.allowDeprecatedx86_64Darwin or null) != "force"
-        then
-          throw "nixpkgs has dropped support for x86_64-darwin; set allowDeprecatedx86_64Darwin = \"force\" in the package config to override."
-        else
-          pkgs;
+        import "${src}/pkgs/top-level/default.nix" (
+          builtins.removeAttrs args [ "lib" ]
+          // {
+            config = settledConfig;
+            stdenvStages =
+              upstreamArgs:
+              builtins.map onLib (
+                stdenvStages (
+                  upstreamArgs
+                  // {
+                    inherit lib config;
+                  }
+                )
+              );
+          }
+        );
 
       # A nixpkgs config evaluated over `config.nix` of the source tree at
       # `src`, with its assertions and warnings applied, the way
@@ -740,11 +717,15 @@
                 (pkgsPrev."${name}" or { })
                 // (finalLib.caisson.nixpkgs.mkScope pkgsFinal (
                   callPackage:
+                  # A function with named arguments gets those of
+                  # `callPackage` and `lib` it names.
                   if pkgsExpectsContext then
-                    reifiedPkgs {
-                      inherit callPackage;
-                      lib = finalLib;
-                    }
+                    reifiedPkgs (
+                      builtins.intersectAttrs reifiedPkgsArgs {
+                        inherit callPackage;
+                        lib = finalLib;
+                      }
+                    )
                   else
                     reifiedPkgs callPackage
                 ));

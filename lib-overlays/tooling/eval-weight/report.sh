@@ -143,9 +143,10 @@ attrPath() {
   esac
 }
 
-# npkgs/libs/modsys count full nixpkgs instantiations, nixpkgs-lib
-# bootstraps, and evalModules calls (incl. submodules), derived from
-# NIX_COUNT_CALLS positions anchored to stable names, not line numbers.
+# npkgs/libs/modsys count full nixpkgs instantiations (stdenv
+# bootstraps in pkgs/stdenv/booter.nix), nixpkgs-lib bootstraps, and
+# evalModules calls (incl. submodules), derived from NIX_COUNT_CALLS
+# positions anchored to stable names and columns, not line numbers.
 extract='{
   thunks: .nrThunks,
   values: .values.number,
@@ -153,9 +154,9 @@ extract='{
   calls: (.nrFunctionCalls + .nrPrimOpCalls),
   allocMB: ((.gc.totalBytes / 1048576 * 10 | round) / 10),
   npkgs: ([(.functions // [])[]
-    | select((.file // "" | endswith("pkgs/top-level/default.nix"))
-             and .column == 1 and .name == null)
-    | .count] | add // 0),
+    | select((.file // "" | endswith("pkgs/stdenv/booter.nix"))
+             and .column == 1 and .name == null)]
+    | group_by(.file) | map(min_by(.line).count) | add // 0),
   libs: ([(.functions // [])[]
     | select((.file // "" | endswith("/lib/default.nix"))
              and (.name // "" | startswith("makeExtensible")))

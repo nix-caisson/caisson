@@ -35,8 +35,10 @@ let
   # The last three are semantic counters derived from NIX_COUNT_CALLS'
   # per-position call counts, keyed by stable anchors, since line
   # numbers shift between nixpkgs revisions:
-  # - nixpkgsEvals: calls of the top-level lambda of
-  #   pkgs/top-level/default.nix, one per full nixpkgs instantiation.
+  # - nixpkgsEvals: calls of the outer lambda of pkgs/stdenv/booter.nix,
+  #   the anonymous lambda at column 1 with the lowest line number, one
+  #   per stdenv bootstrap. Every full nixpkgs instantiation boots its
+  #   stdenv stages, whatever code instantiates it.
   # - nixpkgsLibEvals: calls of makeExtensible' in lib/default.nix, one
   #   per nixpkgs-lib bootstrap (the import cache dedups repeat imports of
   #   the same source, so this counts distinct lib sources evaluated).
@@ -51,9 +53,9 @@ let
       nrPrimOpCalls: .nrPrimOpCalls,
       totalAllocBytes: .gc.totalBytes,
       nixpkgsEvals: ([(.functions // [])[]
-        | select((.file // "" | endswith("pkgs/top-level/default.nix"))
-                 and .column == 1 and .name == null)
-        | .count] | add // 0),
+        | select((.file // "" | endswith("pkgs/stdenv/booter.nix"))
+                 and .column == 1 and .name == null)]
+        | group_by(.file) | map(min_by(.line).count) | add // 0),
       nixpkgsLibEvals: ([(.functions // [])[]
         | select((.file // "" | endswith("/lib/default.nix"))
                  and (.name // "" | startswith("makeExtensible")))
