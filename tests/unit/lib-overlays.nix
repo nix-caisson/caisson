@@ -307,6 +307,33 @@ in
         };
     };
 
+    "test: keeps the other attributes of a wrapper while applying args" = {
+      expr =
+        let
+          wrappedModule = {
+            _file = "wrapper";
+            key = "probe";
+            imports = [
+              (args: { result = args.x; })
+            ];
+            options.kept = "options";
+            config.kept = "config";
+          };
+          applied = caisson.importApply wrappedModule { x = 7; };
+        in
+        builtins.removeAttrs applied [ "imports" ]
+        // {
+          result = (builtins.head applied.imports).result;
+        };
+      expected = {
+        _file = "wrapper";
+        key = "probe";
+        options.kept = "options";
+        config.kept = "config";
+        result = 7;
+      };
+    };
+
     "test: works when function ignores provided args" = {
       expr =
         let
@@ -4543,6 +4570,57 @@ in
         };
       };
 
+      # The fork keeps `nixos/a` and `structural/a` for the name `a`
+      # that two types hold. The branch `structural nixos` holds two
+      # paths, which fork again at `a` and `b`. Kept as its name, it
+      # would let its path through `a` read `nixos/a/h`, as the path
+      # `nixos a`, `nixos h` does. So it is kept as `structural/nixos`
+      # in both of its paths, and the branch `c`, which clashes with
+      # nothing, keeps its name.
+      "test: published names that would read the same are told apart" = {
+        expr =
+          let
+            segment = type: name: { inherit type name; };
+            entryFor = segments: {
+              attrset = "nixosConfigurations";
+              value = builtins.concatStringsSep "." (builtins.map (s: "${s.type}:${s.name}") segments);
+              manifest = { };
+              path = segments;
+            };
+          in
+          myLib.caisson.integrations.publish [
+            (entryFor [
+              (segment "nixos" "a")
+              (segment "nixos" "h")
+            ])
+            (entryFor [
+              (segment "structural" "a")
+              (segment "nixos" "h")
+            ])
+            (entryFor [
+              (segment "structural" "nixos")
+              (segment "structural" "a")
+              (segment "nixos" "h")
+            ])
+            (entryFor [
+              (segment "structural" "nixos")
+              (segment "structural" "b")
+              (segment "nixos" "h")
+            ])
+            (entryFor [
+              (segment "structural" "c")
+              (segment "nixos" "h")
+            ])
+          ];
+        expected.nixosConfigurations = {
+          "nixos/a/h" = "nixos:a.nixos:h";
+          "structural/a/h" = "structural:a.nixos:h";
+          "structural/nixos/a/h" = "structural:nixos.structural:a.nixos:h";
+          "structural/nixos/b/h" = "structural:nixos.structural:b.nixos:h";
+          "c/h" = "structural:c.nixos:h";
+        };
+      };
+
       # `mkIntegration` generates `mkTopConfiguration` from the `top`
       # function an integration declares. The generated function
       # takes the arguments of `mkConfiguration`, and its argument
@@ -5573,6 +5651,27 @@ in
         };
       };
 
+      "test: an upgrades entry given as a string is described by its value" = {
+        expr = refusal { colmena = "tag"; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `upgrades\\.colmena` is a string \\(\"tag\"\\)\\. An entry of `upgrades` names a";
+        };
+      };
+
+      "test: upgrades arguments given as a string are described by their value" = {
+        expr = refusal {
+          colmena = {
+            updater = "tag";
+            args = "^v";
+          };
+        };
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `upgrades\\.colmena\\.args` is a string \\(\"\\^v\"\\)\\. `args` is an attribute set of";
+        };
+      };
+
       "test: upgrades that is not an attribute set is refused" = {
         expr = refusal [ "colmena" ];
         expectedError = {
@@ -5581,6 +5680,25 @@ in
         };
       };
     };
+
+  # `systems` on `lib.caisson.mkLib`: a list of system strings. An
+  # element that is not a string is named by its index and its type.
+  mkLibSystems = {
+    "test: systems with an element that is not a string name it by index and type" = {
+      expr =
+        (lib.caisson.mkLib {
+          dependencies = { };
+          systems = [
+            "x86_64-linux"
+            null
+          ];
+        }).caisson-core.libManifest.systems;
+      expectedError = {
+        type = "ThrownError";
+        msg = "mkLib expects `systems` to be a list of system strings \\(e\\.g\\.\n *`\\[ \"x86_64-linux\" \\]`\\), but it holds elements that are not strings:\n *index 1 has type null\\.";
+      };
+    };
+  };
 
   # `projects` on `lib.caisson.mkLib`: a function of the dependencies
   # returning the consumed projects by name, refused in any other
