@@ -5343,7 +5343,7 @@ in
         };
       };
 
-      "test: an annotation with `enable = false` and no check to annotate is refused when the checks are listed" =
+      "test: an annotation with `enable = false` and no check to annotate is listed and refused when its derivation or category is read" =
         {
           expr =
             let
@@ -5353,13 +5353,109 @@ in
                   caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
                     caisson.checks.missing.enable = false;
                   };
+                  caisson.nixos.configurations.pi = nixosConfiguration lib { };
                 }
               );
             in
-            builtins.attrNames top.checks.x86_64-linux;
-          expectedError = {
-            type = "ThrownError";
-            msg = "annotates the check `missing`, and the configuration\\s+has no check of that name";
+            {
+              names = builtins.attrNames top.checks.x86_64-linux;
+              derivation = (builtins.tryEval top.checks.x86_64-linux.missing.drvPath).success;
+              category =
+                (builtins.tryEval top.caisson.manifest.checkRecord.x86_64-linux.missing.category).success;
+              others = builtins.all (name: builtins.isString top.checks.x86_64-linux.${name}.outPath) [
+                "nas-1/toplevel"
+                "pi/toplevel"
+              ];
+            };
+          expected = {
+            names = [
+              "missing"
+              "nas-1/toplevel"
+              "pi/toplevel"
+              "registries"
+            ];
+            derivation = false;
+            category = false;
+            others = true;
+          };
+        };
+
+      "test: an annotation with `enable = false` and no check to annotate is refused" = {
+        expr =
+          let
+            top = topWith (
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                  caisson.checks.missing.enable = false;
+                };
+              }
+            );
+          in
+          top.checks.x86_64-linux.missing.drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "annotates the check `missing`, and the configuration\\s+has no check of that name";
+        };
+      };
+
+      "test: a check with no category and `enable = false` is listed and refused when its derivation is read" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                    caisson.checks.smoke = {
+                      derivation = check "smoke";
+                      enable = false;
+                    };
+                  };
+                }
+              );
+            in
+            {
+              names = builtins.attrNames top.checks.x86_64-linux;
+              derivation = (builtins.tryEval top.checks.x86_64-linux.smoke.drvPath).success;
+            };
+          expected = {
+            names = [
+              "registries"
+              "smoke"
+              "toplevel"
+            ];
+            derivation = false;
+          };
+        };
+
+      "test: a check under the name of a default check with `enable = false` is listed and refused when its derivation is read" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                    caisson.checks.toplevel = {
+                      derivation = check "toplevel";
+                      category = "eval";
+                      enable = false;
+                    };
+                  };
+                }
+              );
+            in
+            {
+              names = builtins.attrNames top.checks.x86_64-linux;
+              derivation = (builtins.tryEval top.checks.x86_64-linux.toplevel.drvPath).success;
+            };
+          expected = {
+            names = [
+              "registries"
+              "toplevel"
+            ];
+            derivation = false;
           };
         };
 
@@ -5748,10 +5844,192 @@ in
               };
             };
           in
-          builtins.attrNames flake.checks.x86_64-linux;
+          flake.checks.x86_64-linux.basic-smoke.drvPath;
         expectedError = {
           type = "ThrownError";
           msg = "`caisson\\.checks\\.basic` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets both a `derivation` and a `top`";
+        };
+      };
+
+      "test: a refused check with `top` lists the checks of its test caisson top whatever its `enable` says" =
+        {
+          expr =
+            let
+              flake = checksLib.caisson.flake-parts.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = {
+                  perSystem = {
+                    checks.plain = check "plain";
+                    caisson.checks.basic = {
+                      top.checks.x86_64-linux.smoke = check "smoke";
+                      derivation = check "basic";
+                      category = "eval";
+                      enable = false;
+                    };
+                  };
+                };
+              };
+            in
+            {
+              names = builtins.attrNames flake.checks.x86_64-linux;
+              derivation = (builtins.tryEval flake.checks.x86_64-linux.basic-smoke.drvPath).success;
+              category =
+                (builtins.tryEval flake.caisson.manifest.checkRecord.x86_64-linux.basic-smoke.category).success;
+              plain = flake.checks.x86_64-linux.plain.name;
+            };
+          expected = {
+            names = [
+              "basic-smoke"
+              "plain"
+              "registries"
+            ];
+            derivation = false;
+            category = false;
+            plain = "plain";
+          };
+        };
+
+      "test: a check with `top` beside an entry of `checks` of the same name lists the checks of its test caisson top and refuses each" =
+        {
+          expr =
+            let
+              flake = checksLib.caisson.flake-parts.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = {
+                  perSystem = {
+                    checks.basic = check "basic";
+                    checks.plain = check "plain";
+                    caisson.checks.basic.top.checks.x86_64-linux.smoke = check "smoke";
+                  };
+                };
+              };
+            in
+            {
+              names = builtins.attrNames flake.checks.x86_64-linux;
+              derivation = (builtins.tryEval flake.checks.x86_64-linux.basic-smoke.drvPath).success;
+              plain = flake.checks.x86_64-linux.plain.name;
+            };
+          expected = {
+            names = [
+              "basic-smoke"
+              "plain"
+              "registries"
+            ];
+            derivation = false;
+            plain = "plain";
+          };
+        };
+
+      "test: a check with `top` beside an entry of `checks` of the same name is refused" = {
+        expr =
+          let
+            flake = checksLib.caisson.flake-parts.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                perSystem = {
+                  checks.basic = check "basic";
+                  caisson.checks.basic.top.checks.x86_64-linux.smoke = check "smoke";
+                };
+              };
+            };
+          in
+          flake.checks.x86_64-linux.basic-smoke.drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "`perSystem\\.caisson\\.checks\\.basic`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets a `top`, and `checks\\.basic` is defined as well";
+        };
+      };
+
+      "test: a check with `top` under the name of a default check lists the checks of its test caisson top and refuses each" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                    caisson.checks.toplevel = {
+                      top.checks.x86_64-linux.smoke = check "smoke";
+                      enable = false;
+                    };
+                  };
+                }
+              );
+            in
+            {
+              names = builtins.attrNames top.checks.x86_64-linux;
+              derivation = (builtins.tryEval top.checks.x86_64-linux.toplevel-smoke.drvPath).success;
+              toplevel = builtins.isString top.checks.x86_64-linux.toplevel.outPath;
+            };
+          expected = {
+            names = [
+              "registries"
+              "toplevel"
+              "toplevel-smoke"
+            ];
+            derivation = false;
+            toplevel = true;
+          };
+        };
+
+      "test: a flake-parts annotation with `enable = false` and no check to annotate is listed and refused alone" =
+        {
+          expr =
+            let
+              flake = checksLib.caisson.flake-parts.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    perSystem = {
+                      checks.mine = check "mine";
+                      caisson.checks.mien.enable = false;
+                    };
+                    caisson.flake-parts.configurations.other = lib.caisson.flake-parts.mkConfiguration {
+                      moduleImports = _lib: [ ];
+                      configModule.perSystem.checks.theirs = check "theirs";
+                    };
+                  };
+              };
+            in
+            {
+              names = builtins.attrNames flake.checks.x86_64-linux;
+              derivation = (builtins.tryEval flake.checks.x86_64-linux.mien.drvPath).success;
+              others = builtins.map (name: flake.checks.x86_64-linux.${name}.name) [
+                "mine"
+                "theirs"
+              ];
+            };
+          expected = {
+            names = [
+              "mien"
+              "mine"
+              "registries"
+              "theirs"
+            ];
+            derivation = false;
+            others = [
+              "mine"
+              "theirs"
+            ];
+          };
+        };
+
+      "test: a flake-parts annotation with `enable = false` and no check to annotate is refused" = {
+        expr =
+          let
+            flake = checksLib.caisson.flake-parts.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule.perSystem = {
+                checks.mine = check "mine";
+                caisson.checks.mien.enable = false;
+              };
+            };
+          in
+          flake.checks.x86_64-linux.mien.drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "annotates the check `mien`, and the configuration\\s+has no check of that name: the flake-parts integration declares no default\\s+check `mien`, and no module defines `checks\\.mien` for the system";
         };
       };
     };

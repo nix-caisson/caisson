@@ -10,15 +10,22 @@
 # over the same configuration.
 #
 # The pins are those in flake.lock, read without the flake evaluator
-# by caisson-core's flake-compat reader, so this caisson top and the
-# flake-parts caisson top build from the same source trees and a pin advance moves both. caisson-core
-# itself is fetched from its node in the lock first, since the reader
-# is one of its functions. The root is the working tree, named by its
+# by the flake-compat reader of caisson (`pins.flake-compat`), so this
+# caisson top and the flake-parts caisson top build from the same
+# source trees and a pin advance moves both. caisson-core itself is
+# fetched from its node in the lock first, since mkLib is one of its
+# functions. The root is the working tree, named by its
 # revision when clean (an impure read, as the read of a flakeless caisson top is).
 let
 
   lock = builtins.fromJSON (builtins.readFile ./flake.lock);
-  coreNode = lock.nodes.${lock.nodes.${lock.root}.inputs.caisson-core};
+  coreNode =
+    lock.nodes.${
+      (import ./lib-overlays/framework/pins/flake-lock.nix).resolveInput {
+        reader = "default.nix";
+        file = "${toString ./.}/flake.lock";
+      } lock lock.root "caisson-core"
+    };
 
   core = import (builtins.fetchTree coreNode.locked);
 

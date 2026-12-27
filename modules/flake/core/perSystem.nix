@@ -44,16 +44,21 @@
       # integration refuses it unless it declares a default check of
       # that name. An entry with a `top` annotates nothing: it declares
       # the checks of a test caisson top, and an entry of `checks` of
-      # the same name is refused beside it.
+      # the same name is refused beside it. The entry carries the
+      # message in `refusal`, and the integration lists the checks of
+      # the test caisson top and refuses each where it is read.
       annotated =
         name: declaration:
         if declaration.top != null && plain ? ${name} then
-          throw ''
-            caisson: `perSystem.caisson.checks.${name}`, defined at ${integrations.showCode declaration.code},
-            sets a `top`, and `checks.${name}` is defined as well. An entry with a `top`
-            declares the checks of a test caisson top under `${name}-`, so it annotates
-            no entry of `checks`. Declare the test caisson top under another name.
-          ''
+          declaration
+          // {
+            refusal = ''
+              caisson: `perSystem.caisson.checks.${name}`, defined at ${integrations.showCode declaration.code},
+              sets a `top`, and `checks.${name}` is defined as well. An entry with a `top`
+              declares the checks of a test caisson top under `${name}-`, so it annotates
+              no entry of `checks`. Declare the test caisson top under another name.
+            '';
+          }
         else if declaration.derivation != null || declaration.top != null || !(plain ? ${name}) then
           declaration
         else
@@ -101,7 +106,9 @@
           `description`, `enable` and `code`, the positions of the
           definitions that declare it. An entry of `checks` that no
           entry of `caisson.checks` with a `derivation` defines also
-          names its option, `checks.<name>`, in `option`.
+          names its option, `checks.<name>`, in `option`. An entry with a
+          `top` whose name an entry of `checks` also has carries the
+          message that refuses it in `refusal`.
         '';
       };
 

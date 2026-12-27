@@ -1,0 +1,38 @@
+{
+  "nodes": {
+    "dependency": {
+      "inputs": {
+        "loop": [
+          "dependency",
+          "loop"
+        ]
+      },
+      "locked": {
+        "path": "./dependency",
+        "type": "path"
+      },
+      "original": {
+        "path": "./dependency",
+        "type": "path"
+      },
+      "parent": []
+    },
+    "root": {
+      "inputs": {
+        "cycleA": [
+          "cycleB"
+        ],
+        "cycleB": [
+          "cycleA"
+        ],
+        "dependency": "dependency",
+        "missing": [
+          "dependency",
+          "nothing"
+        ]
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
