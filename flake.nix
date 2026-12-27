@@ -8,7 +8,7 @@
 # for a reader that is not a flake.
 {
 
-  description = "The foundation framework for composable Nix flakes";
+  description = "The foundation framework for composable Nix";
 
   inputs = {
     # The composition machinery: mkLib, the module registry and the
