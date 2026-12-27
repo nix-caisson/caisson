@@ -18,7 +18,7 @@
   <a href="https://github.com/nix-caisson/caisson/actions/workflows/drift.yml"><img alt="drift" src="https://github.com/nix-caisson/caisson/actions/workflows/drift.yml/badge.svg?branch=main&event=schedule"></a>
 </p>
 
-<p align="center"><sub>The drift badge reports the daily run of the checks that hold caisson's expectations of its upstreams, built against the latest version of each upstream. The run advances every pin in <code>tests/dependencies</code> (nixpkgs, nixpkgs-lib, flake-parts, home-manager, nix-darwin, system-manager, hjem, colmena, disko, terranix, microvm.nix, NixOps4, nixops4-nixos, nix-topology, kubenix, nixidy, nvf, nixvim, nemacs, treefmt-nix, nix-unit, nix-vm-test, and caisson-core) and caisson's flake inputs. Red means an upstream moved and broke an expectation caisson holds.</sub></p>
+<p align="center"><sub>The drift badge reports a daily run against the latest version of each upstream. The run builds the checks that hold caisson's expectations of its upstreams. It advances every pin in <code>tests/dependencies</code> (nixpkgs, nixpkgs-lib, flake-parts, home-manager, nix-darwin, system-manager, hjem, colmena, disko, terranix, microvm.nix, NixOps4, nixops4-nixos, nix-topology, kubenix, nixidy, nvf, nixvim, nemacs, treefmt-nix, nix-unit, nix-vm-test, and caisson-core) and caisson's flake inputs. Red means an upstream moved and broke an expectation caisson holds.</sub></p>
 
 ---
 
@@ -37,11 +37,12 @@ defaults.
 caisson keeps the library functions, modules, and configurations of a
 project in separate files and finds each file by its path. Library
 functions live in `lib` under the name of their project. Modules are
-registered under their class, the module system they belong to, so a
-NixOS module stays out of a home-manager configuration. Each registered
-file reads the pinned dependencies of the project that defines it, its
-closed-over dependencies. A project that imports a module from another
-project does not declare that module's dependencies.
+registered under their class, the module system they belong to. A NixOS
+module therefore stays out of a home-manager configuration. Each
+registered file reads the pinned dependencies of the project that
+defines it, its closed-over dependencies. A project that imports a
+module from another project does not declare that module's
+dependencies.
 
 A project can be a flake, or a `default.nix` whose dependencies are
 pinned with npins or read from a `flake.lock` with flake-compat.
@@ -67,11 +68,10 @@ configurations
 
 ## Quick start
 
-This is the example of
-[Getting started](https://nix-caisson.github.io/docs/getting-started.html),
-a flake with a library function, a package built from it, and a check.
-Getting started explains each file and adds a development shell. Its
-section
+[Getting started](https://nix-caisson.github.io/docs/getting-started.html)
+builds this example, a flake with a library function, a package built
+from it, and a check. Getting started explains each file and adds a
+development shell. Its section
 [Without flakes](https://nix-caisson.github.io/docs/getting-started.html#without-flakes)
 calls the same `mkLib` with dependencies pinned with npins.
 
@@ -189,7 +189,7 @@ check `greeting`.
 
 ## Integrations
 
-An integration evaluates the configurations of one tool. Each
+An integration evaluates the configurations of a tool. Each
 integration is a library overlay of caisson, under
 `lib.caisson.<integration>`. The ecosystem keys are the names it looks
 up the sources of its tool by.
