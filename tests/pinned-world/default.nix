@@ -1710,6 +1710,81 @@ let
         };
     };
 
+  # The names of the special arguments the evaluators of the
+  # integrations pass: `osClass`, `osConfig` and `darwinConfig` from
+  # home-manager, `osConfig`, `osOptions`, `utils`, `name` and
+  # `hjem-lib` from hjem, `modulesPath` from NixOS, home-manager,
+  # nix-darwin, nixvim, nvf and nix-topology, `nixosModulesPath` and
+  # `userborn` from system-manager, `self`, `inputs`, `flake-parts-lib`
+  # and `moduleLocation` from flake-parts and nvf, `name` and `nodes`
+  # from colmena, `kubenix` and `parentConfig` from kubenix,
+  # `resourceProviderSystem` from NixOps4, and `pkgs`. `hostName` is a
+  # name that a configuration passes through `ecosystemArgs`.
+  specialArgNames = [
+    "osClass"
+    "osConfig"
+    "darwinConfig"
+    "osOptions"
+    "utils"
+    "hjem-lib"
+    "modulesPath"
+    "nixosModulesPath"
+    "userborn"
+    "self"
+    "inputs"
+    "flake-parts-lib"
+    "moduleLocation"
+    "name"
+    "nodes"
+    "kubenix"
+    "parentConfig"
+    "resourceProviderSystem"
+    "pkgs"
+    "hostName"
+  ];
+
+  # A NixOS module that asks for the argument `name` and whose
+  # definitions depend on its value, as a module does that defines
+  # options only in a configuration nested in NixOS:
+  # `{ osClass, lib, ... }: lib.optionalAttrs (osClass == "nixos") { … }`.
+  askingFor =
+    name:
+    pkgs.lib.setFunctionArgs (
+      args:
+      pkgs.lib.optionalAttrs (args.${name} == "nixos") {
+        caisson.structural.exportNote = "a note of a module that asks for `${name}`";
+      }
+    ) { ${name} = false; };
+
+  # A structural caisson top on `checksLib` that registers, for each
+  # name of `specialArgNames`, the NixOS module `asks-for-<name>`
+  # (`askingFor`), and the NixOS module `imports-one-that-asks`, which
+  # imports `askingFor "osClass"`. No configuration selects them.
+  askingRegistriesTop =
+    (core.mkLib (
+      checksLibArgs
+      // {
+        modules = lib: {
+          nixos =
+            builtins.listToAttrs (
+              builtins.map (name: {
+                name = "asks-for-${name}";
+                value = lib.caisson-core.mkModule "nixos" (_: askingFor name);
+              }) specialArgNames
+            )
+            // {
+              imports-one-that-asks = lib.caisson-core.mkModule "nixos" (_: {
+                imports = [ (askingFor "osClass") ];
+              });
+            };
+        };
+      }
+    )).caisson.structural.mkTopConfiguration
+      {
+        moduleImports = _lib: [ ];
+        configModule = { };
+      };
+
   # The default checks of the integrations: a structural caisson top
   # on `hiveLib` that declares a NixOS configuration, a home-manager
   # configuration, a system-manager configuration, a terranix
@@ -11870,6 +11945,16 @@ let
         "plain"
         "through-modules-path"
       ]).checks.x86_64-linux.registries.message == "";
+
+    # The evaluation of a registry entry alone gives each name that a
+    # module of the entry asks for as a special argument that throws
+    # when it is read, so an entry whose definitions depend on a
+    # special argument, such as `osClass`, throws there and is skipped,
+    # whichever evaluator passes the argument, and so is an entry that
+    # imports such a module. Without the argument, the module system
+    # reads it from `config`, and the evaluation recurs forever.
+    registriesSkipsAnUnselectedEntryShapedByASpecialArgument =
+      askingRegistriesTop.checks.x86_64-linux.registries.message == "";
 
   };
 

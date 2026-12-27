@@ -3846,12 +3846,9 @@
       # declares, as the value of `_module.freeformType`. A definition
       # under `caisson` that the module receives is a definition that
       # no module the entry imports declares. The special arguments of
-      # the evaluation are the library as `lib` and each special
-      # argument that an evaluator caisson integrates passes
-      # (`specialArgNames`), as a value that throws when it is read.
-      # The module system reads the special arguments a module names
-      # while it collects the imports, and it reads any other argument
-      # from `config`, which recurs at that point. Without nixpkgs'
+      # the evaluation are the library as `lib` and each name that a
+      # module of the evaluation asks for (`specialArgsOf`), as a value
+      # that throws when it is read. Without nixpkgs'
       # library the library evaluates no module, and the result is
       # empty.
       #
@@ -3872,38 +3869,111 @@
       registryEntriesAlone =
         let
           registry = final.caisson.modules or { };
-          # The special arguments of the evaluators of the integrations:
-          # nixpkgs' NixOS, home-manager, nix-darwin, nixvim and
-          # nix-topology pass `modulesPath`, system-manager passes
-          # `nixosModulesPath`, flake-parts passes `self`, `inputs`,
-          # `flake-parts-lib` and `moduleLocation`, colmena passes `name`
-          # and `nodes`, hjem passes `hjem-lib`, `osConfig`, `osOptions`,
-          # `pkgs` and `utils`, and kubenix passes `kubenix` and
-          # `parentConfig`.
-          specialArgNames = [
-            "modulesPath"
-            "nixosModulesPath"
-            "self"
-            "inputs"
-            "flake-parts-lib"
-            "moduleLocation"
-            "name"
-            "nodes"
-            "hjem-lib"
-            "osConfig"
-            "osOptions"
-            "pkgs"
-            "utils"
-            "kubenix"
-            "parentConfig"
+          # The arguments the module system gives every module itself.
+          moduleSystemArgs = [
+            "config"
+            "options"
+            "lib"
+            "specialArgs"
+            "_class"
+            "_prefix"
           ];
-          specialArgs = {
-            lib = final;
-          }
-          // genAttrs specialArgNames (
+          throwing =
             name:
-            throw "caisson: the check `registries` evaluates a registry entry alone, with no special argument `${name}`."
-          );
+            throw "caisson: the check `registries` evaluates a registry entry alone, with no special argument `${name}`.";
+          isCallable = value: builtins.isFunction value || (builtins.isAttrs value && value ? __functor);
+          # A module as the module system reads it: a path or a string
+          # is the file it names, imported.
+          loaded =
+            module: if builtins.isPath module || builtins.isString module then import module else module;
+          # The names a module asks for, as `builtins.functionArgs`
+          # gives them, beyond those the module system gives.
+          askedBy =
+            module:
+            if isCallable module then
+              builtins.filter (name: !builtins.elem name moduleSystemArgs) (
+                builtins.attrNames (functionArgs module)
+              )
+            else
+              [ ];
+          # The modules a module imports, read with every name it asks
+          # for and `config` and `options` as values that throw, and
+          # with the library as `lib`.
+          importsOf =
+            module:
+            let
+              applied =
+                if isCallable module then
+                  module (
+                    genAttrs (askedBy module) throwing
+                    // {
+                      lib = final;
+                      config = throwing "config";
+                      options = throwing "options";
+                    }
+                  )
+                else
+                  module;
+            in
+            if builtins.isAttrs applied then applied.imports or [ ] else [ ];
+          # The special arguments of an evaluation of `modules`: the
+          # library as `lib`, and each name that a module of `modules`
+          # or a module it imports at any depth asks for, beyond those
+          # the module system gives, as a value that throws when it is
+          # read. The module system reads a name the special arguments
+          # hold from them, and any other name from `config`, which
+          # recurs while the module system collects the imports. An
+          # evaluator passes some names as special arguments, such as
+          # `modulesPath` or `osClass`, and a configuration may pass
+          # more through `ecosystemArgs`, so the names are read from the
+          # modules. A module whose imports throw, read this way,
+          # contributes the names it asks for and no import, and its
+          # evaluation throws too. A file is read once, so a cycle of
+          # imports ends.
+          specialArgsOf =
+            modules:
+            let
+              itemsOf =
+                position: imported:
+                builtins.genList (
+                  index:
+                  let
+                    module = builtins.elemAt imported index;
+                  in
+                  {
+                    key =
+                      if builtins.isPath module || builtins.isString module then
+                        "file:${builtins.unsafeDiscardStringContext (toString module)}"
+                      else
+                        "${position}/${toString index}";
+                    inherit module;
+                  }
+                ) (builtins.length imported);
+              closure = builtins.genericClosure {
+                startSet = itemsOf "" modules;
+                operator =
+                  item:
+                  let
+                    tried = builtins.tryEval (
+                      let
+                        imported = importsOf (loaded item.module);
+                      in
+                      builtins.seq (builtins.length imported) imported
+                    );
+                  in
+                  if tried.success then itemsOf item.key tried.value else [ ];
+              };
+              names = unique (
+                builtins.concatMap (
+                  item:
+                  let
+                    tried = builtins.tryEval (askedBy (loaded item.module));
+                  in
+                  if tried.success then tried.value else [ ]
+                ) closure
+              );
+            in
+            genAttrs names throwing // { lib = final; };
           receiver = {
             _file = "caisson:registries";
             config._module.freeformType = final.mkOptionType {
@@ -3915,7 +3985,7 @@
           evaluate =
             modules:
             final.evalModules {
-              inherit specialArgs;
+              specialArgs = specialArgsOf modules;
               modules = modules ++ [ receiver ];
             };
           # The options under `caisson` that the framework module of
