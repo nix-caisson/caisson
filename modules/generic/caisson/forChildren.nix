@@ -39,8 +39,15 @@
 
         A module listed here is a module registered in the
         composition, on `mkLib` or by a project, in the class it is
-        added for or in the class generic. A module registered in
-        another class is refused.
+        added for or in the class generic. A configuration that gets
+        the additions of a class refuses a module registered in
+        another class.
+
+        A key is the class of the configurations of an integration of
+        the library or of caisson, such as `nixos` or `homeManager`,
+        or a class other than generic with a registered module. This
+        configuration refuses any other key, with the closest class,
+        and the refusal fails the outputs of this configuration alone.
       '';
     };
 
@@ -85,9 +92,16 @@
         Set it on a NixOS configuration that holds a configuration
         for another architecture, such as an image, or on a
         structural or flake-parts configuration to narrow the systems
-        of the configurations nested in that configuration. The
-        systems have to be among those allowed where this
-        configuration is declared, and one that is not is refused.
+        of the configurations nested in that configuration. A
+        configuration evaluated per system, such as a NixOS
+        configuration, may list any systems. A configuration
+        evaluated once, such as a structural or flake-parts
+        configuration, may list only systems in force where it is
+        declared. caisson-core refuses a system that is not among
+        them when it works out the systems of the configurations
+        nested in this configuration. The refusal is an error in the
+        structure of the configuration tree, so it fails every output
+        of the caisson top.
       '';
     };
 
@@ -115,6 +129,12 @@
         nested in this configuration at any depth, so
         `caisson.forDirectChildren` or `caisson.forNearestChildren`
         usually fits better.
+
+        A key is the class of the configurations of an integration of
+        the library or of caisson, such as `nixos` or `homeManager`,
+        or a class other than generic with a registered module. This
+        configuration refuses any other key, with the closest class,
+        and the refusal fails the outputs of this configuration alone.
       '';
     };
 

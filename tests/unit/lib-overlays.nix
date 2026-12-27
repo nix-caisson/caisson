@@ -3943,6 +3943,115 @@ in
           };
         };
 
+      # A key of an option keyed by the class of a configuration is the
+      # class of the configurations of an integration. The structural
+      # configuration `rack` misspells `nixos`, and refuses the key with
+      # the option, the closest class, and the classes there are.
+      "test: an addition to the default selection refuses a key that is not a class" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
+                configModule =
+                  { ... }:
+                  {
+                    caisson.forChildren.extraDefaultModuleImports.nixso = lib: [ lib.caisson.modules.nixos.notes ];
+                  };
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.deepSeq top.children.structural.rack.value.config.caisson.forChildren true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.extraDefaultModuleImports` has the key `nixso`, in `[^`]*`, and no integration evaluates configurations of that class, and no module is registered for it\\. The closest class is `nixos`\\. The classes are: .*nixos.*structural";
+          };
+        };
+
+      # Every option keyed by class refuses a key that is not a class,
+      # in the configuration that sets it alone: the value of that
+      # configuration fails, and its child configurations and the
+      # configurations beside it evaluate. A key of `caisson.modules`
+      # is a class that has a registered module.
+      "test: an option keyed by class refuses a key that is not a class in its configuration alone" = {
+        expr =
+          let
+            settings = {
+              forChildren-extraDefaultModuleImports.caisson.forChildren.extraDefaultModuleImports.nixso =
+                _lib: [ ];
+              forChildren-unsafeCrossChildReferences.caisson.forChildren.unsafeCrossChildReferences.nixso = true;
+              forNearestChildren-extraDefaultModuleImports.caisson.forNearestChildren.extraDefaultModuleImports.nixso =
+                _lib: [ ];
+              forNearestChildren-unsafeCrossChildReferences.caisson.forNearestChildren.unsafeCrossChildReferences.nixso =
+                true;
+              forDirectChildren-extraDefaultModuleImports.caisson.forDirectChildren.extraDefaultModuleImports.nixso =
+                _lib: [ ];
+              forDirectChildren-unsafeCrossChildReferences.caisson.forDirectChildren.unsafeCrossChildReferences.nixso =
+                true;
+              modules.caisson.modules.nixso.export.enabled = false;
+              # A key that is a class, under `mkIf`, for comparison.
+              accepted = {
+                caisson.forChildren.extraDefaultModuleImports = lib.mkIf true {
+                  nixos = _lib: [ ];
+                };
+              };
+            };
+            top = classSelectionTop (
+              { lib, ... }:
+              {
+                caisson.structural.configurations = builtins.mapAttrs (
+                  _: setting:
+                  lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        imports = [ setting ];
+                        caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                          configModule = { ... }: { };
+                        };
+                      };
+                  }
+                ) settings;
+              }
+            );
+          in
+          builtins.mapAttrs (
+            name: _:
+            let
+              rack = top.children.structural.${name};
+            in
+            {
+              value = (builtins.tryEval (builtins.deepSeq rack.value.config.caisson.forChildren true)).success;
+              host =
+                (builtins.tryEval (
+                  builtins.deepSeq rack.children.system.x86_64-linux.children.nixos.host.value.config.caisson.forChildren true
+                )).success;
+            }
+          ) settings;
+        expected =
+          let
+            refused = {
+              value = false;
+              host = true;
+            };
+          in
+          {
+            forChildren-extraDefaultModuleImports = refused;
+            forChildren-unsafeCrossChildReferences = refused;
+            forNearestChildren-extraDefaultModuleImports = refused;
+            forNearestChildren-unsafeCrossChildReferences = refused;
+            forDirectChildren-extraDefaultModuleImports = refused;
+            forDirectChildren-unsafeCrossChildReferences = refused;
+            modules = refused;
+            accepted = {
+              value = true;
+              host = true;
+            };
+          };
+      };
+
       # A module of the class generic states no class, so a selection of
       # any class takes it.
       "test: every selection takes a registered module of the class generic" = {
