@@ -4747,7 +4747,12 @@
       # NixOS configurations `nas-1` and `nas-2` are `nas-1/toplevel`
       # and `nas-2/toplevel`, and those of a NixOS configuration and a
       # system-manager configuration both named `box` are
-      # `nixos/box/toplevel` and `system-manager/box/toplevel`. Each
+      # `nixos/box/toplevel` and `system-manager/box/toplevel`. The
+      # segments kept are those from the first segment at which the
+      # paths differ, and a path that ends there keeps its check name
+      # alone: the check `toplevel` of the NixOS configuration `laptop`
+      # and that of the NixOS configuration `installer` nested in it
+      # are `toplevel` and `installer/toplevel`. Each
       # entry holds the check as the manifest records it, its name
       # there as `checkName`, its `namePath`, its `path`, `staged`,
       # whether that configuration is nested in the configuration of

@@ -71,10 +71,11 @@ let
           names its `category`. A check is gathered under
           `checks.<system>` of the outputs of the caisson top, under its
           name where no other check gathered for any system has that
-          name, and otherwise under the names of the configurations that
-          tell the checks apart and its name, separated by `/`, as
-          configurations are named in an output keyed by system. The
-          name is the same under every system.
+          name, and otherwise under the names of the configurations at
+          which the paths of those checks fork and its name, separated by
+          `/`, as configurations are named in an output keyed by system.
+          A check whose path ends where the paths fork keeps its name.
+          The name is the same under every system.
         '';
       };
 
