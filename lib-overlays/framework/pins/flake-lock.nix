@@ -29,27 +29,93 @@ let
         (`nix flake lock`).
       '';
 
-  # An input spec in a lock node is either a node name or, for a
-  # `follows`, a path of input names from the root node. The node the
-  # spec lands on, as flake-compat's resolveInput and getInputByPath.
-  resolveInput = lock: spec: if builtins.isList spec then inputByPath lock lock.root spec else spec;
-
-  inputByPath =
-    lock: nodeName: path:
-    if path == [ ] then
-      nodeName
-    else
-      inputByPath lock (resolveInput lock lock.nodes.${nodeName}.inputs.${builtins.head path}) (
-        builtins.tail path
-      );
+  # The lock node that an input lands on, as Nix and flake-compat
+  # resolve it. The input is the input `name` of the lock node
+  # `holder`, and its spec in the lock is either a node name or, for a
+  # `follows`, a path of input names. The path starts at the root node,
+  # the flake itself, and steps into the inputs of each node it
+  # reaches, so the empty path, `follows = ""`, lands on the root node.
+  # An input that a path steps through may be a `follows` itself, and
+  # it is resolved the same way. A path that steps into an input that
+  # does not exist throws, and so do follows paths that lead back to
+  # an input they started from. Each error names the input, `reader`,
+  # the function that reads the lock, and `file`, the lock file.
+  resolveInput =
+    { reader, file }:
+    lock: holder: name:
+    let
+      labelOf =
+        key:
+        if key.holder == lock.root then
+          "the input `${key.name}`"
+        else
+          "the input `${key.name}` of the lock node `${key.holder}`";
+      showPath = path: "`${builtins.concatStringsSep "/" path}`";
+      key = { inherit holder name; };
+      declared = (lock.nodes.${holder}.inputs or { }).${name};
+      # The input that is resolved and its follows path, and the
+      # follows path of the input `inner` that the resolution steps
+      # through, where it steps through one.
+      followsOf =
+        inner: spec:
+        "${labelOf key} follows ${showPath declared}${
+          if inner == key then "" else ", through ${labelOf inner}, which follows ${showPath spec}"
+        }";
+      # The node that `spec`, the spec of the input `inner`, lands on.
+      # `seen` holds the inputs whose follows paths led here, `inner`
+      # among them.
+      resolve =
+        seen: inner: spec:
+        if !builtins.isList spec then
+          spec
+        else
+          (builtins.foldl'
+            (
+              at: step:
+              let
+                inputs = lock.nodes.${at.node}.inputs or { };
+                next = {
+                  holder = at.node;
+                  name = step;
+                };
+                through = at.path ++ [ step ];
+              in
+              if !(inputs ? ${step}) then
+                builtins.throw ''
+                  caisson:${reader}: in `${file}`, ${followsOf inner spec}, and ${
+                    if at.path == [ ] then "the flake" else "the input ${showPath at.path}"
+                  } has no input `${step}`.
+                ''
+              else if builtins.elem next seen then
+                builtins.throw ''
+                  caisson:${reader}: in `${file}`, ${followsOf inner spec}, and the
+                  follows paths of ${builtins.concatStringsSep ", " (builtins.map labelOf (seen ++ [ next ]))}
+                  form a cycle.
+                ''
+              else
+                {
+                  node = resolve (seen ++ [ next ]) next inputs.${step};
+                  path = through;
+                }
+            )
+            {
+              node = lock.root;
+              path = [ ];
+            }
+            spec
+          ).node;
+    in
+    resolve [ key ] key declared;
 
   # One descriptor per input of the root node:
   #
-  #   node       the lock node the input lands on
+  #   node       the lock node the input lands on, the root node for an
+  #              input that follows the flake itself
   #   follows    the path of input names from the root, for an input
   #              declared as a `follows`; absent otherwise
   #   locked     the node's `locked` attrs (what a fetch reproduces)
-  #   original   the node's `original` attrs (the ref as written)
+  #   original   the node's `original` attrs (the ref as written), empty
+  #              for the root node
   #   flake      whether the input is a flake (`flake = false` inputs
   #              are plain source trees)
   #   relative   whether the node is a relative `path:` input, located
@@ -57,15 +123,18 @@ let
   #   parent     for a relative node, the path of input names from the
   #              root to the node whose tree it lies in ([ ] for the
   #              root itself)
+  #
+  # `context` is the `{ reader; file; }` that the errors of the
+  # resolution name (`resolveInput`).
   descriptors =
-    lock:
+    context: lock:
     let
       rootNode = lock.nodes.${lock.root};
     in
     builtins.mapAttrs (
-      _name: spec:
+      name: spec:
       let
-        nodeName = resolveInput lock spec;
+        nodeName = resolveInput context lock lock.root name;
         node = lock.nodes.${nodeName};
         locked = node.locked or { };
       in
@@ -153,7 +222,6 @@ in
     checkVersion
     descriptors
     resolveInput
-    inputByPath
     refToString
     renderRef
     ;

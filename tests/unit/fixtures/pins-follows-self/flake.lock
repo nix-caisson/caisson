@@ -1,0 +1,30 @@
+{
+  "nodes": {
+    "dependency": {
+      "inputs": {
+        "back": []
+      },
+      "locked": {
+        "path": "./dependency",
+        "type": "path"
+      },
+      "original": {
+        "path": "./dependency",
+        "type": "path"
+      },
+      "parent": []
+    },
+    "root": {
+      "inputs": {
+        "dependency": "dependency",
+        "me": [],
+        "throughMe": [
+          "me",
+          "dependency"
+        ]
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

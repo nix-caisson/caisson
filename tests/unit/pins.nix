@@ -91,6 +91,64 @@ let
       in
       called.meIsTheFlake && called.throughMe == "dependency";
 
+    # `follows = ""` is the flake itself, as Nix and flake-compat
+    # resolve it, and a follows path through it steps into the inputs
+    # of the flake. An input of an input may follow the flake itself
+    # too. The lock records no ref for the flake itself.
+    pinsFlakeCompatFollowsTheFlakeItself =
+      let
+        s = (pins.flake-compat ./fixtures/pins-follows-self).dependencies;
+      in
+      builtins.attrNames s == [
+        "dependency"
+        "me"
+        "throughMe"
+      ]
+      && s.me.outPath == ./fixtures/pins-follows-self
+      && s.me.marker == "pins-follows-self"
+      && s.me.pin.follows == [ ]
+      && s.me.pin.url == null
+      && s.me.pin.dir == ./fixtures/pins-follows-self
+      && s.throughMe.text == "dependency"
+      &&
+        s.throughMe.pin.follows == [
+          "me"
+          "dependency"
+        ]
+      && s.throughMe.pin.url == "path:./dependency"
+      && s.dependency.backMarker == "pins-follows-self";
+
+    # `pins.flake` records the same of an input that follows the flake
+    # itself, whose tree Nix resolved to `self`.
+    pinsFlakeFollowsTheFlakeItself =
+      let
+        self = {
+          outPath = ./fixtures/pins-follows-self;
+          narHash = "sha256-SELF";
+        };
+        dependency = {
+          outPath = ./fixtures/pins-follows-self/dependency;
+        };
+        s =
+          (pins.flake {
+            inherit self dependency;
+            me = self;
+            throughMe = dependency;
+          }).dependencies;
+      in
+      s.me.pin == {
+        system = "flake";
+        files = {
+          refs = "flake.nix";
+          revisions = "flake.lock";
+        };
+        overridden = false;
+        narHash = "sha256-SELF";
+        url = null;
+        follows = [ ];
+      }
+      && s.throughMe.pin.url == "path:./dependency";
+
     # A lockfile'd flake with no inputs has no dependencies.
     pinsFlakeCompatNoInputs = (pins.flake-compat ./fixtures/deps-flake).dependencies == { };
 
@@ -332,7 +390,10 @@ let
 
     pinsFlakeLockDescriptors =
       let
-        d = flakeLock.descriptors (flakeLock.readLock ./fixtures/pins-flake-compat);
+        d = flakeLock.descriptors {
+          reader = "pins.flake-compat";
+          file = "flake.lock";
+        } (flakeLock.readLock ./fixtures/pins-flake-compat);
       in
       d.remote == {
         node = "remote";
@@ -679,6 +740,33 @@ let
 
   };
 
+  # Follows paths a lock cannot resolve, each refused with the input
+  # that declares the path.
+  followsErrors = (pins.flake-compat ./fixtures/pins-follows-errors).dependencies;
+  errors = {
+    "test: a follows path into an input that does not exist is refused with the input" = {
+      expr = followsErrors.missing.outPath;
+      expectedError = {
+        type = "ThrownError";
+        msg = "caisson:pins\\.flake-compat: in `[^`]*/flake\\.lock`, the input `missing` follows `dependency/nothing`, and the input `dependency` has no input `nothing`";
+      };
+    };
+    "test: follows paths that form a cycle are refused with the inputs" = {
+      expr = followsErrors.cycleA.outPath;
+      expectedError = {
+        type = "ThrownError";
+        msg = "caisson:pins\\.flake-compat: in `[^`]*/flake\\.lock`, the input `cycleA` follows `cycleB`, through the input `cycleB`, which follows `cycleA`, and the\\s+follows paths of the input `cycleA`, the input `cycleB`, the input `cycleA`\\s+form a cycle";
+      };
+    };
+    "test: a follows path of an input of an input that leads back to it is refused with the input" = {
+      expr = followsErrors.dependency.inputs.loop.outPath;
+      expectedError = {
+        type = "ThrownError";
+        msg = "the input `loop` of the lock node `dependency` follows `dependency/loop`, and the\\s+follows paths of the input `loop` of the lock node `dependency`, the input `loop` of the lock node `dependency`\\s+form a cycle";
+      };
+    };
+  };
+
 in
 builtins.listToAttrs (
   builtins.map (name: {
@@ -689,3 +777,4 @@ builtins.listToAttrs (
     };
   }) (builtins.attrNames results)
 )
+// errors
