@@ -368,7 +368,20 @@
       # evaluate an empty caisson top. A named configuration
       # with nothing registered under its name is refused, with the
       # names that are registered, so a misspelled name fails here
-      # rather than evaluating an empty configuration. With `optional`,
+      # rather than evaluating an empty configuration. A configuration
+      # takes no file by its name that it or a configuration it is
+      # nested in took by its name: the file of a configuration is not
+      # available to the configurations nested inside it. A file that
+      # declares a configuration of its integration under its own name,
+      # or two files that declare each other's configurations, would
+      # otherwise nest without end. The configurations above are read
+      # from `ancestors` of the manifest of the evaluation
+      # (`lib.caisson-core.evalManifest`), each with the `configGroup`
+      # it took its file from by its name (`mkModuleConfiguration`). Such
+      # a configuration is refused, with the configuration above that
+      # took the file, whether or not it is `optional`. A configuration
+      # given `configModule` is not checked, and the file stays
+      # registered for everything else that reads the registry. With `optional`,
       # it has no config module and returns null: the structural
       # integration and the nixpkgs config `default` pass it. A
       # configuration declared with no config module passes
@@ -390,6 +403,16 @@
           configs = lib.caisson.configs or { };
           registered = configs.${integration} or { };
           names = builtins.attrNames registered;
+          # The configuration above this one that took the file
+          # registered under `name` by its name, null for none.
+          manifest = lib.caisson-core.evalManifest or null;
+          takenAbove =
+            if manifest == null then
+              null
+            else
+              final.findFirst (
+                above: (above.name or null) == name && (above.configGroup or null) == integration
+              ) null (manifest.ancestors or [ ]);
           # The groups of the registry that name no integration and hold
           # an entry under the name of the configuration. Reading such
           # an entry raises the error that says where it belongs.
@@ -416,7 +439,18 @@
               `configModule = { };` to declare the caisson top with no config module.
             ''
         else if registered ? ${name} then
-          registered.${name}
+          if takenAbove == null then
+            registered.${name}
+          else
+            refusalModule ''
+              caisson: the ${integration} configuration `${name}` at ${showNamePath (final.caisson-core.namePathOf manifest)}
+              is given no `configModule`, and the configuration registered under its name,
+              at configs/${integration}/${name}, is the file of the ${takenAbove.type} configuration `${name}`
+              it is nested in, at ${showNamePath (final.caisson-core.namePathOf takenAbove)}. The file of a configuration is not
+              available to the configurations nested inside it, so that a configuration
+              does not nest itself without end.
+              Declare the nested configuration under another name, or pass its module as `configModule`.
+            ''
         else if optional then
           null
         else if misplaced != [ ] then
@@ -924,7 +958,7 @@
       # library of this configuration (`readerKeyOf`), whichever
       # library the module was read from.
       selectionAccountOf =
-        { class, args }:
+        { class, args, ... }:
         { lib, manifest }:
         let
           registry = lib.caisson.modules.${class} or { };
@@ -1535,7 +1569,16 @@
       # modules as `moduleImports` (`selectionAccountOf`), and which
       # arguments it handed to the evaluator as it gave them as
       # `evaluatorArgs` (`evaluatorArgsAccountOf`). Null for a
-      # configuration whose modules are not selected from a class.
+      # configuration whose modules are not selected from a class. It
+      # may carry `integration`, the integration whose registered
+      # configurations the configuration takes its file from by its name
+      # (`configModuleOf`), for an integration that makes configurations
+      # of another's type: nixos-minimal makes configurations of the type
+      # `nixos` from configs/nixos-minimal. It defaults to `type`. The
+      # manifest records it as `configGroup` where the configuration is
+      # given no `configModule`, and null where it is given one, so the
+      # configurations nested in it know which registered file it took
+      # by its name.
       #
       # What the modules give the child configurations is read from
       # `caisson.forChildren` and `caisson.forNearestChildren`
@@ -1684,7 +1727,16 @@
             // (if activation == null then { } else { inherit activation; })
             # Which arguments the configuration handed to the evaluator
             # as it gave them, and where.
-            // (if selection == null then { } else { evaluatorArgs = evaluatorArgsAccountOf selection.args; });
+            // (
+              if selection == null then
+                { }
+              else
+                {
+                  evaluatorArgs = evaluatorArgsAccountOf selection.args;
+                  configGroup =
+                    if (selection.args.configModule or null) == null then selection.integration or type else null;
+                }
+            );
           evaluate =
             given:
             let

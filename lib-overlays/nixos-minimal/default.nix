@@ -83,6 +83,7 @@
         final.caisson.integrations.mkModuleConfiguration {
           selection = {
             class = "nixos";
+            integration = "nixos-minimal";
             inherit args;
           };
           # A configuration this alt integration makes is a
