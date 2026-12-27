@@ -717,11 +717,15 @@
                 (pkgsPrev."${name}" or { })
                 // (finalLib.caisson.nixpkgs.mkScope pkgsFinal (
                   callPackage:
+                  # A function with named arguments gets those of
+                  # `callPackage` and `lib` it names.
                   if pkgsExpectsContext then
-                    reifiedPkgs {
-                      inherit callPackage;
-                      lib = finalLib;
-                    }
+                    reifiedPkgs (
+                      builtins.intersectAttrs reifiedPkgsArgs {
+                        inherit callPackage;
+                        lib = finalLib;
+                      }
+                    )
                   else
                     reifiedPkgs callPackage
                 ));
