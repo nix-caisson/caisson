@@ -1499,6 +1499,50 @@ let
       };
     };
 
+  # A structural caisson top on `checksLib` with the NixOS
+  # configuration `good` and, beside it, configurations that declare no
+  # check and whose modules misspell an option or a class: the
+  # structural configuration `typo`, which misspells
+  # `caisson.forChildren` as `caisson.forChildrn` and declares the
+  # NixOS configuration `inner`, the structural configuration
+  # `class-key`, which adds to the default selection of the class
+  # `nixOS`, a name that is not a class, and the flake-parts
+  # configuration `per-system-typo`, which misspells `perSystem` as
+  # `perSystm`, so the module declares its check `hello` nowhere.
+  misspelledWithoutChecksTop = checksLib.caisson.structural.mkTopConfiguration {
+    moduleImports = _lib: [ ];
+    configModule =
+      { lib, ... }:
+      {
+        caisson.nixos.configurations.good = checksNixosConfiguration lib { };
+        caisson.structural.configurations = {
+          typo = lib.caisson.structural.mkConfiguration {
+            configModule =
+              { lib, ... }:
+              {
+                caisson.forChildrn.extraDefaultModuleImports.nixos = _lib: [ ];
+                caisson.nixos.configurations.inner = checksNixosConfiguration lib { };
+              };
+          };
+          class-key = lib.caisson.structural.mkConfiguration {
+            configModule = {
+              caisson.forChildren.extraDefaultModuleImports.nixOS = _lib: [ ];
+            };
+          };
+        };
+        caisson.flake-parts.configurations.per-system-typo = lib.caisson.flake-parts.mkConfiguration {
+          moduleImports = _lib: [ ];
+          configModule = {
+            perSystm =
+              { pkgs, ... }:
+              {
+                checks.hello = pkgs.hello;
+              };
+          };
+        };
+      };
+  };
+
   # A structural caisson top that declares the category `hardware` and the stage
   # `quick`. The NixOS configuration `nas-1`, evaluated for both
   # systems, declares the checks `smoke` and `boots`, and the check
@@ -2830,9 +2874,15 @@ let
       let
         recorded = import ./class-probe-checks.nix;
         # The configurations with a system, other than the caisson top,
-        # whose parent is the manifest of the library.
+        # whose parent is the manifest of the library. A configuration
+        # whose evaluation result has no system declares the check
+        # `evaluation` alone, for each system in force where it is
+        # declared.
         withSystem = builtins.filter (
-          manifest: (manifest.checks or { }) != { } && (manifest.parent.type or "lib") != "lib"
+          manifest:
+          (manifest.checks or { }) != { }
+          && builtins.attrNames (manifest.checks.x86_64-linux or { }) != [ "evaluation" ]
+          && (manifest.parent.type or "lib") != "lib"
         ) (manifestsOf classProbeWorld.caisson.manifest);
         keyOf = manifest: "${manifest.type}.${toString manifest.name}";
         checksOf = manifest: manifest.checks.x86_64-linux;
@@ -8811,7 +8861,8 @@ let
     # default check `treefmt`, of the category `format`, which the
     # caisson top gathers into `checks.<system>.treefmt` and records. A
     # flake may declare treefmt-nix configurations under other names beside
-    # `formatter`, and those have no default check.
+    # `formatter`, and those have no default check, so they declare the
+    # check `evaluation`.
     treefmtIsTheFormatterTreefmtNixBuilds =
       let
         module = {
@@ -8867,11 +8918,21 @@ let
       # The check is gathered in the composition that has a root, as the
       # check of `formatter` over it, beside the check `registries` that
       # every caisson top carries, and the check record lists it with its
-      # category.
-      && builtins.mapAttrs (_: builtins.attrNames) top.checks == { x86_64-linux = [ "registries" ]; }
+      # category. A configuration without a default check declares the
+      # check `evaluation`: both configurations in the composition
+      # without a root, and `docs` in the composition that has one.
+      &&
+        builtins.mapAttrs (_: builtins.attrNames) top.checks == {
+          x86_64-linux = [
+            "docs/evaluation"
+            "formatter/evaluation"
+            "registries"
+          ];
+        }
       && builtins.attrNames rooted.checks == [ "x86_64-linux" ]
       &&
         builtins.attrNames rooted.checks.x86_64-linux == [
+          "evaluation"
           "registries"
           "treefmt"
         ]
@@ -9718,22 +9779,28 @@ let
         && top.topology ? x86_64-linux
         &&
           builtins.attrNames top.checks.x86_64-linux == [
+            "colmenaHive/evaluation"
             "default-package"
+            "formatter/evaluation"
             "good/toplevel"
             "json"
+            "microvm-host/evaluation"
             "microvm-host/misspelled-caisson-microvm/toplevel"
             "microvm-host/toplevel"
             "misspelled-caisson-disko/format"
+            "misspelled-caisson-facter/evaluation"
             "misspelled-disko/format"
             "misspelled-hjem/manifest"
             "misspelled-home-manager-minimal/activation"
             "misspelled-home-manager/activation"
             "misspelled-nemacs/activation"
             "misspelled-nixidy/environment"
+            "misspelled-nixos-minimal/evaluation"
             "misspelled-nixos/activation"
             "misspelled-nixos/toplevel"
             "misspelled-nixvim/activation"
             "misspelled-nvf/activation"
+            "misspelled-structural/evaluation"
             "misspelled-system-manager/toplevel"
             "output"
             "refusing-caisson-disko/format"
@@ -10707,7 +10774,9 @@ let
     # `nas-1` and `lab`, and the checks of `nas-1` have those names
     # under both systems, although `arm` is gathered under
     # aarch64-linux alone. `boots` is alone and keeps its name. A check
-    # turned off is not gathered.
+    # turned off is not gathered. `lab` declares no check, so it declares
+    # the check `evaluation` for aarch64-linux, the system it evaluates
+    # its children for.
     checksGatheredUnderElidedNames =
       let
         names = builtins.mapAttrs (_: builtins.attrNames) checksTop.checks;
@@ -10716,6 +10785,7 @@ let
       names == {
         aarch64-linux = [
           "boots"
+          "evaluation"
           "lab/smoke"
           "lab/toplevel"
           "nas-1/smoke"
@@ -10905,6 +10975,7 @@ let
       &&
         selected == {
           aarch64-linux = [
+            "evaluation"
             "lab/smoke"
             "nas-1/smoke"
             "registries"
@@ -11955,6 +12026,35 @@ let
     # reads it from `config`, and the evaluation recurs forever.
     registriesSkipsAnUnselectedEntryShapedByASpecialArgument =
       askingRegistriesTop.checks.x86_64-linux.registries.message == "";
+
+    # A configuration that declares no check for a system carries the
+    # check `evaluation` for that system, which fails where the
+    # configuration misspells an option or a class, or caisson refuses
+    # an argument of it. The check fails for the configuration that
+    # misspells and for no other configuration: the NixOS configuration
+    # `inner`, nested in the structural configuration `typo`, misspells
+    # nothing, and its check `toplevel` evaluates.
+    misspelledConfigurationWithoutChecksFailsItsEvaluationCheck =
+      let
+        checks = misspelledWithoutChecksTop.checks.x86_64-linux;
+        fails = name: !(builtins.tryEval checks.${name}.drvPath).success;
+        failing = [
+          "class-key/evaluation"
+          "per-system-typo/evaluation"
+          "typo/evaluation"
+        ];
+        evaluating = [
+          "good/toplevel"
+          "registries"
+          "typo/toplevel"
+        ];
+      in
+      builtins.attrNames checks == builtins.sort builtins.lessThan (failing ++ evaluating)
+      && builtins.all fails failing
+      && !(builtins.any fails evaluating)
+      &&
+        misspelledWithoutChecksTop.caisson.manifest.checkRecord.x86_64-linux."typo/evaluation".category
+        == "eval";
 
   };
 

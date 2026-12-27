@@ -1559,6 +1559,13 @@
       # with the entry of the same name in `caisson.checks`. An
       # evaluation result that has no system carries no default checks.
       #
+      # An evaluation result that declares no other check for a system
+      # carries the check `evaluation` for that system
+      # (`evaluationCheckFor`), so that one of its checks fails where
+      # it misspells an option, fails an assertion, or is refused. An
+      # evaluation result that has no system carries it for each
+      # system in force where the configuration is declared.
+      #
       # The record writes two code positions for a default check: the
       # position where the integration passes `checks`, and the
       # position of the definition in the parent that declares the
@@ -1799,10 +1806,50 @@
                 else
                   (recorded.${type} or { }).${toString given.manifest.name} or [ ];
 
+              # The check `evaluation` of the configuration for a
+              # system, by name, which a configuration declares for a
+              # system where it declares no other check for that
+              # system, so that one of its checks fails where its
+              # evaluation does (`confirm`). Its category is `eval`, and
+              # its derivation builds nothing. The derivation runs
+              # `/bin/sh`, so it needs no package set.
+              evaluationCheckFor =
+                system:
+                let
+                  declared = {
+                    evaluation = {
+                      derivation = builtins.derivation {
+                        name = "evaluation";
+                        inherit system;
+                        builder = "/bin/sh";
+                        args = [
+                          "-c"
+                          "echo pass > $out"
+                        ];
+                      };
+                      category = "eval";
+                      description = "the configuration defines no option that does not exist, its assertions hold, and caisson refuses none of its arguments";
+                      # The position of the attribute `evaluation` in
+                      # this file, and the position of the definition
+                      # that declares the configuration.
+                      code =
+                        (
+                          let
+                            position = positionOf (builtins.unsafeGetAttrPos "evaluation" declared);
+                          in
+                          if position == null then [ ] else [ (position // { file = inSource position.file; }) ]
+                        )
+                        ++ declaringCode;
+                    };
+                  };
+                in
+                declared;
+
               # The checks of the configuration for a system, from the
               # declarations of its modules: the default checks of the
               # integration for that system, the check `registries` at a
-              # caisson top, and the checks the modules declare. caisson
+              # caisson top, the checks the modules declare, and, where
+              # it declares none of those, the check `evaluation`. caisson
               # calls `checks` with the outputs, the system, the package
               # sets for that system, by the name of the package config,
               # as `pkgSets`, and the set the selection of the
@@ -1841,12 +1888,24 @@
                       }
                     else
                       { };
+                  # The check `evaluation` (`evaluationCheckFor`) where
+                  # the configuration declares no other check for the
+                  # system. The names are read without the check, so
+                  # whether it is declared is read the same way.
+                  ofEvaluation =
+                    declarations:
+                    if
+                      ofTop == { } && ofIntegration == { } && builtins.removeAttrs declarations [ "evaluation" ] == { }
+                    then
+                      evaluationCheckFor system
+                    else
+                      { };
                 in
                 declarations:
                 builtins.mapAttrs (_: check: check // { derivation = confirm check.derivation; }) (
                   checksOfConfiguration {
                     inherit what type system;
-                    defaults = ofTop // ofIntegration;
+                    defaults = ofTop // ofIntegration // ofEvaluation declarations;
                   } declarations
                 );
 
@@ -1904,7 +1963,18 @@
                 else if system != null then
                   { ${system} = checksFor system declaredHere; }
                 else if declaredHere == { } then
-                  { }
+                  # An evaluation result that has no system declares
+                  # the check `evaluation` for each system in force
+                  # where the configuration is declared.
+                  genAttrs (given.manifest.systems or [ ]) (
+                    system:
+                    builtins.mapAttrs (_: check: check // { derivation = confirm check.derivation; }) (
+                      checksOfConfiguration {
+                        inherit what type system;
+                        defaults = evaluationCheckFor system;
+                      } { }
+                    )
+                  )
                 else
                   throw ''
                     caisson: ${what} has the checks ${

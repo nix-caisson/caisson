@@ -4830,7 +4830,8 @@ in
       # A structural caisson top with the NixOS configuration `nas-1`, which
       # declares the checks `smoke` and `off`, and turns `off` off, and
       # the structural configuration `lab`. `lab` declares the NixOS
-      # configuration `arm`, which declares the check `smoke`.
+      # configuration `arm`, which declares the check `smoke`. `lab`
+      # declares no check, so it declares the check `evaluation`.
       gathering = topWith (
         { lib, ... }:
         {
@@ -4872,6 +4873,7 @@ in
         };
         expected = {
           published.x86_64-linux = [
+            "evaluation"
             "lab/smoke"
             "lab/toplevel"
             "nas-1/smoke"
@@ -4879,6 +4881,7 @@ in
             "registries"
           ];
           inManifest.x86_64-linux = [
+            "evaluation"
             "lab/smoke"
             "lab/toplevel"
             "nas-1/smoke"
@@ -4886,6 +4889,7 @@ in
             "registries"
           ];
           record.x86_64-linux = [
+            "evaluation"
             "lab/smoke"
             "lab/toplevel"
             "nas-1/smoke"
