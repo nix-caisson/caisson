@@ -1154,7 +1154,9 @@
       # class (`caisson.forChildren.extraDefaultModuleImports`), then
       # what they added for the nearest configurations of the class
       # where this configuration is one of them
-      # (`caisson.forNearestChildren.extraDefaultModuleImports`), each
+      # (`caisson.forNearestChildren.extraDefaultModuleImports`), then
+      # what its parent added for its direct children
+      # (`caisson.forDirectChildren.extraDefaultModuleImports`), each
       # applied to the lib of the configuration.
       #
       # `extraModuleImports` of the configuration is appended to
