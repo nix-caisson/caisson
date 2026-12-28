@@ -5922,6 +5922,32 @@ in
           };
         };
 
+      "test: an entry of caisson.checks whose description is not a string fails the checks of its configuration alone" =
+        {
+          expr = confinement (failingTop {
+            caisson.checks.smoke.description = 5;
+          });
+          expected = confined nas1Checks;
+        };
+
+      "test: an entry of caisson.checks whose description is not a string fails with the error of the module system" =
+        {
+          expr =
+            (failingTop { caisson.checks.smoke.description = 5; }).checks.x86_64-linux."nas-1/toplevel".outPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "A definition for option `caisson\\.checks\\.smoke\\.description' is not of type `null or string'";
+          };
+        };
+
+      "test: an entry of caisson.checks whose category is not a string fails the checks of its configuration alone" =
+        {
+          expr = confinement (failingTop {
+            caisson.checks.smoke.category = 5;
+          });
+          expected = confined nas1Checks;
+        };
+
       "test: a misspelled field of an entry of caisson.checkCategories fails the checks of its configuration alone" =
         {
           expr = confinement (failingTop {
@@ -5968,9 +5994,34 @@ in
             .checks.x86_64-linux.suite.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks\\.x86_64-linux` of the test caisson top is not an attribute set of checks\\.";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks\\.x86_64-linux` of the test caisson top is not an attribute set of checks,\\s+but a string\\.";
           };
         };
+
+      "test: an entry of caisson.checks whose test caisson top has checks that are not an attribute set fails its check alone" =
+        {
+          expr = confinement (failingTop {
+            caisson.checks.suite.top.checks = 5;
+          });
+          expected = confined [ "suite" ];
+        };
+
+      "test: an entry of caisson.checks whose test caisson top has checks that are not an attribute set is refused" =
+        {
+          expr = (failingTop { caisson.checks.suite.top.checks = 5; }).checks.x86_64-linux.suite.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks` of the test caisson top is not an attribute set of checks by system,\\s+but a int\\.";
+          };
+        };
+
+      "test: an entry of caisson.checks whose test caisson top has no checks is refused" = {
+        expr = (failingTop { caisson.checks.suite.top = { }; }).checks.x86_64-linux.suite.drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+the test caisson top has no `checks`\\.";
+        };
+      };
 
       # `perSystem` of a structural configuration and of a flake-parts
       # configuration is checked as the configuration is.

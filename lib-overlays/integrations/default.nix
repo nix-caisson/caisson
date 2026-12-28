@@ -3864,15 +3864,19 @@
       # A reader that lists the checks from whether `derivation` is
       # null for every entry passes `readsDerivation = true`, as the
       # core module of the flake class does
-      # (modules/flake/core/perSystem.nix). An entry that fails when one
-      # of those is read, such as an entry whose definitions the module
-      # system refuses, which define a field that does not exist
-      # (`enabel`) or a value of the wrong type (`enable = "no"`), is
-      # listed under its name, with `unreadable` set. Its `derivation`
-      # and its `category` fail with that error, its `enable` is true,
-      # and its `top` and its `description` are null. The checks of the
-      # other entries and of the other configurations are listed and
-      # evaluate.
+      # (modules/flake/core/perSystem.nix). Each entry is read for its
+      # `top`, `category`, `description`, and `enable`, and for its
+      # `derivation` where the checks are listed from it. An entry that
+      # throws when one of those is read, such as an entry whose
+      # definitions the module system refuses, which define a field
+      # that does not exist (`enabel`) or a value of the wrong type
+      # (`enable = "no"`, `description = 5`), is listed under its name,
+      # with `unreadable` set. Its `derivation` and its `category` fail
+      # with that error, its `enable` is true, and its `top` and its
+      # `description` are null. The checks of the other entries and of
+      # the other configurations are listed and evaluate. The
+      # `derivation` of an entry with `enable = true`, where the checks
+      # are not listed from it, is read where the check is built.
       checkDeclarationsOf =
         {
           option,
@@ -3884,11 +3888,10 @@
           let
             code = definitionCodeOf option name;
             listed = builtins.seq (entry.top == null) (
-              builtins.seq (readsDerivation && entry.derivation == null) (
-                if entry.enable then
-                  null
-                else
-                  builtins.seq (entry.derivation == null) (builtins.seq (entry.category == null) null)
+              builtins.seq (entry.category == null) (
+                builtins.seq (entry.description == null) (
+                  if !entry.enable || readsDerivation then builtins.seq (entry.derivation == null) null else null
+                )
               )
             );
           in
@@ -4783,8 +4786,9 @@
       # recorded it, is refused. Each check of its test caisson top is
       # still listed under its name, whatever the `enable` of the
       # declaration says, and is refused when its `derivation` or its
-      # `category` is read. A test caisson top whose checks for
-      # `system` throw when they are read, or are not an attribute set,
+      # `category` is read. A test caisson top that has no `checks`,
+      # whose `checks` are not an attribute set, or whose checks for
+      # `system` throw when they are read or are not an attribute set,
       # gives a single entry, named `<name>`, whose `derivation` and
       # `category` fail with that error, so the other checks of the
       # configuration and the checks of the other configurations are
@@ -4801,7 +4805,7 @@
         let
           option = "`caisson.checks.${name}` of ${what}, defined at ${showCode declaration.code},";
           top = declaration.top;
-          published = (top.checks or { }).${system} or { };
+          published = if builtins.isAttrs (top.checks or null) then top.checks.${system} or { } else null;
           manifest = (top.caisson or { }).manifest or null;
           records = if builtins.isAttrs manifest then (manifest.checkRecord or { }).${system} or { } else { };
           # `{ message; }`, the message that refuses the declaration,
@@ -4860,10 +4864,22 @@
           unlisted =
             if builtins.isAttrs published then
               null
+            else if !(top ? checks) then
+              throw ''
+                caisson: ${option} declares the checks of a test caisson top, and
+                the test caisson top has no `checks`.
+              ''
+            else if !(builtins.isAttrs top.checks) then
+              throw ''
+                caisson: ${option} declares the checks of a test caisson top, and
+                `checks` of the test caisson top is not an attribute set of checks by system,
+                but a ${builtins.typeOf top.checks}.
+              ''
             else
               throw ''
                 caisson: ${option} declares the checks of a test caisson top, and
-                `checks.${system}` of the test caisson top is not an attribute set of checks.
+                `checks.${system}` of the test caisson top is not an attribute set of checks,
+                but a ${builtins.typeOf published}.
               '';
         in
         if (builtins.tryEval unlisted).success then
