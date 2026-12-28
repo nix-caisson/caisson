@@ -21,11 +21,14 @@
 # cases read around it.
 #
 # A third caisson top (sandbox-records) has dependencies that
-# `pins.flake` read, a root, and a default updater that `upgrades`
-# declares. Its nix-unit configuration `sandbox-records` builds: in the
-# sandbox, the manifest records the declared updater, the root has its
-# fixed names, and each pinned source has a `pin` whose fields fail when
-# read. The assertion below checks the same values outside the sandbox.
+# `pins.flake` read, a root, a default updater that `upgrades`
+# declares, an eval data directory, and a source directory. Its nix-unit
+# configuration `sandbox-records` builds: in the sandbox, the manifest
+# records the declared updater, the root has its fixed names, each
+# pinned source has a `pin` whose fields fail when read, and the library
+# registers the eval data directory and the source directory, the
+# latter at the store path it has outside. The assertion below checks
+# the same values outside the sandbox.
 { inputs }:
 let
   core = inputs.caisson.lib.caisson-core;
@@ -144,13 +147,18 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    inherit (inputs.caisson.lib.caisson.conventions ./sandbox-records) configs;
+    inherit (inputs.caisson.lib.caisson.conventions ./sandbox-records)
+      configs
+      evalDataDirs
+      sourceDirs
+      ;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
   };
 
   sandboxRecordsManifest = sandboxRecordsLib.caisson-core.libManifest;
+  sandboxRecordsDataDirs = sandboxRecordsLib.caisson;
 
   # The values the cases of `sandbox-records` expect in the sandbox, as
   # the library holds them outside it.
@@ -164,6 +172,20 @@ let
       (sandboxRecordsLib.caisson.dependencies.nixpkgs ? pin)
       (sandboxRecordsManifest.dependencies.flake-parts.pin ? url)
     ];
+    evalDataDir = {
+      names = builtins.attrNames sandboxRecordsDataDirs.evalDataDirs.ssh-keys;
+      isPath = builtins.isPath sandboxRecordsDataDirs.evalDataDirs.ssh-keys.admins;
+      key = builtins.readFile (sandboxRecordsDataDirs.evalDataDirs.ssh-keys.admins + "/key.pub");
+    };
+    sourceDir = {
+      names = builtins.attrNames sandboxRecordsDataDirs.sourceDirs.crates;
+      path = sandboxRecordsDataDirs.sourceDirs.crates.app;
+      main = builtins.readFile (sandboxRecordsDataDirs.sourceDirs.crates.app + "/main.rs");
+    };
+    manifest = {
+      evalDataDirs = builtins.mapAttrs (_: builtins.attrNames) sandboxRecordsManifest.evalDataDirs;
+      sourceDirs = builtins.mapAttrs (_: builtins.attrNames) sandboxRecordsManifest.sourceDirs;
+    };
   };
 
   sandboxRecordsCheck =
@@ -182,6 +204,20 @@ assert
       true
       true
     ];
+    evalDataDir = {
+      names = [ "admins" ];
+      isPath = true;
+      key = "ssh-ed25519 AAAA admin\n";
+    };
+    sourceDir = {
+      names = [ "app" ];
+      path = "${builtins.storeDir}/q3qrf19rlfkccc5k410q53pb2xlv2qpb-app-source";
+      main = "fn main() {}\n";
+    };
+    manifest = {
+      evalDataDirs.ssh-keys = [ "admins" ];
+      sourceDirs.crates = [ "app" ];
+    };
   }
   || throw "the library of sandbox-records holds ${builtins.toJSON sandboxRecordsOutside} outside the sandbox";
 assert

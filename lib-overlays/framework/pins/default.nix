@@ -458,9 +458,12 @@ let
   # tree is not locked. The whole working tree is fetched, as git
   # tracks it, and the revision and the other fields are those of the
   # working tree, as the `self` of a flake in a subdirectory carries
-  # them; `outPath` is the directory in the fetched tree. A directory
-  # that is in no git working tree has no revision to name, and its
-  # root is the directory.
+  # them; `outPath` is the directory in the fetched tree. `workingTree`
+  # is the directory in the working tree, a path, so that mkLib records
+  # a pin directory in the working tree relative to the root, as it
+  # records one in the fetched tree. A directory that is in no git
+  # working tree has no revision to name, and its root is the
+  # directory.
   gitRoot =
     dir:
     let
@@ -487,7 +490,10 @@ let
             "rev"
             "shortRev"
           ]
-      );
+      )
+      // {
+        workingTree = tree.top + tree.below;
+      };
 
 in
 {

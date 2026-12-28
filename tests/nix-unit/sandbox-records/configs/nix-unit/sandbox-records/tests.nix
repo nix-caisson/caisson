@@ -40,6 +40,44 @@
       true
     ];
   };
+  # The eval data directory and the source directory the library
+  # registers (eval-data-dirs, source-dirs). The eval data directory is
+  # the directory itself, and the source directory is its copy in the
+  # store, the store path it has outside the sandbox.
+  testTheEvalDataDirIsRegistered = {
+    expr = {
+      names = builtins.attrNames lib.caisson.evalDataDirs.ssh-keys;
+      isPath = builtins.isPath lib.caisson.evalDataDirs.ssh-keys.admins;
+      key = builtins.readFile (lib.caisson.evalDataDirs.ssh-keys.admins + "/key.pub");
+    };
+    expected = {
+      names = [ "admins" ];
+      isPath = true;
+      key = "ssh-ed25519 AAAA admin\n";
+    };
+  };
+  testTheSourceDirIsRegistered = {
+    expr = {
+      names = builtins.attrNames lib.caisson.sourceDirs.crates;
+      path = lib.caisson.sourceDirs.crates.app;
+      main = builtins.readFile (lib.caisson.sourceDirs.crates.app + "/main.rs");
+    };
+    expected = {
+      names = [ "app" ];
+      path = "${builtins.storeDir}/q3qrf19rlfkccc5k410q53pb2xlv2qpb-app-source";
+      main = "fn main() {}\n";
+    };
+  };
+  testTheManifestRecordsTheDataDirs = {
+    expr = {
+      evalDataDirs = builtins.mapAttrs (_: builtins.attrNames) manifest.evalDataDirs;
+      sourceDirs = builtins.mapAttrs (_: builtins.attrNames) manifest.sourceDirs;
+    };
+    expected = {
+      evalDataDirs.ssh-keys = [ "admins" ];
+      sourceDirs.crates = [ "app" ];
+    };
+  };
   testReadingAPinNamesTheSandbox = {
     expr = dependencies.nixpkgs.pin.url;
     expectedError = {

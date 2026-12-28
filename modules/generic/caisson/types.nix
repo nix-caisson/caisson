@@ -56,12 +56,11 @@ let
   # so merging each entry as a separate option would cost a merge per
   # entry in every configuration.
   #
-  # An option of such a type can have more than one definition of the
-  # same entry. A configuration and its child configurations share a
-  # library. Each of them exports the entries of that library, and a
-  # configuration also exports to its parent what its child
-  # configurations export. So a configuration gets the same entry from
-  # two places, and either definition is the entry.
+  # caisson defines an option of such a type once, in the module of the
+  # selector of the export (exports.nix). Another module of the
+  # configuration can define it too, and where two definitions hold an
+  # entry under the same name, the definition the module system lists
+  # last gives the entry.
   entries =
     {
       name,
@@ -117,7 +116,9 @@ in
   # The registered data directories, by kind and then name, as a
   # configuration exports them: each a path, or a string that names
   # a store path. The definitions are joined kind by kind with `//`,
-  # as the entries above are, and an entry is checked when it is read.
+  # as the entries above are, the definition listed last giving an
+  # entry two definitions hold, and an entry is checked when it is
+  # read.
   dataDirs = lib.mkOptionType {
     name = "dataDirs";
     description = "attribute set of kinds of directories (path)";

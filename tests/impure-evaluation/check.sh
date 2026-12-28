@@ -220,6 +220,40 @@ holds "gitRoot below the top-level directory of a dirty working tree is marked d
      r.rev == null && r.dirty && r.dirtyRev == \"$rev-dirty\"
      && builtins.readFile (r.outPath + \"/file\") == \"two\n\""
 
+# A flakeless caisson top whose root is `pins.gitRoot` of its working
+# tree and whose pins are in that tree, as the default.nix of caisson
+# reads them (`pins.flake-compat ./.`, a flake.lock beside it whose
+# input is a relative path, located and not fetched), and as a project
+# pinned with npins reads them (`pins.npins ./npins`). The manifest
+# records each pin file relative to the root, and no `dir`, the path
+# of the pin directory in the working tree.
+mkdir "$repo/npins" "$repo/input"
+cp "$work/npins-override/sources.json" "$repo/npins/sources.json"
+printf '{ outputs = _: { }; }\n' > "$repo/input/flake.nix"
+printf '{ inputs.input.url = "path:./input"; outputs = _: { }; }\n' > "$repo/flake.nix"
+printf '%s\n' '{"nodes":{"input":{"locked":{"path":"./input","type":"path"},"original":{"path":"./input","type":"path"},"parent":[]},"root":{"inputs":{"input":"input"}}},"root":"root","version":7}' \
+  > "$repo/flake.lock"
+git -C "$repo" add npins/sources.json input/flake.nix flake.nix flake.lock
+
+recordedPin="pin: name: let
+    manifest = (lib.caisson-core.mkLib {
+      dependencies = pin (/. + \"$repo\");
+      root = $gitRoot (/. + \"$repo\");
+    }).caisson-core.libManifest;
+    recorded = manifest.dependencies.\${name}.pin;
+  in recorded // { workingTreeNamed = lib.hasInfix \"$repo\" (builtins.toJSON recorded.files); }"
+
+holds "a flake-compat pin beside the root of a gitRoot records its files relative to the root" \
+  "let pin = ($recordedPin) (dir: (lib.caisson.pins.flake-compat dir).dependencies) \"input\"; in
+     !(pin ? dir) && !pin.workingTreeNamed
+     && pin.files == { refs = \"flake.nix\"; revisions = \"flake.lock\"; }"
+
+NPINS_OVERRIDE_local_repo_v2="$work/local" holds \
+  "an npins pin in the working tree of a gitRoot records its files relative to the root" \
+  "let pin = ($recordedPin) (dir: (lib.caisson.pins.npins (dir + \"/npins\")).dependencies) \"local-repo.v2\"; in
+     !(pin ? dir) && !pin.workingTreeNamed
+     && pin.files == { refs = \"npins/sources.json\"; revisions = \"npins/sources.json\"; }"
+
 # A package config that builds a set for a system other than the
 # current one.
 elsewhere="let

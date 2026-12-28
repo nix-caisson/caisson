@@ -137,7 +137,7 @@ let
       # The registry entries, each made from the file it was registered
       # from by the constructor of the library, as the directory readers
       # of caisson-core make them (`mkModules`, `mkLibOverlays`,
-      # `mkPkgOverlays`).
+      # `mkPkgOverlays`, `mkEvalDataDirs`).
       libOverlays = lib: builtins.mapAttrs (_: lib.caisson-core.mkLibOverlay) composition.libOverlays;
       modules =
         lib:
@@ -150,6 +150,31 @@ let
           integration: builtins.mapAttrs (_: lib.caisson-core.mkModule integration)
         ) composition.configs;
       pkgOverlays = lib: builtins.mapAttrs (_: lib.caisson-core.mkPkgOverlay) composition.pkgOverlays;
+      # An eval data directory is the directory, as `mkEvalDataDir`
+      # makes it. A source directory is copied to the store under the
+      # name of the store path it had, which gives that store path, and
+      # one registered as a path is that path.
+      evalDataDirs =
+        lib:
+        builtins.mapAttrs (
+          _: builtins.mapAttrs (_: file: lib.caisson-core.mkEvalDataDir (/. + file))
+        ) composition.evalDataDirs;
+      sourceDirs =
+        _lib:
+        builtins.mapAttrs (
+          _:
+          builtins.mapAttrs (
+            _: entry:
+            if entry.name == null then
+              /. + entry.path
+            else
+              builtins.path {
+                path = /. + entry.path;
+                inherit (entry) name;
+              }
+              + entry.below
+          )
+        ) composition.sourceDirs;
       # The lib overlays the library applied, by registry name, in the
       # order it applied them.
       libOverlayImports =

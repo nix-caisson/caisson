@@ -233,7 +233,13 @@
           # The root's source-info fields that name something: a flake's
           # `self` carries only the fields its source tree has, so a reader of
           # `self.rev or …` sees a dirty source tree as Nix hands it over.
-          sourceInfo = if root == null then { } else lib.filterAttrs (_: value: value != null) root;
+          # The source information is the fields of the root, less
+          # `workingTree`, the working tree a root was fetched from.
+          sourceInfo =
+            if root == null then
+              { }
+            else
+              lib.filterAttrs (_: value: value != null) (builtins.removeAttrs root [ "workingTree" ]);
           inputs = if given ? self then given else given // { inherit self; };
           self =
             outputs
