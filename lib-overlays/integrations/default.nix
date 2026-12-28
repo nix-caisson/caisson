@@ -1967,7 +1967,7 @@
                       { };
                 in
                 declarations:
-                builtins.mapAttrs (_: check: check // { derivation = confirm check.derivation; }) (
+                builtins.mapAttrs (_: check: check // { derivation = confirmChecks check.derivation; }) (
                   checksOfConfiguration {
                     inherit what type system;
                     defaults = ofTop // ofIntegration // ofEvaluation declarations;
@@ -1993,6 +1993,35 @@
                     cannot fail where the configuration fails. Return `confirm` of
                     `lib.caisson.integrations.deferOptionCheck`.
                   '';
+
+              # `confirm`, after the errors of the declarations of checks
+              # (`checkDeclarationsOf`) and of the categories
+              # (`categoriesHere`) that are `unreadable` are raised. The
+              # derivation of every check of the configuration passes
+              # through it, so an entry of `caisson.checks` or of
+              # `caisson.checkCategories` that the module system refuses
+              # fails every check of the configuration, as a definition
+              # of an option that does not exist does.
+              confirmChecks =
+                value:
+                confirm (
+                  builtins.foldl' (returned: declarations: unreadableConfirm declarations returned)
+                    (
+                      if declaring == null then
+                        value
+                      else
+                        builtins.foldl' (
+                          returned: category:
+                          if category.unreadable or false then builtins.seq category.description returned else returned
+                        ) value (builtins.attrValues categoriesHere)
+                    )
+                    (
+                      if evaluated ? checkDeclarations then
+                        builtins.attrValues evaluated.checkDeclarations
+                      else
+                        [ declaredHere ]
+                    )
+                );
 
               # The system of this evaluation result: the system it is
               # evaluated for, or, for a configuration nested in an
@@ -2033,7 +2062,7 @@
                   # where the configuration is declared.
                   genAttrs (given.manifest.systems or [ ]) (
                     system:
-                    builtins.mapAttrs (_: check: check // { derivation = confirm check.derivation; }) (
+                    builtins.mapAttrs (_: check: check // { derivation = confirmChecks check.derivation; }) (
                       checksOfConfiguration {
                         inherit what type system;
                         defaults = evaluationCheckFor system;
@@ -2074,12 +2103,37 @@
                     inherit (given) lib;
                   };
 
+              # The categories the modules declare, by name. In a
+              # configuration nested in the caisson top, an entry whose
+              # `description` or `volatile` the module system refuses
+              # to read, such as an entry that defines a field that does
+              # not exist, has `unreadable` set, and its `description`
+              # and `volatile` fail with that error (`categoriesUnion`).
+              # In a caisson top, such an entry fails each check of its
+              # category.
+              categoriesHere = builtins.mapAttrs (
+                name: category:
+                let
+                  code = definitionCodeOf caissonOptions.checkCategories name;
+                  listed = builtins.seq category.description (builtins.seq category.volatile null);
+                in
+                if declaring == null || (builtins.tryEval listed).success then
+                  {
+                    inherit (category) description volatile;
+                    inherit code;
+                  }
+                else
+                  {
+                    description = listed;
+                    volatile = listed;
+                    unreadable = true;
+                    inherit code;
+                  }
+              ) config.caisson.checkCategories;
+
               recordedCategories = categoriesUnion [
                 declaredCategories
-                (builtins.mapAttrs (name: category: {
-                  inherit (category) description volatile;
-                  code = definitionCodeOf caissonOptions.checkCategories name;
-                }) config.caisson.checkCategories)
+                categoriesHere
               ];
 
               recordedStages = builtins.mapAttrs (name: stage: {
@@ -3006,14 +3060,34 @@
       # has nothing beside it to keep from failing, since every output is
       # read from it, so the evaluation of a caisson top is returned as
       # it is and evaluated once.
-      deferOptionCheck =
-        manifest: evaluation:
+      deferOptionCheck = manifest: deferOptionCheckFollowing manifest (_: [ ]);
+
+      # `deferOptionCheck` for an evaluation that holds separate module
+      # evaluations whose check of definitions of options
+      # that do not exist follows the check of the evaluation
+      # (`_module.check`), as `perSystem` of a flake-parts or a
+      # structural configuration does. `following` is a function from
+      # the `config` of an evaluation to the results of those module
+      # evaluations, each a `config`. With the check off, they are
+      # read without their check, so the names of the checks they
+      # declare and the outputs they define are read where one of them
+      # defines an option that does not exist. Each attribute of
+      # `value` and each check of the configuration (`confirm`) is read
+      # after the check of each of them in `evaluation` passes. A
+      # caisson top is evaluated with the check on, as in
+      # `deferOptionCheck`, and reads them with their check.
+      deferOptionCheckFollowing =
+        manifest: following: evaluation:
         let
           isTop = isCaissonTop manifest;
           unchecked = evaluation.extendModules {
             modules = [ uncheckedModule ];
           };
-          afterCheck = builtins.seq evaluation._module;
+          afterCheck =
+            value:
+            builtins.seq evaluation._module (
+              builtins.foldl' (returned: nested: builtins.seq nested returned) value (following evaluation.config)
+            );
           kept = [
             "_type"
             "class"
@@ -3025,7 +3099,7 @@
           {
             value = evaluation;
             inherit (evaluation) config options graph;
-            confirm = value: afterCheck (assertionsConfirm evaluation value);
+            confirm = value: builtins.seq evaluation._module (assertionsConfirm evaluation value);
           }
         else
           {
@@ -3751,18 +3825,73 @@
       # `description`, `enable`, `top`, the test caisson top whose
       # checks the entry declares, and `code`, the positions of the
       # definitions of the entry (`definitionCodeOf`).
+      #
+      # The checks are listed from `enable`, from whether `top` is null,
+      # and, for an entry with `enable = false`, from whether
+      # `derivation` and `category` are null (`checksOfConfiguration`).
+      # A reader that lists the checks from whether `derivation` is
+      # null for every entry passes `readsDerivation = true`, as the
+      # core module of the flake class does
+      # (modules/flake/core/perSystem.nix). An entry that fails when one
+      # of those is read, such as an entry whose definitions the module
+      # system refuses, which define a field that does not exist
+      # (`enabel`) or a value of the wrong type (`enable = "no"`), is
+      # listed under its name, with `unreadable` set. Its `derivation`
+      # and its `category` fail with that error, its `enable` is true,
+      # and its `top` and its `description` are null. The checks of the
+      # other entries and of the other configurations are listed and
+      # evaluate.
       checkDeclarationsOf =
-        { option, value }:
-        builtins.mapAttrs (name: entry: {
-          inherit (entry)
-            derivation
-            category
-            description
-            enable
-            top
-            ;
-          code = definitionCodeOf option name;
-        }) value;
+        {
+          option,
+          value,
+          readsDerivation ? false,
+        }:
+        builtins.mapAttrs (
+          name: entry:
+          let
+            code = definitionCodeOf option name;
+            listed = builtins.seq (entry.top == null) (
+              builtins.seq (readsDerivation && entry.derivation == null) (
+                if entry.enable then
+                  null
+                else
+                  builtins.seq (entry.derivation == null) (builtins.seq (entry.category == null) null)
+              )
+            );
+          in
+          if (builtins.tryEval listed).success then
+            {
+              inherit (entry)
+                derivation
+                category
+                description
+                enable
+                top
+                ;
+              inherit code;
+            }
+          else
+            {
+              derivation = listed;
+              category = listed;
+              description = null;
+              enable = true;
+              top = null;
+              unreadable = true;
+              inherit code;
+            }
+        ) value;
+
+      # The error of every declaration of `declarations`, a set of
+      # declarations by name (`checkDeclarationsOf`), that is
+      # `unreadable`, raised before `value` is returned.
+      unreadableConfirm =
+        declarations: value:
+        builtins.foldl' (
+          returned: declaration:
+          if declaration.unreadable or false then builtins.seq declaration.derivation returned else returned
+        ) value (builtins.attrValues declarations);
 
       # The positions of the definitions that declare the child
       # configurations of a configuration, from its options: by
@@ -4461,7 +4590,10 @@
       # declaration is refused, and listing them throws no refusal.
       # Listing the checks that are gathered builds none of their
       # derivations: it reads whether a declaration with
-      # `enable = false` sets a `derivation`, and no more of it.
+      # `enable = false` sets a `derivation`, and no more of it. A
+      # declaration that is `unreadable` (`checkDeclarationsOf`) is
+      # gathered under its name, and its `derivation` and its
+      # `category` fail with the error of the module system.
       #
       # A declaration with a `top` declares the checks of a test caisson
       # top for `system`, the system of the evaluation result
@@ -4538,7 +4670,10 @@
               enable = declaration.enable || refusal != null;
             in
             if default == null then
-              builtins.removeAttrs declaration [ "option" ]
+              builtins.removeAttrs declaration [
+                "option"
+                "unreadable"
+              ]
               // {
                 derivation = refused declaration.derivation;
                 category = refused declaration.category;
@@ -4616,7 +4751,12 @@
       # recorded it, is refused. Each check of its test caisson top is
       # still listed under its name, whatever the `enable` of the
       # declaration says, and is refused when its `derivation` or its
-      # `category` is read.
+      # `category` is read. A test caisson top whose checks for
+      # `system` throw when they are read, or are not an attribute set,
+      # gives a single entry, named `<name>`, whose `derivation` and
+      # `category` fail with that error, so the other checks of the
+      # configuration and the checks of the other configurations are
+      # listed and evaluate.
       topChecksOf =
         {
           what,
@@ -4682,8 +4822,30 @@
                 };
               };
             };
+          # Null where the checks of the test caisson top for `system`
+          # are an attribute set, and the error of reading them
+          # otherwise.
+          unlisted =
+            if builtins.isAttrs published then
+              null
+            else
+              throw ''
+                caisson: ${option} declares the checks of a test caisson top, and
+                `checks.${system}` of the test caisson top is not an attribute set of checks.
+              '';
         in
-        builtins.listToAttrs (builtins.attrValues (builtins.mapAttrs entryFor published));
+        if (builtins.tryEval unlisted).success then
+          builtins.listToAttrs (builtins.attrValues (builtins.mapAttrs entryFor published))
+        else
+          {
+            ${name} = {
+              derivation = unlisted;
+              category = unlisted;
+              inherit (declaration) description code;
+              enable = true;
+              top = null;
+            };
+          };
 
       # The categories of checks that `declarations` declare, a list of
       # attribute sets of categories by name, each
@@ -4691,7 +4853,12 @@
       # attribute set. A name that several declarations declare has the same `description` and
       # `volatile` in each declaration, and it carries the positions of
       # all of them; a name declared with different properties is
-      # refused when its entry is read.
+      # refused when its entry is read. A declaration with `unreadable`
+      # set, whose `description` and `volatile` fail with the error of
+      # the module system, gives way to any other declaration of the
+      # name, so the error fails the checks of the configuration that
+      # declares it and not the checks of a category another
+      # configuration declares too.
       categoriesUnion = builtins.foldl' (
         merged: declared:
         merged
@@ -4705,8 +4872,10 @@
                 if entry.volatile then "true" else "false"
               }, at ${showCode entry.code}";
           in
-          if seen == null then
+          if seen == null || (seen.unreadable or false) then
             category
+          else if category.unreadable or false then
+            seen
           else if seen.description == category.description && seen.volatile == category.volatile then
             seen // { code = unique (seen.code ++ category.code); }
           else
@@ -5587,6 +5756,7 @@
             checksOutputOf
             childrenOf
             deferOptionCheck
+            deferOptionCheckFollowing
             deferOptionCheckOf
             deferOptionCheckBeside
             pkgSetPlaceholder

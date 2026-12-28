@@ -9,7 +9,18 @@
 # defined in `checks` as well, so `nix flake check` builds it. The
 # flake-parts integration records the declarations of each system in
 # the `checks` of the manifest of the flake.
-{ lib, ... }:
+#
+# The check of definitions of options that do not exist
+# (`_module.check`) of `perSystem` follows that of the flake. caisson
+# reads the checks of a flake nested in a caisson top from an
+# evaluation of the flake with the check off, so the checks of a
+# flake whose `perSystem` defines an option that does not exist are
+# listed, and fail where they are read
+# (`lib.caisson.integrations.deferOptionCheckFollowing`).
+{ lib, config, ... }:
+let
+  flakeCheck = config._module.check;
+in
 {
   perSystem =
     { config, options, ... }:
@@ -19,15 +30,16 @@
       declared = integrations.checkDeclarationsOf {
         option = options.caisson.checks;
         value = config.caisson.checks;
+        readsDerivation = true;
       };
 
       # The entries of `checks` that no entry of `caisson.checks` with
       # a `derivation` defines: the checks other modules define. Each
       # names its option, `checks.<name>`, for the messages of the
       # integration.
-      plainNames = builtins.filter (name: (declared.${name}.derivation or null) == null) (
-        builtins.attrNames config.checks
-      );
+      plainNames = builtins.filter (
+        name: (declared.${name}.unreadable or false) || (declared.${name}.derivation or null) == null
+      ) (builtins.attrNames config.checks);
       plain = lib.genAttrs plainNames (name: {
         derivation = config.checks.${name};
         category = "build";
@@ -49,7 +61,9 @@
       # the test caisson top and refuses each where it is read.
       annotated =
         name: declaration:
-        if declaration.top != null && plain ? ${name} then
+        if declaration.unreadable or false then
+          declaration
+        else if declaration.top != null && plain ? ${name} then
           declaration
           // {
             refusal = ''
@@ -113,8 +127,11 @@
       };
 
       config = {
+        _module.check = lib.mkDefault flakeCheck;
         checks = builtins.mapAttrs (_: entry: entry.derivation) (
-          lib.filterAttrs (_: entry: entry.enable && entry.derivation != null) config.caisson.checks
+          lib.filterAttrs (
+            _: entry: !(entry.unreadable or false) && entry.enable && entry.derivation != null
+          ) declared
         );
         caisson.checkDeclarations = plain // builtins.mapAttrs annotated declared;
       };

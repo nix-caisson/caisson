@@ -252,7 +252,11 @@
                   root.outPath;
             };
 
-          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          # The result of `perSystem` for each system of `systems`
+          # follows the check of the flake (modules/flake/core/perSystem.nix).
+          deferred = final.caisson.integrations.deferOptionCheckFollowing manifest (
+            config: builtins.map (system: config.allSystems.${system}) config.systems
+          ) evaluation;
           evaluated = deferred.value;
           evaluation = flakeParts.lib.evalFlakeModule (callArgs // { inherit inputs; }) module;
           # What flake-parts' `mkFlake` returns from the evaluation.
