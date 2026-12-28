@@ -386,7 +386,11 @@
       # integration and the nixpkgs config `default` pass it. A
       # configuration declared with no config module passes
       # `configModule = { };`. A module given is returned as it was
-      # given. Every entry of the registry is keyed
+      # given, except an inline module, which is returned with a
+      # `_file` that names it as the inline module of the
+      # configuration, with its path (`inlineModuleFile`), so the
+      # errors of the module system about its definitions name it.
+      # Every entry of the registry is keyed
       # `configs.<integration>.<name>@<project>` (`lib.caisson.configs`),
       # so the `declaration` event of a module from the registry names
       # its entry, whether it was taken here or given
@@ -423,9 +427,33 @@
             in
             !(builtins.isAttrs value && value ? class && value ? mkConfiguration) && configs.${group} ? ${name}
           ) (builtins.attrNames configs);
+          # Whether a module given is inline: a function, or an attribute
+          # set with no `_file` and no `key`. A file, and a module from
+          # the registry, which carries its key, keep the file they
+          # have.
+          isInline =
+            module:
+            !(builtins.isPath module || builtins.isString module)
+            && !(builtins.isAttrs module && (module ? _file || module ? key));
+          # An inline module with the `_file` `file`, where the module
+          # has none. The module stays where it was given, so its
+          # definitions merge in the order of the modules beside it: an
+          # attribute set gains the attribute, and a function returns
+          # its module with it.
+          withFile =
+            file: module:
+            if final.isFunction module then
+              final.setFunctionArgs (args: withFile file (module args)) (final.functionArgs module)
+            else if builtins.isAttrs module && !(module ? _file) then
+              module // { _file = file; }
+            else
+              module;
         in
         if configModule != null then
-          configModule
+          if manifest != null && isInline configModule then
+            withFile (inlineModuleFile manifest) configModule
+          else
+            configModule
         else if name == null then
           if optional || names == [ ] then
             null
@@ -754,7 +782,11 @@
             else
               "the configuration `${showPath entry.level}`";
           fileOf =
-            entry: if (entry.file or null) == null then "a file caisson does not know" else "`${entry.file}`";
+            entry:
+            if (entry.file or null) == null then
+              "a file caisson does not know"
+            else
+              showDefinitionFile entry.file;
           checked =
             what: pair:
             if isRefusalModule pair.module then
@@ -2324,7 +2356,7 @@
               def
             else
               throw ''
-                The definition of `${lib.showOption loc}` in `${def.file}` is a module of
+                The definition of `${lib.showOption loc}` in ${showDefinitionFile def.file} is a module of
                 the class `${stated}`, and the option takes a module of the class `${class}`.
               '';
           # The module system rebuilds the type of an option from the
@@ -2396,7 +2428,7 @@
             loc: def: declared:
             let
               defined = ''
-                `${lib.showOption loc}` in `${def.file}`
+                `${lib.showOption loc}` in ${showDefinitionFile def.file}
                 is defined with a ${declared} configuration, and the option takes a
                 ${integration} configuration.'';
             in
@@ -4900,6 +4932,30 @@
             builtins.map (segment: "children.${segment.type}.${segment.name}") namePath
           );
 
+      # The file of the inline module of the configuration of
+      # `manifest`: the `configModule` it is given as a function or as
+      # an attribute set with no `_file` and no `key`
+      # (`configModuleOf`). The module system names the definitions of
+      # that module with it, and so do the refusals of caisson
+      # (classKeys.nix).
+      inlineModuleFile =
+        manifest:
+        let
+          named = if manifest ? name then " `${toString manifest.name}`" else "";
+        in
+        "the inline module of the ${manifest.type} configuration${named}, at ${showNamePath (final.caisson-core.namePathOf manifest)}";
+
+      # The file of a definition as a message of caisson names it: in
+      # backticks, or as it reads for the inline module of a
+      # configuration (`inlineModuleFile`), which holds backticks of its
+      # own.
+      showDefinitionFile =
+        file:
+        let
+          string = toString file;
+        in
+        if final.hasPrefix "the inline module of " string then string else "`${string}`";
+
       # The direct child configurations of the configuration of
       # `manifest` whose checks are gathered: its children, those
       # evaluated per system inside their systems included, each with
@@ -5824,6 +5880,8 @@
             typesOf
             frameworkModules
             configModuleOf
+            inlineModuleFile
+            showDefinitionFile
             caissonModule
             mkModuleConfiguration
             moduleImportsOf

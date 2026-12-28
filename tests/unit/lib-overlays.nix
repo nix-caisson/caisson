@@ -4135,7 +4135,7 @@ in
           expr = builtins.deepSeq host.moduleImports.selected true;
           expectedError = {
             type = "ThrownError";
-            msg = "The default selection of the nixos class holds a module with no registry key,\\s+added by the configuration `structural rack` through `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` in `[^`]*`";
+            msg = "The default selection of the nixos class holds a module with no registry key,\\s+added by the configuration `structural rack` through `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` in the inline module of the structural configuration `rack`, at children\\.structural\\.rack";
           };
         };
 
@@ -4180,7 +4180,7 @@ in
           expr = builtins.deepSeq host.moduleImports.selected true;
           expectedError = {
             type = "ThrownError";
-            msg = "the configuration `structural rack`, in `[^`]*`: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but got a list\\.";
+            msg = "the configuration `structural rack`, in the inline module of the structural configuration `rack`, at children\\.structural\\.rack: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but got a list\\.";
           };
         };
 
@@ -4324,7 +4324,7 @@ in
           expr = builtins.deepSeq host.value.config.notes true;
           expectedError = {
             type = "ThrownError";
-            msg = "the caisson top, in `[^`]*`: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
+            msg = "the caisson top, in the inline module of the structural configuration `class-selection`, at the caisson top: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
           };
         };
 
@@ -4379,6 +4379,101 @@ in
           expectedError = {
             type = "ThrownError";
             msg = "`caisson\\.forChildren\\.extraDefaultModuleImports` has the key `generic`, in the inline module of the structural configuration `rack`, at children\\.structural\\.rack, and no configuration is of the class `generic`\\. A module of the class `generic` is taken in a configuration of any class, so add it under the class of the configurations it is for\\. The classes are: [a-zA-Z0-9, -]*nixos[a-zA-Z0-9, -]*\\.";
+          };
+        };
+
+      # An error of the module system about a definition in the inline
+      # module of a configuration names that module as the inline
+      # module of the configuration, with its path, as the refusal of a
+      # key that is not a class does, for a NixOS, a structural and a
+      # flake-parts configuration alike.
+      "test: an undeclared option in the inline module of a NixOS configuration names the module" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                configModule = {
+                  notez = [ "misspelled" ];
+                };
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.deepSeq top.children.system.x86_64-linux.children.nixos.host.value.config.notes true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `notez' does not exist\\.(.|\n)*In `the inline module of the nixos configuration `host`, at children\\.system\\.x86_64-linux\\.children\\.nixos\\.host'";
+          };
+        };
+
+      "test: an undeclared option in the inline module of a structural configuration names the module" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
+                configModule = {
+                  misspeled = 1;
+                };
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.seq top.children.structural.rack.value.config true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `misspeled' does not exist\\.(.|\n)*In `the inline module of the structural configuration `rack`, at children\\.structural\\.rack'";
+          };
+        };
+
+      "test: an undeclared option in the inline module of a flake-parts configuration names the module" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.flake-parts.configurations.site = lib.caisson.flake-parts.mkConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { ... }:
+                  {
+                    misspeled = 1;
+                  };
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.seq top.children.flake-parts.site.value.config true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `misspeled' does not exist\\.(.|\n)*In `the inline module of the flake-parts configuration `site`, at children\\.flake-parts\\.site'";
+          };
+        };
+
+      # The refusal of a key that is not a class in the inline module of
+      # a NixOS configuration names the module as the errors of the
+      # module system do.
+      "test: the refusal of a key that is not a class names the inline module of a NixOS configuration" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                configModule = {
+                  caisson.forChildren.extraDefaultModuleImports.generic = _lib: [ ];
+                };
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.deepSeq top.children.system.x86_64-linux.children.nixos.host.value.config.notes true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.extraDefaultModuleImports` has the key `generic`, in the inline module of the nixos configuration `host`, at children\\.system\\.x86_64-linux\\.children\\.nixos\\.host, and no configuration is of the class `generic`";
           };
         };
 
@@ -6922,6 +7017,147 @@ in
       };
     };
 
+  # A project whose registries hold, beside the entries it uses, an
+  # entry directory with no default.nix (`notes`) and an entry whose
+  # file throws (`wip`), in its modules, its lib overlays, and its
+  # package overlays (tests/unit/fixtures/unselected-entries). Nothing
+  # selects those entries. They fail what reads them alone: the project
+  # exports them under their names, and a flake that lists the project
+  # registers them under `producer/<name>` and composes the entries
+  # beside them.
+  unselectedEntries =
+    let
+      fixture = ./fixtures/unselected-entries;
+      # The integrations the test compositions register, and the entry
+      # `default`, which a selection of every registered entry would
+      # not leave alone.
+      selecting =
+        default: lib:
+        builtins.map (name: lib.caisson-core.libManifest.libOverlays.${name}) [
+          "flake-parts"
+          "structural"
+          default
+        ];
+      producerLib = caisson.mkLib {
+        dependencies = mockDependencies;
+        name = "producer";
+        systems = [ "x86_64-linux" ];
+        libOverlayImports = selecting "default";
+        modules = lib: lib.caisson-core.mkModules (fixture + "/modules");
+        libOverlays = lib: lib.caisson-core.mkLibOverlays (fixture + "/lib-overlays");
+        pkgOverlays = lib: lib.caisson-core.mkPkgOverlays (fixture + "/pkg-overlays");
+      };
+      producer = producerLib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule = { };
+      };
+      exports = producer.caisson.manifest.outputs.exports;
+      consumer = caisson.mkLib {
+        dependencies = mockDependencies;
+        projects = _dependencies: { inherit producer; };
+        libOverlayImports = selecting "producer/default";
+      };
+      registered = consumer.caisson-core.libManifest;
+      fromProducer = registry: builtins.filter (lib.hasPrefix "producer/") (builtins.attrNames registry);
+      reads = value: (builtins.tryEval (builtins.seq value true)).success;
+    in
+    {
+      "test: an unselected stray or throwing module of a project fails only what reads it" = {
+        expr = {
+          exported = builtins.attrNames exports.modules.nixos;
+          registered = fromProducer registered.modules.nixos;
+          service = reads consumer.caisson.modules.nixos."producer/service".key;
+          notes = reads consumer.caisson.modules.nixos."producer/notes".key;
+          wip = reads (builtins.head consumer.caisson.modules.nixos."producer/wip".imports).key;
+        };
+        expected = {
+          exported = [
+            "notes"
+            "service"
+            "wip"
+          ];
+          registered = [
+            "producer/notes"
+            "producer/service"
+            "producer/wip"
+          ];
+          service = true;
+          notes = false;
+          wip = true;
+        };
+      };
+
+      "test: an unselected stray or throwing lib overlay of a project fails only what reads it" = {
+        expr = {
+          exported = builtins.attrNames exports.libOverlays;
+          registered = fromProducer registered.libOverlays;
+          composed = consumer.producerGreeting;
+          default = reads registered.libOverlays."producer/default".overlay;
+          notes = reads registered.libOverlays."producer/notes";
+          wip = reads registered.libOverlays."producer/wip";
+        };
+        # The project registers the integrations flake-parts and
+        # structural, as every test composition does, and exports them.
+        expected = {
+          exported = [
+            "default"
+            "flake-parts"
+            "notes"
+            "structural"
+            "wip"
+          ];
+          registered = [
+            "producer/default"
+            "producer/flake-parts"
+            "producer/notes"
+            "producer/structural"
+            "producer/wip"
+          ];
+          composed = "hello";
+          default = true;
+          notes = false;
+          wip = false;
+        };
+      };
+
+      "test: an unselected stray or throwing package overlay of a project fails only what reads it" = {
+        expr = {
+          exported = builtins.attrNames exports.pkgOverlays;
+          registered = fromProducer registered.pkgOverlays;
+          projects = lib.filterAttrs (name: _: lib.hasPrefix "producer/" name) registered.pkgOverlayProjects;
+          applied =
+            let
+              overlay = lib.composeManyExtensions (
+                consumer.caisson-core.pkgOverlaysFor [ registered.pkgOverlays."producer/default" ]
+              );
+            in
+            (lib.fix (final: overlay final { })).producerPackage;
+          notes = reads registered.pkgOverlays."producer/notes";
+          wip = reads registered.pkgOverlays."producer/wip";
+        };
+        expected = {
+          exported = [
+            "default"
+            "notes"
+            "wip"
+          ];
+          registered = [
+            "producer/default"
+            "producer/notes"
+            "producer/wip"
+          ];
+          projects = {
+            "producer/default" = "producer";
+            "producer/notes" = "producer";
+            "producer/wip" = "producer";
+          };
+          applied = "a package";
+          notes = false;
+          wip = false;
+        };
+      };
+    };
+
   # The dependencies that a flake-parts configuration nested in a
   # caisson top adds to those of the caisson top. The `inputs` of the
   # nested flake have the dependencies of the caisson top and the added
@@ -7447,6 +7683,35 @@ in
           nixpkgs = true;
         };
       };
+
+      # An error of the module system about a definition in the inline
+      # module of a home-manager configuration names that module as the
+      # inline module of the configuration, with its path.
+      "test: an undeclared option in the inline module of a home-manager configuration names the module" =
+        let
+          top = flakeLibWith [ "x86_64-linux" ];
+          declared = top.caisson.structural.mkConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+                  configModule = {
+                    home.packagez = [ ];
+                  };
+                };
+              };
+          };
+          alice =
+            (top.caisson-core.finalizeTop declared).children.system.x86_64-linux.children.home-manager.alice;
+        in
+        {
+          expr = builtins.seq alice.value.config true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `home\\.packagez' does not exist\\.(.|\n)*In `the inline module of the home-manager configuration `alice`, at children\\.system\\.x86_64-linux\\.children\\.home-manager\\.alice'";
+          };
+        };
 
       # `hm` is an entry of the composed library, so it is there
       # before any evaluation and every reader of the library sees it.

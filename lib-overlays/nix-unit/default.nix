@@ -266,9 +266,9 @@
               builtins.mapAttrs (name: fileOf "the ${kind} `${kind}s.${group}.${name}`" "_file") (local entries)
             ) registry;
 
-          libOverlays = final.filterAttrs (_: entry: (entry.project or null) == null) (
-            libManifest.libOverlays or { }
-          );
+          libOverlays = final.filterAttrs (
+            name: _: ((libManifest.libOverlayProjects or { }).${name} or null) == null
+          ) (libManifest.libOverlays or { });
 
           # The registry names of the lib overlays the library applied,
           # in the order of the layers of its history.

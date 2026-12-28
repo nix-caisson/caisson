@@ -55,7 +55,7 @@ let
 in
 {
   options.caisson.flakeOutputs.modules = lib.mkOption {
-    type = lib.types.functionTo (lib.types.attrsOf (lib.types.attrsOf lib.types.deferredModule));
+    type = lib.types.functionTo (lib.types.attrsOf (lib.types.lazyAttrsOf lib.types.deferredModule));
     default = modules: modules;
     defaultText = lib.literalExpression "modules: modules";
     example = lib.literalExpression ''

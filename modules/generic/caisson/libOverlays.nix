@@ -2,6 +2,9 @@
 { config, lib, ... }:
 let
   types = import ./types.nix { inherit lib; };
+  # The project each registered lib overlay came from, by name: null
+  # for a local registration.
+  projects = config.caisson.manifest.libOverlayProjects or { };
 in
 {
   options.caisson.libOverlays = {
@@ -24,7 +27,9 @@ in
   config = {
     caisson.libOverlays = {
       export.enabled = lib.mkDefault true;
-      exported = lib.mkDefault (lib.filterAttrs (_: overlay: (overlay.project or null) == null));
+      # The entries are told apart by name, so an entry that throws
+      # when it is read fails only what reads it.
+      exported = lib.mkDefault (lib.filterAttrs (name: _: (projects.${name} or null) == null));
     };
 
     caisson.exports.libOverlays =
