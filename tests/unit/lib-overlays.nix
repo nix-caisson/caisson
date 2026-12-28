@@ -2692,6 +2692,19 @@ in
         };
       };
       otherClassEntry = otherClassLib.caisson.configs.home-manager.alice;
+      # A composition that registers the terranix integration, with
+      # the systems `extra` gives.
+      crossingLib =
+        extra:
+        caisson.mkLib (
+          {
+            dependencies = mockDependencies;
+            libOverlays = _lib: {
+              terranix = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/terranix");
+            };
+          }
+          // extra
+        );
       # A composition that declares a single system, a stand-in package
       # config, and a NixOS configuration registered under the name
       # `probe`, which records the name and the system of its
@@ -3514,6 +3527,88 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "Declare it under `caisson\\.structural\\.configurations`";
+        };
+      };
+
+      # A per-system configuration declared under the option of another
+      # integration is refused from the declaration, whatever systems
+      # are in force: with `systems` absent, with none, and with one.
+      "test: a per-system configuration declared under another integration's option is refused with any systems" =
+        {
+          expr =
+            let
+              crossedWith =
+                extra:
+                let
+                  top = (crossingLib extra).caisson.structural.mkTopConfiguration {
+                    moduleImports = _lib: [ ];
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.structural.configurations.inner = lib.caisson.terranix.mkConfiguration {
+                          configModule = { };
+                        };
+                      };
+                  };
+                in
+                (builtins.tryEval (builtins.attrNames top.caisson.manifest.children)).success;
+            in
+            {
+              absent = crossedWith { };
+              none = crossedWith { systems = [ ]; };
+              one = crossedWith { systems = [ "x86_64-linux" ]; };
+            };
+          expected = {
+            absent = false;
+            none = false;
+            one = false;
+          };
+        };
+
+      "test: a per-system configuration declared under another integration's option with no systems names the option it belongs under" =
+        {
+          expr =
+            ((crossingLib { }).caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.structural.configurations.inner = lib.caisson.terranix.mkConfiguration {
+                    configModule = { };
+                  };
+                };
+            }).caisson.manifest.children;
+          expectedError = {
+            type = "ThrownError";
+            msg = "is defined with a terranix configuration, and the option takes a[[:space:]]+structural configuration\\. Declare it under `caisson\\.terranix\\.configurations`";
+          };
+        };
+
+      # A configuration holds its integration as `type` before it is
+      # finalized, so reading it evaluates nothing of the
+      # configuration.
+      "test: a configuration holds its integration before it is finalized" = {
+        expr =
+          let
+            nixpkgsLib = crossingLib {
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+            };
+          in
+          {
+            terranix =
+              ((crossingLib { }).caisson.terranix.mkConfiguration {
+                configModule = throw "evaluated";
+              }).type;
+            nixpkgs =
+              (nixpkgsLib.caisson.nixpkgs.mkConfiguration {
+                configModule = throw "evaluated";
+              }).type;
+          };
+        expected = {
+          terranix = "terranix";
+          nixpkgs = "nixpkgs";
         };
       };
 
@@ -7056,6 +7151,60 @@ in
             }
           );
           expected = registriesOnBoth;
+        };
+
+      # A structural configuration that lists a system not in force
+      # where it is declared in `caisson.forChildren.systems` is refused,
+      # and the refusal fails every output of the caisson top, whether
+      # or not a configuration nested in it is evaluated per system. No
+      # check is published for that system.
+      "test: a structural configuration that lists a system not in force fails the outputs of the caisson top" =
+        {
+          expr = builtins.attrNames (
+            twoSystemsLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                    moduleImports = _lib: [ ];
+                    configModule.caisson.forChildren.systems = [ "riscv64-linux" ];
+                  };
+                };
+            }
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = "riscv64-linux[[:space:]]+is not among the systems in force where it is declared \\(x86_64-linux, aarch64-linux\\)";
+          };
+        };
+
+      "test: a structural configuration that lists a system not in force fails the check names with a nix-unit configuration nested in it" =
+        {
+          expr =
+            builtins.mapAttrs (_: builtins.attrNames)
+              (twoSystemsLib.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                      moduleImports = _lib: [ ];
+                      configModule =
+                        { lib, ... }:
+                        {
+                          caisson.forChildren.systems = [ "riscv64-linux" ];
+                          caisson.nix-unit.configurations.inner = lib.caisson.nix-unit.mkConfiguration {
+                            configModule = { };
+                          };
+                        };
+                    };
+                  };
+              }).checks;
+          expectedError = {
+            type = "ThrownError";
+            msg = "riscv64-linux[[:space:]]+is not among the systems in force where it is declared \\(x86_64-linux, aarch64-linux\\)";
+          };
         };
 
       # `caisson.checks.evaluation.enable = false` under `perSystem`

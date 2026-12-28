@@ -534,4 +534,16 @@ in
     };
     message = "caisson.system-manager: the `nixos` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nixos/modules/config/nix.nix`.";
   };
+
+  # The bridge for the daemon options that NixOS' nix.nix declares
+  # disables a module of system-manager. A system-manager source that
+  # no longer holds that module is refused, with the file and the
+  # advice to remove the bridge. The stub system-manager source holds
+  # no such module.
+  systemManagerSourceLacksDisabledModule = {
+    value = stubSourceValue "system-manager" {
+      nixos = ./sources/nixos-daemon-options;
+    };
+    message = "caisson.system-manager: the `system-manager` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nix/modules/upstream/nixpkgs/nix.nix`, the module that caisson's bridge for the `nix.enable` and `nix.package` declarations of NixOS' nixos/modules/config/nix.nix disables (`compatModulesFor` in lib-overlays/system-manager). The clash it bridges is gone, so the bridge can be removed.";
+  };
 }

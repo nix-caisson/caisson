@@ -332,10 +332,19 @@
           };
         };
 
+      # A package config, as `mkConfiguration` returns it: it holds its
+      # integration as `type`, as `caisson-core.mkConfiguration` makes
+      # a configuration, and it is called through `__functor`
+      # (`packageConfigOf`).
+      finalizeConfiguration = args: {
+        type = "nixpkgs";
+        __functor = _self: packageConfigOf args;
+      };
+
       # Finalize a package config: evaluate it and build its sets. `lib`
       # is the lib the constructor was called through, the lib the
       # config is declared under.
-      finalizeConfiguration =
+      packageConfigOf =
         args:
         { name, parent }:
         let

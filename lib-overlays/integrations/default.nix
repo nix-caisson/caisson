@@ -42,8 +42,9 @@
 #                        back as data.
 #   resolveEcosystemSrc  the layered ecosystem-source resolution:
 #                        caisson-core's `resolve` (the explicit
-#                        argument, then the composition's declared
-#                        `defaultEcosystemSrc.<name>`, then the pinned
+#                        argument, then the `<name>` that the
+#                        `defaultEcosystemSrc` function of the mkLib
+#                        call returns, then the pinned
 #                        source with exactly the declared name), with
 #                        the miss interpreted here, where the
 #                        integration knows what to say; the resolver
@@ -2540,10 +2541,10 @@
         in
         classChecked lib.types.deferredModule;
 
-      # The integration a configuration belongs to, read from what
-      # finalizing it returned: the type of the manifest, or of the
-      # evaluations of a configuration evaluated per system, null where
-      # it has none.
+      # The integration a plain function of `{ name, parent }` belongs
+      # to, read from what finalizing it returned: the type of the
+      # manifest, or of the evaluations of a configuration evaluated
+      # per system, null where it has none.
       typeOfFinalized =
         finalized:
         if !builtins.isAttrs finalized then
@@ -2557,22 +2558,24 @@
 
       # The option type of a configuration of the integration
       # `integration`: what `lib.caisson.<integration>.mkConfiguration`
-      # returns, a function of exactly `{ name, parent }`, or a deferred
-      # configuration (`caisson-core.mkDeferredConfiguration`). A
-      # configuration of another integration is refused when it is
-      # finalized, with the option and the file that define it. The
-      # type reads the integration of a configuration from the manifest
-      # that finalizing it returns, and it forces nothing more of that
-      # manifest than its `type`. A deferred configuration states its
-      # type before any args are given, so the type reads it there.
+      # returns, called as a function of exactly `{ name, parent }`, or
+      # a deferred configuration (`caisson-core.mkDeferredConfiguration`).
+      # A configuration of another integration is refused when it is
+      # finalized, with the option and the file that define it. A
+      # configuration holds its integration as `type` before it is
+      # finalized, so the type reads it there whatever systems are in
+      # force, as it reads the type a deferred configuration states.
+      # A plain function of `{ name, parent }` holds no `type`, so the
+      # type reads its integration from the manifest that finalizing
+      # it returns.
       configurationTypeOf =
         lib: integration:
         let
           isConfiguration =
             value:
-            builtins.isFunction value
+            (builtins.isFunction value || (builtins.isAttrs value && value ? __functor))
             &&
-              builtins.functionArgs value == {
+              functionArgs value == {
                 name = false;
                 parent = false;
               };
@@ -2602,7 +2605,9 @@
             def
             // {
               value =
-                if isConfiguration child then
+                if isConfiguration child && child ? type then
+                  if child.type == integration then child else throw (refusal loc def child.type)
+                else if isConfiguration child then
                   { name, parent }:
                   let
                     finalized = child { inherit name parent; };
@@ -2719,8 +2724,10 @@
       # declare child configurations of that integration. It declares
       # `caisson.<name>.configurations`, which takes what
       # `lib.caisson.<name>.mkConfiguration` returns and holds the
-      # finished manifest, and `caisson.<name>.exported`, which selects
-      # those that it exports to its parent. A configuration learns its name and
+      # finished manifest, `caisson.<name>.exported`, which selects
+      # those that it exports to its parent, and `caisson.<name>.exportNote`,
+      # a sentence the caisson top records in the export record for
+      # them. A configuration learns its name and
       # its parent from where it is declared, so the option finalizes
       # each entry when it is read, with its attribute name, such as
       # `laptop` in `caisson.nixos.configurations.laptop`, and the
@@ -3196,7 +3203,7 @@
       # configurations nested in it, and Nix needs every name of an
       # attribute set before it returns any of them. A missing import or
       # a missing file is such an error. A refused
-      # `caisson.forChildren.systems` (`inheritedFrom` in caisson-core)
+      # `caisson.forChildren.systems` (`checkedChildSystems` in caisson-core)
       # is one, and so is a missing ecosystem source
       # (`resolveEcosystemSrc`). A constructor called with an argument
       # its pattern does not name is one: Nix refuses the call, so there
@@ -5782,7 +5789,7 @@
               "the path ${toString value}"
             else if type == "list" then
               "a list"
-            else if type == "lambda" then
+            else if type == "lambda" || value ? __functor then
               "a function"
             else if isManifest value || final.caisson-core.isDeferred value then
               let

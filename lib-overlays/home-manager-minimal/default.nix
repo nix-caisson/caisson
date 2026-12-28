@@ -43,8 +43,8 @@
         home-manager-minimal = final.caisson.integrations.mkAltIntegration {
           inherit over;
           # The arguments of `lib.caisson.home-manager.mkConfiguration`,
-          # documented there, and the same result: a configuration, a
-          # function of `{ name, parent }`. This entry point evaluates
+          # documented there, and the same result: a configuration,
+          # called with `{ name, parent }`. This entry point evaluates
           # with the necessary modules alone;
           # lib.caisson.home-manager.mkConfiguration evaluates with
           # home-manager's whole module tree.
