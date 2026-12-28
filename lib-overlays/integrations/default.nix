@@ -988,7 +988,10 @@
       #   what each level above added for the nearest configurations of
       #   the class where this configuration is one of them
       #   (`caisson.forNearestChildren.extraDefaultModuleImports`), with
-      #   its level and file and `nearest = true`;
+      #   its level and file and `nearest = true`, then what the parent
+      #   added for its direct children
+      #   (`caisson.forDirectChildren.extraDefaultModuleImports`), with
+      #   its level and file and `direct = true`;
       # - `selected`: the registry keys of the modules selected, null
       #   for a module that is not from the registry.
       #
@@ -1040,6 +1043,7 @@
                 inherit (pair.entry) level file;
               }
               // (if pair.entry.nearest or false then { nearest = true; } else { })
+              // (if pair.entry.direct or false then { direct = true; } else { })
           ) (defaultSelectionOf class { inherit lib manifest; } registry);
           selected = builtins.map keyOf (moduleImportsOf class { inherit lib manifest; } args registry);
         };
@@ -1150,7 +1154,9 @@
       # class (`caisson.forChildren.extraDefaultModuleImports`), then
       # what they added for the nearest configurations of the class
       # where this configuration is one of them
-      # (`caisson.forNearestChildren.extraDefaultModuleImports`), each
+      # (`caisson.forNearestChildren.extraDefaultModuleImports`), then
+      # what its parent added for its direct children
+      # (`caisson.forDirectChildren.extraDefaultModuleImports`), each
       # applied to the lib of the configuration.
       #
       # `extraModuleImports` of the configuration is appended to

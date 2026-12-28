@@ -348,9 +348,12 @@ let
     let
       type = ref.type or null;
       encodePath = percentEncode ":@/";
+      # An owner or repository keeps no `/`: a GitLab subgroup owner
+      # `veloren/dev` renders `veloren%2Fdev`.
+      encodeSegment = percentEncode ":@";
     in
     if type == "github" || type == "gitlab" || type == "sourcehut" then
-      "${type}:${encodePath ref.owner}/${encodePath ref.repo}"
+      "${type}:${encodeSegment ref.owner}/${encodeSegment ref.repo}"
       + (
         if ref ? rev then
           "/${ref.rev}"

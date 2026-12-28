@@ -14,6 +14,13 @@
       repo = "attributes";
       flake = false;
     };
+    typed-url = {
+      type = "git";
+      url = "https://example.org/typed.git";
+      ref = "dev";
+      submodules = true;
+      flake = false;
+    };
     indirect.flake = false;
     relative.url = "./sub";
     relative-parent.url = "../sub";
