@@ -232,6 +232,16 @@ Where a tool has an integration named `caisson-<tool>` and one named
 configurations in caisson's tree. The `<tool>` integration takes
 configurations written in the tool's upstream form, for porting.
 
+A configuration nested in the caisson top, whether an integration in
+the table evaluates it or one written by following
+[Writing an integration](https://nix-caisson.github.io/docs/guides/writing-an-integration.html),
+is read from `configs/<integration>/<name>`, selects modules from
+`modules/<class>/<name>`, gets the modules that `caisson.forChildren`,
+`caisson.forNearestChildren`, and `caisson.forDirectChildren` add,
+declares checks that the caisson top publishes under
+`checks.<system>`, and fails only the outputs built from it when it
+misspells an option.
+
 ## Ecosystem sources
 
 An integration takes the source for its tool from the first of these
