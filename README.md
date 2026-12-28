@@ -24,22 +24,24 @@
 
 caisson is a Nix library for declaring configurations nested inside one
 another and publishing them as outputs. A project's outermost
-configuration is its caisson top. The caisson top declares NixOS,
+configuration is its caisson top. The caisson top can declare NixOS,
 nix-darwin, home-manager, system-manager, hjem, colmena, disko,
 microvm.nix, terranix, nvf, nixvim, and other configurations. Each of
 those can declare more configurations. A colmena configuration holds
-the NixOS configurations it deploys, and a NixOS configuration holds
-the home-manager configurations for its users. A nested configuration
-is evaluated with what its parent gives it: the library and pins, the
-systems, the package set, and modules added to its defaults.
+the NixOS configurations it deploys, and a NixOS configuration can
+hold the home-manager configurations for its users. A nested
+configuration is evaluated with what its parent gives it: the library
+and pins, the systems, the package set, and modules added to its
+defaults.
 
 caisson keeps library functions, modules, and configurations in
-separate files and finds each file by its path. Library functions
-live in `lib` under the project name. Modules are registered under
-their class, the module system they belong to. A NixOS module
-therefore stays out of a home-manager configuration. Each registered
-file reads the dependencies pinned by the project that defines it,
-its closed-over dependencies. A project that imports a module from
+separate files and finds each file by its path. By convention,
+library functions live in `lib` under the project name. Modules are
+registered under their class, the module system they belong to. A
+NixOS module therefore stays out of a home-manager configuration.
+Each file registered with a constructor such as `mkModule` reads the
+dependencies pinned by the project that defines it, its closed-over
+dependencies. A project that imports a module from
 another project does not declare that module's dependencies.
 
 A project can be a flake, or a `default.nix` whose dependencies are
