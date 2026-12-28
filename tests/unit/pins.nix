@@ -282,6 +282,57 @@ let
         upgrades.nixpkgs.updater = "release";
       }).caisson-core.libManifest.dependencies.nixpkgs.upgrade.updater == "release";
 
+    # A flake with no flake.lock in its source, which Nix locks in
+    # memory: the lock names no input, and each input's ref is the one
+    # its flake.nix declares, as a url, as ref attributes, or as an
+    # indirect ref to its name when it declares neither. No input is
+    # overridden, since there is no lock to compare with.
+    pinsFlakeUnlockedUrlFromDeclarations =
+      let
+        tree = "/nix/store/55555555555555555555555555555555-source";
+        s =
+          (pins.flake {
+            self.outPath = ./fixtures/pins-flake-unlocked;
+            declared.outPath = tree;
+            attributes.outPath = tree;
+            indirect.outPath = tree;
+            undeclared.outPath = tree;
+          }).dependencies;
+      in
+      s.declared.pin.url == "github:example/declared"
+      && s.declared.pin.follows == null
+      && s.attributes.pin.url == "github:example/attributes"
+      && s.indirect.pin.url == "flake:indirect"
+      && s.undeclared.pin.url == null
+      && !s.declared.pin.overridden;
+
+    # The same flake's `follows` inputs: the path each declares, with
+    # the ref of the input it lands on when that is an input of the
+    # flake, and no ref when it steps into the inputs of an input or
+    # lands on the flake itself.
+    pinsFlakeUnlockedFollowsFromDeclarations =
+      let
+        tree = "/nix/store/55555555555555555555555555555555-source";
+        s =
+          (pins.flake {
+            self.outPath = ./fixtures/pins-flake-unlocked;
+            declared.outPath = tree;
+            follower.outPath = tree;
+            nested.outPath = tree;
+            self-follower.outPath = tree;
+          }).dependencies;
+      in
+      s.follower.pin.follows == [ "declared" ]
+      && s.follower.pin.url == "github:example/declared"
+      &&
+        s.nested.pin.follows == [
+          "declared"
+          "inner"
+        ]
+      && s.nested.pin.url == null
+      && s.self-follower.pin.follows == [ ]
+      && s.self-follower.pin.url == null;
+
     # A bare path or string input is a tree with that out path.
     pinsFlakeBareInput =
       let
