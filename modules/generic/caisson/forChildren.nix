@@ -98,8 +98,9 @@
         evaluated once, such as a structural or flake-parts
         configuration, may list only systems in force where it is
         declared. caisson-core refuses a system that is not among
-        them when it works out the systems of the configurations
-        nested in this configuration. The refusal is an error in the
+        them where the manifest of this configuration records the
+        list, whatever is nested in this configuration, and no check
+        is published for that system. The refusal is an error in the
         structure of the configuration tree, so it fails every output
         of the caisson top.
       '';

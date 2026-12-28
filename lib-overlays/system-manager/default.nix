@@ -97,25 +97,61 @@
       # system-manager imports selected NixOS modules from the nixpkgs
       # the evaluation runs on. The nixos/modules/config/nix.nix of
       # nixos-unstable declares and defines options in two ways, (1) and
-      # (2) below, that system-manager's module set does not absorb. They are bridged here, where every
-      # system-manager evaluation composes. Delete the bridge when
-      # system-manager absorbs (1) and (2): each half fails loudly
-      # (duplicate declaration / unused disable) when its reason
-      # disappears.
+      # (2) below, that system-manager's module set does not absorb.
+      # They are bridged here, where every system-manager evaluation
+      # composes. When the reason for a half disappears:
+      #
+      # - (1) is left out, without an error, once the ignored-options
+      #   file of system-manager mentions `displayManager`. If
+      #   system-manager declares the option in another file, the
+      #   evaluation fails with a duplicate declaration of the option.
+      #   If NixOS' nix.nix stops defining it, the sink stays and
+      #   declares an option nothing defines, without an error.
+      # - (2) is left out, without an error, once NixOS' nix.nix no
+      #   longer declares `nix.enable`. If the system-manager source no
+      #   longer holds the module (2) disables, the evaluation fails
+      #   with a message that names the file and says the bridge can
+      #   be removed (`checkedSrcFor`), since a `disabledModules` entry
+      #   for a file nothing imports is ignored.
+
+      # The module (2) disables, in the system-manager source.
+      nixStubFile = "nix/modules/upstream/nixpkgs/nix.nix";
+
+      # Whether NixOS' nix.nix in `nixpkgsSrc` declares the daemon
+      # options `nix.enable` and `nix.package`, which clash with the
+      # declarations of system-manager's `nixStubFile`.
+      nixosNixOwnsDaemonOptionsIn =
+        nixpkgsSrc:
+        builtins.length (
+          builtins.split "options = \\{[[:space:]]+nix = \\{[[:space:]]+enable = (lib\\.)?mkOption" (
+            builtins.readFile "${nixpkgsSrc}/nixos/modules/config/nix.nix"
+          )
+        ) > 1;
+
+      # The system-manager source `src`, refused where bridge (2)
+      # applies and the source no longer holds the module it disables.
+      checkedSrcFor =
+        {
+          src,
+          nixpkgsSrc,
+          what,
+        }:
+        if nixosNixOwnsDaemonOptionsIn nixpkgsSrc && !builtins.pathExists "${src}/${nixStubFile}" then
+          throw "caisson.system-manager: the `system-manager` ecosystem source of ${what} does not hold `${nixStubFile}`, the module that caisson's bridge for the `nix.enable` and `nix.package` declarations of NixOS' nixos/modules/config/nix.nix disables (`compatModulesFor` in lib-overlays/system-manager). The clash it bridges is gone, so the bridge can be removed."
+        else
+          src;
+
       compatModulesFor =
         { src, nixpkgsSrc }:
         let
-          nixosNixModuleText = builtins.readFile "${nixpkgsSrc}/nixos/modules/config/nix.nix";
-
           # (1) That module defines `services.displayManager.hiddenUsers`
           # (hiding nixbld users from display managers), an option nothing
           # in a system-manager eval declares, which is fatal structurally,
           # before any mkIf can discharge it. Declare the sink, following
           # system-manager's ignored-options pattern: no display
-          # manager exists in a system-manager config. The sink retires
-          # itself when the ignored-options file of system-manager (the
-          # likely fix site) mentions the option; a fix landing anywhere
-          # else surfaces as a duplicate declaration at that pin's gate.
+          # manager exists in a system-manager config. The sink is left
+          # out when the ignored-options file of system-manager (the
+          # likely fix site) mentions the option.
           smIgnoredOptionsText = builtins.readFile "${src}/nix/modules/upstream/nixpkgs/default.nix";
           smDeclaresDisplayManager = final.hasInfix "displayManager" smIgnoredOptionsText;
           displayManagerSinkModule = final.caisson.integrations.caissonModule {
@@ -134,19 +170,18 @@
 
           # (2) That module also declares `nix.enable`/`nix.package`
           # itself, colliding with system-manager's stub declarations of
-          # the same options (nix/modules/upstream/nixpkgs/nix.nix). When the NixOS
+          # the same options (`nixStubFile`). When the NixOS
           # module owns the options, disable the stub and re-provide the
           # config facts it held: nix.conf must replace a foreign
           # distro's existing file, flakes stay on by default, and
           # `nix.enable` keeps the stub's off-by-default. The NixOS
           # declaration defaults it on, which would create nixbld users
           # for system-manager configurations that did not ask for nix management.
-          nixosNixOwnsDaemonOptions = final.hasInfix "services.displayManager" nixosNixModuleText;
           nixStubReplacementModule = final.caisson.integrations.caissonModule {
             key = "caisson.systemManager.nixpkgsCompatNixStub";
             file = "caisson-system-manager:nixpkgs-compat-nix-stub";
             module = {
-              disabledModules = [ "${src}/nix/modules/upstream/nixpkgs/nix.nix" ];
+              disabledModules = [ "${src}/${nixStubFile}" ];
               imports = [
                 (
                   { config, lib, ... }:
@@ -168,7 +203,7 @@
           };
         in
         final.optional (!smDeclaresDisplayManager) displayManagerSinkModule
-        ++ final.optional nixosNixOwnsDaemonOptions nixStubReplacementModule;
+        ++ final.optional (nixosNixOwnsDaemonOptionsIn nixpkgsSrc) nixStubReplacementModule;
 
       # What `makeSystemConfig` of system-manager's `nix/lib.nix` does,
       # reproduced against the same source tree, with the evaluation it
@@ -432,9 +467,12 @@
         { lib, manifest }:
         let
           selection = lib.caisson.integrations;
-          src = resolveEcosystemSrc {
-            explicit = args.ecosystemSrc or null;
-            inherit manifest;
+          src = checkedSrcFor {
+            src = resolveEcosystemSrc {
+              explicit = args.ecosystemSrc or null;
+              inherit manifest;
+            };
+            inherit nixpkgsSrc what;
           };
 
           name = manifest.name or null;

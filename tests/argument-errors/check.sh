@@ -168,7 +168,7 @@ check_lines() {
 # provide.
 check_lines "mkModule of a file without the closure layer" \
   'builtins.head (lib.caisson-core.mkModule "nixos" (builtins.toFile "without-closure.nix" "{ config, lib, ... }: { }")).imports' \
-  'In module of class `nixos` imported from `/nix/store/' \
+  'In module for the registry key `nixos` imported from `/nix/store/' \
   '-without-closure.nix`.' \
   'module requires `config` and `lib`, which the closure attrset does not hold.'
 
