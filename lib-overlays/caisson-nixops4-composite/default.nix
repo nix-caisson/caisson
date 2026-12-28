@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
-# The caisson-nixops4-composite integration: a composite of a NixOps4
-# deployment, a component that holds further components as its
-# members. The root component NixOps4 deploys is the outermost
-# composite, declared under the name `nixops4`, for the output it
-# fills.
+# The caisson-nixops4-composite integration: a NixOps4 composite, a
+# component that holds further components as its members. The root,
+# the component NixOps4 starts from, is the outermost composite,
+# declared under the name `nixops4`, for the output it fills.
 #
 # A composite is a deferred configuration (caisson-core's
 # `mkDeferredConfiguration`): it is evaluated when NixOps4 deploys,
@@ -97,7 +96,7 @@
           absoluteMemberPath = path ++ [ member ];
         }) entries;
 
-      # The root of a deployment, as NixOps4's `mkRoot` returns it, over
+      # The root, as NixOps4's `mkRoot` returns it, over
       # the entry of the root composite. `rootFunction` finalizes the
       # root with the args NixOps4 passes and returns its export.
       # `getProviders` finalizes it with the deploying system alone and
@@ -291,8 +290,9 @@
                 has, and whether each is a composite or a resource, must not depend on its
                 members or on their outputs.
               '';
-              # The member paths of the resources in the tree of this
-              # composite that hold state, each once.
+              # The member paths of the state resources that the
+              # resources in the tree of this composite are tracked in,
+              # each once.
               stateResources = final.unique (
                 builtins.concatMap (
                   member:
@@ -342,7 +342,7 @@
             }
             // (
               # The root gives a program that reads the outputs NixOps4
-              # recorded, when a resource of the deployment holds state.
+              # recorded, when a resource in its tree is tracked.
               if path == [ ] then
                 {
                   discoverArgs =
