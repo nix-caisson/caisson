@@ -5,7 +5,7 @@
 # message it must fail with. `lib`
 # is caisson's composed library, and `nixops4` the NixOps4 source,
 # whose component modules the NixOps4 integrations evaluate. The
-# deployments use a provider written here, `probe`, whose resource
+# resources use a provider written here, `probe`, whose resource
 # type `exec` has the output `stdout`, so nothing of NixOps4's flake
 # outputs is evaluated.
 #
@@ -285,6 +285,23 @@ in
         )
       )).argsNeeded;
     message = "`x` both as a composite and as a";
+  };
+
+  # The root of the upstream-compatible integration is a composite: a
+  # root that sets `type` is refused where its members are read, as
+  # NixOps4 refuses a root that is a resource.
+  upstreamRootThatIsAResource = {
+    value =
+      (rootOf (upstreamTopWith [
+        (
+          { providers, ... }:
+          {
+            providers.probe = provider;
+            type = providers.probe.exec;
+          }
+        )
+      ])).outputs.export;
+    message = "the root sets `type`, which makes it a resource. NixOps4 requires";
   };
 
   # A flake publishes one root as `nixops4`.
