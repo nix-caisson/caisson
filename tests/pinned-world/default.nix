@@ -9692,8 +9692,16 @@ let
 
     # A nixidy configuration is published as
     # `nixidyEnvs.<system>.<name>`, and its rendered environment is the
-    # environment the `mkEnv` of nixidy renders from the same module on the same
-    # package set.
+    # environment the `mkEnvs` of nixidy renders under the same name
+    # from the same module on the same package set: its environment is
+    # the name it is declared under, and its root path is
+    # `./manifests/<name>`. A module of the configuration sets others
+    # over those, as it does under `mkEnvs`. A nixidy configuration
+    # nested in another configuration takes the name it is declared
+    # under there. A nixidy configuration that is a caisson top is
+    # declared under no name, and it renders the environment the
+    # `mkEnv` of nixidy renders from the same module, whatever the
+    # name of the composition.
     nixidyIsTheEnvironmentNixidyRenders =
       let
         module = {
@@ -9704,23 +9712,91 @@ let
             resources.configMaps.demo.data.greeting = "hello";
           };
         };
+        elsewhere = {
+          nixidy.env = "elsewhere";
+          nixidy.target.rootPath = "./elsewhere";
+        };
         top = hiveLib.caisson.structural.mkTopConfiguration {
           moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
-              caisson.nixidy.configurations.prod = lib.caisson.nixidy.mkConfiguration {
-                ecosystemSrc = dependencies: dependencies.nixidy;
-                configModule = module;
+              caisson.nixidy.configurations = {
+                prod = lib.caisson.nixidy.mkConfiguration {
+                  ecosystemSrc = dependencies: dependencies.nixidy;
+                  configModule = module;
+                };
+                staging = lib.caisson.nixidy.mkConfiguration {
+                  ecosystemSrc = dependencies: dependencies.nixidy;
+                  configModule = module;
+                };
+                moved = lib.caisson.nixidy.mkConfiguration {
+                  ecosystemSrc = dependencies: dependencies.nixidy;
+                  configModule = {
+                    imports = [
+                      module
+                      elsewhere
+                    ];
+                  };
+                };
+              };
+              caisson.structural.configurations.cluster = lib.caisson.structural.mkConfiguration {
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.nixidy.configurations.nested = lib.caisson.nixidy.mkConfiguration {
+                      ecosystemSrc = dependencies: dependencies.nixidy;
+                      configModule = module;
+                    };
+                  };
               };
             };
+        };
+        envs = top.nixidyEnvs.x86_64-linux;
+        upstreamEnvs = inputs.nixidy.lib.mkEnvs {
+          inherit pkgs;
+          envs = {
+            prod.modules = [ module ];
+            staging.modules = [ module ];
+            moved.modules = [
+              module
+              elsewhere
+            ];
+            nested.modules = [ module ];
+          };
+        };
+        sameAs =
+          env: upstream:
+          env.environmentPackage.drvPath == upstream.environmentPackage.drvPath
+          && env.config.nixidy.env == upstream.config.nixidy.env
+          && env.config.nixidy.target.rootPath == upstream.config.nixidy.target.rootPath;
+        namedTop = (core.mkLib (hiveLibArgs // { name = "apps"; })).caisson.nixidy.mkTopConfiguration {
+          ecosystemSrc = dependencies: dependencies.nixidy;
+          moduleImports = _lib: [ ];
+          configModule = module;
         };
         upstream = inputs.nixidy.lib.mkEnv {
           inherit pkgs;
           modules = [ module ];
         };
       in
-      top.nixidyEnvs.x86_64-linux.prod.environmentPackage.drvPath == upstream.environmentPackage.drvPath
+      builtins.attrNames envs == [
+        "moved"
+        "nested"
+        "prod"
+        "staging"
+      ]
+      && sameAs envs.prod upstreamEnvs.prod
+      && sameAs envs.staging upstreamEnvs.staging
+      && sameAs envs.moved upstreamEnvs.moved
+      && sameAs envs.nested upstreamEnvs.nested
+      && envs.prod.config.nixidy.env == "prod"
+      && envs.prod.config.nixidy.target.rootPath == "./manifests/prod"
+      && envs.moved.config.nixidy.env == "elsewhere"
+      && envs.moved.config.nixidy.target.rootPath == "./elsewhere"
+      && envs.nested.config.nixidy.target.rootPath == "./manifests/nested"
+      && sameAs namedTop upstream
+      && namedTop.config.nixidy.env == "default"
       # The configuration records the nixidy it selects.
       &&
         top.caisson.manifest.children.system.x86_64-linux.children.nixidy.prod.ecosystems.nixidy == {
@@ -12101,6 +12177,67 @@ let
       && fails checks.json.drvPath
       && fails checks.environment.drvPath
       && builtins.isString checks.registries.drvPath;
+
+    # The treefmt-nix configuration `formatter` of a composition that
+    # knows its root has the check `treefmt` whether or not its
+    # package set and its source evaluate. A `formatter` whose package
+    # set selection fails, or whose treefmt-nix source caisson refuses,
+    # fails that check and its `formatter` output alone. The NixOS
+    # configuration beside it and its check evaluate, and the
+    # `checks` output lists every check.
+    aFailingFormatterFailsItsCheckAlone =
+      let
+        rootedLib = core.mkLib (hiveLibArgs // { root.outPath = ./.; });
+        topWith =
+          formatterArgs:
+          rootedLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.treefmt-nix.configurations.formatter = lib.caisson.treefmt-nix.mkConfiguration (
+                  {
+                    configModule = {
+                      projectRootFile = "flake.nix";
+                      programs.nixfmt.enable = true;
+                    };
+                  }
+                  // formatterArgs
+                );
+                caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+                  configModule = minimalNixosBase;
+                };
+              };
+          };
+        fails = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
+        confined =
+          top:
+          builtins.attrNames top.checks.x86_64-linux == [
+            "registries"
+            "toplevel"
+            "treefmt"
+          ]
+          && builtins.isString top.checks.x86_64-linux.toplevel.drvPath
+          && builtins.isString top.checks.x86_64-linux.registries.drvPath
+          && builtins.attrNames top.nixosConfigurations == [ "good" ]
+          && builtins.attrNames top.formatter == [ "x86_64-linux" ]
+          && fails top.checks.x86_64-linux.treefmt.drvPath
+          && fails top.formatter.x86_64-linux.drvPath;
+      in
+      confined (topWith {
+        ecosystemSrc = dependencies: dependencies.treefmt-nix;
+        defaultPkgs = _pkgSets: throw "no package set";
+      })
+      && confined (topWith {
+        ecosystemSrc = dependencies: dependencies.nixpkgs;
+      })
+      # The same configuration on a package set and a source that
+      # evaluate builds its check.
+      &&
+        builtins.isString
+          (topWith {
+            ecosystemSrc = dependencies: dependencies.treefmt-nix;
+          }).checks.x86_64-linux.treefmt.drvPath;
 
     # A directory reader lists every entry of the directory it reads,
     # and an entry that is not a directory holding a default.nix

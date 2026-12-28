@@ -1586,12 +1586,21 @@
       #
       # `checks` is a function that returns the default checks of the
       # integration for an evaluation result that has a system, by
-      # name. caisson calls it with `{ outputs, system, pkgs, pkgSets }`:
-      # `outputs` are the outputs of the evaluation result as its
-      # manifest holds them, `system` is the system of the evaluation
-      # result, `pkgSets` are the package sets for that system by the
-      # name of the package config, and `pkgs` is the set the selection
-      # of the configuration picks of them. Each check it returns is
+      # name. caisson calls it with
+      # `{ outputs, system, pkgs, pkgSets, name, root }`: `outputs` are
+      # the outputs of the evaluation result as its manifest holds them,
+      # `system` is the system of the evaluation result, `pkgSets` are
+      # the package sets for that system by the name of the package
+      # config, `pkgs` is the set the selection of the configuration
+      # picks of them, `name` is the name of the configuration, null at
+      # a caisson top, and `root` is the root of the caisson top
+      # (`mkLib`'s `root`), null where it has none. The names of the
+      # checks it returns are read from `system`, `name`, and `root`, or
+      # from names the modules of the configuration declare, such as
+      # the packages of a flake. A configuration whose package set or
+      # ecosystem source fails then fails the derivations of its
+      # checks, and the `checks` output that lists them evaluates.
+      # Each check it returns is
       # `{ derivation; category; description; }`: `derivation` is the
       # derivation of the check for that system, `category` is the name
       # of a category of checks, and `description` is a sentence saying
@@ -1904,8 +1913,9 @@
               # it declares none of those, the check `evaluation`. caisson
               # calls `checks` with the outputs, the system, the package
               # sets for that system, by the name of the package config,
-              # as `pkgSets`, and the set the selection of the
-              # configuration picks of them as `pkgs`.
+              # as `pkgSets`, the set the selection of the configuration
+              # picks of them as `pkgs`, the name of the configuration as
+              # `name`, and the root of the caisson top as `root`.
               checksFor =
                 system:
                 let
@@ -1931,6 +1941,8 @@
                           pkgs
                           pkgSets
                           ;
+                        name = given.manifest.name or null;
+                        root = given.manifest.root or null;
                       });
                   ofTop =
                     if declaring == null then
