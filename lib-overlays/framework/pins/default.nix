@@ -41,8 +41,14 @@
 #   pin.url        the ref as the pin files write it; for a flake input
 #                  its lock does not name, such as every input of a
 #                  flake with no flake.lock in its source, the ref its
-#                  flake.nix declares (null for an input that follows
-#                  the flake itself)
+#                  flake.nix declares, an input taken from a formal
+#                  argument of `outputs` being an indirect ref to its
+#                  name. Null for an input that follows the flake
+#                  itself, for a `follows` that the lock does not name
+#                  and that steps into the inputs of an input, and for
+#                  an input that flake.nix neither declares nor names
+#                  as a formal argument of `outputs`, such as a
+#                  hand-wired input
 #   pin.rev, pin.narHash, pin.lastModified
 #                  the identity of the tree, where the pin system
 #                  records it
@@ -58,8 +64,10 @@
 # from `self`.
 #   pin.overridden `pins.flake` and `pins.npins`: the resolved tree
 #                  differs from the pin files (an `--override-input`
-#                  was passed, or NPINS_OVERRIDE_<name> is set), so
-#                  `pin.url` describes the pin files, not the tree.
+#                  was passed, a lock Nix did not rewrite records
+#                  another ref than flake.nix declares, or
+#                  NPINS_OVERRIDE_<name> is set), so `pin.url`
+#                  describes the pin files, not the tree.
 #                  `pins.flake` compares the tree with the lock, so an
 #                  input the lock does not name is never overridden
 #
@@ -159,10 +167,12 @@ let
   # null when the flake has no `flake.nix`). They stand for an input the
   # lock does not name: every input of a flake evaluated with no
   # `flake.lock` in its source, which Nix locks in memory. The ref is
-  # the declared `url`, written as Nix writes it in a lock, or the
-  # declared ref attributes. An input declared with neither is an
-  # indirect ref to its name, as Nix resolves it. An input that
-  # `flake.nix` does not declare has neither a ref nor a path. A
+  # the declared `url`, written as Nix writes it in a lock (a relative
+  # path as a `path:` ref), or the declared ref attributes. An input
+  # declared with neither, such as one taken from a formal argument of
+  # `outputs`, is an indirect ref to its name, as Nix resolves it. An
+  # input that `flake.nix` neither declares nor names as a formal
+  # argument of `outputs` has neither a ref nor a path. A
   # `follows` is the declared path split at `/`. Its ref is the ref of
   # the input it lands on when that is an input of the flake. It is
   # null when the path steps into the inputs of an input, which
@@ -187,10 +197,12 @@ let
               else
                 null
             else if declared ? url then
-              if builtins ? parseFlakeRef then
-                flakeLock.refToString (builtins.parseFlakeRef declared.url)
-              else
-                declared.url
+              let
+                # A relative path (`./sub`, `../sub`, `.`) is a `path:`
+                # ref, which is how Nix reads and locks it.
+                ref = if builtins.substring 0 1 declared.url == "." then "path:" + declared.url else declared.url;
+              in
+              if builtins ? parseFlakeRef then flakeLock.refToString (builtins.parseFlakeRef ref) else ref
             else if declared ? type then
               flakeLock.refToString (
                 builtins.removeAttrs declared [
@@ -235,12 +247,20 @@ let
             file = "${builtins.toString self.outPath}/flake.lock";
           } (flakeLock.checkVersion "pins.flake" lock);
       # The input declarations of the flake's `flake.nix`, read by path
-      # only where the lock does not name an input.
+      # only where the lock does not name an input. Nix also takes an
+      # input from each formal argument of `outputs` other than `self`
+      # that `inputs` does not declare, as an input declared with no
+      # ref, so each such argument is declared as `{ }`.
       declarations =
         let
           file = self.outPath + "/flake.nix";
+          flake = builtins.import file;
+          formals = builtins.removeAttrs (builtins.functionArgs (flake.outputs or (_: { }))) [ "self" ];
         in
-        if builtins.pathExists file then (builtins.import file).inputs or { } else null;
+        if builtins.pathExists file then
+          builtins.mapAttrs (_: _: { }) formals // flake.inputs or { }
+        else
+          null;
       # An input handed over as a bare path or store-path string, as a
       # hand-wired flake or `callConsumerFlake`'s pool may pass it, is
       # a tree with that out path.
