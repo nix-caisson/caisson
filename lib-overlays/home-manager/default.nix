@@ -273,13 +273,20 @@
           };
 
           # The home-manager command of the home-manager configuration:
-          # the home-manager source it was evaluated with.
+          # the home-manager source it was evaluated with. A
+          # configuration evaluated with home-manager's minimal module
+          # list declares the command only where it imports
+          # `programs/home-manager.nix`.
           pathModule = integrations.caissonModule {
             key = "caisson.homeManager.path";
             file = "caisson-home-manager:path";
-            module = {
-              programs.home-manager.path = final.mkDefault hmSource;
-            };
+            module =
+              { options, ... }:
+              {
+                config = final.optionalAttrs (options.programs ? home-manager) {
+                  programs.home-manager.path = final.mkDefault hmSource;
+                };
+              };
           };
 
           # The system configuration the home-manager configuration is

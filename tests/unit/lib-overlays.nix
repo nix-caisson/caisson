@@ -5825,7 +5825,7 @@ in
         };
       };
 
-      "test: an annotation with `enable = false` and no check to annotate is listed and refused when its derivation or category is read" =
+      "test: an annotation with `enable = false` and no check to annotate is not listed and fails the checks of its configuration alone" =
         {
           expr =
             let
@@ -5839,26 +5839,14 @@ in
                 }
               );
             in
-            {
-              names = builtins.attrNames top.checks.x86_64-linux;
-              derivation = (builtins.tryEval top.checks.x86_64-linux.missing.drvPath).success;
-              category =
-                (builtins.tryEval top.caisson.manifest.checkRecord.x86_64-linux.missing.category).success;
-              others = builtins.all (name: builtins.isString top.checks.x86_64-linux.${name}.outPath) [
-                "nas-1/toplevel"
-                "pi/toplevel"
-              ];
-            };
+            confinement top;
           expected = {
             names = [
-              "missing"
               "nas-1/toplevel"
               "pi/toplevel"
               "registries"
             ];
-            derivation = false;
-            category = false;
-            others = true;
+            failing = [ "nas-1/toplevel" ];
           };
         };
 
@@ -5874,7 +5862,7 @@ in
               }
             );
           in
-          top.checks.x86_64-linux.missing.drvPath;
+          top.checks.x86_64-linux.toplevel.drvPath;
         expectedError = {
           type = "ThrownError";
           msg = "annotates the check `missing`, and the configuration\\s+has no check of that name";
@@ -5946,6 +5934,157 @@ in
             caisson.checks.smoke.category = 5;
           });
           expected = confined nas1Checks;
+        };
+
+      # Nix catches a throw and no other error of evaluation, so these
+      # tests read the names of the checks and the checks of the other
+      # configurations, and the error of one check of the
+      # configuration, without `tryEval`.
+      "test: an entry of caisson.checks whose description refers to a missing attribute leaves the checks listed" =
+        {
+          expr =
+            let
+              host.hostName = "nas-1";
+              checks =
+                (failingTop {
+                  caisson.checks.toplevel.description = "the system of ${host.hostNam} builds";
+                }).checks.x86_64-linux;
+            in
+            {
+              names = builtins.attrNames checks;
+              others = builtins.all (name: builtins.isString checks.${name}.outPath) [
+                "pi/smoke"
+                "pi/toplevel"
+                "registries"
+              ];
+            };
+          expected = {
+            inherit (confined nas1Checks) names;
+            others = true;
+          };
+        };
+
+      "test: an entry of caisson.checks whose description refers to a missing attribute fails each check of its configuration" =
+        {
+          expr =
+            let
+              host.hostName = "nas-1";
+            in
+            (failingTop {
+              caisson.checks.toplevel.description = "the system of ${host.hostNam} builds";
+            }).checks.x86_64-linux."nas-1/smoke".drvPath;
+          expectedError = {
+            type = "EvalError";
+            msg = "attribute '[^']*hostNam[^']*' missing";
+          };
+        };
+
+      "test: an entry of caisson.checks under perSystem of a flake-parts configuration whose derivation is a missing attribute leaves the checks listed" =
+        {
+          expr =
+            let
+              packages.hello = check "hello";
+              checks =
+                (failingTopWith (lib: {
+                  caisson.flake-parts.configurations.sub = flakePartsWith lib {
+                    caisson.checks.typo = {
+                      derivation = packages.hellp;
+                      category = "build";
+                    };
+                  };
+                })).checks.x86_64-linux;
+            in
+            {
+              names = builtins.attrNames checks;
+              others = builtins.all (name: builtins.isString checks.${name}.outPath) (
+                nas1Checks
+                ++ [
+                  "pi/smoke"
+                  "pi/toplevel"
+                  "registries"
+                ]
+              );
+            };
+          expected = {
+            names =
+              (confined [
+                "sub/smoke"
+                "typo"
+              ]).names;
+            others = true;
+          };
+        };
+
+      "test: an entry of caisson.checks under perSystem of a flake-parts configuration whose derivation is a missing attribute fails each check of its configuration" =
+        {
+          expr =
+            let
+              packages.hello = check "hello";
+            in
+            (failingTopWith (lib: {
+              caisson.flake-parts.configurations.sub = flakePartsWith lib {
+                caisson.checks.typo = {
+                  derivation = packages.hellp;
+                  category = "build";
+                };
+              };
+            })).checks.x86_64-linux."sub/smoke".drvPath;
+          expectedError = {
+            type = "EvalError";
+            msg = "attribute '[^']*hellp[^']*' missing";
+          };
+        };
+
+      # The names of the checks of a test caisson top are read to list
+      # the checks, so an error other than a throw there fails the
+      # listing.
+      "test: an entry of caisson.checks whose test caisson top has checks that refer to a missing attribute fails the listing" =
+        {
+          expr =
+            let
+              tests.checks = { };
+            in
+            builtins.attrNames
+              (failingTop {
+                caisson.checks.suite.top.checks = tests.testChecks;
+              }).checks.x86_64-linux;
+          expectedError = {
+            type = "EvalError";
+            msg = "attribute '[^']*testChecks[^']*' missing";
+          };
+        };
+
+      # A configuration whose checks are all turned off has the check
+      # `evaluation`, which fails where the configuration does.
+      "test: a configuration that turns off every check fails its check evaluation alone" = {
+        expr = confinement (failingTop {
+          caisson.checks.smoke.enable = false;
+          caisson.checks.toplevel.enable = false;
+          servicez.ssh = true;
+        });
+        expected = {
+          names = [
+            "evaluation"
+            "registries"
+            "smoke"
+            "toplevel"
+          ];
+          failing = [ "evaluation" ];
+        };
+      };
+
+      "test: a configuration that turns off every check fails its check evaluation with the error of the module system" =
+        {
+          expr =
+            (failingTop {
+              caisson.checks.smoke.enable = false;
+              caisson.checks.toplevel.enable = false;
+              servicez.ssh = true;
+            }).checks.x86_64-linux.evaluation.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `servicez' does not exist";
+          };
         };
 
       "test: a misspelled field of an entry of caisson.checkCategories fails the checks of its configuration alone" =
@@ -6112,7 +6251,7 @@ in
         };
       };
 
-      "test: a check with no category and `enable = false` is listed and refused when its derivation is read" =
+      "test: a check with no category and `enable = false` is not listed and fails the other checks of its configuration" =
         {
           expr =
             let
@@ -6130,19 +6269,20 @@ in
             in
             {
               names = builtins.attrNames top.checks.x86_64-linux;
-              derivation = (builtins.tryEval top.checks.x86_64-linux.smoke.drvPath).success;
+              derivation = (builtins.tryEval top.checks.x86_64-linux.toplevel.drvPath).success;
             };
           expected = {
             names = [
               "registries"
-              "smoke"
               "toplevel"
             ];
             derivation = false;
           };
         };
 
-      "test: a check under the name of a default check with `enable = false` is listed and refused when its derivation is read" =
+      # The configuration has no check that is enabled, so it has the
+      # check `evaluation`, which fails with the refusal.
+      "test: a check under the name of a default check with `enable = false` is not listed and fails the check evaluation" =
         {
           expr =
             let
@@ -6161,12 +6301,12 @@ in
             in
             {
               names = builtins.attrNames top.checks.x86_64-linux;
-              derivation = (builtins.tryEval top.checks.x86_64-linux.toplevel.drvPath).success;
+              derivation = (builtins.tryEval top.checks.x86_64-linux.evaluation.drvPath).success;
             };
           expected = {
             names = [
+              "evaluation"
               "registries"
-              "toplevel"
             ];
             derivation = false;
           };
@@ -6564,7 +6704,7 @@ in
         };
       };
 
-      "test: a refused check with `top` lists the checks of its test caisson top whatever its `enable` says" =
+      "test: a refused check with `top` and `enable = false` lists none of the checks of its test caisson top and fails the other checks of its configuration" =
         {
           expr =
             let
@@ -6583,22 +6723,16 @@ in
                 };
               };
             in
-            {
-              names = builtins.attrNames flake.checks.x86_64-linux;
-              derivation = (builtins.tryEval flake.checks.x86_64-linux.basic-smoke.drvPath).success;
-              category =
-                (builtins.tryEval flake.caisson.manifest.checkRecord.x86_64-linux.basic-smoke.category).success;
-              plain = flake.checks.x86_64-linux.plain.name;
-            };
+            confinement flake;
           expected = {
             names = [
-              "basic-smoke"
               "plain"
               "registries"
             ];
-            derivation = false;
-            category = false;
-            plain = "plain";
+            failing = [
+              "plain"
+              "registries"
+            ];
           };
         };
 
@@ -6661,10 +6795,7 @@ in
                 { lib, ... }:
                 {
                   caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
-                    caisson.checks.toplevel = {
-                      top.checks.x86_64-linux.smoke = check "smoke";
-                      enable = false;
-                    };
+                    caisson.checks.toplevel.top.checks.x86_64-linux.smoke = check "smoke";
                   };
                 }
               );
@@ -6685,7 +6816,7 @@ in
           };
         };
 
-      "test: a flake-parts annotation with `enable = false` and no check to annotate is listed and refused alone" =
+      "test: a flake-parts annotation with `enable = false` and no check to annotate is not listed and fails the checks of its configuration alone" =
         {
           expr =
             let
@@ -6705,25 +6836,16 @@ in
                   };
               };
             in
-            {
-              names = builtins.attrNames flake.checks.x86_64-linux;
-              derivation = (builtins.tryEval flake.checks.x86_64-linux.mien.drvPath).success;
-              others = builtins.map (name: flake.checks.x86_64-linux.${name}.name) [
-                "mine"
-                "theirs"
-              ];
-            };
+            confinement flake;
           expected = {
             names = [
-              "mien"
               "mine"
               "registries"
               "theirs"
             ];
-            derivation = false;
-            others = [
+            failing = [
               "mine"
-              "theirs"
+              "registries"
             ];
           };
         };
@@ -6739,7 +6861,7 @@ in
               };
             };
           in
-          flake.checks.x86_64-linux.mien.drvPath;
+          flake.checks.x86_64-linux.mine.drvPath;
         expectedError = {
           type = "ThrownError";
           msg = "annotates the check `mien`, and the configuration\\s+has no check of that name: the flake-parts integration declares no default\\s+check `mien`, and no module defines `checks\\.mien` for the system";

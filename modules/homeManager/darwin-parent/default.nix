@@ -24,7 +24,12 @@
 { ... }:
 # `lib` is the library of the home-manager configuration, and `config`
 # holds the evaluated options of the home-manager configuration.
-{ lib, config, ... }:
+{
+  lib,
+  config,
+  options,
+  ...
+}:
 let
   # The evaluated options of the parent nix-darwin configuration of the
   # home-manager configuration. They come from the result of the
@@ -91,8 +96,10 @@ in
     # home-manager configuration that has `submoduleSupport.enable` set.
     # The program is how the user activates the home-manager
     # configuration by hand, with `home-manager switch`, so it is put
-    # back.
-    (lib.mkIf config.programs.home-manager.enable {
+    # back. A home-manager configuration evaluated with home-manager's
+    # minimal module list has the program only where it imports
+    # `programs/home-manager.nix`.
+    (lib.mkIf (options.programs ? home-manager && config.programs.home-manager.enable) {
       home.packages = [ config.programs.home-manager.package ];
     })
   ];
