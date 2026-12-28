@@ -17,17 +17,18 @@
   };
 
   outputs =
-    inputs@{ parent, ... }:
+    inputs@{ self, parent, ... }:
     let
       lib = parent.lib.caisson.mkLib {
-        inherit (parent.lib.caisson.pins.flake inputs) dependencies root;
+        dependencies = parent.lib.caisson.pins.flake inputs;
+        root = parent.lib.caisson.roots.flake self ./.;
         name = "nixpkgs-overlay-export";
         systems = [ "x86_64-linux" ];
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
         projects = dependencies: {
           caisson = dependencies.parent;
         };
-        inherit (parent.lib.caisson.conventions ./.) pkgOverlays configs pkgSets;
+        conventions = parent.lib.caisson.conventions;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration {

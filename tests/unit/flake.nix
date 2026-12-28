@@ -47,11 +47,13 @@
     }:
     let
       core = inputs.caisson-core.lib.caisson-core;
-      # The pin readers of the parent, read by path like its overlays.
+      # The pin readers and the root readers of the parent, read by
+      # path like its overlays.
       pins = import (parent.outPath + "/lib-overlays/framework/pins");
-      conventions = import (parent.outPath + "/lib-overlays/framework/conventions.nix") core.defaultDirs;
+      roots = import (parent.outPath + "/lib-overlays/framework/roots.nix");
       lib = core.mkLib {
-        inherit (pins.flake inputs) dependencies root;
+        dependencies = pins.flake inputs;
+        root = roots.flake self ./.;
         # Registered from the parent's source path: a flake cannot
         # reference files outside its tree, and reading the
         # source forces none of the parent's outputs. The overlays
@@ -59,7 +61,8 @@
         # registered from its file reads the registry of the
         # composition that registered it (the framework module of
         # its class, `modules.<class>.core`, among others).
-        inherit (conventions parent.outPath) modules libOverlays;
+        modules = lib: lib.caisson-core.mkModules (parent.outPath + "/modules");
+        libOverlays = lib: lib.caisson-core.mkLibOverlays (parent.outPath + "/lib-overlays");
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration {

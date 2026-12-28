@@ -8539,19 +8539,16 @@ in
         };
       };
 
-      # A root fetched from a working tree, as `pins.gitRoot` returns
-      # it: its out path is the copy, and `workingTree` the directory
-      # of the working tree that holds the pin directory.
+      # A root fetched from a working tree, as `roots.git` returns it:
+      # its out path is the copy, and its `path` the directory of the
+      # working tree that holds the pin directory.
       "test: the manifest records the pin files of an added dependency in the working tree of the root relative to the root" =
         {
           expr =
             let
               workingTreeLib = caisson.mkLib {
                 dependencies = mockDependencies;
-                root = {
-                  outPath = "/fetched";
-                  workingTree = "/src";
-                };
+                root = caisson.roots.mkRoot { outPath = "/fetched"; } /src;
                 systems = [ "x86_64-linux" ];
               };
               top = workingTreeLib.caisson.flake-parts.mkTopConfiguration {

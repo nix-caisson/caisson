@@ -34,9 +34,7 @@ in
   # `containerTests` output or the `nestedVmTests` output of caisson
   # is read.
   caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
-    inherit (lib.caisson.pins.flake-compat lib.caisson.evalDataDirs.flake-pins.dev-dependencies)
-      dependencies
-      ;
+    dependencies = lib.caisson.pins.flake-compat lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
   };
   caisson.flake-parts.exported = _: { };
 

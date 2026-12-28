@@ -26,6 +26,20 @@
       narHash = "sha256-ROOT";
     };
   };
+  # The root's `path` is the directory of the caisson top in the store
+  # copy of its root, as a path value.
+  testTheRootPathIsInTheStoreCopy = {
+    expr = {
+      isPath = builtins.isPath manifest.root.path;
+      name = baseNameOf (toString manifest.root.path);
+      holdsTheKey = builtins.pathExists (manifest.root.path + "/eval-data-dirs/ssh-keys/admins/key.pub");
+    };
+    expected = {
+      isPath = true;
+      name = "sandbox-records";
+      holdsTheKey = true;
+    };
+  };
   # Each pinned source has the names of its pin, and reading the pin
   # fails with a message that names the sandbox.
   testEachPinnedSourceHasItsPin = {

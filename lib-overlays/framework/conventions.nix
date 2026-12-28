@@ -1,33 +1,39 @@
 # SPDX-License-Identifier: MIT
 #
-# `conventions root`: the arguments of a `mkLib` call that the caisson
-# layout settles for the tree at `root`, each the function a call site
+# `conventions path`: the arguments of a `mkLib` call that the caisson
+# layout settles for the tree at `path`, each the function a call site
 # written by hand gives.
 #
-#   modules      lib: lib.caisson-core.mkModules (root + "/modules")
-#   configs      lib: lib.caisson-core.mkModules (root + "/configs")
-#   libOverlays  lib: lib.caisson-core.mkLibOverlays (root + "/lib-overlays")
-#   pkgOverlays  lib: lib.caisson-core.mkPkgOverlays (root + "/pkg-overlays")
-#   evalDataDirs lib: lib.caisson-core.mkEvalDataDirs (root + "/eval-data-dirs")
-#   sourceDirs   lib: lib.caisson-core.mkSourceDirs (root + "/source-dirs")
+#   modules      lib: lib.caisson-core.mkModules (path + "/modules")
+#   configs      lib: lib.caisson-core.mkModules (path + "/configs")
+#   libOverlays  lib: lib.caisson-core.mkLibOverlays (path + "/lib-overlays")
+#   pkgOverlays  lib: lib.caisson-core.mkPkgOverlays (path + "/pkg-overlays")
+#   evalDataDirs lib: lib.caisson-core.mkEvalDataDirs (path + "/eval-data-dirs")
+#   sourceDirs   lib: lib.caisson-core.mkSourceDirs (path + "/source-dirs")
 #   pkgSets      lib: lib.caisson.nixpkgs.mkConfigurations { }
 #
 # `modules`, `configs`, `libOverlays`, `pkgOverlays`, `evalDataDirs`,
-# and `sourceDirs` are the `defaultDirs root` of caisson-core.
+# and `sourceDirs` are the `defaultDirs path` of caisson-core.
 # `pkgSets` gives a package config for each configuration registered
 # under configs/nixpkgs/<name>. Where that directory registers nothing,
-# it gives the empty set, and `lib.caisson.mkLib` then gives the
-# package config `default`. Every name is present whatever `root`
-# holds.
+# or the library composes no nixpkgs integration, it gives the empty
+# set, and `lib.caisson.mkLib` then gives the package config `default`
+# where the library can build one. Every name is present whatever
+# `path` holds.
+#
+# A caisson top passes it to `mkLib` as `conventions`, and `mkLib`
+# calls it with the `path` of the root; each registry argument the call
+# leaves out takes the field of the same name.
 #
 # A caisson top names its projects in the `mkLib` call. Whether a
 # dependency is a caisson project is a fact of the dependency, which
 # only evaluating it would show.
 #
 # It takes the `defaultDirs` of caisson-core and no library, so a
-# caisson top calls it before any library exists.
-defaultDirs: root:
-defaultDirs root
+# caisson top reads it before any library exists.
+defaultDirs: path:
+defaultDirs path
 // {
-  pkgSets = lib: lib.caisson.nixpkgs.mkConfigurations { };
+  pkgSets =
+    lib: if (lib.caisson or { }) ? nixpkgs then lib.caisson.nixpkgs.mkConfigurations { } else { };
 }

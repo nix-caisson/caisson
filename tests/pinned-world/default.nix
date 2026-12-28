@@ -172,6 +172,8 @@ let
     "pkgOverlaysFor"
     "pkgsManifest"
     "realizeInputs"
+    "root"
+    "roots"
     "sourceDirs"
     "structural"
     "system-manager"
@@ -5154,7 +5156,7 @@ let
       && flake.nixosConfigurations.probe.pkgs.pinnedWorldProbe == "the set of the implied config"
       && withoutNixpkgs.caisson-core.libManifest.pkgSets == { };
 
-    # `lib.caisson.conventions root` gives each mkLib argument that the
+    # `lib.caisson.conventions path` gives each mkLib argument that the
     # layout settles, and each gives the registrations and package
     # configs the call site written by hand gives: the same keys, and a
     # package config for each configuration under configs/nixpkgs.
@@ -5239,20 +5241,14 @@ let
         byConventions = inputs.caisson.lib.caisson.mkLib (
           conventionsLibArgs
           // {
-            inherit (conventions)
-              modules
-              configs
-              libOverlays
-              pkgOverlays
-              evalDataDirs
-              sourceDirs
-              pkgSets
-              ;
+            root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
+            conventions = inputs.caisson.lib.caisson.conventions;
           }
         );
         byHand = inputs.caisson.lib.caisson.mkLib (
           conventionsLibArgs
           // {
+            root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
             modules = lib: lib.caisson.mkModules (root + "/modules");
             configs = lib: lib.caisson.mkModules (root + "/configs");
             libOverlays = lib: lib.caisson.mkLibOverlays (root + "/lib-overlays");
@@ -5281,7 +5277,8 @@ let
       && registered.modules == { nixos = [ "conventions" ]; }
       && registered.configs == { nixpkgs = [ "probe" ]; }
       && registered.pkgSets == [ "probe" ]
-      && byConventions.fromConventions;
+      && byConventions.fromConventions
+      && byConventions.caisson.root.path == root;
 
     # A registered NixOS configuration written without the closure
     # layer (`{ config, lib, ... }: { … }`) is refused with a `throw`
@@ -5321,17 +5318,13 @@ let
     # `default` applied.
     conventionsWithoutPackageConfigsHasTheImpliedDefault =
       let
-        conventions = inputs.caisson.lib.caisson.conventions ./conventions/without-package-configs;
+        root = ./conventions/without-package-configs;
+        conventions = inputs.caisson.lib.caisson.conventions root;
         lib = inputs.caisson.lib.caisson.mkLib (
           conventionsLibArgs
           // {
-            inherit (conventions)
-              modules
-              configs
-              libOverlays
-              pkgOverlays
-              pkgSets
-              ;
+            root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
+            conventions = inputs.caisson.lib.caisson.conventions;
           }
         );
         flake = lib.caisson.flake-parts.mkTopConfiguration {
@@ -5348,28 +5341,40 @@ let
       && builtins.attrNames lib.caisson-core.libManifest.pkgSets == [ "default" ]
       && flake.legacyPackages.x86_64-linux.probe == "the set of the implied config";
 
-    # A mkLib call that registers more than the layout settles binds
-    # the result of `conventions` in a `let` and appends to the
-    # arguments it extends.
-    conventionsAppendThroughALet =
+    # A mkLib call that registers more than the layout settles gives the
+    # arguments it extends, and `conventions` gives the rest. Each
+    # argument reads the directory under the root's path from the
+    # library it receives: `lib.caisson.root.path`, in the core library
+    # that `libOverlays` receives as in the bootstrap library that
+    # `modules` receives, and `lib.caisson-core.libManifest.root.path`
+    # in either.
+    conventionsExtendThroughTheRootPath =
       let
-        conventions = inputs.caisson.lib.caisson.conventions ./conventions/with-package-configs;
+        root = ./conventions/with-package-configs;
         lib = inputs.caisson.lib.caisson.mkLib (
           conventionsLibArgs
           // {
-            inherit (conventions) configs libOverlays pkgOverlays;
+            root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
+            conventions = inputs.caisson.lib.caisson.conventions;
+            libOverlays =
+              lib:
+              lib.caisson-core.mkLibOverlays (lib.caisson.root.path + "/lib-overlays")
+              // {
+                extra = lib.caisson-core.mkLibOverlay ./conventions/extra-overlay;
+              };
             modules =
               lib:
-              conventions.modules lib
+              lib.caisson-core.mkModules (lib.caisson-core.libManifest.root.path + "/modules")
               // {
                 structural.extra = lib.caisson.structural.mkModule ./conventions/extra;
               };
             pkgSets =
               lib:
-              conventions.pkgSets lib
+              lib.caisson.nixpkgs.mkConfigurations { }
               // {
                 extra = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; };
               };
+            extraLibOverlayImports = lib: [ lib.caisson-core.libManifest.libOverlays.extra ];
           }
         );
         registered = conventionsRegistriesOf lib;
@@ -5378,11 +5383,39 @@ let
         nixos = [ "conventions" ];
         structural = [ "extra" ];
       }
+      && registered.configs == { nixpkgs = [ "probe" ]; }
       &&
         registered.pkgSets == [
           "extra"
           "probe"
-        ];
+        ]
+      && lib.fromConventions
+      && lib.fromExtraOverlay;
+
+    # `conventions` written for another version of caisson: a field it
+    # does not give is no registration, and the package config `default`
+    # is implied where it gives no `pkgSets`; a field that names no
+    # argument of mkLib is ignored.
+    conventionsSkew =
+      let
+        root = ./conventions/with-package-configs;
+        lib = inputs.caisson.lib.caisson.mkLib (
+          conventionsLibArgs
+          // {
+            root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
+            conventions = path: {
+              modules = lib: lib.caisson.mkModules (path + "/modules");
+              aRegistryOfALaterVersion = throw "an unknown field was read";
+            };
+          }
+        );
+        registered = conventionsRegistriesOf lib;
+      in
+      registered.modules == {
+        nixos = [ "conventions" ];
+      }
+      && registered.configs == { }
+      && registered.pkgSets == [ "default" ];
 
     # A structural caisson top exports the data directories its
     # composition registers itself: `caisson.evalDataDirs.exported` and
@@ -5395,7 +5428,6 @@ let
     dataDirsExportToListingProjects =
       let
         root = ./conventions/with-package-configs;
-        conventions = inputs.caisson.lib.caisson.conventions root;
         producerLib = inputs.caisson.lib.caisson.mkLib (
           conventionsLibArgs
           // {
@@ -5406,7 +5438,8 @@ let
                 evalDataDirs.ssh-keys.upstream-admins = root + "/eval-data-dirs/ssh-keys/admins";
               };
             };
-            inherit (conventions) evalDataDirs sourceDirs;
+            evalDataDirs = lib: lib.caisson.mkEvalDataDirs (root + "/eval-data-dirs");
+            sourceDirs = lib: lib.caisson.mkSourceDirs (root + "/source-dirs");
           }
         );
         producerWith =

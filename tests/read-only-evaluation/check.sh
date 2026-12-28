@@ -90,7 +90,7 @@ probe='
     configModule = { lib, ... }: {
       options.probe = lib.mkOption { type = lib.types.raw; };
       config.probe = {
-        marker = (lib.caisson.pins.flake-compat lib.caisson.evalDataDirs.flake-pins.pins).dependencies.sub.marker;
+        marker = (lib.caisson.pins.flake-compat lib.caisson.evalDataDirs.flake-pins.pins).sub.marker;
         key = builtins.readFile (lib.caisson.evalDataDirs.ssh-keys.admins + "/key.pub");
         drvPath = (derivation {
           name = "probe";

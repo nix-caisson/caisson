@@ -7,7 +7,7 @@
 { lib, parent }:
 let
 
-  inherit (lib.caisson) pins callFlake;
+  inherit (lib.caisson) pins roots callFlake;
 
   # The pure parts of the pin readers, read directly.
   flakeLock = import (parent + "/lib-overlays/framework/pins/flake-lock.nix");
@@ -111,7 +111,7 @@ let
     # too. The lock records no ref for the flake itself.
     pinsFlakeCompatFollowsTheFlakeItself =
       let
-        s = (pins.flake-compat ./fixtures/pins-follows-self).dependencies;
+        s = pins.flake-compat ./fixtures/pins-follows-self;
       in
       builtins.attrNames s == [
         "dependency"
@@ -143,12 +143,11 @@ let
         dependency = {
           outPath = ./fixtures/pins-follows-self/dependency;
         };
-        s =
-          (pins.flake {
-            inherit self dependency;
-            me = self;
-            throughMe = dependency;
-          }).dependencies;
+        s = pins.flake {
+          inherit self dependency;
+          me = self;
+          throughMe = dependency;
+        };
       in
       s.me.pin == {
         system = "flake";
@@ -164,7 +163,7 @@ let
       && s.throughMe.pin.url == "path:./dependency";
 
     # A lockfile'd flake with no inputs has no dependencies.
-    pinsFlakeCompatNoInputs = (pins.flake-compat ./fixtures/deps-flake).dependencies == { };
+    pinsFlakeCompatNoInputs = pins.flake-compat ./fixtures/deps-flake == { };
 
     # The pin readers. The suite fetches nothing: `pins.flake` reads a
     # fake inputs attrset and the fixture's lock; `pins.flake-compat` is
@@ -174,8 +173,7 @@ let
     # whose fetch is not forced by reading the record.
     pinsFlakeSourcesAndRoot =
       let
-        read = pins.flake pinsFlakeInputs;
-        s = read.dependencies;
+        s = pins.flake pinsFlakeInputs;
       in
       builtins.attrNames s == [
         "follower"
@@ -185,10 +183,10 @@ let
         "unlocked"
       ]
       &&
-        read.root == {
+        roots.flake pinsFlakeInputs.self ./fixtures/pins-flake == {
+          path = ./fixtures/pins-flake;
           outPath = ./fixtures/pins-flake;
           dirty = false;
-          workingTree = null;
           rev = "0000000000000000000000000000000000000abc";
           shortRev = "0000000";
           dirtyRev = null;
@@ -216,7 +214,7 @@ let
 
     pinsFlakeFollowsNonFlakeAndOverride =
       let
-        s = (pins.flake pinsFlakeInputs).dependencies;
+        s = pins.flake pinsFlakeInputs;
       in
       # A follows is the tree it lands on, with the path it follows.
       s.follower.pin.follows == [ "nixpkgs" ]
@@ -247,7 +245,7 @@ let
         };
         read =
           self: inputs:
-          (pins.flake (
+          pins.flake (
             {
               self = {
                 outPath = ./fixtures/pins-flake-compat;
@@ -255,7 +253,7 @@ let
               // self;
             }
             // inputs
-          )).dependencies;
+          );
         resolved = read { narHash = "sha256-SELF"; } {
           local = tree "sha256-SELF";
           nested = tree "sha256-REMOTE";
@@ -281,7 +279,7 @@ let
         (pins.flake {
           self = throw "self forced";
           nixpkgs = pinsFlakeInputs.nixpkgs;
-        }).dependencies.nixpkgs.pin == [
+        }).nixpkgs.pin == [
         "files"
         "follows"
         "lastModified"
@@ -301,7 +299,8 @@ let
       let
         recorded =
           (lib.caisson.mkLib {
-            inherit (pins.flake pinsFlakeInputs) dependencies root;
+            dependencies = pins.flake pinsFlakeInputs;
+            root = roots.flake pinsFlakeInputs.self ./fixtures/pins-flake;
             upgrades.nixpkgs = {
               updater = "tag";
               args.pattern = "^[0-9]{2}\\.[0-9]{2}$";
@@ -326,14 +325,11 @@ let
     # computed.
     pinsFlakeUpgradeDoesNotReadTheLock =
       (lib.caisson.mkLib {
-        inherit
-          (pins.flake {
-            self = throw "self forced";
-            nixpkgs = pinsFlakeInputs.nixpkgs;
-          })
-          dependencies
-          root
-          ;
+        dependencies = pins.flake {
+          self = throw "self forced";
+          nixpkgs = pinsFlakeInputs.nixpkgs;
+        };
+        root = roots.flake (throw "self forced") ./fixtures/pins-flake;
         upgrades.nixpkgs.updater = "release";
       }).caisson-core.libManifest.dependencies.nixpkgs.upgrade.updater == "release";
 
@@ -345,14 +341,13 @@ let
     pinsFlakeUnlockedUrlFromDeclarations =
       let
         tree = "/nix/store/55555555555555555555555555555555-source";
-        s =
-          (pins.flake {
-            self.outPath = ./fixtures/pins-flake-unlocked;
-            declared.outPath = tree;
-            attributes.outPath = tree;
-            indirect.outPath = tree;
-            undeclared.outPath = tree;
-          }).dependencies;
+        s = pins.flake {
+          self.outPath = ./fixtures/pins-flake-unlocked;
+          declared.outPath = tree;
+          attributes.outPath = tree;
+          indirect.outPath = tree;
+          undeclared.outPath = tree;
+        };
       in
       s.declared.pin.url == "github:example/declared"
       && s.declared.pin.follows == null
@@ -367,11 +362,10 @@ let
     # renders for those attributes.
     pinsFlakeUnlockedTypedUrlIsRefAttributes =
       let
-        s =
-          (pins.flake {
-            self.outPath = ./fixtures/pins-flake-unlocked;
-            typed-url.outPath = "/nix/store/55555555555555555555555555555555-source";
-          }).dependencies;
+        s = pins.flake {
+          self.outPath = ./fixtures/pins-flake-unlocked;
+          typed-url.outPath = "/nix/store/55555555555555555555555555555555-source";
+        };
       in
       s.typed-url.pin.url == builtins.flakeRefToString {
         type = "git";
@@ -387,15 +381,14 @@ let
     pinsFlakeUnlockedRelativePathUrls =
       let
         tree = "/nix/store/55555555555555555555555555555555-source";
-        s =
-          (pins.flake {
-            self.outPath = ./fixtures/pins-flake-unlocked;
-            relative.outPath = tree;
-            relative-parent.outPath = tree;
-            relative-here.outPath = tree;
-            relative-dir.outPath = tree;
-            relative-path.outPath = tree;
-          }).dependencies;
+        s = pins.flake {
+          self.outPath = ./fixtures/pins-flake-unlocked;
+          relative.outPath = tree;
+          relative-parent.outPath = tree;
+          relative-here.outPath = tree;
+          relative-dir.outPath = tree;
+          relative-path.outPath = tree;
+        };
       in
       s.relative.pin.url == "path:./sub"
       && s.relative-parent.pin.url == "path:../sub"
@@ -407,11 +400,10 @@ let
     # `outputs` names: Nix locks it as an indirect ref to its name.
     pinsFlakeUnlockedFormalArgumentUrl =
       let
-        s =
-          (pins.flake {
-            self.outPath = ./fixtures/pins-flake-unlocked;
-            formal.outPath = "/nix/store/55555555555555555555555555555555-source";
-          }).dependencies;
+        s = pins.flake {
+          self.outPath = ./fixtures/pins-flake-unlocked;
+          formal.outPath = "/nix/store/55555555555555555555555555555555-source";
+        };
       in
       s.formal.pin.url == "flake:formal" && s.formal.pin.follows == null;
 
@@ -422,14 +414,13 @@ let
     pinsFlakeUnlockedFollowsFromDeclarations =
       let
         tree = "/nix/store/55555555555555555555555555555555-source";
-        s =
-          (pins.flake {
-            self.outPath = ./fixtures/pins-flake-unlocked;
-            declared.outPath = tree;
-            follower.outPath = tree;
-            nested.outPath = tree;
-            self-follower.outPath = tree;
-          }).dependencies;
+        s = pins.flake {
+          self.outPath = ./fixtures/pins-flake-unlocked;
+          declared.outPath = tree;
+          follower.outPath = tree;
+          nested.outPath = tree;
+          self-follower.outPath = tree;
+        };
       in
       s.follower.pin.follows == [ "declared" ]
       && s.follower.pin.url == "github:example/declared"
@@ -445,27 +436,24 @@ let
     # A bare path or string input is a tree with that out path.
     pinsFlakeBareInput =
       let
-        s =
-          (pins.flake {
-            self.outPath = ./fixtures/pins-plain-dir;
-            bare = "/nix/store/44444444444444444444444444444444-source";
-          }).dependencies;
+        s = pins.flake {
+          self.outPath = ./fixtures/pins-plain-dir;
+          bare = "/nix/store/44444444444444444444444444444444-source";
+        };
       in
       s.bare.outPath == "/nix/store/44444444444444444444444444444444-source"
       && s.bare.pin.system == "flake"
       && !s.bare.pin.overridden;
 
-    pinsFlakeDirtyRoot =
-      (pins.flake {
-        self = {
-          outPath = ./fixtures/pins-flake;
-          dirtyRev = "0000000000000000000000000000000000000abc-dirty";
-          lastModified = 2;
-        };
-      }).root == {
+    rootsFlakeDirtyRoot =
+      roots.flake {
+        outPath = ./fixtures/pins-flake;
+        dirtyRev = "0000000000000000000000000000000000000abc-dirty";
+        lastModified = 2;
+      } ./fixtures/pins-flake == {
+        path = ./fixtures/pins-flake;
         outPath = ./fixtures/pins-flake;
         dirty = true;
-        workingTree = null;
         rev = null;
         shortRev = null;
         dirtyRev = "0000000000000000000000000000000000000abc-dirty";
@@ -476,11 +464,14 @@ let
       };
 
     # Inside a flake's `outputs`, asking which attributes `self` has
-    # forces the outputs being computed. The root's names are fixed, so
-    # a root read from a `self` that must not be forced is still a set
-    # whose names can be read.
-    pinsFlakeRootNamesDoNotForceSelf =
-      builtins.attrNames (pins.flake { self = throw "self forced"; }).root == [
+    # forces the outputs being computed. The root's names are fixed and
+    # its `path` is the path given, so a root read from a `self` that
+    # must not be forced is a set whose names and `path` can be read.
+    rootsFlakeNamesAndPathDoNotForceSelf =
+      let
+        root = roots.flake (throw "self forced") ./fixtures/pins-flake;
+      in
+      builtins.attrNames root == [
         "dirty"
         "dirtyRev"
         "dirtyShortRev"
@@ -488,23 +479,56 @@ let
         "lastModifiedDate"
         "narHash"
         "outPath"
+        "path"
         "rev"
         "shortRev"
-        "workingTree"
-      ];
+      ]
+      && root.path == ./fixtures/pins-flake
+      && throws root.outPath
+      && throws root.rev;
+
+    # A flake whose output names depend on the root's `path` evaluates:
+    # `self` is the outputs with the source information beside them, as
+    # Nix makes it, and the root reads the revision from `self` only
+    # when the revision is read.
+    rootsFlakeOutputNamesFromThePath =
+      let
+        self = outputs // {
+          outPath = ./fixtures/pins-flake;
+          rev = "0000000000000000000000000000000000000abc";
+        };
+        root = roots.flake self ./fixtures/pins-flake;
+        outputs = {
+          ${baseNameOf (toString root.path)} = root.rev;
+        };
+      in
+      self.pins-flake == "0000000000000000000000000000000000000abc";
+
+    # `roots.flake self` and `roots.git` are functions of the path, and
+    # a path that is neither a path value nor null is refused when it is
+    # read.
+    rootsTakeThePathLast =
+      let
+        atPath = roots.flake { outPath = ./fixtures/pins-flake; };
+      in
+      (atPath ./fixtures/pins-flake).path == ./fixtures/pins-flake
+      && builtins.isFunction roots.git
+      && (roots.mkRoot { outPath = ./fixtures/pins-flake; } null).path == null
+      && (roots.mkRoot { outPath = ./fixtures/pins-flake; } null).dirty == false
+      && throws (atPath "./fixtures/pins-flake").path;
 
     pinsFlakeRefusesMissingSelfAndOldLock =
-      throws (pins.flake { nixpkgs = { }; }).root
+      throws (pins.flake { nixpkgs = { }; })
       &&
         throws
           (pins.flake {
             self.outPath = ./fixtures/pins-flake-v4;
             x.narHash = "sha256-X";
-          }).dependencies.x.pin;
+          }).x.pin;
 
     pinsFlakeCompatRelativeInput =
       let
-        s = (pins.flake-compat ./fixtures/pins-flake-compat).dependencies;
+        s = pins.flake-compat ./fixtures/pins-flake-compat;
       in
       builtins.attrNames s == [
         "alias"
@@ -536,7 +560,7 @@ let
     # partition's `extraInputs` can read `inputs.<name>.flakeModule`.
     pinsFlakeCompatFlakeInputCarriesOutputs =
       let
-        s = (pins.flake-compat ./fixtures/pins-flake-compat).dependencies;
+        s = pins.flake-compat ./fixtures/pins-flake-compat;
       in
       s.localFlake.flakeModule == "the-module"
       && s.localFlake._type == "flake"
@@ -551,7 +575,7 @@ let
     # `follows`.
     pinsFlakeCompatNestedRelativeInput =
       let
-        s = (pins.flake-compat ./fixtures/pins-flake-compat-nested).dependencies;
+        s = pins.flake-compat ./fixtures/pins-flake-compat-nested;
       in
       s.inner.outPath == ./fixtures/pins-flake-compat-nested/outer/inner
       && builtins.pathExists (s.inner.outPath + "/marker")
@@ -569,8 +593,8 @@ let
       && s.outer.inputs.inner.outPath == s.inner.outPath;
 
     pinsFlakeCompatRefusals =
-      throws (pins.flake-compat ./fixtures/pins-plain-dir).dependencies
-      && throws (pins.flake-compat ./fixtures/pins-flake-v4).dependencies;
+      throws (pins.flake-compat ./fixtures/pins-plain-dir)
+      && throws (pins.flake-compat ./fixtures/pins-flake-v4);
 
     pinsFlakeLockDescriptors =
       let
@@ -837,7 +861,7 @@ let
 
     pinsNpinsSourceRecord =
       let
-        s = (pins.npins ./fixtures/pins-npins).dependencies;
+        s = pins.npins ./fixtures/pins-npins;
       in
       s.github.pin == {
         system = "npins";
@@ -892,9 +916,9 @@ let
         ];
 
     pinsNpinsRefusals =
-      throws (pins.npins ./fixtures/pins-npins).dependencies.container.pin
-      && throws (pins.npins ./fixtures/pins-npins-v5).dependencies
-      && throws (pins.npins ./fixtures/pins-plain-dir).dependencies;
+      throws (pins.npins ./fixtures/pins-npins).container.pin
+      && throws (pins.npins ./fixtures/pins-npins-v5)
+      && throws (pins.npins ./fixtures/pins-plain-dir);
 
     # `projects` selects from the dependencies each reader returns,
     # and the project's exports reach the registries.
@@ -904,13 +928,10 @@ let
     pinsFlakeFeedsProjects =
       let
         composed = lib.caisson.mkLib {
-          inherit
-            (pins.flake {
-              inherit (pinsFlakeInputs) self;
-              project = callFlake { src = ./fixtures/pins-projects/project; };
-            })
-            dependencies
-            ;
+          dependencies = pins.flake {
+            inherit (pinsFlakeInputs) self;
+            project = callFlake { src = ./fixtures/pins-projects/project; };
+          };
           projects = dependencies: { inherit (dependencies) project; };
         };
       in
@@ -925,7 +946,7 @@ let
         composedWith =
           projects:
           lib.caisson.mkLib {
-            inherit (pins.flake-compat ./fixtures/pins-projects) dependencies;
+            dependencies = pins.flake-compat ./fixtures/pins-projects;
             inherit projects;
           };
       in
@@ -946,7 +967,7 @@ let
     # suite does not perform, with the `pin` the reader records.
     pinsNpinsFeedsProjects =
       let
-        read = (pins.npins ./fixtures/pins-projects).dependencies.project;
+        read = (pins.npins ./fixtures/pins-projects).project;
         composed = lib.caisson.mkLib {
           dependencies.project = {
             outPath = ./fixtures/pins-projects/project;
@@ -1035,11 +1056,11 @@ let
           "sub/parent/other" = other.outPath;
         };
 
-    pinsGitRootOutsideGit =
-      pins.gitRoot ./fixtures/pins-plain-dir == {
+    rootsGitOutsideGit =
+      roots.git ./fixtures/pins-plain-dir == {
+        path = ./fixtures/pins-plain-dir;
         outPath = ./fixtures/pins-plain-dir;
         dirty = false;
-        workingTree = null;
         rev = null;
         shortRev = null;
         dirtyRev = null;
@@ -1053,7 +1074,7 @@ let
 
   # Follows paths a lock cannot resolve, each refused with the input
   # that declares the path.
-  followsErrors = (pins.flake-compat ./fixtures/pins-follows-errors).dependencies;
+  followsErrors = pins.flake-compat ./fixtures/pins-follows-errors;
   errors = {
     "test: a follows path into an input that does not exist is refused with the input" = {
       expr = followsErrors.missing.outPath;

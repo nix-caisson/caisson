@@ -235,12 +235,13 @@
           # `self` carries only the fields its source tree has, so a reader of
           # `self.rev or …` sees a dirty source tree as Nix hands it over.
           # The source information is the fields of the root, less
-          # `workingTree`, the working tree a root was fetched from.
+          # `path`, the location of the tree, which a flake's `self`
+          # does not carry.
           sourceInfo =
             if root == null then
               { }
             else
-              lib.filterAttrs (_: value: value != null) (builtins.removeAttrs root [ "workingTree" ]);
+              lib.filterAttrs (_: value: value != null) (builtins.removeAttrs root [ "path" ]);
           inputs = if given ? self then given else given // { inherit self; };
           self =
             outputs
@@ -254,8 +255,7 @@
                   throw ''
                     caisson.flake-parts.mkConfiguration: `self.outPath` was read, but the
                     composition names no root. Pass `root` to mkLib
-                    (`inherit (caisson.lib.caisson.pins.flake inputs) dependencies root;`
-                    in a flake).
+                    (`root = caisson.lib.caisson.roots.flake self ./.;` in a flake).
                   ''
                 else
                   root.outPath;

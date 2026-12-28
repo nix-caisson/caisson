@@ -57,12 +57,9 @@ The caisson top declares the checks configuration with the dependencies of
 ```nix
 caisson.flake-parts.configurations.checks =
   lib.caisson.flake-parts.mkConfiguration {
-    inherit
-      (lib.caisson.pins.flake-compat
-        lib.caisson.evalDataDirs.flake-pins.dev-dependencies
-      )
-      dependencies
-      ;
+    dependencies =
+      lib.caisson.pins.flake-compat
+        lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
   };
 caisson.flake-parts.exported = _: { };
 ```
@@ -174,8 +171,11 @@ source path with the directory readers.
 
 ```nix
 core = inputs.caisson-core.lib.caisson-core;
+pins = import (parent.outPath + "/lib-overlays/framework/pins");
+roots = import (parent.outPath + "/lib-overlays/framework/roots.nix");
 lib = core.mkLib {
-  inherit (core.pins.flake inputs) dependencies root;
+  dependencies = pins.flake inputs;
+  root = roots.flake self ./.;
   modules = lib: lib.caisson-core.mkModules (parent.outPath + "/modules");
   libOverlays = lib: lib.caisson-core.mkLibOverlays (parent.outPath + "/lib-overlays");
 };
@@ -253,7 +253,7 @@ module composition behave as expected from a consumer's perspective.
 Each integration test is a standalone flake under `tests/integration/<name>/` that:
 
 1. Takes `parent` (caisson's evaluated outputs, from the pool) as an input
-2. Calls `parent.lib.caisson.mkLib { inherit (parent.lib.caisson.pins.flake inputs) dependencies root; ... }` to bootstrap
+2. Calls `parent.lib.caisson.mkLib { dependencies = parent.lib.caisson.pins.flake inputs; root = parent.lib.caisson.roots.flake self ./.; ... }` to bootstrap
 3. Uses `lib.caisson.flake-parts.mkTopConfiguration` to compose a flake
 4. Defines a `checks.<system>.<name>` derivation that succeeds if composition
    worked
@@ -357,7 +357,7 @@ its `checks.<system>` attrset, and the caisson top gathers them. `nix flake chec
 | `containerTests.x86_64-linux.system-manager-<distribution>`, built by name | `configs/flake-parts/checks` + `tests/system-manager/container.nix` | The same sequences in a container of each distribution of `tests/system-manager/container-distros.nix`; the container needs `auto-allocate-uids`, so the `system-manager-container` job of the check workflow builds each by name |
 | `argument-errors` | `configs/flake-parts/checks` + `tests/argument-errors/` | The argument error of every entry point comes from Nix itself, raised at the call site with no frame of caisson |
 | `deferred-errors` | `configs/flake-parts/checks` + `tests/deferred-errors/` | The errors of deferred configurations and the NixOps4 integrations carry their text: `caisson-deferred: needs <path>` with the member path from the root, and the errors that refuse members or outputs named from outputs, a name declared as composite and resource, a root of the `nixops4` integration that is a resource, and a second root |
-| `impure-evaluation` | `configs/flake-parts/checks` + `tests/impure-evaluation/` | `pins.gitRoot` gives the revision or the dirty marks of the git working tree that holds a directory, `pins.npins` fetches each pin under the store name npins gives it and replaces a pin with the local path in `NPINS_OVERRIDE_<name>`, and `lib.caisson.nixpkgs.mkTopPkgSet` gives the set of another system, named by `system` or `localSystem`, where the current system has none |
+| `impure-evaluation` | `configs/flake-parts/checks` + `tests/impure-evaluation/` | `roots.git` gives the revision or the dirty marks of the git working tree that holds a directory, `pins.npins` fetches each pin under the store name npins gives it and replaces a pin with the local path in `NPINS_OVERRIDE_<name>`, and `lib.caisson.nixpkgs.mkTopPkgSet` gives the set of another system, named by `system` or `localSystem`, where the current system has none |
 | `read-only-evaluation` | `configs/flake-parts/checks` + `tests/read-only-evaluation/` | A configuration reads the entries of `evalDataDirs` through their paths, and computes a derivation whose `src` is an entry of `sourceDirs`, in a read-only evaluation with no entry in the store, the conditions of `nix flake check --no-build` |
 | `nixops4-discovery` | `configs/flake-parts/checks` + `tests/nixops4-discovery/` | The discovery program of a NixOps4 root builds, with one state resource and with two, and prints, from recorded state dumps, the output values at the paths the root names in `argsNeeded` |
 | `eval-weight` | `configs/flake-parts/checks` + `tests/eval-weight/` | Framework evaluation cost held to committed ceilings ([guide](https://nix-caisson.github.io/docs/eval-weight.html)) |

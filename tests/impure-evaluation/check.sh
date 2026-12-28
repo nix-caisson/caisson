@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# What caisson gives an impure evaluation, and the trees its pin
-# readers fetch from local repositories: `pins.gitRoot` in the
+# What caisson gives an impure evaluation, and the trees its root and
+# pin readers fetch from local repositories: `roots.git` in the
 # top-level directory of a git working tree and in a directory below
 # it, clean and dirty; `pins.npins` fetching each pin under the store
 # name npins' generated default.nix gives it, and replacing a pin with
@@ -77,31 +77,31 @@ git -C "$repo" add top sub/file
 git -C "$repo" commit -q -m init
 rev="$(git -C "$repo" rev-parse HEAD)"
 
-gitRoot="lib.caisson.pins.gitRoot"
+gitRoot="lib.caisson.roots.git"
 
-holds "gitRoot in the top-level directory of a clean working tree has its revision" \
+holds "roots.git in the top-level directory of a clean working tree has its revision" \
   "let r = $gitRoot (/. + \"$repo\"); in
      r.rev == \"$rev\" && !r.dirty && r.dirtyRev == null
      && builtins.readFile (r.outPath + \"/top\") == \"top\n\""
 
-holds "gitRoot below the top-level directory of a clean working tree has its revision and the directory" \
+holds "roots.git below the top-level directory of a clean working tree has its revision and the directory" \
   "let r = $gitRoot (/. + \"$repo/sub\"); in
      r.rev == \"$rev\" && !r.dirty && r.dirtyRev == null
      && builtins.readFile (r.outPath + \"/file\") == \"one\n\""
 
-holds "gitRoot of a directory in no working tree is the directory" \
+holds "roots.git of a directory in no working tree is the directory" \
   "let r = $gitRoot (/. + \"$work\"); in
-     r.rev == null && !r.dirty && r.outPath == /. + \"$work\" && r.workingTree == null"
+     r.rev == null && !r.dirty && r.outPath == /. + \"$work\" && r.path == /. + \"$work\""
 
-rootNames='[ "dirty" "dirtyRev" "dirtyShortRev" "lastModified" "lastModifiedDate" "narHash" "outPath" "rev" "shortRev" "workingTree" ]'
-holds "gitRoot has the fixed names of a root, in a working tree and in none" \
+rootNames='[ "dirty" "dirtyRev" "dirtyShortRev" "lastModified" "lastModifiedDate" "narHash" "outPath" "path" "rev" "shortRev" ]'
+holds "roots.git has the fixed names of a root, in a working tree and in none, and the directory in the working tree as its path" \
   "builtins.attrNames ($gitRoot (/. + \"$repo/sub\")) == $rootNames
      && builtins.attrNames ($gitRoot (/. + \"$work\")) == $rootNames
-     && ($gitRoot (/. + \"$repo/sub\")).workingTree == /. + \"$repo/sub\""
+     && ($gitRoot (/. + \"$repo/sub\")).path == /. + \"$repo/sub\""
 
 mkdir "$repo/untracked"
 printf 'x\n' > "$repo/untracked/file"
-refuses "gitRoot of a directory git does not track is refused" \
+refuses "roots.git of a directory git does not track is refused" \
   "($gitRoot (/. + \"$repo/untracked\")).outPath" \
   "which is in the git"
 
@@ -152,22 +152,22 @@ cat > "$work/npins/sources.json" <<EOF
 EOF
 
 holds "npins fetches a file under the name source, as npins does" \
-  "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
+  "let d = lib.caisson.pins.npins (/. + \"$work/npins\"); in
      lib.hasSuffix \"-source\" d.file.outPath
      && builtins.readFile d.file.outPath == \"hello\n\""
 
 holds "npins fetches a PyPI package under the name source, as npins does" \
-  "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
+  "let d = lib.caisson.pins.npins (/. + \"$work/npins\"); in
      lib.hasSuffix \"-source\" d.package.outPath
      && builtins.readFile d.package.outPath == \"hello\n\""
 
 holds "npins fetches a tarball under the name source" \
-  "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
+  "let d = lib.caisson.pins.npins (/. + \"$work/npins\"); in
      lib.hasSuffix \"-source\" d.tarball.outPath
      && builtins.readFile (d.tarball.outPath + \"/file\") == \"hello\n\""
 
 holds "npins fetches a git pin under the name npins gives it" \
-  "let d = (lib.caisson.pins.npins (/. + \"$work/npins\")).dependencies; in
+  "let d = lib.caisson.pins.npins (/. + \"$work/npins\"); in
      lib.hasSuffix \"-repo-${rev:0:7}\" d.repo.outPath"
 
 # A pin whose repository does not exist, so only an override gives
@@ -191,7 +191,7 @@ cat > "$work/npins-override/sources.json" <<EOF
   "version": 8
 }
 EOF
-overridden="(lib.caisson.pins.npins (/. + \"$work/npins-override\")).dependencies.\"local-repo.v2\""
+overridden="(lib.caisson.pins.npins (/. + \"$work/npins-override\")).\"local-repo.v2\""
 overrideTrace="Overriding path of \"local-repo.v2\" with \"$work/local\" due to set \"NPINS_OVERRIDE_local_repo_v2\""
 
 NPINS_OVERRIDE_local_repo_v2="$work/local" holds \
@@ -223,12 +223,12 @@ refuses "npins fetches a pin when NPINS_OVERRIDE_<name> is not set" \
 # The working tree, dirty.
 printf 'two\n' > "$repo/sub/file"
 
-holds "gitRoot below the top-level directory of a dirty working tree is marked dirty and holds the change" \
+holds "roots.git below the top-level directory of a dirty working tree is marked dirty and holds the change" \
   "let r = $gitRoot (/. + \"$repo/sub\"); in
      r.rev == null && r.dirty && r.dirtyRev == \"$rev-dirty\"
      && builtins.readFile (r.outPath + \"/file\") == \"two\n\""
 
-# A flakeless caisson top whose root is `pins.gitRoot` of its working
+# A flakeless caisson top whose root is `roots.git` of its working
 # tree and whose pins are in that tree, as the default.nix of caisson
 # reads them (`pins.flake-compat ./.`, a flake.lock beside it whose
 # input is a relative path, located and not fetched), and as a project
@@ -255,19 +255,19 @@ recordedPin="pin: name: let
 # NIX_CONFIG sets it here, and the `url` of the pin is the ref of the
 # input as the lock writes it.
 NIX_CONFIG="experimental-features = nix-command" holds \
-  "a flake-compat pin beside the root of a gitRoot records its files relative to the root, and its url without the flakes feature" \
-  "let pin = ($recordedPin) (dir: (lib.caisson.pins.flake-compat dir).dependencies) \"input\"; in
+  "a flake-compat pin beside the root of roots.git records its files relative to the root, and its url without the flakes feature" \
+  "let pin = ($recordedPin) lib.caisson.pins.flake-compat \"input\"; in
      !(pin ? dir) && !pin.workingTreeNamed
      && pin.files == { refs = \"flake.nix\"; revisions = \"flake.lock\"; }
      && pin.url == \"path:./input\""
 
 NPINS_OVERRIDE_local_repo_v2="$work/local" holds \
-  "an npins pin in the working tree of a gitRoot records its files relative to the root" \
-  "let pin = ($recordedPin) (dir: (lib.caisson.pins.npins (dir + \"/npins\")).dependencies) \"local-repo.v2\"; in
+  "an npins pin in the working tree of roots.git records its files relative to the root" \
+  "let pin = ($recordedPin) (dir: lib.caisson.pins.npins (dir + \"/npins\")) \"local-repo.v2\"; in
      !(pin ? dir) && !pin.workingTreeNamed
      && pin.files == { refs = \"npins/sources.json\"; revisions = \"npins/sources.json\"; }"
 
-# A flakeless caisson top whose root is `pins.gitRoot` of its working
+# A flakeless caisson top whose root is `roots.git` of its working
 # tree, with the nix-unit configurations `t` and `u` registered from
 # that tree. The record of `t` names its files at the same positions
 # in the root's store copy. The file of the tests of `u` is not
@@ -318,16 +318,28 @@ unitRecord="name: let
     data = builtins.elemAt (builtins.match \".*data = ([^;]+); .*\" expression) 0;
   in { inherit root; record = builtins.fromJSON (builtins.unsafeDiscardStringContext (builtins.readFile data)); }"
 
-holds "a nix-unit record names a file in the working tree of a gitRoot at its position in the root's copy" \
+holds "a nix-unit record names a file in the working tree of roots.git at its position in the root's copy, and the root's path as the copy" \
   "let
      inherit (($unitRecord) \"t\") root record;
      copy = builtins.unsafeDiscardStringContext (toString root.outPath);
    in
      record.tests == \"\${copy}/configs/nix-unit/t/tests.nix\"
      && record.composition.configs.nix-unit.t == \"\${copy}/configs/nix-unit/t\"
+     && record.composition.root.storePath == copy
      && record.composition.root.path == copy"
 
-refuses "a nix-unit record refuses a file in the working tree of a gitRoot that git does not track" \
+holds "conventions reads the registrations under the path of roots.git, the directory in the working tree" \
+  "let
+     manifest = (lib.caisson-core.mkLib {
+       dependencies = { };
+       root = $gitRoot (/. + \"$unit\");
+       conventions = lib.caisson-core.defaultDirs;
+     }).caisson-core.libManifest;
+   in
+     builtins.attrNames manifest.configs.nix-unit == [ \"t\" \"u\" ]
+     && manifest.root.path == /. + \"$unit\""
+
+refuses "a nix-unit record refuses a file in the working tree of roots.git that git does not track" \
   "(($unitRecord) \"u\").record" \
   "is the file \`$unit/configs/nix-unit/u/untracked.nix\`, which is in the working"
 
@@ -355,7 +367,7 @@ NIX_CONFIG="extra-experimental-features = flakes" holds \
   "a flake-compat relative path input has the sourceInfo that call-flake.nix gives it, at the root and inside an input" \
   "let
      dir = /. + \"$compat/root\";
-     caisson = (lib.caisson.pins.flake-compat dir).dependencies;
+     caisson = lib.caisson.pins.flake-compat dir;
      nix = import (/. + \"$CALL_FLAKE_NIX\") (builtins.readFile (dir + \"/flake.lock\")) {
        root = { sourceInfo.outPath = dir; dir = \"\"; };
      } builtins.fetchTree;
@@ -387,7 +399,7 @@ overriddenCase() {
   local name="$1" expected="$2" out
   shift 2
   if out="$(nix eval "${flags[@]}" --extra-experimental-features flakes --json "path:$over/flake#pinInputs" "$@" \
-    --apply "inputs: let lib = $lib_expr; s = (lib.caisson.pins.flake inputs).dependencies; in
+    --apply "inputs: let lib = $lib_expr; s = lib.caisson.pins.flake inputs; in
       { sub = s.sub.pin.overridden; remote = s.remote.pin.overridden; }" 2>"$work/stderr")" \
     && [ "$out" = "$expected" ]; then
     printf 'ok   %s\n' "$name"

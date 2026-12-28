@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
-# A structural module that `conventionsAppendThroughALet` registers by
-# hand beside the registrations of `conventions`.
+# A structural module that `conventionsExtendThroughTheRootPath`
+# registers by hand beside the modules read under the root's path.
 { ... }:
 { ... }:
 { }

@@ -28,7 +28,8 @@
       # Compose a library with mkLib. parent.lib has the framework
       # namespaces of the composed library (`caisson`, `caisson-core`).
       lib = parent.lib.caisson.mkLib {
-        inherit (parent.lib.caisson.pins.flake inputs) dependencies root;
+        dependencies = parent.lib.caisson.pins.flake inputs;
+        root = parent.lib.caisson.roots.flake self ./.;
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
         projects = dependencies: {
           caisson = dependencies.parent;
