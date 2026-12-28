@@ -232,6 +232,46 @@ let
       && s.unlocked.pin.url == null
       && !s.unlocked.pin.overridden;
 
+    # A relative path input has no narHash in the lock. Nix gives it the
+    # source information of the flake that declares it, so it is
+    # overridden when its narHash differs from that of the tree it lies
+    # in: `self` for an input of the flake itself (`local`), and the
+    # locked tree of `remote` for its input `inner`, which `nested`
+    # follows. Where `self` has no narHash, the tree is unknown and the
+    # input is not overridden.
+    pinsFlakeRelativeInputOverride =
+      let
+        tree = narHash: {
+          outPath = "/nix/store/66666666666666666666666666666666-source";
+          inherit narHash;
+        };
+        read =
+          self: inputs:
+          (pins.flake (
+            {
+              self = {
+                outPath = ./fixtures/pins-flake-compat;
+              }
+              // self;
+            }
+            // inputs
+          )).dependencies;
+        resolved = read { narHash = "sha256-SELF"; } {
+          local = tree "sha256-SELF";
+          nested = tree "sha256-REMOTE";
+        };
+        replaced = read { narHash = "sha256-SELF"; } {
+          local = tree "sha256-OTHER";
+          nested = tree "sha256-OTHER";
+        };
+        unknown = read { } { local = tree "sha256-OTHER"; };
+      in
+      !resolved.local.pin.overridden
+      && !resolved.nested.pin.overridden
+      && replaced.local.pin.overridden
+      && replaced.nested.pin.overridden
+      && !unknown.local.pin.overridden;
+
     # Inside a flake's `outputs`, `self` cannot be read while the
     # outputs are being computed, and the lock is read from `self`. A
     # source's `pin` has names known without reading the lock, so
@@ -475,6 +515,9 @@ let
       ]
       && s.local.outPath == ./fixtures/pins-flake-compat/sub
       && builtins.pathExists (s.local.outPath + "/marker")
+      # The `sourceInfo` of the flake that declares it, as Nix's
+      # call-flake.nix gives it: the flake in the directory.
+      && s.local.sourceInfo == { outPath = ./fixtures/pins-flake-compat; }
       &&
         s.local.pin == {
           system = "flake";
@@ -512,6 +555,10 @@ let
       in
       s.inner.outPath == ./fixtures/pins-flake-compat-nested/outer/inner
       && builtins.pathExists (s.inner.outPath + "/marker")
+      # The `sourceInfo` of `outer`, which is that of the flake in the
+      # directory, as Nix's call-flake.nix gives it.
+      && s.inner.sourceInfo == { outPath = ./fixtures/pins-flake-compat-nested; }
+      && s.outer.sourceInfo == s.inner.sourceInfo
       &&
         s.inner.pin.follows == [
           "outer"

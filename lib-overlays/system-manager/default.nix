@@ -58,9 +58,17 @@
       ecosystem = {
         name = "system-manager";
         context = "caisson.system-manager";
-        # The system-manager flake holds `nix/lib.nix` and pins the
-        # userborn flake its modules run.
-        holds = [ "nix/lib.nix" ];
+        # The system-manager flake holds its library, its modules, the
+        # module whose ignored options the bridge below reads, and the
+        # packages of its command, and pins the userborn flake its
+        # modules run.
+        holds = [
+          "nix/lib.nix"
+          "nix/modules/default.nix"
+          "nix/modules/upstream/nixpkgs/default.nix"
+          "nix/packages/wrapper.nix"
+          "package.nix"
+        ];
         publishes = [
           [
             "inputs"
@@ -77,11 +85,12 @@
       nixosEcosystem = {
         name = "nixos";
         context = "caisson.system-manager";
-        # NixOS' utilities and the modules system-manager imports from
-        # NixOS.
+        # NixOS' utilities, the modules system-manager imports from
+        # NixOS, and the module whose text the bridge below reads.
         holds = [
           "nixos/lib/utils.nix"
           "nixos/modules/module-list.nix"
+          "nixos/modules/config/nix.nix"
         ];
       };
 

@@ -64,10 +64,25 @@
 #   down, which are functions and modules, and the pin reader of the
 #   caisson top, which fetches.
 #
-# A registry entry that was given as a value, with no file, cannot be
-# registered again, nor can a source directory that a derivation
-# built, and a file outside the Nix store is not in the sandbox: each
-# makes the check fail at evaluation, naming the entry.
+# The check refuses at evaluation, with a message that names what it
+# refuses:
+#
+# - a registry entry that was given as a value, with no file to
+#   register it from again; register it from a file, as the directory
+#   readers of caisson-core do;
+# - a file outside the Nix store, which is not in the sandbox; evaluate
+#   the caisson top as a flake, whose files Nix copies to the store, or
+#   move the file into a source the caisson top pins;
+# - a source directory that a derivation built, which no copy of a
+#   directory gives; register the directory with
+#   `lib.caisson-core.mkSourceDir`;
+# - a `defaultEcosystemSrc` that returns a source that is none of the
+#   dependencies of the library;
+# - a project with no `outPath`, such as the caisson top that
+#   `import dependencies.<name>` returns; select the project from the
+#   dependencies of a flake pin reader (`pins.flake` or
+#   `pins.flake-compat`), which hands over the flake with its source
+#   tree.
 {
   mkLibOverlay,
   ...
@@ -138,10 +153,10 @@
           # Nix copies a flake source to the store when a derivation
           # depends on it, so a source can be read in an evaluation before
           # it is in the store. The store path a file names gets its
-          # context from Nix: a string keeps the context it carries, a
-          # path is named through the string of the store path that holds
-          # it, and a string without context is named through
-          # `builtins.path` over that store path.
+          # context from Nix: a string keeps the context it carries, and a
+          # path or a string without context is named through
+          # `builtins.path` over the store path that holds it, under the
+          # name of that store path, which gives the same store path.
           inStore =
             entry: file:
             let
@@ -159,7 +174,16 @@
               + builtins.substring (builtins.stringLength rootString) (builtins.stringLength plain) plain
             else if final.hasPrefix "${builtins.storeDir}/" plain && builtins.length parts >= 4 then
               if builtins.isPath file then
-                "${storePathOf file}" + below
+                # Interpolating a path in the store copies it to another
+                # store path. `builtins.path` over the store path under
+                # its name gives that store path, with that store path as
+                # its context, and adds the tree where the store does
+                # not hold it yet.
+                "${builtins.path {
+                  path = storePathOf file;
+                  name = storeName;
+                }}"
+                + below
               else if builtins.hasContext string then
                 string
               else
@@ -294,10 +318,13 @@
           evalDataDirOf = key: inStore "the eval data directory ${key}";
 
           # A source directory is a store path that a copy of a directory
-          # made, as `mkSourceDir` makes it: the sandbox copies the same
+          # made, as `mkSourceDir` makes it, or a directory below one,
+          # such as `"${mkSourceDir ./crates}/app"` or
+          # `"${dependencies.foo}/sub"`: the sandbox copies the same
           # directory to the store again under the same name, which gives
-          # the same store path. The record names the store path, its
-          # name, and the path of the entry below it. A store path that a
+          # the same store path, and appends the path below it. The
+          # record names the store path, its name, and the path of the
+          # entry below it. A store path that a
           # derivation built has the store path of its derivation as its
           # context, and no copy gives it.
           sourceDirOf =
@@ -316,7 +343,8 @@
               }
             else if builtins.attrNames context == [ storePath ] && context.${storePath} == { path = true; } then
               {
-                path = string;
+                # The store path alone, with the context of the entry.
+                path = builtins.substring 0 (builtins.stringLength storePath) string;
                 name = builtins.substring 33 (builtins.stringLength storePath) (baseNameOf storePath);
                 below = builtins.substring (builtins.stringLength storePath) (builtins.stringLength plain) plain;
               }
