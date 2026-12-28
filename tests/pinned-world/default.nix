@@ -11102,8 +11102,9 @@ let
     # under both systems, although `arm` is gathered under
     # aarch64-linux alone. `boots` is alone and keeps its name. A check
     # turned off is not gathered. `lab` declares no check, so it declares
-    # the check `evaluation` for aarch64-linux, the system it evaluates
-    # its children for.
+    # the check `evaluation` for each system in force where it is
+    # declared: for aarch64-linux, the system it evaluates its children
+    # for, and for x86_64-linux, where its `perSystem` is not evaluated.
     checksGatheredUnderElidedNames =
       let
         names = builtins.mapAttrs (_: builtins.attrNames) checksTop.checks;
@@ -11121,6 +11122,7 @@ let
         ];
         x86_64-linux = [
           "boots"
+          "evaluation"
           "nas-1/smoke"
           "nas-1/toplevel"
           "registries"
@@ -11138,7 +11140,9 @@ let
     # evaluates its children for aarch64-linux. A NixOS configuration
     # has an evaluation result for each system it is evaluated for, and
     # each evaluation result declares the check for its system: `nas-1`
-    # for both systems, `arm`, inside `lab`, for aarch64-linux.
+    # for both systems, `arm`, inside `lab`, for aarch64-linux. `lab`
+    # declares the check `evaluation` for x86_64-linux, where its
+    # `perSystem` is not evaluated.
     checksDeclaredForEachSystem =
       let
         smoke =
@@ -11198,6 +11202,7 @@ let
           "wide"
         ];
         x86_64-linux = [
+          "evaluation"
           "nas-1/smoke"
           "nas-1/toplevel"
           "registries"
@@ -11207,7 +11212,15 @@ let
       && top.checks.x86_64-linux.top.name == "top-x86_64-linux-default"
       && top.checks.aarch64-linux.top.name == "top-aarch64-linux-default"
       && top.checks.aarch64-linux.wide.name == "wide-aarch64-linux-default"
-      && builtins.attrNames top.caisson.manifest.children.structural.lab.checks == [ "aarch64-linux" ]
+      &&
+        builtins.attrNames top.caisson.manifest.children.structural.lab.checks == [
+          "aarch64-linux"
+          "x86_64-linux"
+        ]
+      &&
+        builtins.attrNames top.caisson.manifest.children.structural.lab.checks.x86_64-linux == [
+          "evaluation"
+        ]
       && builtins.attrNames (nas-1 "aarch64-linux").checks == [ "aarch64-linux" ]
       && builtins.attrNames (nas-1 "x86_64-linux").checks == [ "x86_64-linux" ]
       # The structural configuration has no `caisson.checks` outside
@@ -11308,6 +11321,7 @@ let
             "registries"
           ];
           x86_64-linux = [
+            "evaluation"
             "nas-1/smoke"
             "registries"
           ];
