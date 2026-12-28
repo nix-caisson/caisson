@@ -11605,11 +11605,10 @@ let
     # flake's `checks` output. Under `perSystem`, an entry of `checks`
     # that nothing annotates is a check of the category `build`, an
     # annotated entry carries the position of the entry and of the
-    # annotation, and a check declared in `caisson.checks` is published
-    # beside them and defines nothing in `checks`. The checks of the
-    # NixOS configuration `nas-1` and of the flake-parts configuration
-    # `checks` inside the flake share no name with another check, so
-    # each keeps its name.
+    # annotation, and a check declared in `caisson.checks` is defined
+    # in `checks` as well. The checks of the NixOS configuration
+    # `nas-1` and of the flake-parts configuration `checks` inside the
+    # flake share no name with another check, so each keeps its name.
     flakePartsPublishesTheGatheredChecks =
       let
         record = checksFlake.caisson.manifest.checkRecord.x86_64-linux;
@@ -11629,7 +11628,7 @@ let
         x86_64-linux = names;
       }
       && checksFlake.checks.x86_64-linux.bare.drvPath == (checkMarker "bare").drvPath
-      && !(perSystem.checks ? declared)
+      && perSystem.checks ? declared
       && !(perSystem.checks ? hidden)
       && record.bare.category == "build"
       && record.bare.description == null

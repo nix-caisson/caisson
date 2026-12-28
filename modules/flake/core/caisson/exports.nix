@@ -30,10 +30,9 @@
 # the modules of the flake again for the partition, these modules
 # among them, and publishes the `checks` of the partition with
 # `lib.mkForce`. In a flake that does, the gathered checks stay out of
-# the `checks` output. The checks published through `exportsTo`, and
-# the checks that entries of `perSystem.caisson.checks` declare with a
-# `derivation`, are defined at the default priority, beside the entries
-# flake-parts copies from `perSystem.checks`.
+# the `checks` output, and the checks published through `exportsTo` are
+# defined at the default priority, beside the entries flake-parts
+# copies from `perSystem`.
 {
   config,
   lib,
@@ -53,28 +52,6 @@ let
   published = lib.caisson.integrations.publish exports.configurations;
 
   partitioned = options ? partitionedAttrs && config.partitionedAttrs ? checks;
-
-  # The checks that the entries of `perSystem.caisson.checks` declare,
-  # by system and then name: each entry with `enable = true`, no `top`,
-  # and a `derivation` that the entry sets, not one an entry of
-  # `perSystem.checks` defines. An entry that annotates a check
-  # declares none. Reading these names reads the `derivation` of the
-  # entries, so the checks of the `checks` output of a caisson top
-  # are listed from `perSystem.caisson.checkDeclarations` and not
-  # from these.
-  declaredChecks = lib.genAttrs config.systems (
-    system:
-    builtins.mapAttrs (_: declaration: declaration.derivation) (
-      lib.filterAttrs (
-        _: declaration:
-        !(declaration.unreadable or false)
-        && declaration.enable
-        && declaration.top == null
-        && (declaration.option or null) == null
-        && declaration.derivation != null
-      ) config.allSystems.${system}.caisson.checkDeclarations
-    )
-  );
 in
 {
   options.caisson.flakeOutputs.modules = lib.mkOption {
@@ -120,10 +97,7 @@ in
       };
       checks =
         if partitioned then
-          lib.mkMerge [
-            (published.checks or { })
-            declaredChecks
-          ]
+          published.checks or { }
         else
           lib.mkOverride 60 (
             lib.caisson.integrations.checksOutputOf {
