@@ -5,8 +5,8 @@
 # the source of this repository. `pkgs` is nixpkgs for x86_64-linux,
 # which the checks configuration imports for all of its tests.
 #
-# Each deployment below holds resources that record their outputs in a
-# state resource. Its root composite takes NixOps4 from a source whose
+# Each root below holds resources that are tracked in a state
+# resource. Its root composite takes NixOps4 from a source whose
 # `nixops4` package is a stand-in: `nixops4 state dump <path>` prints
 # the dump recorded in this directory for the state resource at that
 # path. The dumps are trimmed from the dumps of a real `nixops4 apply`.

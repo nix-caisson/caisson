@@ -1,7 +1,7 @@
 {
   "_type": "nixopsState",
   "resources": {},
-  "deployments": {
+  "composites": {
     "group": {
       "resources": {
         "inner": {
@@ -17,7 +17,7 @@
           }
         }
       },
-      "deployments": {}
+      "composites": {}
     }
   }
 }
