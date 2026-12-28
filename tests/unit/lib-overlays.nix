@@ -4453,6 +4453,47 @@ in
           };
         };
 
+      # An inline module in the curried form of a configuration file,
+      # a function that returns a module function, is refused by the
+      # module system as a value that does not look like a module.
+      "test: a curried inline module of a NixOS configuration is refused as no module" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                configModule = _: { ... }: { notes = [ "curried" ]; };
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.deepSeq top.children.system.x86_64-linux.children.nixos.host.value.config.notes true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "does not look like a module";
+          };
+        };
+
+      "test: a curried inline module of a structural configuration is refused as no module" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
+                configModule = _: { ... }: { };
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.seq top.children.structural.rack.value.config true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "does not look like a module";
+          };
+        };
+
       # The refusal of a key that is not a class in the inline module of
       # a NixOS configuration names the module as the errors of the
       # module system do.
@@ -5484,6 +5525,87 @@ in
         );
         inherit failing;
       };
+      # A test caisson top with the check `a`, of the category `lab`,
+      # which it declares volatile. A check of a volatile category is a
+      # fixed-output derivation.
+      suiteTop = {
+        checks.x86_64-linux.a = check "a" // {
+          drvAttrs.outputHash = builtins.hashString "sha256" "pass\n";
+        };
+        caisson.manifest = {
+          checkRecord.x86_64-linux.a = {
+            category = "lab";
+            description = "the suite passes";
+          };
+          checkCategories.lab = {
+            description = "the suite passes the lab tests";
+            volatile = true;
+            code = [ ];
+          };
+        };
+      };
+      # A structural caisson top for x86_64-linux and aarch64-linux
+      # with the configuration `module` makes, and what `confinement`
+      # returns for it on each system.
+      twoSystemsConfinement =
+        module:
+        let
+          top =
+            (caisson.mkLib {
+              dependencies = mockDependencies // {
+                inherit nixosStub;
+              };
+              defaultEcosystemSrc = dependencies: {
+                nixpkgs = dependencies.nixosStub;
+                nixos = dependencies.nixosStub;
+              };
+              systems = [
+                "x86_64-linux"
+                "aarch64-linux"
+              ];
+              pkgSets = stubPkgSetsBySystem {
+                default = {
+                  x86_64-linux = { };
+                  aarch64-linux = { };
+                };
+              };
+            }).caisson.structural.mkTopConfiguration
+              {
+                moduleImports = _lib: [ ];
+                configModule = module;
+              };
+          on =
+            system:
+            let
+              checks = top.checks.${system};
+            in
+            {
+              names = builtins.attrNames checks;
+              failing = builtins.filter (name: !(builtins.tryEval checks.${name}.outPath).success) (
+                builtins.attrNames checks
+              );
+            };
+        in
+        {
+          x86_64-linux = on "x86_64-linux";
+          aarch64-linux = on "aarch64-linux";
+        };
+      # What `twoSystemsConfinement` returns where the configuration
+      # has the check `evaluation` on both systems, and it fails.
+      evaluationOnBoth =
+        let
+          each = {
+            names = [
+              "evaluation"
+              "registries"
+            ];
+            failing = [ "evaluation" ];
+          };
+        in
+        {
+          x86_64-linux = each;
+          aarch64-linux = each;
+        };
     in
     {
       "test: a caisson top names the checks inside it by the segments that tell them apart" = {
@@ -6159,6 +6281,216 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+the test caisson top has no `checks`\\.";
+        };
+      };
+
+      # A check of a test caisson top under the name of another check
+      # of the configuration is listed once, and refused where it is
+      # read. The other checks evaluate.
+      "test: a check of a test caisson top under the name of another check of a NixOS configuration fails alone" =
+        {
+          expr = confinement (failingTop {
+            caisson.checks.suite-a = {
+              derivation = check "suite-a";
+              category = "eval";
+            };
+            caisson.checks.suite.top.checks.x86_64-linux.a = check "a";
+          });
+          expected = confined [ "suite-a" ];
+        };
+
+      "test: a check of a test caisson top under the name of another check of a NixOS configuration is refused" =
+        {
+          expr =
+            (failingTop {
+              caisson.checks.suite-a = {
+                derivation = check "suite-a";
+                category = "eval";
+              };
+              caisson.checks.suite.top.checks.x86_64-linux.a = check "a";
+            }).checks.x86_64-linux.suite-a.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `suite-a` of its test caisson top, and the\\s+configuration declares another check of that name\\.";
+          };
+        };
+
+      "test: a check of a test caisson top under the name of the check of a package of a flake-parts configuration fails alone" =
+        {
+          expr = confinement (
+            failingTopWith (lib: {
+              caisson.flake-parts.configurations.sub = flakePartsWith lib {
+                packages.hello = check "hello";
+                caisson.checks.hello.top.checks.x86_64-linux.package = check "package";
+              };
+            })
+          );
+          expected = {
+            inherit
+              (confined [
+                "hello-package"
+                "sub/smoke"
+              ])
+              names
+              ;
+            failing = [ "hello-package" ];
+          };
+        };
+
+      "test: a check of a test caisson top under the name of the check of a package of a flake-parts configuration is refused" =
+        {
+          expr =
+            (failingTopWith (lib: {
+              caisson.flake-parts.configurations.sub = flakePartsWith lib {
+                packages.hello = check "hello";
+                caisson.checks.hello.top.checks.x86_64-linux.package = check "package";
+              };
+            })).checks.x86_64-linux.hello-package.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.checks\\.hello` of the flake-parts configuration `sub`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `hello-package` of its test caisson top, and the\\s+configuration declares another check of that name\\.";
+          };
+        };
+
+      # The categories a test caisson top declares are declared for the
+      # checks of the caisson top that gathers its checks.
+      "test: a category a test caisson top declares applies to its checks" = {
+        expr =
+          let
+            top = failingTop {
+              caisson.checks.suite.top = suiteTop;
+            };
+          in
+          {
+            inherit (confinement top) failing;
+            inherit (top.caisson.manifest.checkRecord.x86_64-linux.suite-a) category volatile;
+          };
+        expected = {
+          failing = [ ];
+          category = "lab";
+          volatile = true;
+        };
+      };
+
+      "test: a category a test caisson top declares with other properties than its configuration fails its checks alone" =
+        {
+          expr = confinement (failingTop {
+            caisson.checkCategories.lab.description = "the machine passes the lab tests";
+            caisson.checks.suite.top = suiteTop;
+          });
+          expected = confined [ "suite-a" ];
+        };
+
+      "test: a category a test caisson top declares with other properties than its configuration fails with the conflict" =
+        {
+          expr =
+            (failingTop {
+              caisson.checkCategories.lab.description = "the machine passes the lab tests";
+              caisson.checks.suite.top = suiteTop;
+            }).checks.x86_64-linux.suite-a.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "the check category `lab` is declared with different properties";
+          };
+        };
+
+      # A configuration that declares its checks under `perSystem` has
+      # the check `evaluation` for each system in force where it is
+      # declared that its children are not evaluated for.
+      "test: a structural configuration whose children are evaluated for no system has the check evaluation on each system" =
+        {
+          expr = twoSystemsConfinement (
+            { lib, ... }:
+            {
+              caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = {
+                  caisson.forChildren.systems = [ ];
+                  misspeled = true;
+                };
+              };
+            }
+          );
+          expected = evaluationOnBoth;
+        };
+
+      "test: a structural configuration whose children are evaluated for some systems has the check evaluation on each system" =
+        {
+          expr = twoSystemsConfinement (
+            { lib, ... }:
+            {
+              caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = {
+                  caisson.forChildren.systems = [ "aarch64-linux" ];
+                  misspeled = true;
+                };
+              };
+            }
+          );
+          expected = evaluationOnBoth;
+        };
+
+      "test: a flake-parts configuration with no systems has the check evaluation on each system" = {
+        expr = twoSystemsConfinement (
+          { lib, ... }:
+          {
+            caisson.flake-parts.configurations.sub = lib.caisson.flake-parts.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                systems = [ ];
+                misspeled = true;
+              };
+            };
+          }
+        );
+        expected = evaluationOnBoth;
+      };
+
+      "test: a flake-parts configuration with some of the systems has the check evaluation on each system" =
+        {
+          expr = twoSystemsConfinement (
+            { lib, ... }:
+            {
+              caisson.flake-parts.configurations.sub = lib.caisson.flake-parts.mkConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = {
+                  systems = [ "aarch64-linux" ];
+                  misspeled = true;
+                };
+              };
+            }
+          );
+          expected = evaluationOnBoth;
+        };
+
+      # `caisson.checks.evaluation.enable = false` under `perSystem`
+      # turns the check off on the systems of the children.
+      "test: a structural configuration turns its check evaluation off on the systems of its children" = {
+        expr = twoSystemsConfinement (
+          { lib, ... }:
+          {
+            caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                caisson.forChildren.systems = [ "aarch64-linux" ];
+                perSystem.caisson.checks.evaluation.enable = false;
+              };
+            };
+          }
+        );
+        expected = {
+          x86_64-linux = {
+            names = [
+              "evaluation"
+              "registries"
+            ];
+            failing = [ ];
+          };
+          aarch64-linux = {
+            names = [ "registries" ];
+            failing = [ ];
+          };
         };
       };
 

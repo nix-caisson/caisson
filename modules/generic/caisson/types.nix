@@ -156,7 +156,11 @@ in
           top, its `caisson.manifest.checkRecord` gives each check its
           category and its description, and the check record of the
           configuration that declares this entry keeps that record entry
-          under `top`. The `category` and `description` of this entry,
+          under `top`. The categories its
+          `caisson.manifest.checkCategories` records are declared for
+          every check the caisson top above gathers, as the categories of
+          this configuration are, where this entry is enabled. The
+          `category` and `description` of this entry,
           where they are given, apply to every check of the test caisson
           top, and a check that neither names falls in the category
           `build`. An entry with a `top` sets no `derivation`. A test

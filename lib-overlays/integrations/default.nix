@@ -439,15 +439,19 @@
           # has none. The module stays where it was given, so its
           # definitions merge in the order of the modules beside it: an
           # attribute set gains the attribute, and a function returns
-          # its module with it.
+          # its module with it where it returns an attribute set. A
+          # function that returns anything else returns it unchanged,
+          # so the module system refuses it as it refuses any module
+          # that does not look like a module.
+          withFileOnSet =
+            file: module:
+            if builtins.isAttrs module && !(module ? _file) then module // { _file = file; } else module;
           withFile =
             file: module:
             if final.isFunction module then
-              final.setFunctionArgs (args: withFile file (module args)) (final.functionArgs module)
-            else if builtins.isAttrs module && !(module ? _file) then
-              module // { _file = file; }
+              final.setFunctionArgs (args: withFileOnSet file (module args)) (final.functionArgs module)
             else
-              module;
+              withFileOnSet file module;
         in
         if configModule != null then
           if manifest != null && isInline configModule then
@@ -1649,7 +1653,9 @@
       # (`evaluationCheckFor`), so that one of its checks fails where
       # it misspells an option, fails an assertion, or is refused. An
       # evaluation result that has no system carries it for each
-      # system in force where the configuration is declared.
+      # system in force where the configuration is declared. So does a
+      # configuration that declares its checks under `perSystem`, for
+      # each such system that its children are not evaluated for.
       #
       # The record writes two code positions for a default check: the
       # position where the integration passes `checks`, and the
@@ -2102,29 +2108,47 @@
                 value = config.caisson.checks;
               };
 
+              # The check `evaluation` alone, for a system on which the
+              # configuration declares no check.
+              evaluationOnlyFor =
+                system:
+                builtins.mapAttrs (_: check: check // { derivation = confirmChecks check.derivation; }) (
+                  checksOfConfiguration {
+                    inherit what type system;
+                    defaults = evaluationCheckFor system;
+                  } { }
+                );
+
+              # The systems in force where the configuration is
+              # declared, none where the manifest records them as null.
+              declaredSystems =
+                let
+                  systems = given.manifest.systems or null;
+                in
+                if systems == null then [ ] else systems;
+
               # The flake-parts and structural integrations return the
               # declarations of each system as `checkDeclarations`, read
-              # from `perSystem`. In any other configuration the modules
+              # from `perSystem` for each system of the children of the
+              # configuration. Such a configuration declares the check
+              # `evaluation` for each system in force where it is
+              # declared that is not among them, where `perSystem`
+              # declares nothing. In any other configuration the modules
               # declare the checks in `caisson.checks`, for the system of
               # the evaluation result.
               recordedChecks =
                 if evaluated ? checkDeclarations then
                   builtins.mapAttrs checksFor evaluated.checkDeclarations
+                  // genAttrs (builtins.filter (
+                    system: !(evaluated.checkDeclarations ? ${system})
+                  ) declaredSystems) evaluationOnlyFor
                 else if system != null then
                   { ${system} = checksFor system declaredHere; }
                 else if declaredHere == { } then
                   # An evaluation result that has no system declares
                   # the check `evaluation` for each system in force
                   # where the configuration is declared.
-                  genAttrs (given.manifest.systems or [ ]) (
-                    system:
-                    builtins.mapAttrs (_: check: check // { derivation = confirmChecks check.derivation; }) (
-                      checksOfConfiguration {
-                        inherit what type system;
-                        defaults = evaluationCheckFor system;
-                      } { }
-                    )
-                  )
+                  genAttrs declaredSystems evaluationOnlyFor
                 else
                   throw ''
                     caisson: ${what} has the checks ${
@@ -2187,10 +2211,53 @@
                   }
               ) config.caisson.checkCategories;
 
-              recordedCategories = categoriesUnion [
-                declaredCategories
-                categoriesHere
-              ];
+              # The categories that the test caisson tops of the enabled
+              # entries of `caisson.checks` with a `top` declare, each
+              # set of them as its `caisson.manifest.checkCategories`
+              # records it. A test caisson top whose manifest records no
+              # categories, or whose manifest throws when it is read,
+              # declares none here.
+              categoriesOfTops =
+                let
+                  declarationSets =
+                    if evaluated ? checkDeclarations then
+                      builtins.attrValues evaluated.checkDeclarations
+                    else
+                      [ declaredHere ];
+                  ofTop =
+                    top:
+                    let
+                      categories =
+                        let
+                          manifest = (top.caisson or { }).manifest or null;
+                        in
+                        if builtins.isAttrs manifest then manifest.checkCategories or null else null;
+                      read = builtins.tryEval (builtins.isAttrs categories);
+                    in
+                    if read.success && read.value then
+                      builtins.mapAttrs (_: category: {
+                        inherit (category) description volatile;
+                        code = category.code or [ ];
+                      }) categories
+                    else
+                      { };
+                in
+                builtins.concatMap (
+                  declarations:
+                  builtins.map (declaration: ofTop declaration.top) (
+                    builtins.filter (declaration: declaration.top != null && declaration.enable) (
+                      builtins.attrValues declarations
+                    )
+                  )
+                ) declarationSets;
+
+              recordedCategories = categoriesUnion (
+                [
+                  declaredCategories
+                  categoriesHere
+                ]
+                ++ categoriesOfTops
+              );
 
               recordedStages = builtins.mapAttrs (name: stage: {
                 inherit (stage) description select;
@@ -4666,7 +4733,11 @@
       # A declaration with a `top` declares the checks of a test caisson
       # top for `system`, the system of the evaluation result
       # (`topChecksOf`). Each recorded check carries `top`, null for a
-      # check that no such declaration declares.
+      # check that no such declaration declares. A check of a test
+      # caisson top that has the name of another check of the
+      # configuration is listed once under that name, and its
+      # `derivation`, its `category`, and its `refusal` fail with the
+      # message that refuses the clash.
       checksOfConfiguration =
         {
           what,
@@ -4790,18 +4861,33 @@
                   ;
                 declaration = fromTops.${name};
               };
-              clashing = builtins.filter (checkName: declared ? ${checkName} || gathered ? ${checkName}) (
-                builtins.attrNames checks
-              );
+              # A check of the test caisson top under the name of
+              # another check of the configuration is listed once under
+              # that name, and refused where it is read. It is enabled
+              # where either check is.
+              clashed =
+                checkName: check:
+                let
+                  other = declared.${checkName} or gathered.${checkName} or null;
+                  message = ''
+                    caisson: `caisson.checks.${name}` of ${what}, defined at ${showCode fromTops.${name}.code},
+                    declares the check `${checkName}` of its test caisson top, and the
+                    configuration declares another check of that name. Rename the entry or the check.
+                  '';
+                in
+                if other == null then
+                  check
+                else
+                  check
+                  // {
+                    derivation = throw message;
+                    category = throw message;
+                    refusal = throw message;
+                    enable = other.enable || check.enable;
+                    code = other.code ++ check.code;
+                  };
             in
-            if clashing == [ ] then
-              gathered // checks
-            else
-              throw ''
-                caisson: `caisson.checks.${name}` of ${what}, defined at ${showCode fromTops.${name}.code},
-                declares the check `${builtins.head clashing}` of its test caisson top, and the
-                configuration declares another check of that name. Rename the entry or the check.
-              ''
+            gathered // builtins.mapAttrs clashed checks
           ) { } (builtins.attrNames fromTops);
         in
         declared // fromTop;
@@ -4812,7 +4898,9 @@
       # and description are those of the declaration where it gives
       # them, then those of the check record of the test caisson top
       # (`caisson.manifest.checkRecord`) where it is a caisson top, and
-      # the category is `build` where neither gives a category. `top` holds
+      # the category is `build` where neither gives a category. The
+      # categories the test caisson top declares are recorded among the
+      # categories of the configuration (`categoriesOfTops`). `top` holds
       # `name`, the name of the declaration, `check`, the name of the
       # check in the test caisson top, and `record`, the entry of its
       # check record, null for a test caisson top that publishes none. A
