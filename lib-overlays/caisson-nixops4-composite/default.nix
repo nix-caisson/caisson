@@ -409,10 +409,10 @@
             # absent, the configuration registered under the
             # configuration's name, if any.
             configModule ? null,
-            # The package set the deployment runs on, for the composite
-            # and its members: a function that receives the package
-            # sets available, by package config name, and returns the
-            # set to run on.
+            # The package set the composite and its members are
+            # evaluated with: a function that receives the package sets
+            # available, by package config name, and returns the set to
+            # run on.
             defaultPkgs ? null,
             # The NixOps4 flake; resolved from the composition's
             # declarations when absent.

@@ -215,9 +215,9 @@ lists the module class, output, and checks for each integration.
 | `caisson-facter` | | the hardware in a machine, as a nixos-facter report, with its NixOS configurations and disk layouts nested in it |
 | `caisson-microvm` | `microvm` | microvm.nix guests nested in the NixOS configuration that runs them |
 | `microvm` | `microvm`, `nixos` | a microvm.nix guest written as microvm.nix reads it |
-| `caisson-nixops4-composite` | `nixops4` | a composite in a NixOps4 root, a component that holds members |
-| `caisson-nixops4-resource` | `nixops4` | a resource in a NixOps4 root, a component that a provider manages |
-| `nixops4` | `nixops4` | the root modules for NixOps4, as NixOps4's `mkRoot` takes them |
+| `caisson-nixops4-composite` | `nixops4`, `nixops4-nixos` | a composite in a NixOps4 root, a component that holds members |
+| `caisson-nixops4-resource` | `nixops4`, `nixops4-nixos` | a resource in a NixOps4 root, a component that a provider manages |
+| `nixops4` | `nixops4`, `nixops4-nixos` | the root modules for NixOps4, as NixOps4's `mkRoot` takes them |
 | `terranix` | `terranix` | Terraform configurations written as terranix modules |
 | `treefmt-nix` | `treefmt-nix` | the formatters for a source tree, as treefmt-nix modules |
 | `nvf` | `nvf` | a Neovim written as nvf modules |

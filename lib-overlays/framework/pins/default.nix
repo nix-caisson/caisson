@@ -38,16 +38,20 @@
 #   pin.dir        the directory holding the pin files, as a path, for
 #                  a reader given a directory; the root is not known to
 #                  the reader, so relativizing happens where both are
-#   pin.url        the ref as the pin files write it (null for a flake
-#                  input its lock does not name)
+#   pin.url        the ref as the pin files write it; for a flake input
+#                  its lock does not name, such as every input of a
+#                  flake with no flake.lock in its source, the ref its
+#                  flake.nix declares (null for an input that follows
+#                  the flake itself)
 #   pin.rev, pin.narHash, pin.lastModified
 #                  the identity of the tree, where the pin system
 #                  records it
 #   pin.follows    flake readers: for an input declared as a `follows`,
 #                  the path of input names it follows from the root; its
 #                  tree and identity are those of the input it lands on,
-#                  and it has no lock entry to move. Null for
-#                  every other input.
+#                  and it has no lock entry to move. Read from
+#                  flake.nix for an input the lock does not name. Null
+#                  for every other input.
 #
 # The names of a flake input's `pin` are fixed and its values lazy, as
 # with the fields of a root (below), since `pins.flake` reads the lock
@@ -55,7 +59,9 @@
 #   pin.overridden `pins.flake` and `pins.npins`: the resolved tree
 #                  differs from the pin files (an `--override-input`
 #                  was passed, or NPINS_OVERRIDE_<name> is set), so
-#                  `pin.url` describes the pin files, not the tree
+#                  `pin.url` describes the pin files, not the tree.
+#                  `pins.flake` compares the tree with the lock, so an
+#                  input the lock does not name is never overridden
 #
 # A root is { outPath; dirty; rev; shortRev; dirtyRev; dirtyShortRev;
 # lastModified; lastModifiedDate; narHash; }, the source-info fields a
@@ -131,17 +137,84 @@ let
   # for a `follows`, the path it follows (null otherwise). The names are
   # fixed and the values lazy, since `pins.flake` reads the lock from
   # `self`, which the flake's outputs cannot read while they are being
-  # computed; `descriptor` is null for an input the lock does not name.
-  # An input that follows the flake itself lands on the root node,
-  # which records no ref, so its `url` is null.
-  fromLock = descriptor: {
+  # computed. `descriptor` is null for an input the lock does not name,
+  # and `declared` is the same part as `flake.nix` declares it
+  # (`fromDeclaration`), which stands for such an input; `pins.flake-compat`
+  # names every input from the lock and passes null. An input that
+  # follows the flake itself lands on the root node, which records no
+  # ref, so its `url` is null.
+  fromLock = declared: descriptor: {
     url =
-      if descriptor == null || descriptor.original == { } then
+      if descriptor == null then
+        declared.url
+      else if descriptor.original == { } then
         null
       else
         flakeLock.refToString descriptor.original;
-    follows = if descriptor == null then null else descriptor.follows or null;
+    follows = if descriptor == null then declared.follows else descriptor.follows or null;
   };
+
+  # The ref and the `follows` path of the input `name`, as the input
+  # declarations of the flake's `flake.nix` give them (`declarations`,
+  # null when the flake has no `flake.nix`). They stand for an input the
+  # lock does not name: every input of a flake evaluated with no
+  # `flake.lock` in its source, which Nix locks in memory. The ref is
+  # the declared `url`, written as Nix writes it in a lock, or the
+  # declared ref attributes. An input declared with neither is an
+  # indirect ref to its name, as Nix resolves it. An input that
+  # `flake.nix` does not declare has neither a ref nor a path. A
+  # `follows` is the declared path split at `/`. Its ref is the ref of
+  # the input it lands on when that is an input of the flake. It is
+  # null when the path steps into the inputs of an input, which
+  # `flake.nix` does not declare, or lands on the flake itself.
+  fromDeclaration =
+    declarations: name:
+    let
+      resolve =
+        seen: name:
+        let
+          declared = declarations.${name};
+          follows =
+            if declared ? follows then
+              builtins.filter (step: builtins.isString step && step != "") (builtins.split "/" declared.follows)
+            else
+              null;
+          target = builtins.head follows;
+          url =
+            if follows != null then
+              if builtins.length follows == 1 && !builtins.elem target seen then
+                (resolve (seen ++ [ target ]) target).url
+              else
+                null
+            else if declared ? url then
+              if builtins ? parseFlakeRef then
+                flakeLock.refToString (builtins.parseFlakeRef declared.url)
+              else
+                declared.url
+            else if declared ? type then
+              flakeLock.refToString (
+                builtins.removeAttrs declared [
+                  "inputs"
+                  "flake"
+                ]
+              )
+            else
+              flakeLock.refToString {
+                type = "indirect";
+                id = name;
+              };
+        in
+        if declarations == null || !(declarations ? ${name}) then
+          {
+            url = null;
+            follows = null;
+          }
+        else
+          {
+            inherit url follows;
+          };
+    in
+    resolve [ name ] name;
 
   flake =
     inputs:
@@ -161,6 +234,13 @@ let
             reader = "pins.flake";
             file = "${builtins.toString self.outPath}/flake.lock";
           } (flakeLock.checkVersion "pins.flake" lock);
+      # The input declarations of the flake's `flake.nix`, read by path
+      # only where the lock does not name an input.
+      declarations =
+        let
+          file = self.outPath + "/flake.nix";
+        in
+        if builtins.pathExists file then (builtins.import file).inputs or { } else null;
       # An input handed over as a bare path or store-path string, as a
       # hand-wired flake or `callConsumerFlake`'s pool may pass it, is
       # a tree with that out path.
@@ -179,7 +259,7 @@ let
             overridden = lockedHash != null && input ? narHash && input.narHash != lockedHash;
           }
           // identity input
-          // fromLock descriptor;
+          // fromLock (fromDeclaration declarations name) descriptor;
         };
     in
     {
@@ -278,7 +358,7 @@ let
             inherit dir;
           }
           // identity (descriptor.locked // nodes.${descriptor.node}.sourceInfo)
-          // fromLock descriptor;
+          // fromLock null descriptor;
         };
     in
     {

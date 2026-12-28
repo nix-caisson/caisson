@@ -110,6 +110,63 @@ let
       };
     };
 
+  # caisson's library composed as `lib` is, with the system `system`
+  # in force, so that a resource has NixOS configurations nested in it.
+  # The nixops4-nixos source holds the `apply` NixOS module that the
+  # `nixops4-apply` module imports.
+  systemLib = lib.caisson-core.mkLib {
+    inherit (lib.caisson-core.libManifest) dependencies;
+    systems = [ system ];
+    defaultEcosystemSrc = _dependencies: {
+      nixops4-nixos = {
+        outPath = nixops4;
+        modules.nixos.apply = { };
+      };
+    };
+    modules = lib: lib.caisson-core.mkModules ../../modules;
+    libOverlays = lib: lib.caisson-core.mkLibOverlays ../../lib-overlays;
+  };
+
+  # A resource holding the NixOS configurations `first` and `second`,
+  # whose NixOS source is the stand-in source of tests/unit. The value
+  # is the NixOS configuration the resource deploys, which the NixOS
+  # adapter refuses.
+  twoNixosValue =
+    let
+      top = systemLib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.caisson-nixops4-composite.configurations.nixops4 = composite lib (
+              { lib, ... }:
+              {
+                caisson.caisson-nixops4-resource.configurations.machine = resource lib (
+                  { lib, ... }:
+                  {
+                    caisson.nixos.configurations = lib.genAttrs [ "first" "second" ] (
+                      _:
+                      lib.caisson.nixos.mkConfiguration {
+                        ecosystemSrc = _dependencies: ../unit/nixos-stub;
+                        configModule = { };
+                      }
+                    );
+                  }
+                );
+              }
+            );
+          };
+      };
+      root = top.caisson.manifest.children.caisson-nixops4-composite.nixops4.finalize {
+        args = {
+          resourceProviderSystem = system;
+          outputValues.machine = { };
+        };
+        argsSource = _: "the check";
+      };
+    in
+    root.children.caisson-nixops4-resource.machine.value.config.nixos.configuration;
+
   # Package sets that fail when they are read, as a package config
   # with no nixpkgs source fails.
   failingPkgSets = {
@@ -354,6 +411,17 @@ in
           };
       }).caisson.manifest.children.flake-parts.inner.value;
     message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`.";
+  };
+
+  # A resource deploys a single NixOS configuration. The NixOS adapter
+  # refuses a resource holding two, and names the path of each.
+  twoNixosFirst = {
+    value = twoNixosValue;
+    message = "  system ${system} / nixos first";
+  };
+  twoNixosSecond = {
+    value = twoNixosValue;
+    message = "  system ${system} / nixos second";
   };
 
   # A package set that fails names the configuration that runs on it
