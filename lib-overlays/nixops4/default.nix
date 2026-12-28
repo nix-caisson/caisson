@@ -348,9 +348,9 @@
             # NixOps4 marks no output as secret, so none is cacheable
             # unless listed.
             cacheableOutputs ? { },
-            # The package set the deployment runs on: a function that
-            # receives the package sets available, by package config
-            # name, and returns the set to run on.
+            # The package set the components of the root are evaluated
+            # with: a function that receives the package sets available,
+            # by package config name, and returns the set to run on.
             defaultPkgs ? null,
             # The NixOps4 flake; resolved from the composition's
             # declarations when absent.
