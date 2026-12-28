@@ -5836,6 +5836,68 @@ let
       && withSystemTop.nixosConfigurations.probe.config.networking.hostName == "probe"
       && !(builtins.tryEval (builtins.deepSeq outsideDeclared.introspect true)).success;
 
+    # A configuration whose evaluation result has no system, such as a
+    # colmena configuration constructed without a `system`, has the
+    # check `evaluation` for each system in force where it is declared,
+    # and its `caisson.checks` annotate that check there:
+    # `enable = false` turns it off, and a `description` replaces its
+    # description. An entry with a `derivation` is listed under its
+    # name and fails there. The checks of the NixOS configuration
+    # `good` beside it and of the caisson top evaluate in each case.
+    checksOfAConfigurationWithoutSystem =
+      let
+        topWith =
+          colmenaModule:
+          hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+                  configModule = colmenaModule;
+                };
+                caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+                  configModule = minimalNixosBase;
+                };
+              };
+          };
+        checksOf = top: top.checks.x86_64-linux;
+        evaluates = top: name: (builtins.tryEval (checksOf top).${name}.drvPath).success;
+        othersEvaluate = top: evaluates top "registries" && evaluates top "toplevel";
+        plain = topWith { };
+        off = topWith { caisson.checks.evaluation.enable = false; };
+        described = topWith { caisson.checks.evaluation.description = "the hive evaluates"; };
+        declared = topWith {
+          caisson.checks.smoke = {
+            derivation = pkgs.hello;
+            category = "build";
+          };
+        };
+      in
+      builtins.attrNames (checksOf plain) == [
+        "evaluation"
+        "registries"
+        "toplevel"
+      ]
+      && evaluates plain "evaluation"
+      && othersEvaluate plain
+      &&
+        builtins.attrNames (checksOf off) == [
+          "registries"
+          "toplevel"
+        ]
+      && othersEvaluate off
+      &&
+        described.caisson.manifest.checkRecord.x86_64-linux.evaluation.description == "the hive evaluates"
+      &&
+        builtins.attrNames (checksOf declared) == [
+          "registries"
+          "smoke"
+          "toplevel"
+        ]
+      && !(evaluates declared "smoke")
+      && othersEvaluate declared;
+
     # A structural configuration groups NixOS configurations so the
     # group can be declared wherever NixOS configurations are, as a
     # unit. The same group of NixOS configurations is declared under a
@@ -12446,6 +12508,25 @@ let
     # reads it from `config`, and the evaluation recurs forever.
     registriesSkipsAnUnselectedEntryShapedByASpecialArgument =
       askingRegistriesTop.checks.x86_64-linux.registries.message == "";
+
+    # The check `registries` names a registry entry whose file throws
+    # when it is imported, `throws-on-import`, among the entries that
+    # throw when they are read. It skips `throws-in-body`, whose file
+    # imports and whose body throws whatever its arguments, as it skips
+    # any entry whose evaluation alone throws.
+    registriesRefusesAnEntryWhoseFileThrows =
+      let
+        check =
+          (unselectedRegistriesTopWith [
+            "throws-on-import"
+            "throws-in-body"
+          ]).checks.x86_64-linux.registries;
+        has = infix: pkgs.lib.hasInfix infix check.message;
+      in
+      has "caisson: these registry entries throw when they are read:"
+      && has "  modules.nixos.throws-on-import\n"
+      && !(has "throws-in-body")
+      && (unselectedRegistriesTopWith [ "throws-in-body" ]).checks.x86_64-linux.registries.message == "";
 
     # A configuration that declares no check for a system carries the
     # check `evaluation` for that system, which fails where the

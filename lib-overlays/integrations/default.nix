@@ -1983,16 +1983,27 @@
                         name = given.manifest.name or null;
                         root = given.manifest.root or null;
                       });
-                  ofTop =
-                    if declaring == null then
-                      registriesCheckOf {
-                        inherit system;
-                        inherit (given) manifest;
-                      }
-                    else
-                      { };
                 in
-                declarations:
+                listChecks system (ofTopFor system // ofIntegration);
+
+              # The check `registries` for a system at a caisson top, by
+              # name, and nothing in a configuration nested in it.
+              ofTopFor =
+                system:
+                if declaring == null then
+                  registriesCheckOf {
+                    inherit system;
+                    inherit (given) manifest;
+                  }
+                else
+                  { };
+
+              # The checks of the configuration for a system, from the
+              # default checks `defaults` and the declarations of its
+              # modules, with the check `evaluation` where none of those
+              # is enabled.
+              listChecks =
+                system: defaults: declarations:
                 let
                   listedWith =
                     defaults:
@@ -2004,7 +2015,7 @@
                         defaults
                         ;
                     } declarations;
-                  withoutEvaluation = listedWith (ofTop // ofIntegration);
+                  withoutEvaluation = listedWith defaults;
                   # The checks of the configuration, with the check
                   # `evaluation` (`evaluationCheckFor`) where no other
                   # check of the configuration for the system is
@@ -2019,7 +2030,7 @@
                     then
                       withoutEvaluation
                     else
-                      listedWith (ofTop // ofIntegration // evaluationCheckFor system);
+                      listedWith (defaults // evaluationCheckFor system);
                   # `value`, after the `refusal` of each check with
                   # `enable = false` is read, so the refusal of an entry
                   # that is turned off fails every check of the
@@ -2108,16 +2119,37 @@
                 value = config.caisson.checks;
               };
 
-              # The check `evaluation` alone, for a system on which the
-              # configuration declares no check.
-              evaluationOnlyFor =
-                system:
-                builtins.mapAttrs (_: check: check // { derivation = confirmChecks check.derivation; }) (
-                  checksOfConfiguration {
-                    inherit what type system;
-                    defaults = evaluationCheckFor system;
-                  } { }
-                );
+              # The checks of a system on which the configuration
+              # declares no check: the check `registries` at a caisson
+              # top, and the check `evaluation` elsewhere.
+              undeclaredChecksFor = system: listChecks system (ofTopFor system) { };
+
+              # The declarations of `caisson.checks` of an evaluation
+              # result that has no system. An entry with a `derivation`
+              # or a `top` is listed under its name, with no `top`, and
+              # is refused where its `derivation`, its `category`, or its
+              # `refusal` is read. An entry with neither annotates a
+              # check, as it does in a configuration that has a system.
+              withoutSystemDeclarations = builtins.mapAttrs (
+                name: declaration:
+                let
+                  message = ''
+                    caisson: `caisson.checks.${name}` of ${what}, defined at ${showCode declaration.code},
+                    declares a check, and the evaluation result of the configuration has no
+                    system: it is not evaluated for a system, and no configuration above it
+                    is. Declare the check in a configuration evaluated for a system, such as
+                    a NixOS configuration, or under `perSystem` of a structural or flake-parts
+                    configuration. An entry with neither a `derivation` nor a `top` annotates
+                    the check `evaluation` of the configuration.
+                  '';
+                in
+                declaration
+                // {
+                  top = null;
+                  derivation =
+                    if (declaration.top or null) != null || declaration.derivation != null then throw message else null;
+                }
+              ) declaredHere;
 
               # The systems in force where the configuration is
               # declared, none where the manifest records them as null.
@@ -2135,29 +2167,21 @@
               # declared that is not among them, where `perSystem`
               # declares nothing. In any other configuration the modules
               # declare the checks in `caisson.checks`, for the system of
-              # the evaluation result.
+              # the evaluation result. An evaluation result that has no
+              # system declares the check `evaluation` for each system in
+              # force where the configuration is declared, and its
+              # `caisson.checks` annotate that check on each of those
+              # systems (`withoutSystemDeclarations`).
               recordedChecks =
                 if evaluated ? checkDeclarations then
                   builtins.mapAttrs checksFor evaluated.checkDeclarations
                   // genAttrs (builtins.filter (
                     system: !(evaluated.checkDeclarations ? ${system})
-                  ) declaredSystems) evaluationOnlyFor
+                  ) declaredSystems) undeclaredChecksFor
                 else if system != null then
                   { ${system} = checksFor system declaredHere; }
-                else if declaredHere == { } then
-                  # An evaluation result that has no system declares
-                  # the check `evaluation` for each system in force
-                  # where the configuration is declared.
-                  genAttrs declaredSystems evaluationOnlyFor
                 else
-                  throw ''
-                    caisson: ${what} has the checks ${
-                      builtins.concatStringsSep ", " (builtins.map (name: "`${name}`") (builtins.attrNames declaredHere))
-                    }, and its evaluation result has no system: it is not evaluated for a
-                    system, and no configuration above it is. Declare the checks in
-                    a configuration evaluated for a system, such as a NixOS configuration, or
-                    under `perSystem` of a structural or flake-parts configuration.
-                  '';
+                  genAttrs declaredSystems (system: listChecks system (ofTopFor system) withoutSystemDeclarations);
 
               # The positions of the definitions that declare the child
               # configurations of this configuration, by integration
@@ -4498,7 +4522,9 @@
       # `configs` that names no integration. Nothing else reads every
       # entry of `configs`, so without this check a stray file there, or
       # a group under the wrong name, would vanish from the registry
-      # unreported.
+      # unreported. A module of a class that the library registers
+      # itself whose file throws when it is imported cannot be read
+      # either (`loadedModule`).
       #
       # It checks that every registry entry that defines an option under
       # `caisson` imports a module that declares that option. It reads
@@ -4642,6 +4668,63 @@
             builtins.concatMap (class: unreadableIn "${prefix}.${showName class}" registry.${class}) (
               builtins.attrNames registry
             );
+          # The number of modules `module` loads before any of them is
+          # given its arguments: the module, and each module that a
+          # loaded module that is an attribute set imports. A path or a
+          # string is the file it names, imported. A file is read once,
+          # so a cycle of imports ends. A module entry that `mkModule`
+          # makes from a file imports that file, so counting the modules
+          # of the entry throws when its file throws when it is
+          # imported. A module that is a function is not called, so a
+          # function whose body throws does not throw here.
+          loadedModule =
+            module:
+            let
+              load = module: if builtins.isPath module || builtins.isString module then import module else module;
+              itemsOf =
+                position: imported:
+                builtins.genList (
+                  index:
+                  let
+                    module = builtins.elemAt imported index;
+                  in
+                  {
+                    key =
+                      if builtins.isPath module || builtins.isString module then
+                        "file:${builtins.unsafeDiscardStringContext (toString module)}"
+                      else
+                        "${position}/${toString index}";
+                    inherit module;
+                  }
+                ) (builtins.length imported);
+            in
+            builtins.length (
+              builtins.genericClosure {
+                startSet = itemsOf "" [ module ];
+                operator =
+                  item:
+                  let
+                    loaded = load item.module;
+                    imports = if builtins.isAttrs loaded then loaded.imports or [ ] else [ ];
+                  in
+                  if builtins.isList imports then itemsOf item.key imports else [ ];
+              }
+            );
+          # The entries of the module classes the library registers
+          # itself (`registryEntriesAlone`) whose files throw when they
+          # are imported.
+          unimportable =
+            let
+              registry = final.caisson.modules or { };
+            in
+            builtins.concatMap (
+              class:
+              builtins.map (name: "modules.${showName class}.${showName name}") (
+                builtins.filter (
+                  name: !hasInfix "/" name && !(builtins.tryEval (loadedModule registry.${class}.${name})).success
+                ) (builtins.attrNames registry.${class})
+              )
+            ) (builtins.attrNames registry);
           # The registry of configurations is read twice: as the manifest
           # holds it, where an entry a directory reader refused throws,
           # and as the library holds it, where an entry of a group that
@@ -4656,6 +4739,7 @@
               "libOverlays"
               "pkgOverlays"
             ]
+            ++ unimportable
           );
           unreadableMessage = ''
             caisson: these registry entries throw when they are read:
@@ -4666,8 +4750,10 @@
             reads is a directory that holds a default.nix, or a symlink to such a directory,
             and any other entry of the directory throws when it is read. Each group of `configs`
             names an integration, and an entry of a group that names none throws when it is
-            read. Reading one of these entries gives its error, which names the file or the
-            group. Move each where its error says, or register the entries by hand.
+            read. A module whose file throws when it is imported throws when it is read.
+            Reading one of these entries gives its error, which names the file or the group,
+            or is the error of the file. Move each where its error says, fix its file, or
+            register the entries by hand.
           '';
           # Finding the undeclared definitions reads the entries, so it
           # waits until every entry can be read.
@@ -4749,6 +4835,26 @@
         let
           fromTops = filterAttrs (_: declaration: (declaration.top or null) != null) allDeclarations;
           declarations = builtins.removeAttrs allDeclarations (builtins.attrNames fromTops);
+          # The enabled checks of the configuration other than
+          # `evaluation`, as the refusal of an annotation of the check
+          # `evaluation` names them.
+          enabledOthers =
+            let
+              listed = declared // fromTop;
+              names = builtins.filter (name: name != "evaluation" && listed.${name}.enable) (
+                builtins.attrNames listed
+              );
+              quoted = builtins.map (name: "`${name}`") names;
+              count = builtins.length quoted;
+            in
+            if count == 0 then
+              "another of its checks is enabled"
+            else if count == 1 then
+              "its check ${builtins.head quoted} is enabled"
+            else if count == 2 then
+              "its checks ${builtins.head quoted} and ${last quoted} are enabled"
+            else
+              "its checks ${builtins.concatStringsSep ", " (init quoted)}, and ${last quoted} are enabled";
           entryOf =
             name:
             let
@@ -4761,7 +4867,16 @@
               # checks are listed, without its message.
               refusal =
                 if default == null then
-                  if declaration.derivation == null then
+                  if declaration.derivation == null && name == "evaluation" then
+                    {
+                      message = ''
+                        caisson: ${option} annotates the check `evaluation`, and the configuration
+                        has no check of that name: it has the check `evaluation` only where none of
+                        its other checks is enabled, and ${enabledOthers}. Remove the entry, or turn
+                        off those checks.
+                      '';
+                    }
+                  else if declaration.derivation == null then
                     {
                       message = ''
                         caisson: ${option} annotates the check `${name}`, and the configuration

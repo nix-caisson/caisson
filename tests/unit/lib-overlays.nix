@@ -5544,36 +5544,42 @@ in
           };
         };
       };
-      # A structural caisson top for x86_64-linux and aarch64-linux
-      # with the configuration `module` makes, and what `confinement`
-      # returns for it on each system.
+      # A library for x86_64-linux and aarch64-linux.
+      twoSystemsLib = caisson.mkLib {
+        dependencies = mockDependencies // {
+          inherit nixosStub;
+        };
+        defaultEcosystemSrc = dependencies: {
+          nixpkgs = dependencies.nixosStub;
+          nixos = dependencies.nixosStub;
+        };
+        systems = [
+          "x86_64-linux"
+          "aarch64-linux"
+        ];
+        pkgSets = stubPkgSetsBySystem {
+          default = {
+            x86_64-linux = { };
+            aarch64-linux = { };
+          };
+        };
+      };
+      # A structural caisson top on `twoSystemsLib` with the
+      # configuration `module` makes, and what `confinement` returns for
+      # it on each system.
       twoSystemsConfinement =
         module:
+        twoSystemsTopConfinement (
+          twoSystemsLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule = module;
+          }
+        );
+      # What `confinement` returns for the caisson top `top` on each
+      # system of `twoSystemsLib`.
+      twoSystemsTopConfinement =
+        top:
         let
-          top =
-            (caisson.mkLib {
-              dependencies = mockDependencies // {
-                inherit nixosStub;
-              };
-              defaultEcosystemSrc = dependencies: {
-                nixpkgs = dependencies.nixosStub;
-                nixos = dependencies.nixosStub;
-              };
-              systems = [
-                "x86_64-linux"
-                "aarch64-linux"
-              ];
-              pkgSets = stubPkgSetsBySystem {
-                default = {
-                  x86_64-linux = { };
-                  aarch64-linux = { };
-                };
-              };
-            }).caisson.structural.mkTopConfiguration
-              {
-                moduleImports = _lib: [ ];
-                configModule = module;
-              };
           on =
             system:
             let
@@ -5600,6 +5606,20 @@ in
               "registries"
             ];
             failing = [ "evaluation" ];
+          };
+        in
+        {
+          x86_64-linux = each;
+          aarch64-linux = each;
+        };
+      # What `twoSystemsTopConfinement` returns where the caisson top
+      # has the check `registries` alone on both systems, and it
+      # passes.
+      registriesOnBoth =
+        let
+          each = {
+            names = [ "registries" ];
+            failing = [ ];
           };
         in
         {
@@ -5944,6 +5964,56 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "annotates the check `missing`, and the configuration\\s+has no check of that name";
+        };
+      };
+
+      # A configuration has the check `evaluation` only where none of
+      # its other checks is enabled. The refusal of an annotation of
+      # `evaluation` beside an enabled check names that check.
+      "test: an annotation of the check evaluation beside an enabled check is refused with the enabled check" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                    caisson.checks.evaluation.enable = false;
+                  };
+                }
+              );
+            in
+            top.checks.x86_64-linux.toplevel.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "annotates the check `evaluation`, and the configuration\\s+has no check of that name: it has the check `evaluation` only where none of\\s+its other checks is enabled, and its check `toplevel` is enabled\\.";
+          };
+        };
+
+      "test: an annotation of the check evaluation beside enabled checks is refused with each of them" = {
+        expr =
+          let
+            top = topWith (
+              { lib, ... }:
+              {
+                caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+                  caisson.checks.evaluation.description = "the configuration evaluates";
+                  caisson.checks.smoke = {
+                    derivation = check "smoke";
+                    category = "eval";
+                  };
+                  caisson.checks.unit = {
+                    derivation = check "unit";
+                    category = "eval";
+                  };
+                };
+              }
+            );
+          in
+          top.checks.x86_64-linux.evaluation.drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "its checks `smoke`, `toplevel`, and `unit` are enabled\\. Remove the entry, or turn\\s+off those checks\\.";
         };
       };
 
@@ -6462,6 +6532,36 @@ in
             }
           );
           expected = evaluationOnBoth;
+        };
+
+      # A caisson top has the check `registries` on each system in
+      # force, including the systems its children, or its `systems`,
+      # leave out.
+      "test: a structural caisson top whose children are evaluated for no system has the check registries on each system" =
+        {
+          expr = twoSystemsConfinement { caisson.forChildren.systems = [ ]; };
+          expected = registriesOnBoth;
+        };
+
+      "test: a flake-parts caisson top with no systems has the check registries on each system" = {
+        expr = twoSystemsTopConfinement (
+          twoSystemsLib.caisson.flake-parts.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule.systems = [ ];
+          }
+        );
+        expected = registriesOnBoth;
+      };
+
+      "test: a flake-parts caisson top with some of the systems has the check registries on each system" =
+        {
+          expr = twoSystemsTopConfinement (
+            twoSystemsLib.caisson.flake-parts.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule.systems = [ "aarch64-linux" ];
+            }
+          );
+          expected = registriesOnBoth;
         };
 
       # `caisson.checks.evaluation.enable = false` under `perSystem`
@@ -7730,6 +7830,32 @@ in
           expected = {
             extra = "/extra";
             nixpkgs-lib = mockDependencies.nixpkgs-lib.outPath;
+          };
+        };
+
+      # The modules of a flake-parts configuration get `inputs` with
+      # `self` among them, and `self.inputs` holds the dependencies
+      # without `self`, as the `self` of a flake does.
+      "test: the self of a flake-parts configuration holds the dependencies without self as its inputs" =
+        {
+          expr =
+            (topWith (
+              lib:
+              lib.caisson.flake-parts.mkConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { self, inputs, ... }:
+                  {
+                    flake.inputNames = {
+                      self = builtins.attrNames self.inputs;
+                      modules = builtins.attrNames inputs;
+                    };
+                  };
+              }
+            )).caisson.manifest.children.flake-parts.checks.outputs.flake.inputNames;
+          expected = {
+            self = builtins.attrNames mockDependencies;
+            modules = builtins.attrNames (mockDependencies // { self = null; });
           };
         };
 
