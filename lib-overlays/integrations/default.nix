@@ -6252,6 +6252,8 @@
             caissonModule
             mkModuleConfiguration
             moduleImportsOf
+            selectionAccountOf
+            showPath
             pkgSetOf
             pkgSetsForSystem
             ;
