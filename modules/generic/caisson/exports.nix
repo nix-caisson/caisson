@@ -18,8 +18,11 @@ in
       description = "The registered library overlays `caisson.libOverlays.exported` selected.";
     };
 
+    # The modules of a class are a lazy attribute set: listing them
+    # reads none of them, so a module that throws when it is read fails
+    # only what reads it.
     modules = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.attrsOf lib.types.deferredModule);
+      type = lib.types.attrsOf (lib.types.lazyAttrsOf lib.types.deferredModule);
       description = "Per class, the registered modules `caisson.modules.<class>.exported` selected.";
     };
 

@@ -244,8 +244,17 @@ let
           # `mkLib` refuses a listed project that declares no name,
           # listed under a name that another listed project declares or
           # that names the composition, as it refuses two projects that
-          # declare one name.
-          inner =
+          # declare one name. An error that reading the entry raises
+          # names the entry and the project that registered it.
+          inner = builtins.addErrorContext "while reading the module `${name}` of the class `${class}`${
+            if origin.project == "" then
+              ""
+            else if origin.name == name then
+              ", which the project `${origin.project}` registers"
+            else
+              ", the module `${origin.name}` that the project `${origin.project}` registers"
+          }" innerOf;
+          innerOf =
             if carried == null then
               {
                 key = "registered.modules.${class}.${origin.name}@${origin.project}";

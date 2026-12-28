@@ -24,8 +24,10 @@
 #
 # The refusal names the option, the key, the files that set it, the
 # classes there are, and the class closest to the key. A definition
-# the module system knows no file of is one of the inline module of
-# this configuration, which the refusal names with its path. It is raised
+# in the inline module of this configuration, and one the module
+# system knows no file of, the refusal names as the inline module of
+# this configuration, with its path, as the errors of the module
+# system name a definition in that module. It is raised
 # where the check of definitions of options that do not exist runs
 # (`lib.caisson.integrations.refusalModuleRaising`), so it fails the
 # outputs of this configuration alone. caisson reads the child
@@ -148,28 +150,18 @@ let
       if best == null || distance < best.distance then { inherit class distance; } else best
     ) null (builtins.sort builtins.lessThan classes)).class;
 
-  # Where a definition is, by its file: the file, or, for a definition
-  # the module system knows no file of, the inline module of this
-  # configuration, named with its path.
+  # Where a definition is, by its file (`integrations.showDefinitionFile`),
+  # which names the inline module of a configuration with its path
+  # (`integrations.inlineModuleFile`). A definition the module system
+  # knows no file of is in the inline module of this configuration.
   showFile =
     file:
     if file != "<unknown-file>" then
-      "`${file}`"
+      integrations.showDefinitionFile file
     else if evalManifest == null then
       "an inline module"
     else
-      let
-        namePath = lib.caisson-core.namePathOf evalManifest;
-        named = if evalManifest ? name then " `${toString evalManifest.name}`" else "";
-        at =
-          if namePath == [ ] then
-            "the caisson top"
-          else
-            builtins.concatStringsSep "." (
-              builtins.map (segment: "children.${segment.type}.${segment.name}") namePath
-            );
-      in
-      "the inline module of the ${evalManifest.type} configuration${named}, at ${at}";
+      integrations.inlineModuleFile evalManifest;
 
   messageOf =
     {

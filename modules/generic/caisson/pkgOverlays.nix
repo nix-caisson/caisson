@@ -5,13 +5,18 @@
 # selected entries are published as they are registered, keys and
 # imports included, which is what a consumer's `projects` merge reads.
 { config, lib, ... }:
+let
+  # The project each registered package overlay came from, by name:
+  # null for a local registration.
+  projects = config.caisson.manifest.pkgOverlayProjects or { };
+in
 {
   options.caisson.pkgOverlays = {
 
     export.enabled = lib.mkEnableOption "package overlay registry export";
 
     exported = lib.mkOption {
-      type = lib.types.functionTo (lib.types.attrsOf lib.types.raw);
+      type = lib.types.functionTo (lib.types.lazyAttrsOf lib.types.raw);
       description = ''
         Function that selects which registered package overlays to
         export. Receives the package overlay registry (mkLib's
@@ -28,7 +33,9 @@
   config = {
     caisson.pkgOverlays = {
       export.enabled = lib.mkDefault true;
-      exported = lib.mkDefault (lib.filterAttrs (_: entry: (entry.project or null) == null));
+      # The entries are told apart by name, so an entry that throws
+      # when it is read fails only what reads it.
+      exported = lib.mkDefault (lib.filterAttrs (name: _: (projects.${name} or null) == null));
     };
 
     caisson.exports.pkgOverlays =
