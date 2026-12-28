@@ -879,8 +879,9 @@
         # home-manager configurations by system, and where it has none,
         # the empty set (`integrations.topValue`).
         top = selection.topValue;
-        # What these return is a configuration, a function of
-        # `{ name, parent }`: a parent that declares it under
+        # What these return is a configuration, an attribute set that holds
+        # the integration as `type` and is called as a function of
+        # `{ name, parent }` through `__functor`: a parent that declares it under
         # `caisson.home-manager.configurations.<name>` finalizes it,
         # and `mkTopConfiguration` finalizes it at a caisson top.
         # `lib.caisson.home-manager-minimal` takes the same arguments.

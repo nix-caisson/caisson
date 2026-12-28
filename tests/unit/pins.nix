@@ -320,18 +320,50 @@ let
         }
       && recorded.follower.upgrade.updater == "native";
 
-    # Recording the default updaters reads neither the lock nor `self`,
-    # which the outputs of a flake cannot read while they are being
-    # computed.
-    pinsFlakeUpgradeDoesNotReadTheLock =
-      (lib.caisson.mkLib {
-        dependencies = pins.flake {
-          self = throw "self forced";
-          nixpkgs = pinsFlakeInputs.nixpkgs;
-        };
-        root = roots.flake (throw "self forced") ./fixtures/pins-flake;
-        upgrades.nixpkgs.updater = "release";
-      }).caisson-core.libManifest.dependencies.nixpkgs.upgrade.updater == "release";
+    # mkLib checks `upgrades` and builds the library without reading the
+    # lock or `self`, which the outputs of a flake cannot read while
+    # they are being computed, and the names of the `upgrade` of each
+    # dependency are fixed. A field of the `upgrade` of a dependency
+    # that `upgrades` names is read with its `pin.follows`, which
+    # `pins.flake` reads from the lock.
+    pinsFlakeUpgradesAreCheckedWithoutReadingTheLock =
+      let
+        manifest =
+          (lib.caisson.mkLib {
+            dependencies = pins.flake {
+              self = throw "self forced";
+              nixpkgs = pinsFlakeInputs.nixpkgs;
+            };
+            root = roots.flake (throw "self forced") ./fixtures/pins-flake;
+            upgrades.nixpkgs.updater = "release";
+          }).caisson-core.libManifest;
+      in
+      builtins.attrNames manifest.dependencies == [ "nixpkgs" ]
+      &&
+        builtins.attrNames manifest.dependencies.nixpkgs.upgrade == [
+          "args"
+          "position"
+          "updater"
+        ];
+
+    # An `upgrades` entry for an input declared as a `follows` is
+    # refused where its `upgrade` is read, and the entries for other
+    # inputs are recorded.
+    pinsFlakeUpgradeOfFollowsIsRefused =
+      let
+        recorded =
+          (lib.caisson.mkLib {
+            dependencies = pins.flake pinsFlakeInputs;
+            root = roots.flake pinsFlakeInputs.self ./fixtures/pins-flake;
+            upgrades = {
+              nixpkgs.updater = "release";
+              follower.updater = "tag";
+            };
+          }).caisson-core.libManifest.dependencies;
+      in
+      recorded.nixpkgs.upgrade.updater == "release"
+      && recorded.follower.pin.follows != null
+      && !(builtins.tryEval recorded.follower.upgrade.updater).success;
 
     # A flake with no flake.lock in its source, which Nix locks in
     # memory: the lock names no input, and each input's ref is the one

@@ -67,6 +67,9 @@
 #   runs in the sandbox, so each source that has a `pin` has the names
 #   of its pin and no pin. This holds for the dependencies and the projects of
 #   the library and for the dependencies of the nix-unit configuration.
+#   A dependency of the library that `upgrades` names has `pin.follows`
+#   null: the record reads its `upgrade`, which mkLib refuses for an
+#   input declared as a `follows`.
 # - The record holds no evaluation, so the library has no evaluation
 #   manifest, `lib.caisson-core.evalManifest`. That manifest holds the
 #   evaluation of the declaring configuration, the configurations above
@@ -737,8 +740,9 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nix-unit";
         class = "nixUnit";
-        # What these return is a configuration, a function of
-        # `{ name, parent }`: a parent that declares it under
+        # What these return is a configuration, an attribute set that holds
+        # the integration as `type` and is called as a function of
+        # `{ name, parent }` through `__functor`: a parent that declares it under
         # `caisson.nix-unit.configurations.<name>` finalizes it. A
         # nix-unit configuration is always the child of another
         # configuration, whose library its tests receive, so it has no

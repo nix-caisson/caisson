@@ -379,8 +379,9 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "caisson-disko";
         class = "caisson-disko";
-        # What these return is a configuration, a function of
-        # `{ name, parent }`: the parent that declares it under
+        # What these return is a configuration, an attribute set that holds
+        # the integration as `type` and is called as a function of
+        # `{ name, parent }` through `__functor`: the parent that declares it under
         # `caisson.caisson-disko.configurations.<name>` finalizes it.
         mkConfiguration =
           {

@@ -688,8 +688,9 @@
         # it: the system, or the systems by system where several are in
         # force.
         top = final.caisson.integrations.topValue;
-        # What these return is a configuration, a function of
-        # `{ name, parent }`: a parent that declares it under
+        # What these return is a configuration, an attribute set that holds
+        # the integration as `type` and is called as a function of
+        # `{ name, parent }` through `__functor`: a parent that declares it under
         # `caisson.system-manager.configurations.<name>` finalizes it,
         # and `mkTopConfiguration` finalizes it at a caisson top.
         mkConfiguration =

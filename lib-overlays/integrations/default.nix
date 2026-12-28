@@ -2534,13 +2534,20 @@
 
       # The integration a plain function of `{ name, parent }` belongs
       # to, read from what finalizing it returned: the type of the
-      # manifest, or of the evaluations of a configuration evaluated
-      # per system, null where it has none.
+      # manifest, of the evaluations of a configuration evaluated per
+      # system, or of the no evaluations such a configuration returns
+      # where no system is in force (`caisson-core.isNoEvaluations`),
+      # which hold its integration without evaluating any system. Null
+      # where what it returned holds none.
       typeOfFinalized =
         finalized:
         if !builtins.isAttrs finalized then
           null
-        else if isManifest finalized || final.caisson-core.isDeferred finalized then
+        else if
+          isManifest finalized
+          || final.caisson-core.isDeferred finalized
+          || final.caisson-core.isNoEvaluations finalized
+        then
           finalized.type
         else if finalized == { } then
           null
@@ -2557,8 +2564,9 @@
       # finalized, so the type reads it there whatever systems are in
       # force, as it reads the type a deferred configuration states.
       # A plain function of `{ name, parent }` holds no `type`, so the
-      # type reads its integration from the manifest that finalizing
-      # it returns.
+      # type reads its integration from what finalizing it returns
+      # (`typeOfFinalized`), which holds the integration whatever
+      # systems are in force.
       configurationTypeOf =
         lib: integration:
         let
@@ -6172,8 +6180,10 @@
       # build on the composition that integration publishes, so the
       # evaluators cannot express different configurations from the
       # same arguments. The result is the value of `lib.caisson.<name>`:
-      # the entry points, the `types` of the owner and `extra`, no
-      # `mkModule`, and no class declaration.
+      # the entry points, the `class` and the `types` of the owner,
+      # `mkTopConfiguration` where `top` is given, built from `top` and
+      # the `mkConfiguration` given here, and `extra`. It holds no
+      # `mkModule` and no class declaration.
       mkAltIntegration =
         {
           over,
@@ -6280,6 +6290,7 @@
             mkIntegration
             mkAltIntegration
             typesOf
+            typeOfFinalized
             frameworkModules
             configModuleOf
             inlineModuleFile

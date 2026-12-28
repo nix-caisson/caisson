@@ -397,8 +397,9 @@
       integration = final.caisson.integrations.mkIntegration {
         name = compositeType;
         class = compositeType;
-        # What these return is a deferred configuration, a function of
-        # `{ name, parent, args }`. Declared under the name `nixops4`
+        # What these return is a deferred configuration, an attribute set
+        # that holds the integration as `type` and, as `configuration`, a
+        # function of `{ name, parent, args }`. Declared under the name `nixops4`
         # where no composite holds it, it is the root, finalized when
         # NixOps4 calls `rootFunction`. Declared under
         # `caisson.caisson-nixops4-composite.configurations.<name>` of

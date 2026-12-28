@@ -2705,6 +2705,25 @@ in
           }
           // extra
         );
+      # The same composition through `lib.caisson.mkLib`, which checks
+      # the entries of `pkgSets`.
+      pkgSetsLib =
+        extra:
+        lib.caisson.mkLib (
+          {
+            dependencies = mockDependencies;
+            libOverlayImports =
+              given:
+              builtins.filter (entry: entry.project != "caisson-core") (
+                builtins.attrValues given.caisson-core.libManifest.libOverlays
+              );
+            libOverlays = given: {
+              structural = structuralOverlay;
+              terranix = given.caisson.mkLibOverlay (inputs.parent.outPath + "/lib-overlays/terranix");
+            };
+          }
+          // extra
+        );
       # A composition that declares a single system, a stand-in package
       # config, and a NixOS configuration registered under the name
       # `probe`, which records the name and the system of its
@@ -3564,6 +3583,201 @@ in
             one = false;
           };
         };
+
+      # A plain function of `{ name, parent }` that returns a per-system
+      # configuration of another integration is refused whatever
+      # systems are in force. With none in force, finalizing the
+      # configuration evaluates nothing and still holds its
+      # integration.
+      "test: a plain function returning a per-system configuration of another integration is refused with any systems" =
+        {
+          expr =
+            let
+              crossedWith =
+                extra:
+                let
+                  top = (crossingLib extra).caisson.structural.mkTopConfiguration {
+                    moduleImports = _lib: [ ];
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.structural.configurations.inner =
+                          { name, parent }:
+                          lib.caisson.terranix.mkConfiguration {
+                            configModule = throw "evaluated";
+                          } { inherit name parent; };
+                      };
+                  };
+                in
+                (builtins.tryEval (builtins.attrNames top.caisson.manifest.children)).success;
+            in
+            {
+              absent = crossedWith { };
+              none = crossedWith { systems = [ ]; };
+              one = crossedWith { systems = [ "x86_64-linux" ]; };
+            };
+          expected = {
+            absent = false;
+            none = false;
+            one = false;
+          };
+        };
+
+      "test: a plain function returning a per-system configuration of another integration with no systems names the option it belongs under" =
+        {
+          expr =
+            ((crossingLib { }).caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.structural.configurations.inner =
+                    { name, parent }:
+                    lib.caisson.terranix.mkConfiguration {
+                      configModule = throw "evaluated";
+                    } { inherit name parent; };
+                };
+            }).caisson.manifest.children;
+          expectedError = {
+            type = "ThrownError";
+            msg = "is defined with a terranix configuration, and the option takes a[[:space:]]+structural configuration\\. Declare it under `caisson\\.terranix\\.configurations`";
+          };
+        };
+
+      # A plain function that returns a per-system configuration of the
+      # integration of the option is accepted with no systems in force,
+      # and adds no child.
+      "test: a plain function returning a per-system configuration of the option's integration with no systems adds no child" =
+        {
+          expr =
+            ((crossingLib { }).caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.terranix.configurations.inner =
+                    { name, parent }:
+                    lib.caisson.terranix.mkConfiguration {
+                      configModule = throw "evaluated";
+                    } { inherit name parent; };
+                };
+            }).caisson.manifest.children;
+          expected = { };
+        };
+
+      # A package config is a configuration of the nixpkgs integration.
+      # An entry of `pkgSets` of another integration is refused with its
+      # name and its integration: a constructor's result before it is
+      # finalized, and a plain function of `{ name, parent }` from what
+      # finalizing it returns, whatever systems are in force.
+      "test: a pkgSets entry of a structural configuration is refused with its name and integration" = {
+        expr =
+          (pkgSetsLib {
+            pkgSets = lib: {
+              default = lib.caisson.structural.mkConfiguration {
+                moduleImports = throw "evaluated";
+              };
+            };
+          }).caisson-core.libManifest.pkgSets.default.type;
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `pkgSets\\.default` is a structural configuration\\. A package config is a";
+        };
+      };
+
+      "test: a pkgSets entry of a per-system configuration is refused with its name and integration" = {
+        expr =
+          (pkgSetsLib {
+            systems = [ "x86_64-linux" ];
+            pkgSets = lib: {
+              stable = lib.caisson.terranix.mkConfiguration { configModule = throw "evaluated"; };
+            };
+          }).caisson-core.libManifest.pkgSets.stable.type;
+        expectedError = {
+          type = "ThrownError";
+          msg = "mkLib: `pkgSets\\.stable` is a terranix configuration\\.";
+        };
+      };
+
+      "test: a pkgSets entry that is a plain function returning another integration's configuration is refused with any systems" =
+        {
+          expr =
+            let
+              refusedWith =
+                extra: pkgSet:
+                (builtins.tryEval
+                  (pkgSetsLib (extra // { pkgSets = lib: { default = pkgSet lib; }; }))
+                  .caisson-core.libManifest.pkgSets.default.type
+                ).success;
+              structural =
+                lib:
+                { name, parent }:
+                lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; } { inherit name parent; };
+              terranix =
+                lib:
+                { name, parent }:
+                lib.caisson.terranix.mkConfiguration { configModule = throw "evaluated"; } {
+                  inherit name parent;
+                };
+            in
+            {
+              structural = refusedWith { } structural;
+              terranixAbsent = refusedWith { } terranix;
+              terranixNone = refusedWith { systems = [ ]; } terranix;
+              terranixOne = refusedWith { systems = [ "x86_64-linux" ]; } terranix;
+            };
+          expected = {
+            structural = false;
+            terranixAbsent = false;
+            terranixNone = false;
+            terranixOne = false;
+          };
+        };
+
+      "test: a pkgSets entry that is a plain function returning a structural configuration names the entry and the integration" =
+        {
+          expr =
+            (pkgSetsLib {
+              pkgSets = lib: {
+                default =
+                  { name, parent }:
+                  lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; } { inherit name parent; };
+              };
+            }).caisson-core.libManifest.pkgSets.default.type;
+          expectedError = {
+            type = "ThrownError";
+            msg = "mkLib: `pkgSets\\.default` is a structural configuration\\.";
+          };
+        };
+
+      "test: a pkgSets entry that is a plain function returning a per-system configuration with no systems names the entry and the integration" =
+        {
+          expr =
+            (pkgSetsLib {
+              pkgSets = lib: {
+                default =
+                  { name, parent }:
+                  lib.caisson.terranix.mkConfiguration { configModule = throw "evaluated"; } {
+                    inherit name parent;
+                  };
+              };
+            }).caisson-core.libManifest.pkgSets.default.type;
+          expectedError = {
+            type = "ThrownError";
+            msg = "mkLib: `pkgSets\\.default` is a terranix configuration\\.";
+          };
+        };
+
+      # A plain function of `{ name, parent }` that returns a manifest
+      # of the nixpkgs integration is a package config.
+      "test: a pkgSets entry that is a plain function returning a nixpkgs manifest is accepted" = {
+        expr =
+          (pkgSetsLib {
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = "probe"; };
+          }).caisson-core.libManifest.pkgSets.default.children.nixpkgs.x86_64-linux.value;
+        expected = "probe";
+      };
 
       "test: a per-system configuration declared under another integration's option with no systems names the option it belongs under" =
         {
@@ -8030,6 +8244,50 @@ in
             none = native;
           };
       };
+
+      # A dependency declared as a `follows` has no lock entry to move:
+      # an `upgrades` entry for it is refused with the input it follows,
+      # and with no entry it carries the native default.
+      "test: an upgrades entry for a dependency that follows another input is refused with the input it follows" =
+        {
+          expr =
+            (lib.caisson.mkLib {
+              dependencies = dependencies // {
+                nixpkgs-lib = tree // {
+                  pin = tree.pin // {
+                    follows = [ "nixpkgs" ];
+                  };
+                };
+              };
+              upgrades.nixpkgs-lib = {
+                updater = "tag";
+                args.pattern = "^v";
+              };
+            }).caisson-core.libManifest.dependencies;
+          expectedError = {
+            type = "ThrownError";
+            msg = "mkLib: `upgrades` names `nixpkgs-lib`, which follows `nixpkgs`\\.";
+          };
+        };
+
+      "test: a dependency that follows another input and that upgrades does not name carries the native default" =
+        {
+          expr =
+            (lib.caisson.mkLib {
+              dependencies = dependencies // {
+                nixpkgs-lib = tree // {
+                  pin = tree.pin // {
+                    follows = [ "nixpkgs" ];
+                  };
+                };
+              };
+            }).caisson-core.libManifest.dependencies.nixpkgs-lib.upgrade;
+          expected = {
+            updater = "native";
+            args = { };
+            position = null;
+          };
+        };
 
       "test: an upgrades entry naming no dependency is refused with the dependencies there are" = {
         expr = refusal { missing.updater = "tag"; };

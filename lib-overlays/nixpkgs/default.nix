@@ -5,8 +5,10 @@
 # and builds package sets from package configs.
 #
 # A package config is declared in mkLib's `pkgSets` as a
-# `lib.caisson.nixpkgs.mkConfiguration` call, which returns a function
-# of `{ name, parent }`: mkLib calls it with its key in `pkgSets`
+# `lib.caisson.nixpkgs.mkConfiguration` call, which returns a
+# configuration, an attribute set that holds the integration as `type`
+# and is called as a function of `{ name, parent }` through
+# `__functor`: mkLib calls it with its key in `pkgSets`
 # (`stable` for `pkgSets.stable`) and its parent manifest. That call evaluates the config module over upstream's
 # `config.nix`, with caisson's options under `caisson.nixpkgs`, and
 # builds a package set per system in `caisson.nixpkgs.systems` as the

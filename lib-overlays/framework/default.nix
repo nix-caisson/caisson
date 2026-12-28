@@ -469,8 +469,48 @@ let
       && (lib.caisson-core.libManifest.systems or null) != null
     then
       { default = nixpkgs.mkConfiguration { }; }
+    else if builtins.isAttrs sets then
+      builtins.mapAttrs (checkedPkgSet lib) sets
     else
       sets;
+
+  # A package config is a configuration of the nixpkgs integration. An
+  # entry of `pkgSets` that holds another integration as `type` is
+  # refused before it is finalized, with its name and that integration.
+  # A plain function of `{ name, parent }` holds no `type`, so its
+  # integration is read from what finalizing it returns
+  # (`lib.caisson.integrations.typeOfFinalized`). Anything else is
+  # passed as given, for caisson-core to refuse.
+  checkedPkgSet =
+    lib: name: entry:
+    let
+      refusal =
+        type:
+        throw ''
+          mkLib: `pkgSets.${name}` is a ${type} configuration. A package config is a
+          configuration of the nixpkgs integration, as `lib.caisson.nixpkgs.mkConfiguration`
+          returns it.
+        '';
+      typeOfFinalized = ((lib.caisson or { }).integrations or { }).typeOfFinalized or (_: null);
+      isPlainConfiguration =
+        builtins.isFunction entry
+        &&
+          builtins.functionArgs entry == {
+            name = false;
+            parent = false;
+          };
+    in
+    if builtins.isAttrs entry && entry ? __functor && builtins.isString (entry.type or null) then
+      if entry.type == "nixpkgs" then entry else refusal entry.type
+    else if isPlainConfiguration then
+      { name, parent }:
+      let
+        finalized = entry { inherit name parent; };
+        type = typeOfFinalized finalized;
+      in
+      if type == null || type == "nixpkgs" then finalized else refusal type
+    else
+      entry;
 
   # The library arguments of `set` that are functions, each handed its
   # library with the names under `caisson`. A name `set` does not hold
