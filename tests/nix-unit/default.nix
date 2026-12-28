@@ -29,6 +29,12 @@
 # registers the eval data directory and the source directory, the
 # latter at the store path it has outside. The assertion below checks
 # the same values outside the sandbox.
+#
+# A fourth caisson top (sandbox-paths) has no root, an eval data
+# directory, and source directories below the copy of a directory and
+# below the store path of a dependency. Its nix-unit configuration
+# `sandbox-paths` builds: in the sandbox, each of them is at the path
+# it has outside.
 { inputs }:
 let
   core = inputs.caisson.lib.caisson-core;
@@ -190,6 +196,38 @@ let
 
   sandboxRecordsCheck =
     (sandboxRecordsLib.caisson.flake-parts.mkTopConfiguration { }).checks.${system}.unit;
+
+  # A library with no root, so each file it registers is named through
+  # the store path that holds it, and source directories below a store
+  # path: one below the copy of a directory and one below the store path
+  # of a dependency.
+  sandboxPathsLib = core.mkLib {
+    name = "sandbox-paths";
+    dependencies = {
+      inherit (inputs) nixpkgs flake-parts;
+    };
+    systems = [ "x86_64-linux" ];
+    projects = _dependencies: { caisson = inputs.caisson; };
+    defaultEcosystemSrc = dependencies: {
+      nixpkgs-lib = dependencies.nixpkgs;
+    };
+    inherit (inputs.caisson.lib.caisson.conventions ./sandbox-paths)
+      configs
+      evalDataDirs
+      ;
+    sourceDirs = lib: {
+      below = {
+        copy = "${lib.caisson-core.mkSourceDir ./sandbox-paths/crates}/app";
+        dependency = "${lib.caisson.dependencies.flake-parts}/modules";
+      };
+    };
+    pkgSets = lib: {
+      default = lib.caisson.nixpkgs.mkConfiguration { };
+    };
+  };
+
+  sandboxPathsCheck =
+    (sandboxPathsLib.caisson.flake-parts.mkTopConfiguration { }).checks.${system}.unit;
 in
 assert
   sandboxRecordsOutside == {
@@ -235,6 +273,7 @@ pkgs.runCommand "nix-unit-integration"
     inherit failing;
     inputCycle = inputCycleCheck;
     sandboxRecords = sandboxRecordsCheck;
+    sandboxPaths = sandboxPathsCheck;
   }
   ''
     grep -qF '❌ testFailsOnPurpose' $failing/testBuildFailure.log

@@ -127,6 +127,68 @@ let
     libOverlays = lib: lib.caisson-core.mkLibOverlays ../../lib-overlays;
   };
 
+  # The stub source in `dir` without the files `files`, each a path
+  # relative to `dir`.
+  without =
+    dir: files:
+    builtins.path {
+      path = dir;
+      name = "stub-source";
+      filter = path: _type: !(builtins.elem (lib.removePrefix "${toString dir}/" path) files);
+    };
+  hjemFiles = [
+    "modules/nixos/systemd.nix"
+    "manifest/v3.cue"
+    "cli/package.nix"
+  ];
+  systemManagerFiles = [
+    "nix/modules/default.nix"
+    "nix/modules/upstream/nixpkgs/default.nix"
+    "nix/packages/wrapper.nix"
+    "package.nix"
+  ];
+  nixosFiles = [ "nixos/modules/config/nix.nix" ];
+  # A system-manager source as the integration checks it: its files,
+  # and the userborn flake that a system-manager flake pins.
+  systemManagerFlake = src: {
+    outPath = src;
+    inputs.userborn = { };
+  };
+
+  # The value of the configuration `box` of the integration
+  # `integration`, in a structural caisson top whose sources of hjem,
+  # system-manager, and NixOS are the stub sources, or those of
+  # `sources` in their place.
+  stubSourceValue =
+    integration: sources:
+    let
+      stubLib = lib.caisson-core.mkLib {
+        inherit (lib.caisson-core.libManifest) dependencies;
+        systems = [ system ];
+        defaultEcosystemSrc =
+          _dependencies:
+          {
+            hjem = ./sources/hjem;
+            system-manager = systemManagerFlake ./sources/system-manager;
+            nixos = ./sources/nixos;
+          }
+          // sources;
+        modules = lib: lib.caisson-core.mkModules ../../modules;
+        libOverlays = lib: lib.caisson-core.mkLibOverlays ../../lib-overlays;
+      };
+      top = stubLib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.${integration}.configurations.box = lib.caisson.${integration}.mkConfiguration {
+              configModule = { };
+            };
+          };
+      };
+    in
+    top.caisson.manifest.children.system.${system}.children.${integration}.box.value;
+
   # A resource holding the NixOS configurations `first` and `second`,
   # whose NixOS source is the stand-in source of tests/unit. The value
   # is the NixOS configuration the resource deploys, which the NixOS
@@ -449,5 +511,27 @@ in
         inherit (pkgSetMessages) what;
       } { defaultPkgs = pkgSets: pkgSets.stable; } failingPkgSets).name;
     message = pkgSetContext;
+  };
+
+  # An integration refuses a source that lacks a file it reads directly
+  # from the source, with a message that names the configuration and
+  # the key, before anything reads the file: hjem, system-manager, and
+  # the NixOS source of a system-manager configuration, each given a
+  # stub source (sources) with every file but those named.
+  hjemSourceLacksFiles = {
+    value = stubSourceValue "hjem" { hjem = without ./sources/hjem hjemFiles; };
+    message = "caisson.hjem: the `hjem` ecosystem source of the hjem configuration `box` for ${system} does not hold `modules/nixos/systemd.nix`, `manifest/v3.cue`, and `cli/package.nix`.";
+  };
+  systemManagerSourceLacksFiles = {
+    value = stubSourceValue "system-manager" {
+      system-manager = systemManagerFlake (without ./sources/system-manager systemManagerFiles);
+    };
+    message = "caisson.system-manager: the `system-manager` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nix/modules/default.nix`, `nix/modules/upstream/nixpkgs/default.nix`, `nix/packages/wrapper.nix`, and `package.nix`.";
+  };
+  systemManagerNixosSourceLacksFiles = {
+    value = stubSourceValue "system-manager" {
+      nixos = without ./sources/nixos nixosFiles;
+    };
+    message = "caisson.system-manager: the `nixos` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nixos/modules/config/nix.nix`.";
   };
 }

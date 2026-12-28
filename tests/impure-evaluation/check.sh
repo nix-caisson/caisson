@@ -14,9 +14,11 @@
 #   check.sh LIB_EXPR [nix eval flag...]
 #
 # LIB_EXPR is a Nix expression for the composed library; the flags
-# follow `nix eval` and must include `--impure`. From a checkout,
-# against the flake's library:
+# follow `nix eval` and must include `--impure`. CALL_FLAKE_NIX in the
+# environment is the path of `src/libflake/call-flake.nix` in the Nix
+# source. From a checkout, against the flake's library:
 #
+#   CALL_FLAKE_NIX=<nix source>/src/libflake/call-flake.nix \
 #   tests/impure-evaluation/check.sh \
 #     'let f = builtins.getFlake "path:'"$PWD"'"; in f.lib' --impure
 #
@@ -264,6 +266,78 @@ NPINS_OVERRIDE_local_repo_v2="$work/local" holds \
   "let pin = ($recordedPin) (dir: (lib.caisson.pins.npins (dir + \"/npins\")).dependencies) \"local-repo.v2\"; in
      !(pin ? dir) && !pin.workingTreeNamed
      && pin.files == { refs = \"npins/sources.json\"; revisions = \"npins/sources.json\"; }"
+
+# The same lock read by `pins.flake-compat` and by call-flake.nix of
+# the Nix source, the expression flake-compat follows, in CALL_FLAKE_NIX:
+# a relative path input of the flake itself (`sub`), and one inside an
+# input that the lock records with a narHash (`remote`), which the
+# input `inner` follows. A relative path input has the `sourceInfo` of
+# the flake that declares it, so `inner` carries the narHash and the
+# lastModified of `remote`, and its `pin` records them.
+compat="$work/compat"
+mkdir -p "$compat/root/sub" "$compat/remote/inner"
+printf 'sub\n' > "$compat/root/sub/file"
+printf 'inner\n' > "$compat/remote/inner/file"
+printf '{ outputs = _: { }; }\n' > "$compat/root/flake.nix"
+printf '{ inputs.inner = { url = "path:./inner"; flake = false; }; outputs = _: { }; }\n' \
+  > "$compat/remote/flake.nix"
+remoteHash="$(nix hash path --extra-experimental-features nix-command "$compat/remote")"
+printf '{"nodes":{"inner":{"flake":false,"locked":{"path":"./inner","type":"path"},"original":{"path":"./inner","type":"path"},"parent":["remote"]},"remote":{"inputs":{"inner":"inner"},"locked":{"lastModified":1,"narHash":"%s","path":"%s","type":"path"},"original":{"path":"%s","type":"path"}},"root":{"inputs":{"inner":["remote","inner"],"remote":"remote","sub":"sub"}},"sub":{"flake":false,"locked":{"path":"./sub","type":"path"},"original":{"path":"./sub","type":"path"},"parent":[]}},"root":"root","version":7}\n' \
+  "$remoteHash" "$compat/remote" "$compat/remote" > "$compat/root/flake.lock"
+
+# `builtins.fetchTree`, which fetches `remote`, needs the flakes
+# feature.
+NIX_CONFIG="extra-experimental-features = flakes" holds \
+  "a flake-compat relative path input has the sourceInfo that call-flake.nix gives it, at the root and inside an input" \
+  "let
+     dir = /. + \"$compat/root\";
+     caisson = (lib.caisson.pins.flake-compat dir).dependencies;
+     nix = import (/. + \"$CALL_FLAKE_NIX\") (builtins.readFile (dir + \"/flake.lock\")) {
+       root = { sourceInfo.outPath = dir; dir = \"\"; };
+     } builtins.fetchTree;
+     same = source: input: builtins.removeAttrs source [ \"pin\" ] == input;
+   in
+     same caisson.sub nix.inputs.sub
+     && same caisson.inner nix.inputs.inner
+     && caisson.remote.inputs.inner == nix.inputs.remote.inputs.inner
+     && caisson.sub.sourceInfo == { outPath = dir; }
+     && nix.inputs.inner.sourceInfo.narHash == \"$remoteHash\"
+     && caisson.inner.pin.narHash == \"$remoteHash\"
+     && caisson.inner.pin.lastModified == 1
+     && !(caisson.sub.pin ? narHash)"
+
+# A flake whose relative path input `sub` and whose input `remote`,
+# which the lock records with a narHash, are each replaced by
+# `--override-input`. `pins.flake` reports both as overridden, and
+# neither when nothing replaces them.
+over="$work/override"
+mkdir -p "$over/flake/sub" "$over/remote" "$over/other"
+printf 'sub\n' > "$over/flake/sub/file"
+printf 'remote\n' > "$over/remote/file"
+printf 'other\n' > "$over/other/file"
+printf '{ inputs.sub = { url = "./sub"; flake = false; }; inputs.remote = { url = "path:%s"; flake = false; }; outputs = inputs: { pinInputs = inputs; }; }\n' \
+  "$over/remote" > "$over/flake/flake.nix"
+nix flake lock "${flags[@]}" --extra-experimental-features flakes "path:$over/flake" 2>/dev/null
+
+overriddenCase() {
+  local name="$1" expected="$2" out
+  shift 2
+  if out="$(nix eval "${flags[@]}" --extra-experimental-features flakes --json "path:$over/flake#pinInputs" "$@" \
+    --apply "inputs: let lib = $lib_expr; s = (lib.caisson.pins.flake inputs).dependencies; in
+      { sub = s.sub.pin.overridden; remote = s.remote.pin.overridden; }" 2>"$work/stderr")" \
+    && [ "$out" = "$expected" ]; then
+    printf 'ok   %s\n' "$name"
+  else
+    printf 'FAIL %s: evaluated to %s\n%s\n\n' "$name" "${out:-nothing}" "$(cat "$work/stderr")"
+    failures=$((failures + 1))
+  fi
+}
+
+overriddenCase "pins.flake reports no input as overridden when nothing replaces it" \
+  '{"remote":false,"sub":false}'
+overriddenCase "pins.flake reports a relative path input that --override-input replaced as overridden" \
+  '{"remote":true,"sub":true}' \
+  --override-input sub "path:$over/other" --override-input remote "path:$over/other"
 
 # A package config that builds a set for a system other than the
 # current one.

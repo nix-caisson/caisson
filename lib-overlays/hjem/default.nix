@@ -64,11 +64,15 @@
       ecosystem = {
         name = "hjem";
         context = "caisson.hjem";
-        # The hjem flake or source tree holds the user module and
-        # hjem's library.
+        # The hjem flake or source tree holds the user module, the
+        # library of hjem, the systemd module of a NixOS user, the
+        # schema of the manifest, and the package of the hjem command.
         holds = [
           "modules/common/user.nix"
           "lib.nix"
+          "modules/nixos/systemd.nix"
+          "manifest/v3.cue"
+          "cli/package.nix"
         ];
       };
 

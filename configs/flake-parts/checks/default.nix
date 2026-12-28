@@ -427,8 +427,10 @@ in
               '';
           # What an impure evaluation gets from caisson, and the trees
           # the pin readers fetch from local git repositories that the
-          # script makes, read by the real evaluator. It runs as the
-          # argument-error check does, on the same library.
+          # script makes, read by the real evaluator, and a lock read by
+          # `pins.flake-compat` and by call-flake.nix of the Nix source.
+          # It runs as the argument-error check does, on the same
+          # library.
           impure-evaluation =
             pkgs.runCommand "impure-evaluation"
               {
@@ -442,6 +444,7 @@ in
                 unset NIX_STORE
                 export NIX_STORE_DIR=${builtins.storeDir}
                 export NIX_REMOTE="$HOME/storedata"
+                export CALL_FLAKE_NIX=${pkgs.nix.src}/src/libflake/call-flake.nix
                 bash ${self.outPath}/tests/impure-evaluation/check.sh ${lib.escapeShellArg argumentErrorsLib} \
                   --impure --extra-experimental-features nix-command
                 touch $out

@@ -68,8 +68,12 @@
 #                  another ref than flake.nix declares, or
 #                  NPINS_OVERRIDE_<name> is set), so `pin.url`
 #                  describes the pin files, not the tree.
-#                  `pins.flake` compares the tree with the lock, so an
-#                  input the lock does not name is never overridden
+#                  `pins.flake` compares the narHash of the tree with
+#                  the lock, and for a relative `path:` input with the
+#                  narHash of the tree of the flake that declares it, so
+#                  an input the lock does not name is never overridden,
+#                  nor is a relative input whose enclosing tree has no
+#                  narHash in the lock or in `self`
 #
 # A root is { outPath; dirty; workingTree; rev; shortRev; dirtyRev;
 # dirtyShortRev; lastModified; lastModifiedDate; narHash; }: the
@@ -257,14 +261,39 @@ let
           flake.lock pair Nix does not evaluate, use pins.flake-compat.
         '');
       lock = flakeLock.readLock self.outPath;
+      context = {
+        reader = "pins.flake";
+        file = "${builtins.toString self.outPath}/flake.lock";
+      };
       descriptors =
         if lock == null then
           { }
         else
-          flakeLock.descriptors {
-            reader = "pins.flake";
-            file = "${builtins.toString self.outPath}/flake.lock";
-          } (flakeLock.checkVersion "pins.flake" lock);
+          flakeLock.descriptors context (flakeLock.checkVersion "pins.flake" lock);
+      # The narHash of the tree that the lock node `key` lies in, as the
+      # lock records it: the narHash of its `locked` attrs, or for a
+      # relative `path:` node, which lies inside the flake that declares
+      # it, the narHash of the tree of that flake, the root node being
+      # `self`. Null where the lock or `self` records none. Nix gives a
+      # relative input the source information of the flake that
+      # declares it, so an input that no `--override-input` replaced has
+      # this narHash.
+      treeHashOf =
+        key:
+        let
+          node = lock.nodes.${key};
+          locked = node.locked or { };
+          relative = (locked.type or null) == "path" && builtins.substring 0 1 (locked.path or "/") != "/";
+          parentKey = builtins.foldl' (
+            holder: name: flakeLock.resolveInput context lock holder name
+          ) lock.root (node.parent or [ ]);
+        in
+        if key == lock.root then
+          self.narHash or null
+        else if relative then
+          treeHashOf parentKey
+        else
+          locked.narHash or null;
       # The input declarations of the flake's `flake.nix`, read by path
       # only where the lock does not name an input. Nix also takes an
       # input from each formal argument of `outputs` other than `self`
@@ -288,7 +317,7 @@ let
         let
           input = if builtins.isAttrs raw then raw else { outPath = raw; };
           descriptor = descriptors.${name} or null;
-          lockedHash = if descriptor == null then null else descriptor.locked.narHash or null;
+          lockedHash = if descriptor == null then null else treeHashOf descriptor.node;
         in
         input
         // {
@@ -334,7 +363,10 @@ let
       # A relative `path:` node lies inside the flake that declares it,
       # the node its `parent` path of input names lands on from the root
       # node, and is located relative to that flake's tree, as
-      # flake-compat locates it. A relative `path:` node of the flake
+      # flake-compat locates it. It takes the `sourceInfo` of the flake
+      # that declares it, with the `narHash`, `lastModified` and `rev`
+      # of that flake where it has them, as Nix's `call-flake.nix`
+      # gives it. A relative `path:` node of the flake
       # itself lies inside the directory, so it is located as a path
       # value and never coerced to a store path: the read stays valid
       # under read-only evaluation (`nix flake check --no-build`). Every
@@ -355,13 +387,15 @@ let
             if key == lock.root then
               { outPath = dir; }
             else if relative then
-              {
-                outPath = nodes.${parentKey}.outPath + (if locked.path == "" then "" else "/${locked.path}");
-              }
+              nodes.${parentKey}.sourceInfo
             else
               builtins.fetchTree ((node.info or { }) // builtins.removeAttrs locked [ "dir" ]);
-          subdir = if relative then "" else locked.dir or "";
-          outPath = sourceInfo.outPath + (if subdir == "" then "" else "/" + subdir);
+          subdir = locked.dir or "";
+          outPath =
+            if relative then
+              nodes.${parentKey}.outPath + (if locked.path == "" then "" else "/${locked.path}")
+            else
+              sourceInfo.outPath + (if subdir == "" then "" else "/" + subdir);
           inputs = builtins.mapAttrs (
             name: _spec: nodes.${flakeLock.resolveInput context lock key name}.result
           ) (node.inputs or { });

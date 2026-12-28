@@ -165,9 +165,9 @@
           name,
           # names the caller in the messages, e.g. "caisson.nixos"
           context,
-          # the files the integration reads from the source, each a
-          # path relative to its root, or a list of such paths of which
-          # the source holds one
+          # the files the integration reads directly from the source,
+          # not those a listed file loads, each a path relative to its
+          # root, or a list of such paths of which the source holds one
           holds,
           # the attributes the integration reads from the source, each
           # a list of names
