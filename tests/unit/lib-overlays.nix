@@ -2758,6 +2758,35 @@ in
                 caisson.nixos.exported = exported;
               };
           };
+      # A structural caisson top over one system that declares the
+      # NixOS configuration `original` and the structural configuration
+      # `original`, and the selector `module` returns.
+      sameNameTop =
+        module:
+        (caisson.mkLib {
+          dependencies = dependenciesWithNixos;
+          name = "same-name";
+          defaultEcosystemSrc = nixosEcosystemSrc;
+          systems = [ "x86_64-linux" ];
+          libOverlays = _lib: {
+            nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+          };
+        }).caisson.structural.mkTopConfiguration
+          {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                imports = [ module ];
+                caisson.nixos.configurations.original = lib.caisson.nixos.mkConfiguration {
+                  configModule = probeModule;
+                };
+                caisson.structural.configurations.original = lib.caisson.structural.mkConfiguration {
+                  moduleImports = _lib: [ ];
+                  configModule = { };
+                };
+              };
+          };
       # The marker of the set the perSystem of a flake runs on, in a
       # composition with `default` for x86_64-linux alone and `arm` for
       # aarch64-linux alone, or with `swapped`, `default` for
@@ -5093,6 +5122,70 @@ in
         };
       };
 
+      # A configuration of another integration is refused, though a
+      # configuration of the same name is declared in the option: the
+      # selector returns the configuration it receives, not one that
+      # shares its name.
+      "test: a selector that returns a configuration of another integration with a declared name is refused" =
+        {
+          expr =
+            (sameNameTop (
+              { config, ... }:
+              {
+                caisson.nixos.exported = _: { original = config.caisson.structural.configurations.original; };
+              }
+            )).nixosConfigurations;
+          expectedError = {
+            type = "ThrownError";
+            msg = "returns `original` as the structural configuration `original`, which is not declared in `caisson\\.nixos\\.configurations`";
+          };
+        };
+
+      # The evaluation results by system of a configuration of another
+      # integration are refused the same way, and named as the
+      # configuration they are the results of.
+      "test: a selector that returns the evaluation results of another integration with a declared name is refused" =
+        {
+          expr =
+            (sameNameTop (
+              { config, ... }:
+              {
+                caisson.structural.exported = _: { original = config.caisson.nixos.configurations.original; };
+              }
+            )).nixosConfigurations;
+          expectedError = {
+            type = "ThrownError";
+            msg = "returns `original` as the evaluation results by system of the nixos configuration `original`, which is not declared in `caisson\\.structural\\.configurations`";
+          };
+        };
+
+      "test: a selector that returns evaluation results by system under another name names their configuration" =
+        {
+          expr =
+            (sameNameTop (
+              { config, ... }:
+              {
+                caisson.structural.exported = _: { other = config.caisson.nixos.configurations.original; };
+              }
+            )).nixosConfigurations;
+          expectedError = {
+            type = "ThrownError";
+            msg = "returns `other` as the evaluation results by system of the nixos configuration `original`, which is not declared in `caisson\\.structural\\.configurations`";
+          };
+        };
+
+      # The NixOS selector and the structural selector each return the
+      # configuration `original` they receive.
+      "test: selectors that return the configurations they receive under a shared name are accepted" = {
+        expr =
+          builtins.attrNames
+            (sameNameTop {
+              caisson.nixos.exported = configurations: { inherit (configurations) original; };
+              caisson.structural.exported = configurations: { inherit (configurations) original; };
+            }).nixosConfigurations;
+        expected = [ "original" ];
+      };
+
       # `publish` names the entries of an output attribute set from
       # their paths. Entries with the same path cannot be told apart,
       # and `publish` refuses them. The message names the output
@@ -5249,6 +5342,93 @@ in
           aarch64-linux."lab/a" = "lab.a for aarch64-linux";
         };
       };
+
+      # The NixOS configuration `host`, evaluated for both systems,
+      # evaluates its treefmt-nix configuration for x86_64-linux alone,
+      # so `x86_64-linux` of an output keyed by system receives one entry
+      # from each evaluation of `host`. Their paths differ in the system
+      # of `host` alone, and the refusal prints them with their systems.
+      "test: an output keyed by system refuses entries that differ in a system, with their systems" =
+        let
+          entryFor = hostSystem: {
+            attrset = "packages";
+            value = "a from ${hostSystem}";
+            manifest = { };
+            bySystem = true;
+            system = "x86_64-linux";
+            path = [
+              {
+                type = "system";
+                name = hostSystem;
+              }
+              {
+                type = "nixos";
+                name = "host";
+              }
+              {
+                type = "system";
+                name = "x86_64-linux";
+              }
+              {
+                type = "treefmt-nix";
+                name = "a";
+              }
+            ];
+          };
+          paths = "system x86_64-linux / nixos host / system x86_64-linux / treefmt-nix a\\s+system aarch64-linux / nixos host / system x86_64-linux / treefmt-nix a";
+        in
+        {
+          expr =
+            (myLib.caisson.integrations.publish [
+              (entryFor "x86_64-linux")
+              (entryFor "aarch64-linux")
+            ]).packages.x86_64-linux;
+          expectedError = {
+            type = "ThrownError";
+            msg = "packages\\.x86_64-linux: these configurations would be published under the same\\s+name, `a`:\\s+${paths}";
+          };
+        };
+
+      "test: an output keyed by system with a single value refuses entries that differ in a system, with their systems" =
+        let
+          entryFor = hostSystem: {
+            attrset = "formatter";
+            single = true;
+            value = "formatter from ${hostSystem}";
+            manifest = { };
+            bySystem = true;
+            system = "x86_64-linux";
+            path = [
+              {
+                type = "system";
+                name = hostSystem;
+              }
+              {
+                type = "nixos";
+                name = "host";
+              }
+              {
+                type = "system";
+                name = "x86_64-linux";
+              }
+              {
+                type = "treefmt-nix";
+                name = "formatter";
+              }
+            ];
+          };
+        in
+        {
+          expr =
+            (myLib.caisson.integrations.publish [
+              (entryFor "x86_64-linux")
+              (entryFor "aarch64-linux")
+            ]).formatter.x86_64-linux;
+          expectedError = {
+            type = "ThrownError";
+            msg = "formatter\\.x86_64-linux: this output holds a single value, the configuration\\s+declared under the name `formatter`, but these configurations would\\s+be published there:\\s+system x86_64-linux / nixos host / system x86_64-linux / treefmt-nix formatter\\s+system aarch64-linux / nixos host / system x86_64-linux / treefmt-nix formatter";
+          };
+        };
 
       # The fork keeps `nixos/a` and `structural/a` for the name `a`
       # that two types hold. The branch `structural nixos` holds two
@@ -5833,7 +6013,63 @@ in
           builtins.attrNames top.checks.x86_64-linux;
         expectedError = {
           type = "ThrownError";
-          msg = "checks\\.x86_64-linux: these checks would be published under the same\\s+name, `nas-1/smoke`:\\s+check nas-1/smoke\\s+nixos nas-1 / check smoke";
+          msg = "checks\\.x86_64-linux: these checks would be published under the same\\s+name, `nas-1/smoke`:\\s+check nas-1/smoke\\s+system x86_64-linux / nixos nas-1 / check smoke";
+        };
+      };
+
+      # The NixOS configuration `host`, evaluated for both systems,
+      # evaluates its NixOS configuration `inner` for x86_64-linux
+      # alone, so `checks.x86_64-linux` receives the check `smoke` of
+      # `inner` from each evaluation of `host`. Their paths differ in
+      # the system of `host` alone, and the refusal prints them with
+      # their systems.
+      "test: checks that differ in a system are refused with their systems" = {
+        expr =
+          let
+            top =
+              (caisson.mkLib {
+                dependencies = mockDependencies // {
+                  inherit nixosStub;
+                };
+                defaultEcosystemSrc = dependencies: {
+                  nixpkgs = dependencies.nixosStub;
+                  nixos = dependencies.nixosStub;
+                };
+                systems = [
+                  "x86_64-linux"
+                  "aarch64-linux"
+                ];
+                pkgSets = stubPkgSetsBySystem {
+                  default = {
+                    x86_64-linux = { };
+                    aarch64-linux = { };
+                  };
+                };
+                libOverlays = _lib: {
+                  nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+                };
+              }).caisson.structural.mkTopConfiguration
+                {
+                  moduleImports = _lib: [ ];
+                  configModule =
+                    { lib, ... }:
+                    {
+                      caisson.nixos.configurations.host = nixosConfiguration lib {
+                        caisson.forChildren.systems = [ "x86_64-linux" ];
+                        caisson.nixos.configurations.inner = nixosConfiguration lib {
+                          caisson.checks.smoke = {
+                            derivation = check "smoke";
+                            category = "eval";
+                          };
+                        };
+                      };
+                    };
+                };
+          in
+          builtins.attrNames top.checks.x86_64-linux;
+        expectedError = {
+          type = "ThrownError";
+          msg = "checks\\.x86_64-linux: these checks would be published under the same\\s+name, `smoke`:\\s+system aarch64-linux / nixos host / system x86_64-linux / nixos inner / check smoke\\s+system x86_64-linux / nixos host / system x86_64-linux / nixos inner / check smoke";
         };
       };
 

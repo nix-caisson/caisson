@@ -1515,8 +1515,12 @@
       # of definitions of options that do not exist and its
       # assertions, and fails where it does not, as
       # `deferOptionCheck` returns it. An integration whose `value` is
-      # the result of `evalModules` may leave `confirm` out, and the
-      # check and the assertions of `value` decide. caisson passes the derivation of
+      # the result of `evalModules`, read with the check on, may leave
+      # `confirm` out, and the check and the assertions of `value`
+      # decide. caisson then reads the options under `caisson` of its
+      # configurations with the check on, so a refusal or a misspelled
+      # option in any of them nested in a caisson top fails every
+      # output of that caisson top. caisson passes the derivation of
       # every check of the configuration through `confirm`: the
       # default checks of the integration, the checks its modules
       # declare, and the checks of a test caisson top they declare.
@@ -5338,6 +5342,15 @@
                 checkName:
                 let
                   check = recorded.${system}.${checkName};
+                  # The path of the check with its systems, which a
+                  # refusal prints. Its name is read from the path
+                  # without them.
+                  pathWithSystems = node.namePath ++ [
+                    {
+                      type = "check";
+                      name = checkName;
+                    }
+                  ];
                 in
                 if check.enable then
                   [
@@ -5349,12 +5362,8 @@
                         staged
                         ;
                       inherit (node) namePath;
-                      path = builtins.filter (segment: segment.type != "system") node.namePath ++ [
-                        {
-                          type = "check";
-                          name = checkName;
-                        }
-                      ];
+                      inherit pathWithSystems;
+                      path = builtins.filter (segment: segment.type != "system") pathWithSystems;
                     }
                   ]
                 else
@@ -5650,12 +5659,34 @@
                 null
             else
               null;
+          # What tells a configuration apart from another configuration
+          # of the same name: the types and names on its path from the
+          # caisson top for a manifest, that path for each evaluation
+          # result of the evaluation results by system, and the type,
+          # the name, and the path of the parent for a deferred entry.
+          identityOf =
+            value:
+            if isManifest value then
+              final.caisson-core.namePathOf value
+            else if final.caisson-core.isDeferred value then
+              {
+                inherit (value) type name;
+                parent = final.caisson-core.namePathOf value.parent;
+              }
+            else
+              builtins.mapAttrs (_: final.caisson-core.namePathOf) value;
+          # A value is declared when it is the configuration declared
+          # under its name. A configuration of another integration, or
+          # one nested elsewhere, with the same name is not.
           isDeclared =
             value:
             let
               name = nameOf value;
             in
-            name == "" || (name != null && configurations ? ${name});
+            name == ""
+            || (
+              name != null && configurations ? ${name} && identityOf value == identityOf configurations.${name}
+            );
           describe =
             value:
             let
@@ -5682,6 +5713,17 @@
               "the ${value.type or "unknown"} configuration `${
                 toString (value.name or "(unnamed)")
               }`, which is not declared in ${declared}"
+            else if isEvaluations value then
+              let
+                name = nameOf value;
+                types = final.unique (
+                  builtins.map (evaluation: evaluation.type or "unknown") (builtins.attrValues value)
+                );
+              in
+              if name == null then
+                "the evaluation results by system of more than one configuration"
+              else
+                "the evaluation results by system of the ${builtins.concatStringsSep " and " types} configuration `${toString name}`, which is not declared in ${declared}"
             else
               "an attribute set that is not a configuration";
           check =
@@ -5857,8 +5899,15 @@
               members = builtins.filter (entry: entry.attrset == attrset) entries;
               keyed = builtins.filter (entry: entry.bySystem or false) members;
               systems = unique (builtins.map (entry: entry.system) keyed);
+              # The entry named by its path without systems. A refusal
+              # prints the path with them (`pathWithSystems`).
               withoutSystems =
-                entry: entry // { path = builtins.filter (segment: segment.type != "system") entry.path; };
+                entry:
+                entry
+                // {
+                  path = builtins.filter (segment: segment.type != "system") entry.path;
+                  pathWithSystems = entry.path;
+                };
             in
             if keyed == [ ] then
               publishMembers attrset (namedByPath members)
@@ -5900,7 +5949,7 @@
                   ${attrset}: this output holds a single value, the configuration
                   declared under the name `${singleName}`, but these configurations would
                   be published there:
-                  ${builtins.concatStringsSep "\n" (builtins.map (entry: "  ${showPath entry.path}") members)}
+                  ${builtins.concatStringsSep "\n" (builtins.map (entry: "  ${showEntryPath entry}") members)}
                 ''
             else
               builtins.listToAttrs (
@@ -5956,13 +6005,17 @@
             ${attrset}: these ${noun} would be published under the same
             name, `${builtins.head clashing}`:
             ${builtins.concatStringsSep "\n" (
-              builtins.map (item: "  ${showPath item.entry.path}") (
+              builtins.map (item: "  ${showEntryPath item.entry}") (
                 builtins.filter (item: item.name == builtins.head clashing) items
               )
             )}
           ''
         else
           items;
+
+      # The path of an entry as a refusal prints it: with the systems
+      # on it, which its name is read without.
+      showEntryPath = entry: showPath (entry.pathWithSystems or entry.path);
 
       # What a tool reads from a caisson top that is a configuration
       # evaluated per system, given its evaluation results by system. They
