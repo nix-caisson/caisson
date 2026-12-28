@@ -287,8 +287,8 @@ let
   # of `lib.caisson.<integration>`, and the `_class` is null where the
   # library composes no integration of that name. The module system
   # refuses the wrapper in an evaluation of another class, and the
-  # module type of a class refuses it as a definition
-  # (`lib.caisson.integrations.classOfModule`).
+  # module type of the class refuses it as a definition
+  # (`lib.caisson.<integration>.types.module`).
   #
   # The configurations of a registry are those of the flake that
   # registered them: mkLib takes no configuration from a listed project,

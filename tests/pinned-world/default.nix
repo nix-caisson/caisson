@@ -4021,6 +4021,32 @@ let
           file = "modules/nixos/default/caisson";
         };
 
+    # `lib.caisson.integrations.selectionAccountOf` gives the record a
+    # manifest holds under `moduleImports`: here for the NixOS
+    # configuration that takes its class default, and for one that
+    # gives `moduleImports`.
+    selectionAccountOfGivesTheRecord =
+      let
+        top = nixosConfigurationWithHomeManagerConfigurations.caisson.manifest;
+        probe = top.children.system.x86_64-linux.children.nixos.probe;
+        accountOf =
+          args:
+          hiveLib.caisson.integrations.selectionAccountOf
+            {
+              class = "nixos";
+              inherit args;
+            }
+            {
+              lib = hiveLib;
+              manifest = probe;
+            };
+        reset = accountOf { moduleImports = _lib: [ ]; };
+      in
+      accountOf { } == probe.moduleImports
+      && reset.act == "reset"
+      && reset.selected == [ ]
+      && pkgs.lib.hasSuffix "tests/pinned-world/default.nix" reset.position.file;
+
     # The NixOS configuration that selects the aspect gets its NixOS
     # part, and the home-manager configuration that takes its default
     # gets its home-manager part, which its record shows with the name
