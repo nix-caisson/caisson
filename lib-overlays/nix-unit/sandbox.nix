@@ -15,8 +15,9 @@
 # - `nodes`, every pinned source the library and the configuration
 #   reach, by an identifier: its store path, whether it is a flake, its
 #   inputs, each an identifier or a position on the chain of flakes
-#   that leads to it, whether it is closed, and its source information
-#   (`rev`, `narHash` and the like);
+#   that leads to it, whether it is closed, its source information
+#   (`rev`, `narHash` and the like), and the store path of that source
+#   information where it is not the store path of the source;
 # - `composition`, what the mkLib call that composed the library
 #   declared, with each registry entry named by the file it was
 #   registered from;
@@ -41,15 +42,19 @@ let
   # Each source, as Nix hands a flake its inputs: a flake as its
   # outputs with its source information, `inputs`, `outPath` and
   # `sourceInfo`, and a source that is no flake as its source
-  # information and `outPath`. `chain` is the list of flakes that leads
-  # to the node, nearest first. An input of the node that is `back` is
-  # the flake at that position of the chain, the node itself at 0.
+  # information, `sourceInfo` and `outPath`, as call-flake.nix of Nix
+  # gives it. The `outPath` of `sourceInfo` is the tree the source lies
+  # in, which is the source itself unless the source is a relative path
+  # input or a subdirectory `dir` of that tree. `chain` is the list of
+  # flakes that leads to the node, nearest first. An input of the node
+  # that is `back` is the flake at that position of the chain, the node
+  # itself at 0.
   sourceOf =
     chain: id:
     let
       node = spec.nodes.${id};
       sourceInfo = node.info // {
-        outPath = node.path;
+        outPath = if node.sourceInfoPath == null then node.path else node.sourceInfoPath;
       };
       within = [ source ] ++ chain;
       source =
@@ -64,7 +69,11 @@ let
             };
           }
         else
-          sourceInfo;
+          sourceInfo
+          // {
+            inherit sourceInfo;
+            outPath = node.path;
+          };
     in
     source;
 
@@ -152,14 +161,23 @@ let
           integration: builtins.mapAttrs (_: lib.caisson-core.mkModule integration)
         ) composition.configs;
       pkgOverlays = lib: builtins.mapAttrs (_: lib.caisson-core.mkPkgOverlay) composition.pkgOverlays;
-      # An eval data directory is the directory, as `mkEvalDataDir`
-      # makes it. A source directory is copied to the store under the
-      # name of the store path it had, which gives that store path, and
-      # one registered as a path is that path.
+      # An eval data directory registered as a path is the directory, as
+      # `mkEvalDataDir` makes it, and one registered as a string is the
+      # same string with the same context. A source directory is copied
+      # to the store under the name of the store path it had, which
+      # gives that store path, and one registered as a path is that
+      # path.
       evalDataDirs =
         lib:
         builtins.mapAttrs (
-          _: builtins.mapAttrs (_: file: lib.caisson-core.mkEvalDataDir (/. + file))
+          _:
+          builtins.mapAttrs (
+            _: entry:
+            if entry.string then
+              builtins.appendContext entry.file entry.context
+            else
+              lib.caisson-core.mkEvalDataDir (/. + entry.file)
+          )
         ) composition.evalDataDirs;
       sourceDirs =
         _lib:

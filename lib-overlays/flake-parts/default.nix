@@ -10,8 +10,9 @@
 # library, copied into the composed library.
 #
 # flake-parts itself comes from the composition, resolved like every
-# ecosystem (the explicit `ecosystemSrc`, `defaultEcosystemSrc.flake-parts`
-# in the mkLib call, the pinned source named `flake-parts` in the
+# ecosystem (the explicit `ecosystemSrc`, the `flake-parts` that the
+# `defaultEcosystemSrc` function of the mkLib call returns, the pinned
+# source named `flake-parts` in the
 # `dependencies` passed to mkLib), and is taken as a source: its flake.nix is
 # called with the
 # composed library standing in for its `nixpkgs-lib` input, so the

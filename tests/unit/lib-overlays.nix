@@ -8429,13 +8429,29 @@ in
           };
         };
 
+      # An added dependency without a `pin` has no pin system to move
+      # it and carries no updater, as mkLib records a dependency of the
+      # caisson top without a `pin`.
       "test: an added dependency moves natively by default, as a dependency of the caisson top that upgrades does not name" =
         {
-          expr = {
-            added = child.dependencies.extra.upgrade;
-            shadowed = child.shadowedDependencies.nixpkgs-lib.upgrade;
-            top = child.dependencies.nixpkgs-lib.upgrade;
-          };
+          expr =
+            let
+              withHandWired = topWith (
+                lib:
+                lib.caisson.flake-parts.mkConfiguration {
+                  dependencies = added // {
+                    handWired.outPath = "/hand-wired";
+                  };
+                  moduleImports = _lib: [ ];
+                }
+              );
+            in
+            {
+              added = child.dependencies.extra.upgrade;
+              shadowed = child.shadowedDependencies.nixpkgs-lib.upgrade;
+              top = child.dependencies.nixpkgs-lib.upgrade;
+              addedWithoutPin = withHandWired.caisson.manifest.children.flake-parts.checks.dependencies.handWired;
+            };
           expected =
             let
               native = {
@@ -8448,6 +8464,7 @@ in
               added = native;
               shadowed = native;
               top = native;
+              addedWithoutPin.outPath = "/hand-wired";
             };
         };
 
@@ -8932,9 +8949,57 @@ in
         expr = builtins.deepSeq undeclaredLib.hm true;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.hm: this composition declares no home-manager\\.";
+          msg = "lib\\.hm: this composition declares no home-manager\\. Return a[[:space:]]+`home-manager` from the `defaultEcosystemSrc` function of the mkLib[[:space:]]+call";
         };
       };
+
+    }
+    # Each NixOS module of caisson that imports a module of an ecosystem
+    # refuses a library with no source for it, and says to return the
+    # source from the `defaultEcosystemSrc` function, the form mkLib
+    # takes.
+    // builtins.listToAttrs (
+      builtins.map
+        (
+          { module, key }:
+          {
+            name = "test: the NixOS module ${module} with no ${key} source says to return it from defaultEcosystemSrc";
+            value = {
+              expr =
+                builtins.deepSeq
+                  ((builtins.import (inputs.parent.outPath + "/modules/nixos/${module}") { }) {
+                    lib = undeclaredLib;
+                    config = { };
+                    options = { };
+                  }).imports
+                  true;
+              expectedError = {
+                type = "ThrownError";
+                msg = "Return a `${key}` from the `defaultEcosystemSrc` function of the[[:space:]]+mkLib[[:space:]]+call, or pin a source named `${key}`";
+              };
+            };
+          }
+        )
+        [
+          {
+            module = "colmena-deployment";
+            key = "colmena";
+          }
+          {
+            module = "disko";
+            key = "disko";
+          }
+          {
+            module = "microvm-host";
+            key = "microvm";
+          }
+          {
+            module = "nixops4-apply";
+            key = "nixops4-nixos";
+          }
+        ]
+    )
+    // {
 
       # An entry is replaceable by key. The integration's entry is
       # keyed `home-manager`, so a same-key entry takes its place.

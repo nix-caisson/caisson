@@ -29,8 +29,9 @@ let
     if found == null then
       throw ''
         caisson's `disko` NixOS module needs the disko source.
-        Declare `defaultEcosystemSrc.disko` in the mkLib call, or pin a
-        source named `disko` in the `dependencies` passed to mkLib.
+        Return a `disko` from the `defaultEcosystemSrc` function of the mkLib
+        call, or pin a source named `disko` in the `dependencies` passed to
+        mkLib.
       ''
     else
       lib.caisson.integrations.resolveEcosystemSrc ecosystem { };
