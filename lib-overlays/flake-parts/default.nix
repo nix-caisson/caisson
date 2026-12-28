@@ -223,10 +223,11 @@
           # integration ties that knot the way Nix does for a flake:
           # `self` is the outputs of the evaluation result with the root's source
           # info (out path, revision, last-modified) beside them, and
-          # `self.inputs` the dependencies. A composition with no root
-          # names no source tree, so its `self` has no out path. An `inputs`
-          # handed in through the `WithEcosystemArgs` variant that carries a
-          # `self` is taken as it is.
+          # `self.inputs` the dependencies, without `self`, as Nix gives
+          # them. A composition with no root names no source tree, so
+          # its `self` has no out path. An `inputs` handed in through the
+          # `WithEcosystemArgs` variant that carries a `self` is taken as
+          # it is, and `self.inputs` is that `inputs` without its `self`.
           given = callArgs.inputs or { };
           root = manifest.root or null;
           # The root's source-info fields that name something: a flake's
@@ -239,7 +240,8 @@
             // sourceInfo
             // {
               _type = "flake";
-              inherit inputs outputs sourceInfo;
+              inputs = builtins.removeAttrs given [ "self" ];
+              inherit outputs sourceInfo;
               outPath =
                 if root == null then
                   throw ''
