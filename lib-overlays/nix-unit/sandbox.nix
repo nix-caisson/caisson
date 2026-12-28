@@ -135,9 +135,28 @@ let
     a check of the configuration that declares the nix-unit configuration.
   '';
 
+  # The dependencies of the library. mkLib reads the `pin.follows` of a
+  # dependency that `upgrades` names where its `upgrade` is read, since
+  # it refuses an entry for an input declared as a `follows`. The record
+  # read the `upgrade` of each such dependency outside the sandbox, so
+  # none of them follows another input, and its `pin.follows` is null
+  # here.
+  libDependencies = builtins.mapAttrs (
+    name: source:
+    if composition.upgrades ? ${name} && (source.pin or { }) ? follows then
+      source
+      // {
+        pin = source.pin // {
+          follows = null;
+        };
+      }
+    else
+      source
+  ) (sourcesOf spec.pins.libDependencies composition.dependencies);
+
   composed = core.mkLib (
     {
-      dependencies = sourcesOf spec.pins.libDependencies composition.dependencies;
+      dependencies = libDependencies;
       root =
         if composition.root == null then
           null

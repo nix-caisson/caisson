@@ -357,8 +357,9 @@
         # top is, under the
         # name the composition declares on mkLib.
         top = manifest: manifest.outputs.flake;
-        # What these return is a configuration, a function of
-        # `{ name, parent }`: the parent that declares it under
+        # What these return is a configuration, an attribute set that holds
+        # the integration as `type` and is called as a function of
+        # `{ name, parent }` through `__functor`: the parent that declares it under
         # `caisson.flake-parts.configurations.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top. What the
         # evaluator takes beyond these arguments comes from the

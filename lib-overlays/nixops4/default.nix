@@ -330,8 +330,9 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nixops4";
         class = upstreamClass;
-        # What these return is a deferred configuration, a function of
-        # `{ name, parent, args }`: declared under the name `nixops4`,
+        # What these return is a deferred configuration, an attribute set
+        # that holds the integration as `type` and, as `configuration`, a
+        # function of `{ name, parent, args }`: declared under the name `nixops4`,
         # it is the root, finalized when NixOps4 calls `rootFunction`.
         mkConfiguration =
           {
