@@ -83,18 +83,22 @@
           derives it from `lib-overlays/<name>/default.nix`. Registering
           by hand stays useful for cherry-picking or renaming an
           overlay from elsewhere.
-        - `caisson.lib.caisson.conventions ./.` gives these
-          functions, each reading the directory of its name under the
-          root, with `pkgOverlays` for `pkg-overlays/<name>` and
-          `pkgSets`, a package config for each configuration in
-          `configs/nixpkgs/<name>`. It takes no library, so it is
-          called from the `lib` output of caisson, before this library
-          exists. A directory that does not exist registers nothing.
+        - `root` is the identity of the flake and where it is:
+          `roots.flake self ./.` takes the location from `./.` and the
+          revision from `self`.
+        - `conventions = caisson.lib.caisson.conventions` gives these
+          functions for the arguments the call leaves out, each reading
+          the directory of its name under the root's path, with
+          `pkgOverlays` for `pkg-overlays/<name>` and `pkgSets`, a
+          package config for each configuration in
+          `configs/nixpkgs/<name>`. A directory that does not exist
+          registers nothing.
       */
       lib = caisson.lib.caisson.mkLib {
         # The flake pin reader: the inputs as the pinned dependencies of
-        # the composition, and the root from `self`.
-        inherit (caisson.lib.caisson.pins.flake inputs) dependencies root;
+        # the composition.
+        dependencies = caisson.lib.caisson.pins.flake inputs;
+        root = caisson.lib.caisson.roots.flake self ./.;
 
         # The project's name, which this flake holds and which is the
         # namespace it contributes to the composed library: the `lib`
@@ -107,7 +111,7 @@
           inherit (dependencies) caisson;
         };
 
-        inherit (caisson.lib.caisson.conventions ./.) modules configs libOverlays;
+        conventions = caisson.lib.caisson.conventions;
       };
     in
     /*

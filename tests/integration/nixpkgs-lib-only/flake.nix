@@ -12,11 +12,12 @@
   };
 
   outputs =
-    inputs@{ parent, ... }:
+    inputs@{ self, parent, ... }:
     let
       core = parent.lib.caisson;
       lib = core.mkLib {
-        inherit (core.pins.flake inputs) dependencies root;
+        dependencies = core.pins.flake inputs;
+        root = core.roots.flake self ./.;
         name = "nixpkgs-lib-only";
         systems = [ "x86_64-linux" ];
         projects = dependencies: {
@@ -31,7 +32,7 @@
             name = "nixpkgs-lib-only";
           };
         };
-        inherit (core.conventions ./.) libOverlays;
+        conventions = core.conventions;
         pkgSets = lib: { default = lib.caisson.nixpkgs.mkConfiguration { }; };
       };
     in

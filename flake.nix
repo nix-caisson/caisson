@@ -26,30 +26,27 @@
   };
 
   outputs =
-    inputs@{ caisson-core, ... }:
+    inputs@{ self, caisson-core, ... }:
     let
 
       core = caisson-core.lib.caisson-core;
 
-      # The pin readers and `conventions` live in this repository and
-      # are read by path: no library exists yet at this point.
+      # The pin readers, the root readers and `conventions` live in this
+      # repository and are read by path: no library exists yet at this
+      # point.
       pins = import ./lib-overlays/framework/pins;
-      conventions = import ./lib-overlays/framework/conventions.nix core.defaultDirs;
+      roots = import ./lib-overlays/framework/roots.nix;
 
       lib = core.mkLib {
-        # The flake pin reader: the inputs as the pinned dependencies,
-        # and the root from `self`.
-        inherit (pins.flake inputs) dependencies root;
+        # The flake pin reader: the inputs as the pinned dependencies.
+        dependencies = pins.flake inputs;
+        # The root at this directory, with its revision from `self`.
+        root = roots.flake self ./.;
         name = "caisson";
         systems = import ./systems.nix;
         # The registrations read from modules, configs, lib-overlays and
-        # eval-data-dirs.
-        inherit (conventions ./.)
-          modules
-          configs
-          libOverlays
-          evalDataDirs
-          ;
+        # eval-data-dirs under the root's path.
+        conventions = import ./lib-overlays/framework/conventions.nix core.defaultDirs;
       };
 
     in

@@ -13,11 +13,17 @@
   };
 
   outputs =
-    inputs@{ parent, producer, ... }:
+    inputs@{
+      self,
+      parent,
+      producer,
+      ...
+    }:
     let
       core = parent.lib.caisson;
       lib = core.mkLib {
-        inherit (core.pins.flake inputs) dependencies root;
+        dependencies = core.pins.flake inputs;
+        root = core.roots.flake self ./.;
         name = "consumer";
         systems = [ "x86_64-linux" ];
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
@@ -27,7 +33,7 @@
         };
         # pkgSets: a package config per configuration in
         # configs/nixpkgs: `default`, `withExtra` and `withAdded`.
-        inherit (core.conventions ./.) pkgOverlays configs pkgSets;
+        conventions = core.conventions;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration {

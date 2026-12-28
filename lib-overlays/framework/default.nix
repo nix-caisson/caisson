@@ -28,30 +28,36 @@
 # argument is written the same way:
 #
 #   lib = caisson.lib.caisson.mkLib {
-#     inherit (caisson.lib.caisson.pins.flake inputs) dependencies root;
+#     dependencies = caisson.lib.caisson.pins.flake inputs;
+#     root = caisson.lib.caisson.roots.flake self ./.;
 #     projects = dependencies: { inherit (dependencies) caisson; };
 #     modules = lib: lib.caisson.mkModules ./modules;
 #     libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
 #   };
 #
 # `conventions` (conventions.nix) gives those functions for the
-# directories under a root, whatever pins it, and a `pkgSets` that
-# declares a package config for each configuration under
-# configs/nixpkgs. It takes no library, so a caisson top calls it at
-# the same call site, from the library it calls `mkLib` from; a flake
-# writes `inherit (caisson.lib.caisson.conventions ./.) modules libOverlays;`.
+# directories under the path of a root, whatever pins it, and a
+# `pkgSets` that declares a package config for each configuration
+# under configs/nixpkgs. A caisson top passes it to `mkLib`, which
+# calls it with `root.path`: `conventions = caisson.lib.caisson.conventions;`.
+# `lib.caisson.mkLib` hands the functions it returns their library as
+# it hands those of the call, and gives the package config `default`
+# where neither declares one. `lib.caisson.root` is the root of the
+# library, as its manifest records it, so an argument that extends a
+# registry reads `lib.caisson.root.path`.
 #
 # It imports nothing and uses builtins only.
 { ... }:
 let
 
   # What caisson holds itself, bound to no library: the readers of pin
-  # files, which hand `mkLib` its `dependencies` and `root`, the functions
-  # that evaluate a flake from source over inputs supplied by hand,
-  # which a flake uses to check consumer-style flakes, and the
-  # function that realizes resolved inputs, for a tool that
-  # evaluates a flake inside a build sandbox.
+  # files, which hand `mkLib` its `dependencies`, the root readers, which
+  # hand it its `root`, the functions that evaluate a flake from source
+  # over inputs supplied by hand, which a flake uses to check
+  # consumer-style flakes, and the function that realizes resolved
+  # inputs, for a tool that evaluates a flake inside a build sandbox.
   pins = builtins.import ./pins;
+  roots = builtins.import ./roots.nix;
   callFlake = builtins.import ./call-flake.nix;
   callConsumerFlake = builtins.import ./call-consumer-flake.nix;
   realizeInputs = builtins.import ./realize-inputs.nix;
@@ -63,6 +69,7 @@ let
   namesIn = lib: {
     inherit
       pins
+      roots
       callFlake
       callConsumerFlake
       realizeInputs
@@ -96,6 +103,8 @@ let
     conventions = conventions lib.caisson-core.defaultDirs;
     # the pinned source trees the library was built from
     dependencies = lib.caisson-core.libManifest.dependencies;
+    # the root of the library, null in a library with no root
+    root = (lib.caisson-core.libManifest or { }).root or null;
     # the registries
     modules = keyedModules lib (registryIn lib "modules");
     configs = knownConfigs lib (keyedConfigs lib (registryIn lib "configs"));
@@ -463,6 +472,33 @@ let
     else
       sets;
 
+  # The library arguments of `set` that are functions, each handed its
+  # library with the names under `caisson`. A name `set` does not hold
+  # stays out, and a value that is not a function is passed as given.
+  presentedArguments =
+    set:
+    set
+    // builtins.listToAttrs (
+      builtins.concatMap (
+        name:
+        if builtins.isFunction (set.${name} or null) then
+          [
+            {
+              inherit name;
+              value = given: set.${name} (present given);
+            }
+          ]
+        else
+          [ ]
+      ) libraryArguments
+    );
+
+  # `pkgSets` as caisson-core takes it: a function gives the package
+  # config `default` where it returns none, and anything else is passed
+  # as given, so the errors of caisson-core stay as they are.
+  impliedPkgSets =
+    declared: if builtins.isFunction declared then withImpliedPkgSet declared else declared;
+
   mkLibIn =
     lib: args:
     lib.caisson-core.mkLib (
@@ -470,30 +506,40 @@ let
         args
       else
         let
-          presented =
-            args
-            // builtins.listToAttrs (
-              builtins.concatMap (
-                name:
-                if builtins.isFunction (args.${name} or null) then
-                  [
-                    {
-                      inherit name;
-                      value = given: args.${name} (present given);
-                    }
-                  ]
-                else
-                  [ ]
-              ) libraryArguments
-            );
-          declaredPkgSets = if (presented.pkgSets or null) == null then _: { } else presented.pkgSets;
+          presented = presentedArguments args;
+          given = args.conventions or null;
+          # `conventions` as caisson-core calls it: the functions it
+          # returns are handed their library as those of the call are,
+          # and its `pkgSets`, or no `pkgSets` where it gives none,
+          # gives the package config `default` where it declares none.
+          # A result that is not an attribute set is passed as given, for
+          # caisson-core to refuse.
+          conventions =
+            path:
+            let
+              result = given path;
+              withNames = presentedArguments result;
+            in
+            if !builtins.isAttrs result then
+              result
+            else
+              withNames
+              // {
+                pkgSets = impliedPkgSets (
+                  if (withNames.pkgSets or null) == null then _: { } else withNames.pkgSets
+                );
+              };
+          withConventions = builtins.isFunction given;
         in
         presented
+        // (if withConventions then { inherit conventions; } else { })
         // (
-          if builtins.isFunction declaredPkgSets then
-            { pkgSets = withImpliedPkgSet declaredPkgSets; }
-          else
+          if (presented.pkgSets or null) != null then
+            { pkgSets = impliedPkgSets presented.pkgSets; }
+          else if withConventions then
             { }
+          else
+            { pkgSets = withImpliedPkgSet (_: { }); }
         )
     );
 

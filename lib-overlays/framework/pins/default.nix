@@ -1,30 +1,28 @@
 # SPDX-License-Identifier: MIT
 #
 # The pin readers: a function per pin system that reads its files into
-# `dependencies`, the pinned source trees a project is built from, each carrying the
-# identity its pin files record. Everything caisson does with a dependency
-# is the same under every pin system; a reader is the whole of what a
-# pin system contributes.
+# the dependencies, the pinned source trees a project is built from,
+# each carrying the identity its pin files record. Each reader returns
+# the dependencies by name, the set `mkLib` takes as `dependencies`.
+# Everything caisson does with a dependency is the same under every pin
+# system; a reader is the whole of what a pin system contributes. The
+# `root` of a caisson top comes from the root readers (../roots.nix).
 #
 #   pins.flake inputs            the inputs Nix's flake evaluator resolved
 #                                for the flake being evaluated (the
 #                                `inputs` its `outputs` receives), with
-#                                any `--override-input` passed; returns
-#                                { dependencies; root; }, `root` from `self`
+#                                any `--override-input` passed; it reads
+#                                the lock from `self`
 #   pins.flake-compat ./dir      the flake.lock beside a flake.nix in
 #                                `dir`, resolved the way flake-compat
 #                                does, stopping before the flake's
 #                                `outputs`; nothing overrides it and it
-#                                has no `self`; returns { dependencies; }
+#                                has no `self`
 #   pins.npins ./npins           npins' sources.json in `dir`, each pin
 #                                fetched as npins' generated default.nix
 #                                fetches it, or replaced by the local
 #                                path in NPINS_OVERRIDE_<name> as that
-#                                default.nix replaces it; returns
-#                                { dependencies; }
-#   pins.gitRoot ./.             the `root` of a flakeless caisson top in a git
-#                                working tree: its revision when clean,
-#                                marked dirty otherwise
+#                                default.nix replaces it
 #
 # A source is the tree as its pin system hands it over (a flake input
 # keeps its outputs, a fetched tree is { outPath; ... }), so it stands
@@ -60,8 +58,8 @@
 #                  for every other input.
 #
 # The names of a flake input's `pin` are fixed and its values lazy, as
-# with the fields of a root (below), since `pins.flake` reads the lock
-# from `self`.
+# with the fields of a root (../roots.nix), since `pins.flake` reads the
+# lock from `self`.
 #   pin.overridden `pins.flake` and `pins.npins`: the resolved tree
 #                  differs from the pin files (an `--override-input`
 #                  was passed, a lock Nix did not rewrite records
@@ -74,15 +72,6 @@
 #                  an input the lock does not name is never overridden,
 #                  nor is a relative input whose enclosing tree has no
 #                  narHash in the lock or in `self`
-#
-# A root is { outPath; dirty; workingTree; rev; shortRev; dirtyRev;
-# dirtyShortRev; lastModified; lastModifiedDate; narHash; }: the
-# source-info fields a flake's `self` carries, and `workingTree`, the
-# directory in the git working tree the root was fetched from
-# (`pins.gitRoot`), each null where the reader has none. The
-# names are fixed and the values lazy: inside a flake's `outputs`,
-# asking which attributes `self` has forces the outputs being computed,
-# so a root read from `self` can be taken apart only by its values.
 #
 # This file is the readers themselves, an attribute set, and imports
 # nothing but the two files beside it: the flake of caisson reads its
@@ -114,35 +103,6 @@ let
     "narHash"
     "lastModified"
   ];
-
-  # The source-info fields a flake's `self` carries beside `outPath`,
-  # which a root keeps, so whatever read them from `self` reads them
-  # from the root.
-  rootFields = [
-    "rev"
-    "shortRev"
-    "dirtyRev"
-    "dirtyShortRev"
-    "lastModified"
-    "lastModifiedDate"
-    "narHash"
-  ];
-
-  # A root from `info`: every field of `rootFields`, null where `info`
-  # has none, with values read lazily, and `workingTree`, the directory
-  # in the working tree the root was fetched from, null where the
-  # reader has none.
-  mkRoot =
-    outPath: dirty: workingTree: info:
-    {
-      inherit outPath dirty workingTree;
-    }
-    // builtins.listToAttrs (
-      builtins.map (name: {
-        inherit name;
-        value = info.${name} or null;
-      }) rootFields
-    );
 
   flakeFiles = {
     refs = "flake.nix";
@@ -257,7 +217,7 @@ let
       self =
         inputs.self or (builtins.throw ''
           caisson:pins.flake takes the inputs a flake's `outputs` receives,
-          `self` included; it reads the root from `self`. For a flake.nix and
+          `self` included; it reads the lock from `self`. For a flake.nix and
           flake.lock pair Nix does not evaluate, use pins.flake-compat.
         '');
       lock = flakeLock.readLock self.outPath;
@@ -330,10 +290,7 @@ let
           // fromLock flakeLock.refToString (fromDeclaration declarations name) descriptor;
         };
     in
-    {
-      dependencies = builtins.mapAttrs sourceOf (builtins.removeAttrs inputs [ "self" ]);
-      root = mkRoot self.outPath (self ? dirtyRev) null self;
-    };
+    builtins.mapAttrs sourceOf (builtins.removeAttrs inputs [ "self" ]);
 
   flake-compat =
     dir:
@@ -435,9 +392,7 @@ let
           // fromLock flakeLock.renderRef null descriptor;
         };
     in
-    {
-      dependencies = builtins.mapAttrs sourceOf (flakeLock.descriptors context lock);
-    };
+    builtins.mapAttrs sourceOf (flakeLock.descriptors context lock);
 
   npinsReader =
     dir:
@@ -480,74 +435,10 @@ let
           );
         };
     in
-    {
-      dependencies = builtins.mapAttrs sourceOf (npins.describe "pins.npins" data);
-    };
-
-  # The git working tree that holds `dir`: the nearest of `dir` and the
-  # directories above it with a `.git` (a directory, or the file of a
-  # linked worktree or a submodule), as { top; below; }, `below` being
-  # the path of `dir` under `top` ("" for `dir` itself, "/sub" below
-  # it). Null where none of them has one.
-  workingTreeOf =
-    dir:
-    let
-      up =
-        path: below:
-        if builtins.pathExists (path + "/.git") then
-          {
-            top = path;
-            inherit below;
-          }
-        else if builtins.dirOf path == path then
-          null
-        else
-          up (builtins.dirOf path) ("/" + builtins.baseNameOf path + below);
-    in
-    up dir "";
-
-  # The root of a flakeless caisson top whose tree is in a git working
-  # tree, at the top of it or in a directory below. It needs an impure
-  # evaluation, as `nix-build` of a default.nix is, since the working
-  # tree is not locked. The whole working tree is fetched, as git
-  # tracks it, and the revision and the other fields are those of the
-  # working tree, as the `self` of a flake in a subdirectory carries
-  # them; `outPath` is the directory in the fetched tree. `workingTree`
-  # is the directory in the working tree, a path, so that mkLib records
-  # a pin directory in the working tree relative to the root, as it
-  # records one in the fetched tree. A directory that is in no git
-  # working tree has no revision to name, and its root is the
-  # directory, with `workingTree` null.
-  gitRoot =
-    dir:
-    let
-      tree = workingTreeOf dir;
-      fetched = builtins.fetchGit tree.top;
-      outPath = fetched.outPath + tree.below;
-      zeros = "0000000000000000000000000000000000000000";
-      clean = fetched ? rev && fetched.rev != zeros;
-    in
-    if tree == null then
-      mkRoot dir false null { }
-    else if !builtins.pathExists outPath then
-      builtins.throw ''
-        caisson:pins.gitRoot reads `${builtins.toString dir}`, which is in the git
-        working tree `${builtins.toString tree.top}` and holds no file git tracks
-        there. Add its files to git (`git add`).
-      ''
-    else
-      mkRoot outPath (!clean) (tree.top + tree.below) (
-        if clean then
-          fetched
-        else
-          builtins.removeAttrs fetched [
-            "rev"
-            "shortRev"
-          ]
-      );
+    builtins.mapAttrs sourceOf (npins.describe "pins.npins" data);
 
 in
 {
-  inherit flake flake-compat gitRoot;
+  inherit flake flake-compat;
   npins = npinsReader;
 }

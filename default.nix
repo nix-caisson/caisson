@@ -30,21 +30,16 @@ let
   core = import (builtins.fetchTree coreNode.locked);
 
   pins = import ./lib-overlays/framework/pins;
-  conventions = import ./lib-overlays/framework/conventions.nix core.defaultDirs;
+  roots = import ./lib-overlays/framework/roots.nix;
 
   lib = core.mkLib {
-    inherit (pins.flake-compat ./.) dependencies;
-    root = pins.gitRoot ./.;
+    dependencies = pins.flake-compat ./.;
+    root = roots.git ./.;
     name = "caisson";
     systems = import ./systems.nix;
     # The registrations read from modules, configs, lib-overlays and
-    # eval-data-dirs.
-    inherit (conventions ./.)
-      modules
-      configs
-      libOverlays
-      evalDataDirs
-      ;
+    # eval-data-dirs under the root's path.
+    conventions = import ./lib-overlays/framework/conventions.nix core.defaultDirs;
   };
 
 in

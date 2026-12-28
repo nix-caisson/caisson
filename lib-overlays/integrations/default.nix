@@ -1396,12 +1396,9 @@
       #
       #   caisson.flake-parts.configurations.checks =
       #     lib.caisson.flake-parts.mkConfiguration {
-      #       inherit
-      #         (lib.caisson.pins.flake-compat
-      #           lib.caisson.evalDataDirs.flake-pins.dev-dependencies
-      #         )
-      #         dependencies
-      #         ;
+      #       dependencies =
+      #         lib.caisson.pins.flake-compat
+      #           lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
       #     };
       #
       # `dependencies` of the record are the dependencies of the parent
@@ -1451,12 +1448,9 @@
                 dependencies by name, and was given a ${builtins.typeOf dependencies}.
                 A pin reader returns them in that shape:
 
-                  inherit
-                    (lib.caisson.pins.flake-compat
-                      lib.caisson.evalDataDirs.flake-pins.dev-dependencies
-                    )
-                    dependencies
-                    ;
+                  dependencies =
+                    lib.caisson.pins.flake-compat
+                      lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
               '';
           relativeTo =
             prefix: dir:
@@ -1470,24 +1464,21 @@
               builtins.substring (length + 1) (builtins.stringLength path) path
             else
               null;
-          # The root of a caisson top read from `self` forces the outputs
-          # of its flake, and those publish the configurations declared
-          # inside it. The pin is relativized inside its own value, so
-          # reading the tree of a dependency or its other attributes
-          # does not read the root.
-          # A root fetched from a working tree names the directory of the
-          # working tree as `workingTree` (`pins.gitRoot`), and a pin
-          # directory inside it is relative to the root too, as mkLib
-          # records it.
+          # The `outPath` of the root of a flake caisson top is read from
+          # `self`, which forces the outputs of its flake, and those
+          # publish the configurations declared inside it. The pin is
+          # relativized inside the value of the dependency, so reading
+          # the tree of a dependency or its other attributes does not
+          # read the root. A pin directory inside the root's `path` or
+          # its `outPath` is relative to the root, as mkLib records it;
+          # `path` is read first, and `outPath` only for a directory
+          # outside `path`.
           relativeToRoot =
             dir:
             let
-              inTree = relativeTo (builtins.toString root.outPath) dir;
+              atPath = if (root.path or null) == null then null else relativeTo (builtins.toString root.path) dir;
             in
-            if inTree == null && (root.workingTree or null) != null then
-              relativeTo (builtins.toString root.workingTree) dir
-            else
-              inTree;
+            if atPath == null then relativeTo (builtins.toString root.outPath) dir else atPath;
           relativizedPin =
             pin:
             let

@@ -32,10 +32,14 @@
 #   downloads a source even when the source is already in the store.
 #   The record names the fields of the `pin` of each source.
 # - The root of the library is named by its store path and its source
-#   information, every field of the root null included. A file in the
-#   working tree the root was fetched from (`root.workingTree`, as
-#   `pins.gitRoot` gives it) is named at the same position in the
-#   root's store path, as mkLib states a pin directory in that tree.
+#   information, every field of the root null included. A file under
+#   the root's `path` where that is not its store path, such as the
+#   directory in the git working tree that `roots.git` gives, is named
+#   at the same position in the root's store path, as mkLib states a
+#   pin directory under `path`. In the sandbox the root's `path` is a
+#   path value in the root's store path: `path` itself where it lies in
+#   the store path, the store path where `path` is another directory,
+#   and null where `path` is null.
 # - The default updaters that `upgrades` declared are recorded, and the
 #   sandbox declares them again, so the manifest records the position
 #   of each in sandbox.nix.
@@ -151,10 +155,14 @@
           root = libManifest.root or null;
           rootString =
             if root == null then null else builtins.unsafeDiscardStringContext (toString root.outPath);
-          # The directory of the working tree the root was fetched
-          # from, as `pins.gitRoot` names it, or null.
+          # The root's `path` where it is not the root's store path, as
+          # the directory in the git working tree that `roots.git`
+          # names, or null.
           workingTreeString =
-            if root == null || (root.workingTree or null) == null then null else toString root.workingTree;
+            let
+              path = if root == null then null else root.path or null;
+            in
+            if path == null || toString path == rootString then null else toString path;
 
           # A file as the sandbox names it: a string that carries the
           # store path holding the file as its context, so the
@@ -490,18 +498,44 @@
           composition = {
             dependencies = idsOf libDependencies;
             projects = idsOf projects;
-            # A root has fixed names, each null where the pin reader has
+            # A root has fixed names, each null where the root reader has
             # no value, so the root keeps every name with a value that
-            # JSON writes, null included.
+            # JSON writes, null included. The root's `outPath` is written
+            # as `storePath`, since JSON writes an attribute set that
+            # holds `outPath` as that string alone. `path` is written as a string in the store: a
+            # `path` inside the root's store path as itself, and any
+            # other `path`, such as the directory in the git working
+            # tree that `roots.git` gives, as the root's store path,
+            # which holds the copy of that directory. A path value
+            # written to JSON would be copied to the store.
             root =
               if root == null then
                 null
               else
                 {
-                  info = final.filterAttrs (
-                    _: value: value == null || builtins.isString value || builtins.isInt value || builtins.isBool value
-                  ) (builtins.removeAttrs root [ "outPath" ]);
-                  path = toString root.outPath;
+                  info =
+                    final.filterAttrs
+                      (
+                        _: value: value == null || builtins.isString value || builtins.isInt value || builtins.isBool value
+                      )
+                      (
+                        builtins.removeAttrs root [
+                          "outPath"
+                          "path"
+                        ]
+                      );
+                  storePath = toString root.outPath;
+                  path =
+                    let
+                      path = root.path or null;
+                      plain = toString path;
+                    in
+                    if path == null then
+                      null
+                    else if plain == rootString || final.hasPrefix "${rootString}/" plain then
+                      plain
+                    else
+                      rootString;
                 };
             name = libManifest.name or null;
             systems = libManifest.systems or null;

@@ -12,10 +12,11 @@
   };
 
   outputs =
-    inputs@{ parent, ... }:
+    inputs@{ self, parent, ... }:
     let
       lib = parent.lib.caisson.mkLib {
-        inherit (parent.lib.caisson.pins.flake inputs) dependencies root;
+        dependencies = parent.lib.caisson.pins.flake inputs;
+        root = parent.lib.caisson.roots.flake self ./.;
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
 
         projects = dependencies: {

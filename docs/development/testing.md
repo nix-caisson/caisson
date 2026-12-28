@@ -102,7 +102,7 @@ plumbing works.
 ## Impure Evaluation (Local Repositories)
 
 - **Scope:** What an impure evaluation gets from caisson, and the trees
-  the pin readers fetch from local repositories: `pins.gitRoot` in the
+  the readers fetch from local repositories: `roots.git` in the
   top-level directory of a git working tree and in a directory below
   it, clean and dirty, `pins.npins` fetching each pin under the store
   name npins' generated default.nix gives it and replacing a pin with

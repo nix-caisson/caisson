@@ -12,18 +12,19 @@
   };
 
   outputs =
-    inputs@{ parent, ... }:
+    inputs@{ self, parent, ... }:
     let
       core = parent.lib.caisson;
       lib = core.mkLib {
-        inherit (core.pins.flake inputs) dependencies root;
+        dependencies = core.pins.flake inputs;
+        root = core.roots.flake self ./.;
         name = "producer";
         systems = [ "x86_64-linux" ];
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
         projects = dependencies: {
           caisson = dependencies.parent;
         };
-        inherit (core.conventions ./.) libOverlays configs;
+        conventions = core.conventions;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration { };

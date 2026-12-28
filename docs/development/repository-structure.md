@@ -53,12 +53,14 @@ inject the same names beside `self`.
 
 The `framework` overlay publishes, under `lib.caisson`, the names a
 caisson top calls: `mkLib`, the directory readers and the registries
-of caisson-core, the pin readers, and `conventions`. `conventions
-root` gives the arguments of a `mkLib` call that the layout settles
-for the tree at `root`: the registrations read from `modules`,
-`configs`, `lib-overlays`, `pkg-overlays`, `eval-data-dirs`, and
-`source-dirs`, and a package config for each configuration under
-`configs/nixpkgs`. A caisson top names its projects in the `mkLib`
+of caisson-core, the pin readers, the root readers (`roots`), and
+`conventions`. `conventions path` gives the arguments of a `mkLib`
+call that the layout settles for the tree at `path`: the
+registrations read from `modules`, `configs`, `lib-overlays`,
+`pkg-overlays`, `eval-data-dirs`, and `source-dirs`, and a package
+config for each configuration under `configs/nixpkgs`. A caisson top
+passes it to `mkLib` as `conventions`, which calls it with the
+`path` of the root. A caisson top names its projects in the `mkLib`
 call, because whether a dependency is a caisson project is known only
 by evaluating it.
 

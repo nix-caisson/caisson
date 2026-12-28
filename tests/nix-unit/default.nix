@@ -21,10 +21,11 @@
 # cases read around it.
 #
 # A third caisson top (sandbox-records) has dependencies that
-# `pins.flake` read, a root, a default updater that `upgrades`
-# declares, an eval data directory, and a source directory. Its nix-unit
-# configuration `sandbox-records` builds: in the sandbox, the manifest
-# records the declared updater, the root has its fixed names, each
+# `pins.flake` read, a root that `roots.flake` gives, a default updater
+# that `upgrades` declares, an eval data directory, and a source
+# directory. Its nix-unit configuration `sandbox-records` builds: in the
+# sandbox, the manifest records the declared updater, the root has its
+# fixed names and its `path` in the store copy of the root, each
 # pinned source has a `pin` whose fields fail when read, and the library
 # registers the eval data directory and the source directory, the
 # latter at the store path it has outside. The assertion below checks
@@ -58,7 +59,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    inherit (inputs.caisson.lib.caisson.conventions ./.) configs;
+    configs = lib: lib.caisson-core.mkModules ./configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -97,7 +98,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    inherit (inputs.caisson.lib.caisson.conventions ./.) configs;
+    configs = lib: lib.caisson-core.mkModules ./configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -127,7 +128,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    inherit (inputs.caisson.lib.caisson.conventions ./input-cycle) configs;
+    configs = lib: lib.caisson-core.mkModules ./input-cycle/configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -135,31 +136,31 @@ let
 
   inputCycleCheck = (inputCycleLib.caisson.flake-parts.mkTopConfiguration { }).checks.${system}.unit;
 
-  # The dependencies and the root as `pins.flake` reads them for a flake
-  # whose source is the source of caisson, and a default updater
-  # declared for one of the dependencies.
+  # The dependencies as `pins.flake` reads them for a flake whose source
+  # is the source of caisson, the root that `roots.flake` gives for that
+  # flake at the directory sandbox-records, and a default updater
+  # declared for one of the dependencies. `conventions` reads the
+  # registrations under that directory.
+  pinnedSelf = {
+    inherit (inputs.caisson) outPath;
+    narHash = "sha256-ROOT";
+  };
   pinned = inputs.caisson.lib.caisson.pins.flake {
-    self = {
-      inherit (inputs.caisson) outPath;
-      narHash = "sha256-ROOT";
-    };
+    self = pinnedSelf;
     inherit (inputs) nixpkgs flake-parts;
   };
 
   sandboxRecordsLib = core.mkLib {
     name = "sandbox-records";
-    inherit (pinned) dependencies root;
+    dependencies = pinned;
+    root = inputs.caisson.lib.caisson.roots.flake pinnedSelf ./sandbox-records;
     upgrades.nixpkgs.updater = "release";
     systems = [ "x86_64-linux" ];
     projects = _dependencies: { caisson = inputs.caisson; };
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    inherit (inputs.caisson.lib.caisson.conventions ./sandbox-records)
-      configs
-      evalDataDirs
-      sourceDirs
-      ;
+    conventions = inputs.caisson.lib.caisson.conventions;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -175,8 +176,15 @@ let
     root = {
       inherit (sandboxRecordsManifest.root) rev dirtyRev narHash;
     };
+    rootPath = {
+      isPath = builtins.isPath sandboxRecordsManifest.root.path;
+      name = baseNameOf (toString sandboxRecordsManifest.root.path);
+      holdsTheKey = builtins.pathExists (
+        sandboxRecordsManifest.root.path + "/eval-data-dirs/ssh-keys/admins/key.pub"
+      );
+    };
     pins = [
-      (pinned.dependencies.nixpkgs ? pin)
+      (pinned.nixpkgs ? pin)
       (sandboxRecordsLib.caisson.dependencies.nixpkgs ? pin)
       (sandboxRecordsManifest.dependencies.flake-parts.pin ? url)
     ];
@@ -207,7 +215,6 @@ let
   # and `data`, a relative path input that pins.flake-compat reads. It
   # registers an eval data directory as a path and one as a string with
   # the store path of a dependency as its context.
-  sandboxPathsConventions = inputs.caisson.lib.caisson.conventions ./sandbox-paths;
   sandboxPathsLib = core.mkLib {
     name = "sandbox-paths";
     dependencies = {
@@ -221,17 +228,17 @@ let
           inherit sourceInfo;
           inherit (sourceInfo) outPath;
         };
-      inherit ((inputs.caisson.lib.caisson.pins.flake-compat ./sandbox-paths/pins).dependencies) data;
+      inherit (inputs.caisson.lib.caisson.pins.flake-compat ./sandbox-paths/pins) data;
     };
     systems = [ "x86_64-linux" ];
     projects = _dependencies: { caisson = inputs.caisson; };
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    inherit (sandboxPathsConventions) configs;
+    configs = lib: lib.caisson-core.mkModules ./sandbox-paths/configs;
     evalDataDirs =
       lib:
-      sandboxPathsConventions.evalDataDirs lib
+      lib.caisson-core.mkEvalDataDirs ./sandbox-paths/eval-data-dirs
       // {
         strings.below-a-dependency = "${lib.caisson.dependencies.flake-parts}/lib";
       };
@@ -256,6 +263,11 @@ assert
       rev = null;
       dirtyRev = null;
       narHash = "sha256-ROOT";
+    };
+    rootPath = {
+      isPath = true;
+      name = "sandbox-records";
+      holdsTheKey = true;
     };
     pins = [
       true
