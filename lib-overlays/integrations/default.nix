@@ -1592,8 +1592,9 @@
       # `system` is the system of the evaluation result, `pkgSets` are
       # the package sets for that system by the name of the package
       # config, `pkgs` is the set the selection of the configuration
-      # picks of them, `name` is the name of the configuration, null at
-      # a caisson top, and `root` is the root of the caisson top
+      # picks of them, `name` is the name of the configuration (at a
+      # caisson top, the `name` of `mkLib`, null where `mkLib` is given
+      # none), and `root` is the root of the caisson top
       # (`mkLib`'s `root`), null where it has none. The names of the
       # checks it returns are read from `system`, `name`, and `root`, or
       # from names the modules of the configuration declare, such as
