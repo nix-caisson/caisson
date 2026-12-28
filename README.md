@@ -18,7 +18,7 @@
   <a href="https://github.com/nix-caisson/caisson/actions/workflows/drift.yml"><img alt="drift" src="https://github.com/nix-caisson/caisson/actions/workflows/drift.yml/badge.svg?branch=main&event=schedule"></a>
 </p>
 
-<p align="center"><sub>The drift badge reports a daily run against each upstream's latest version. The run builds the checks that hold caisson's expectations of its upstreams. It advances every pin in <code>tests/dependencies</code> (nixpkgs, nixpkgs-lib, flake-parts, home-manager, nix-darwin, system-manager, hjem, colmena, disko, terranix, microvm.nix, NixOps4, nixops4-nixos, nix-topology, kubenix, nixidy, nvf, nixvim, nemacs, treefmt-nix, nix-unit, nix-vm-test, and caisson-core) and caisson's flake inputs. Red means an upstream moved and broke an expectation caisson holds.</sub></p>
+<p align="center"><sub>The drift badge reports a daily run against the latest upstream versions. The run builds the checks that hold caisson's expectations of its upstreams. It advances every pin in <code>tests/dependencies</code> (nixpkgs, nixpkgs-lib, flake-parts, home-manager, nix-darwin, system-manager, hjem, colmena, disko, terranix, microvm.nix, NixOps4, nixops4-nixos, nix-topology, kubenix, nixidy, nvf, nixvim, nemacs, treefmt-nix, nix-unit, nix-vm-test, and caisson-core) and caisson's flake inputs. Red means an upstream moved and broke an expectation caisson holds.</sub></p>
 
 ---
 
@@ -29,20 +29,18 @@ nix-darwin, home-manager, system-manager, hjem, colmena, disko,
 microvm.nix, terranix, nvf, nixvim, and other configurations. Each of
 those can declare more configurations. A colmena configuration holds
 the NixOS configurations it deploys, and a NixOS configuration holds
-its users' home-manager configurations. A nested configuration is
-evaluated with what its parent gives it: the project's library and
-pins, the systems, the package set, and modules added to its
-defaults.
+the home-manager configurations for its users. A nested configuration
+is evaluated with what its parent gives it: the library and pins, the
+systems, the package set, and modules added to its defaults.
 
 caisson keeps library functions, modules, and configurations in
 separate files and finds each file by its path. Library functions
-live in `lib` under their project's name. Modules are registered
-under their class, the module system they belong to. A NixOS module
+live in `lib` under the project name. Modules are registered under
+their class, the module system they belong to. A NixOS module
 therefore stays out of a home-manager configuration. Each registered
-file reads its project's pinned dependencies, its closed-over
-dependencies. A project that imports a
-module from another project does not declare that module's
-dependencies.
+file reads the dependencies pinned by the project that defines it,
+its closed-over dependencies. A project that imports a module from
+another project does not declare that module's dependencies.
 
 A project can be a flake, or a `default.nix` whose dependencies are
 pinned with npins or read from a `flake.lock` with flake-compat.
@@ -189,11 +187,12 @@ pkg-overlays/default/default.nix
 
 ## Integrations
 
-An integration evaluates a tool's configurations. Each integration is
-a caisson library overlay, under `lib.caisson.<integration>`. The
-ecosystem keys are the names it looks up its tool's sources by.
+An integration evaluates the configurations written for a tool. Each
+integration is a library overlay in caisson, under
+`lib.caisson.<integration>`. The ecosystem keys are the names it looks
+up the tool's sources by.
 [Choosing an integration](https://nix-caisson.github.io/docs/guides/integrations.html)
-lists each integration's module class, output, and checks.
+lists the module class, output, and checks for each integration.
 
 | Integration | Ecosystem keys | Evaluates |
 | --- | --- | --- |
@@ -208,19 +207,19 @@ lists each integration's module class, output, and checks.
 | `system-manager` | `system-manager`, `nixos` | system-manager configurations on other Linux distributions |
 | `home-manager` | `home-manager` | home-manager configurations |
 | `home-manager-minimal` | `home-manager` | home-manager configurations evaluated with home-manager's minimal module list |
-| `hjem` | `hjem` | a user's files and packages, as hjem manifests |
+| `hjem` | `hjem` | the files and packages for a user, as hjem manifests |
 | `caisson-colmena` | `colmena` | a colmena hive whose nodes are the NixOS configurations nested in it |
 | `colmena` | `colmena` | a hive written for colmena, taken as it is |
 | `caisson-disko` | `disko` | a disk layout, with the NixOS configurations installed onto it nested in it |
 | `disko` | `disko` | a standalone disk layout, written as disko reads it |
-| `caisson-facter` | | machine hardware, as a nixos-facter report, with its NixOS configurations and disk layouts nested in it |
+| `caisson-facter` | | the hardware in a machine, as a nixos-facter report, with its NixOS configurations and disk layouts nested in it |
 | `caisson-microvm` | `microvm` | microvm.nix guests nested in the NixOS configuration that runs them |
 | `microvm` | `microvm`, `nixos` | a microvm.nix guest written as microvm.nix reads it |
-| `caisson-nixops4-composite` | `nixops4` | a NixOps4 composite |
-| `caisson-nixops4-resource` | `nixops4` | a NixOps4 resource |
-| `nixops4` | `nixops4` | a NixOps4 deployment's root modules, as NixOps4's `mkRoot` takes them |
+| `caisson-nixops4-composite` | `nixops4` | a composite in a NixOps4 deployment |
+| `caisson-nixops4-resource` | `nixops4` | a resource in a NixOps4 deployment |
+| `nixops4` | `nixops4` | the root modules for a NixOps4 deployment, as NixOps4's `mkRoot` takes them |
 | `terranix` | `terranix` | Terraform configurations written as terranix modules |
-| `treefmt-nix` | `treefmt-nix` | a source tree's formatters, as treefmt-nix modules |
+| `treefmt-nix` | `treefmt-nix` | the formatters for a source tree, as treefmt-nix modules |
 | `nvf` | `nvf` | a Neovim written as nvf modules |
 | `nixvim` | `nixvim` | a Neovim written as nixvim modules |
 | `nemacs` | | an Emacs written as nemacs modules |
@@ -235,20 +234,19 @@ configurations written in the tool's upstream form, for porting.
 
 ## Ecosystem sources
 
-An integration takes its tool's source from the first of these that
-names one:
+An integration takes the source for its tool from the first of these
+that names one:
 
-1. the configuration's `ecosystemSrc` argument, a function of the
+1. the `ecosystemSrc` argument to the configuration, a function of the
    dependencies, as in `ecosystemSrc = dependencies: dependencies.nixos-unstable;`
-2. the attribute named by the key in what the `mkLib` call's
-   `defaultEcosystemSrc` function returns
+2. the attribute named by the key in what the `defaultEcosystemSrc`
+   function passed to `mkLib` returns
 3. the dependency named exactly as the key
 
 A flake-parts configuration declared with `dependencies` adds pins for
 itself and the configurations nested in it. A name that the
-configuration above already pins keeps that configuration's pin. The
-nixpkgs library comes from the `nixpkgs-lib` key, by the second and
-third steps.
+configuration above already pins keeps that pin. The nixpkgs library
+comes from the `nixpkgs-lib` key, by the second and third steps.
 
 An integration refuses a source that lacks a file or an attribute it
 reads. The message names the configuration, the key, the source, and
