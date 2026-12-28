@@ -243,10 +243,15 @@ recordedPin="pin: name: let
     recorded = manifest.dependencies.\${name}.pin;
   in recorded // { workingTreeNamed = lib.hasInfix \"$repo\" (builtins.toJSON recorded.files); }"
 
-holds "a flake-compat pin beside the root of a gitRoot records its files relative to the root" \
+# `pins.flake-compat` reads a lock with the flakes feature off, as
+# NIX_CONFIG sets it here, and the `url` of the pin is the ref of the
+# input as the lock writes it.
+NIX_CONFIG="experimental-features = nix-command" holds \
+  "a flake-compat pin beside the root of a gitRoot records its files relative to the root, and its url without the flakes feature" \
   "let pin = ($recordedPin) (dir: (lib.caisson.pins.flake-compat dir).dependencies) \"input\"; in
      !(pin ? dir) && !pin.workingTreeNamed
-     && pin.files == { refs = \"flake.nix\"; revisions = \"flake.lock\"; }"
+     && pin.files == { refs = \"flake.nix\"; revisions = \"flake.lock\"; }
+     && pin.url == \"path:./input\""
 
 NPINS_OVERRIDE_local_repo_v2="$work/local" holds \
   "an npins pin in the working tree of a gitRoot records its files relative to the root" \

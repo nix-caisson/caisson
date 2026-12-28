@@ -150,15 +150,21 @@ let
   # (`fromDeclaration`), which stands for such an input; `pins.flake-compat`
   # names every input from the lock and passes null. An input that
   # follows the flake itself lands on the root node, which records no
-  # ref, so its `url` is null.
-  fromLock = declared: descriptor: {
+  # ref, so its `url` is null. `render` writes a ref as a string:
+  # `pins.flake` renders with the evaluator's renderer where it has
+  # one (`flakeLock.refToString`), and `pins.flake-compat`, which reads
+  # a lock without the flakes feature, renders the ref itself
+  # (`flakeLock.renderRef`). The evaluator's renderer exists with the
+  # flakes feature off, and calling it then fails with an error that
+  # `builtins.tryEval` does not catch.
+  fromLock = render: declared: descriptor: {
     url =
       if descriptor == null then
         declared.url
       else if descriptor.original == { } then
         null
       else
-        flakeLock.refToString descriptor.original;
+        render descriptor.original;
     follows = if descriptor == null then declared.follows else descriptor.follows or null;
   };
 
@@ -197,12 +203,17 @@ let
               else
                 null
             else if declared ? url then
-              let
-                # A relative path (`./sub`, `../sub`, `.`) is a `path:`
-                # ref, which is how Nix reads and locks it.
-                ref = if builtins.substring 0 1 declared.url == "." then "path:" + declared.url else declared.url;
-              in
-              if builtins ? parseFlakeRef then flakeLock.refToString (builtins.parseFlakeRef ref) else ref
+              # A relative path (`./sub`, `../sub`, `.`) is a `path:`
+              # ref, which is how Nix reads and locks it, written as it
+              # is declared. Another ref is parsed and rendered by the
+              # evaluator: declarations are read by `pins.flake` alone,
+              # which runs with the flakes feature.
+              if builtins.substring 0 1 declared.url == "." then
+                "path:" + declared.url
+              else if builtins ? parseFlakeRef then
+                flakeLock.refToString (builtins.parseFlakeRef declared.url)
+              else
+                declared.url
             else if declared ? type then
               flakeLock.refToString (
                 builtins.removeAttrs declared [
@@ -279,7 +290,7 @@ let
             overridden = lockedHash != null && input ? narHash && input.narHash != lockedHash;
           }
           // identity input
-          // fromLock (fromDeclaration declarations name) descriptor;
+          // fromLock flakeLock.refToString (fromDeclaration declarations name) descriptor;
         };
     in
     {
@@ -378,7 +389,7 @@ let
             inherit dir;
           }
           // identity (descriptor.locked // nodes.${descriptor.node}.sourceInfo)
-          // fromLock null descriptor;
+          // fromLock flakeLock.renderRef null descriptor;
         };
     in
     {
