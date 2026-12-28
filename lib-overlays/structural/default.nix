@@ -51,15 +51,19 @@
 
           # The configuration's module: the module passed, else the
           # configuration registered under the configuration's name
-          # (`configs/structural/<name>`), else none: a structural
-          # configuration groups the configurations nested in it, and
-          # may hold nothing else.
+          # (`configs/structural/<name>`), else none for a nested
+          # structural configuration, which groups the configurations
+          # nested in it and may hold nothing else. A caisson top with
+          # configurations registered for the integration is refused
+          # where its name finds none of them, as the caisson top of
+          # every other integration is.
           name = manifest.name or null;
+          registered = (lib.caisson.configs or { }).structural or { };
           configModule = selection.configModuleOf {
             inherit lib name;
             integration = "structural";
             configModule = args.configModule or null;
-            optional = true;
+            optional = !(selection.isCaissonTop manifest && registered != { });
           };
 
           moduleList =
