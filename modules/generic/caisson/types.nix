@@ -189,7 +189,9 @@ in
         description = ''
           Whether the check is a check of the configuration. A check with
           `enable = false` stays in the `checks` record of the manifest with
-          the definition that turned it off, and it is not gathered.
+          the definition that turned it off, and it is not gathered. A
+          configuration that has no check enabled for a system has the
+          check `evaluation` for that system.
         '';
       };
     };

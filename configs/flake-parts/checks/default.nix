@@ -305,6 +305,14 @@ in
                     "hjem-cleanup.service"
                   ]
             );
+          # The activation package of a home-manager configuration
+          # evaluated with home-manager's minimal module list, built
+          # (`minimalHomeTop` of tests/pinned-world).
+          home-manager-minimal =
+            (import (self.outPath + "/tests/pinned-world") {
+              inputs = testInputs;
+              pkgs = testPkgs;
+            }).fixtures.minimalHomeTop.homeConfigurations.alice.activationPackage;
           # The warning of a drift check, printed by a real
           # activation and compared with the text it is written
           # to print.

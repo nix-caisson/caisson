@@ -1543,6 +1543,64 @@ let
       };
   };
 
+  # A flake-parts caisson top whose NixOS configuration `laptop` and
+  # home-manager configuration `alice` each misspell an option and turn
+  # off the only check their integration declares, `toplevel` and
+  # `activation`. Its NixOS configuration `good` misspells nothing.
+  checksOffTop = hiveLib.caisson.flake-parts.mkTopConfiguration {
+    configModule =
+      { lib, ... }:
+      {
+        systems = [ "x86_64-linux" ];
+        caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+          ecosystemSrc = dependencies: dependencies.nixpkgs;
+          configModule = minimalNixosBase;
+        };
+        caisson.nixos.configurations.laptop = lib.caisson.nixos.mkConfiguration {
+          ecosystemSrc = dependencies: dependencies.nixpkgs;
+          configModule = {
+            imports = [ minimalNixosBase ];
+            services.opensshh.enable = true;
+            caisson.checks.toplevel.enable = false;
+          };
+        };
+        caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+          ecosystemSrc = dependencies: dependencies.home-manager;
+          configModule = {
+            imports = [ aliceHomeModule ];
+            programs.gitt.enable = true;
+            caisson.checks.activation.enable = false;
+          };
+        };
+      };
+  };
+
+  # A flake-parts caisson top with the home-manager configuration
+  # `alice`, evaluated with home-manager's minimal module list. That
+  # list holds `programs/autojump.nix`, which defines `programs.fish`,
+  # and not `programs/fish.nix`, which declares it. `programs/fish.nix`
+  # reads `programs.man`, which `programs/man` declares. The module of
+  # `alice` imports both from `modulesPath`.
+  minimalHomeTop = hiveLib.caisson.flake-parts.mkTopConfiguration {
+    configModule =
+      { lib, ... }:
+      {
+        systems = [ "x86_64-linux" ];
+        caisson.home-manager.configurations.alice = lib.caisson.home-manager-minimal.mkConfiguration {
+          ecosystemSrc = dependencies: dependencies.home-manager;
+          configModule =
+            { modulesPath, ... }:
+            {
+              imports = [
+                aliceHomeModule
+                "${modulesPath}/programs/fish.nix"
+                "${modulesPath}/programs/man"
+              ];
+            };
+        };
+      };
+  };
+
   # A structural caisson top that declares the category `hardware` and the stage
   # `quick`. The NixOS configuration `nas-1`, evaluated for both
   # systems, declares the checks `smoke` and `boots`, and the check
@@ -12092,30 +12150,23 @@ let
         definition: definition.option == "caisson.structural.exportNote" && definition.declared
       ) entries."modules.nixos.copied-core".defines;
 
-    # An entry of `caisson.checks` that annotates a check the
-    # configuration does not have is listed under its name whatever its
-    # `enable` says, and only its derivation fails. The other checks of
-    # the caisson top evaluate.
-    misnamedDisabledAnnotationFailsItsEntryAlone =
+    # An entry of `caisson.checks` with `enable = false` that annotates
+    # a check the configuration does not have is not listed, and its
+    # refusal fails each check of its configuration. The checks of the
+    # other configurations evaluate.
+    misnamedDisabledAnnotationFailsItsConfigurationAlone =
       let
         checks = misnamedDisabledAnnotationTop.checks.x86_64-linux;
         fails = expr: !(builtins.tryEval (builtins.deepSeq expr true)).success;
       in
       builtins.attrNames checks == [
-        "jsno"
         "json"
-        "mien"
         "mine"
         "registries"
       ]
-      && fails checks.jsno.drvPath
-      && fails checks.mien.drvPath
-      && fails misnamedDisabledAnnotationTop.caisson.manifest.checkRecord.x86_64-linux.jsno.category
-      && builtins.all (name: builtins.isString checks.${name}.drvPath) [
-        "json"
-        "mine"
-        "registries"
-      ];
+      && fails checks.json.drvPath
+      && fails checks.mine.drvPath
+      && builtins.isString checks.registries.drvPath;
 
     # A package set selection that fails fails the configuration that
     # makes it alone. home-manager and hjem import modules from the
@@ -12386,6 +12437,40 @@ let
         misspelledWithoutChecksTop.caisson.manifest.checkRecord.x86_64-linux."typo/evaluation".category
         == "eval";
 
+    # A configuration none of whose checks is enabled carries the check
+    # `evaluation`, which fails where the configuration misspells an
+    # option. The NixOS configuration `laptop` and the home-manager
+    # configuration `alice` turn off the check of their integration.
+    configurationWithItsChecksOffFailsItsEvaluationCheck =
+      let
+        checks = checksOffTop.checks.x86_64-linux;
+        fails = name: !(builtins.tryEval checks.${name}.drvPath).success;
+        failing = [
+          "alice/evaluation"
+          "laptop/evaluation"
+        ];
+        evaluating = [
+          "registries"
+          "toplevel"
+        ];
+      in
+      builtins.attrNames checks == builtins.sort builtins.lessThan (failing ++ evaluating)
+      && builtins.all fails failing
+      && !(builtins.any fails evaluating);
+
+    # A home-manager configuration evaluated with home-manager's minimal
+    # module list, which imports `programs/fish.nix` and `programs/man`,
+    # has its activation package and its check `activation`. The check
+    # `home-manager-minimal` of the checks configuration builds the
+    # activation package.
+    minimalHomeConfigurationEvaluates =
+      builtins.isString minimalHomeTop.homeConfigurations.alice.activationPackage.drvPath
+      &&
+        builtins.attrNames minimalHomeTop.checks.x86_64-linux == [
+          "activation"
+          "registries"
+        ];
+
   };
 
   # Each result is read from a separate call of this file, so the
@@ -12403,6 +12488,7 @@ in
   fixtures = {
     inherit
       hiveLib
+      minimalHomeTop
       nixosConfigurationWithUserPackages
       pkgs
       nixops4ArgPathsOf

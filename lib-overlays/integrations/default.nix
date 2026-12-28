@@ -1644,7 +1644,7 @@
       # with the entry of the same name in `caisson.checks`. An
       # evaluation result that has no system carries no default checks.
       #
-      # An evaluation result that declares no other check for a system
+      # An evaluation result that has no check enabled for a system
       # carries the check `evaluation` for that system
       # (`evaluationCheckFor`), so that one of its checks fails where
       # it misspells an option, fails an assertion, or is refused. An
@@ -1677,7 +1677,7 @@
       # `checks`, by system and then name (`checksOfConfiguration`):
       # the default checks of the integration and the checks the modules
       # of the configuration declare, each with its `derivation`,
-      # `category`, `description`, `enable` and `code`. It records the
+      # `category`, `description`, `enable`, `refusal` and `code`. It records the
       # categories of checks the integration and the modules declare in
       # `checkCategories`, and the stages the modules declare in
       # `checkStages`. The checks of the configuration and of the
@@ -1902,8 +1902,8 @@
 
               # The check `evaluation` of the configuration for a
               # system, by name, which a configuration declares for a
-              # system where it declares no other check for that
-              # system, so that one of its checks fails where its
+              # system where no other check of it for that system is
+              # enabled, so that one of its checks fails where its
               # evaluation does (`confirm`). Its category is `eval`, and
               # its derivation builds nothing. The derivation runs
               # `/bin/sh`, so it needs no package set.
@@ -1943,7 +1943,7 @@
               # declarations of its modules: the default checks of the
               # integration for that system, the check `registries` at a
               # caisson top, the checks the modules declare, and, where
-              # it declares none of those, the check `evaluation`. caisson
+              # none of those is enabled, the check `evaluation`. caisson
               # calls `checks` with the outputs, the system, the package
               # sets for that system, by the name of the package config,
               # as `pkgSets`, the set the selection of the configuration
@@ -1985,26 +1985,48 @@
                       }
                     else
                       { };
-                  # The check `evaluation` (`evaluationCheckFor`) where
-                  # the configuration declares no other check for the
-                  # system. The names are read without the check, so
-                  # whether it is declared is read the same way.
-                  ofEvaluation =
-                    declarations:
-                    if
-                      ofTop == { } && ofIntegration == { } && builtins.removeAttrs declarations [ "evaluation" ] == { }
-                    then
-                      evaluationCheckFor system
-                    else
-                      { };
                 in
                 declarations:
-                builtins.mapAttrs (_: check: check // { derivation = confirmChecks check.derivation; }) (
-                  checksOfConfiguration {
-                    inherit what type system;
-                    defaults = ofTop // ofIntegration // ofEvaluation declarations;
-                  } declarations
-                );
+                let
+                  listedWith =
+                    defaults:
+                    checksOfConfiguration {
+                      inherit
+                        what
+                        type
+                        system
+                        defaults
+                        ;
+                    } declarations;
+                  withoutEvaluation = listedWith (ofTop // ofIntegration);
+                  # The checks of the configuration, with the check
+                  # `evaluation` (`evaluationCheckFor`) where no other
+                  # check of the configuration for the system is
+                  # enabled, whether the integration or the modules
+                  # declare it. Whether one is enabled is read from the
+                  # names and the `enable` of the checks.
+                  listed =
+                    if
+                      builtins.any (name: withoutEvaluation.${name}.enable) (
+                        builtins.attrNames (builtins.removeAttrs withoutEvaluation [ "evaluation" ])
+                      )
+                    then
+                      withoutEvaluation
+                    else
+                      listedWith (ofTop // ofIntegration // evaluationCheckFor system);
+                  # `value`, after the `refusal` of each check with
+                  # `enable = false` is read, so the refusal of an entry
+                  # that is turned off fails every check of the
+                  # configuration.
+                  offConfirm =
+                    value:
+                    builtins.foldl' (
+                      returned: check: if check.enable then returned else builtins.seq check.refusal returned
+                    ) value (builtins.attrValues listed);
+                in
+                builtins.mapAttrs (
+                  _: check: check // { derivation = confirmChecks (offConfirm check.derivation); }
+                ) listed;
 
               # Returns its argument where the configuration passes its
               # check and its assertions (`confirm` of `evaluate`). An
@@ -2026,18 +2048,20 @@
                     `lib.caisson.integrations.deferOptionCheck`.
                   '';
 
-              # `confirm`, after the errors of the declarations of checks
-              # (`checkDeclarationsOf`) and of the categories
-              # (`categoriesHere`) that are `unreadable` are raised. The
-              # derivation of every check of the configuration passes
-              # through it, so an entry of `caisson.checks` or of
-              # `caisson.checkCategories` that the module system refuses
-              # fails every check of the configuration, as a definition
-              # of an option that does not exist does.
+              # `confirm`, after every field of the declarations of checks
+              # is read (`declarationsConfirm`) and the errors of the
+              # categories (`categoriesHere`) that are `unreadable` are
+              # raised. The derivation of every check of the
+              # configuration passes through it, so an entry of
+              # `caisson.checks` or of `caisson.checkCategories` that the
+              # module system refuses, or a field of an entry of
+              # `caisson.checks` that fails when it is read, fails every
+              # check of the configuration, as a definition of an option
+              # that does not exist does.
               confirmChecks =
                 value:
                 confirm (
-                  builtins.foldl' (returned: declarations: unreadableConfirm declarations returned)
+                  builtins.foldl' (returned: declarations: declarationsConfirm declarations returned)
                     (
                       if declaring == null then
                         value
@@ -3858,42 +3882,32 @@
       # checks the entry declares, and `code`, the positions of the
       # definitions of the entry (`definitionCodeOf`).
       #
-      # The checks are listed from `enable`, from whether `top` is null,
-      # and, for an entry with `enable = false`, from whether
-      # `derivation` and `category` are null (`checksOfConfiguration`).
-      # A reader that lists the checks from whether `derivation` is
-      # null for every entry passes `readsDerivation = true`, as the
-      # core module of the flake class does
-      # (modules/flake/core/perSystem.nix). Each entry is read for its
-      # `top`, `category`, `description`, and `enable`, and for its
-      # `derivation` where the checks are listed from it. An entry that
-      # throws when one of those is read, such as an entry whose
-      # definitions the module system refuses, which define a field
-      # that does not exist (`enabel`) or a value of the wrong type
-      # (`enable = "no"`, `description = 5`), is listed under its name,
-      # with `unreadable` set. Its `derivation` and its `category` fail
-      # with that error, its `enable` is true, and its `top` and its
-      # `description` are null. The checks of the other entries and of
-      # the other configurations are listed and evaluate. The
-      # `derivation` of an entry with `enable = true`, where the checks
-      # are not listed from it, is read where the check is built.
+      # The checks are listed from the names of the entries, from the
+      # `enable` of each entry, from whether its `top` is null, and, for
+      # an entry with a `top`, from the names of the checks of its test
+      # caisson top for the system (`checksOfConfiguration`). Listing
+      # reads no other field. An entry that throws when its `top` or its
+      # `enable` is read, such as an entry whose definitions the module
+      # system refuses, which define a field that does not exist
+      # (`enabel`) or a value of the wrong type (`enable = "no"`), is
+      # listed under its name, with `unreadable` set. Its `derivation`
+      # and its `category` fail with that error, its `enable` is true,
+      # and its `top` and its `description` are null. The checks of the
+      # other entries and of the other configurations are listed and
+      # evaluate. Nix catches a throw and no other error of evaluation,
+      # so an entry whose `top` or `enable` fails with another error,
+      # such as an attribute that is missing, fails the listing of the
+      # checks of every configuration. The other fields of every entry,
+      # `derivation`, `category`, and `description`, are read where a
+      # check of the configuration is built, and an error there fails
+      # each check of the configuration (`declarationsConfirm`).
       checkDeclarationsOf =
-        {
-          option,
-          value,
-          readsDerivation ? false,
-        }:
+        { option, value }:
         builtins.mapAttrs (
           name: entry:
           let
             code = definitionCodeOf option name;
-            listed = builtins.seq (entry.top == null) (
-              builtins.seq (entry.category == null) (
-                builtins.seq (entry.description == null) (
-                  if !entry.enable || readsDerivation then builtins.seq (entry.derivation == null) null else null
-                )
-              )
-            );
+            listed = builtins.seq (entry.top == null) (builtins.seq entry.enable null);
           in
           if (builtins.tryEval listed).success then
             {
@@ -3918,14 +3932,34 @@
             }
         ) value;
 
-      # The error of every declaration of `declarations`, a set of
-      # declarations by name (`checkDeclarationsOf`), that is
-      # `unreadable`, raised before `value` is returned.
-      unreadableConfirm =
+      # `value`, after every field of every declaration of
+      # `declarations`, a set of declarations by name
+      # (`checkDeclarationsOf`), is read: its `top`, `enable`,
+      # `category`, `description`, and whether its `derivation` is null.
+      # The error of a declaration that is `unreadable` is raised. A
+      # declaration that names in `option` the option of another module
+      # that defines its `derivation`, such as `checks.<name>` under
+      # `perSystem` of a flake-parts configuration, has that derivation
+      # read where the check of that declaration is built.
+      declarationsConfirm =
         declarations: value:
         builtins.foldl' (
           returned: declaration:
-          if declaration.unreadable or false then builtins.seq declaration.derivation returned else returned
+          if declaration.unreadable or false then
+            builtins.seq declaration.derivation returned
+          else
+            builtins.seq (declaration.top == null) (
+              builtins.seq declaration.enable (
+                builtins.seq (declaration.category == null) (
+                  builtins.seq (declaration.description == null) (
+                    if (declaration.option or null) == null then
+                      builtins.seq (declaration.derivation == null) returned
+                    else
+                      returned
+                  )
+                )
+              )
+            )
         ) value (builtins.attrValues declarations);
 
       # The positions of the definitions that declare the child
@@ -4619,16 +4653,15 @@
       # declaration with a `derivation` under the name of a default
       # check, a declaration without a `derivation` that has no default check to
       # annotate, and a check with no category are refused, each when
-      # the `derivation` or the `category` of its entry is read. A
-      # refused entry is gathered under its name whatever its `enable`
-      # says, so the names of the checks are the same whether or not a
-      # declaration is refused, and listing them throws no refusal.
-      # Listing the checks that are gathered builds none of their
-      # derivations: it reads whether a declaration with
-      # `enable = false` sets a `derivation`, and no more of it. A
-      # declaration that is `unreadable` (`checkDeclarationsOf`) is
-      # gathered under its name, and its `derivation` and its
-      # `category` fail with the error of the module system.
+      # the `derivation`, the `category`, or the `refusal` of its entry
+      # is read. The `refusal` of an entry is null for an entry that is
+      # not refused. Listing the checks reads the names and the `enable`
+      # of the declarations and no other field of them, so whether a
+      # declaration is refused changes no name, and listing throws no
+      # refusal. A declaration that is `unreadable`
+      # (`checkDeclarationsOf`) is gathered under its name, and its
+      # `derivation` and its `category` fail with the error of the
+      # module system.
       #
       # A declaration with a `top` declares the checks of a test caisson
       # top for `system`, the system of the evaluation result
@@ -4702,7 +4735,7 @@
                 else
                   null;
               refused = value: if refusal == null then value else throw refusal.message;
-              enable = declaration.enable || refusal != null;
+              inherit (declaration) enable;
             in
             if default == null then
               builtins.removeAttrs declaration [
@@ -4712,6 +4745,7 @@
               // {
                 derivation = refused declaration.derivation;
                 category = refused declaration.category;
+                refusal = refused null;
                 inherit enable;
                 top = null;
               }
@@ -4724,6 +4758,7 @@
                   code
                   ;
                 enable = true;
+                refusal = null;
                 top = null;
               }
             else
@@ -4734,6 +4769,7 @@
                 );
                 description =
                   if declaration.description != null then declaration.description else default.description;
+                refusal = refused null;
                 inherit enable;
                 code = default.code ++ declaration.code;
                 top = null;
@@ -4784,15 +4820,18 @@
       # has the name of a default check of the integration, or that
       # carries a `refusal`, the message of the integration that
       # recorded it, is refused. Each check of its test caisson top is
-      # still listed under its name, whatever the `enable` of the
-      # declaration says, and is refused when its `derivation` or its
-      # `category` is read. A test caisson top that has no `checks`,
-      # whose `checks` are not an attribute set, or whose checks for
-      # `system` throw when they are read or are not an attribute set,
-      # gives a single entry, named `<name>`, whose `derivation` and
-      # `category` fail with that error, so the other checks of the
-      # configuration and the checks of the other configurations are
-      # listed and evaluate.
+      # still listed under its name, and is refused when its
+      # `derivation`, its `category`, or its `refusal` is read. A test
+      # caisson top that has no `checks`, whose `checks` are not an
+      # attribute set, or whose checks for `system` throw when they are
+      # read or are not an attribute set, gives a single entry, named
+      # `<name>`, whose `derivation`, `category`, and `refusal` fail
+      # with that error, so the other checks of the configuration and
+      # the checks of the other configurations are listed and evaluate.
+      # Nix catches a throw and no other error of evaluation, so a test
+      # caisson top whose `checks` fail with another error, such as an
+      # attribute that is missing, fails the listing of the checks of
+      # every configuration.
       topChecksOf =
         {
           what,
@@ -4851,8 +4890,8 @@
                 category = refused category;
                 description =
                   if declaration.description != null then declaration.description else fromRecord "description";
-                enable = declaration.enable || refusal != null;
-                inherit (declaration) code;
+                refusal = refused null;
+                inherit (declaration) enable code;
                 top = {
                   inherit name check record;
                 };
@@ -4889,8 +4928,8 @@
             ${name} = {
               derivation = unlisted;
               category = unlisted;
-              inherit (declaration) description code;
-              enable = true;
+              refusal = unlisted;
+              inherit (declaration) description enable code;
               top = null;
             };
           };

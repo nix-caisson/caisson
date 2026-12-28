@@ -30,57 +30,81 @@ in
       declared = integrations.checkDeclarationsOf {
         option = options.caisson.checks;
         value = config.caisson.checks;
-        readsDerivation = true;
       };
 
-      # The entries of `checks` that no entry of `caisson.checks` with
-      # a `derivation` defines: the checks other modules define. Each
+      # The file the module system records for the definition of
+      # `checks` that the module `caisson.flake-parts.checkEntries`
+      # makes from `caisson.checks`. No other definition of `checks` is
+      # made in this file.
+      entriesFile = toString ./perSystem.nix;
+
+      # The definitions of `checks` that other modules make, and
+      # whether one of them defines the entry `name`.
+      otherDefinitions = builtins.filter (
+        definition: definition.file != entriesFile
+      ) options.checks.definitionsWithLocations;
+      definedElsewhere =
+        name:
+        builtins.any (
+          definition: builtins.isAttrs definition.value && definition.value ? ${name}
+        ) otherDefinitions;
+      codeElsewhere = integrations.definitionCodeOf { definitionsWithLocations = otherDefinitions; };
+
+      # The entries of `checks` that no entry of `caisson.checks`
+      # shares a name with: the checks other modules define. Each
       # names its option, `checks.<name>`, for the messages of the
       # integration.
-      plainNames = builtins.filter (
-        name: (declared.${name}.unreadable or false) || (declared.${name}.derivation or null) == null
-      ) (builtins.attrNames config.checks);
-      plain = lib.genAttrs plainNames (name: {
-        derivation = config.checks.${name};
-        category = "build";
-        description = null;
-        enable = true;
-        code = integrations.definitionCodeOf options.checks name;
-        top = null;
-        option = "checks.${name}";
-      });
+      plain =
+        lib.genAttrs (builtins.filter (name: !(declared ? ${name})) (builtins.attrNames config.checks))
+          (name: {
+            derivation = config.checks.${name};
+            category = "build";
+            description = null;
+            enable = true;
+            code = codeElsewhere name;
+            top = null;
+            option = "checks.${name}";
+            refusal = null;
+          });
 
       # An entry of `caisson.checks` without a `derivation` annotates
-      # the entry of `checks` of the same name. An annotation of a name
-      # `checks` does not hold keeps a null `derivation`: the
-      # integration refuses it unless it declares a default check of
-      # that name. An entry with a `top` annotates nothing: it declares
-      # the checks of a test caisson top, and an entry of `checks` of
-      # the same name is refused beside it. The entry carries the
-      # message in `refusal`, and the integration lists the checks of
-      # the test caisson top and refuses each where it is read.
+      # the entry of `checks` of the same name that another module
+      # defines: it takes the derivation of that entry, and names its
+      # option, `checks.<name>`, in `option`. An annotation of a name
+      # no other module defines in `checks` keeps a null `derivation`:
+      # the integration refuses it unless it declares a default check
+      # of that name. An entry with a `top` annotates nothing: it
+      # declares the checks of a test caisson top, and an entry of
+      # `checks` of the same name is refused beside it. The entry
+      # carries the message in `refusal`, and the integration lists the
+      # checks of the test caisson top and refuses each where it is
+      # read. The `enable`, `top`, and `description` of the entry are
+      # those of the declaration, so the integration lists the checks
+      # without reading its `derivation`.
       annotated =
         name: declaration:
+        let
+          annotates = declaration.top == null && declaration.derivation == null && definedElsewhere name;
+        in
         if declaration.unreadable or false then
           declaration
-        else if declaration.top != null && plain ? ${name} then
-          declaration
-          // {
-            refusal = ''
-              caisson: `perSystem.caisson.checks.${name}`, defined at ${integrations.showCode declaration.code},
-              sets a `top`, and `checks.${name}` is defined as well. An entry with a `top`
-              declares the checks of a test caisson top under `${name}-`, so it annotates
-              no entry of `checks`. Declare the test caisson top under another name.
-            '';
-          }
-        else if declaration.derivation != null || declaration.top != null || !(plain ? ${name}) then
-          declaration
         else
-          plain.${name}
+          declaration
           // {
-            category = if declaration.category != null then declaration.category else "build";
-            inherit (declaration) description enable;
-            code = plain.${name}.code ++ declaration.code;
+            derivation = if annotates then config.checks.${name} else declaration.derivation;
+            category = if annotates && declaration.category == null then "build" else declaration.category;
+            code = if annotates then codeElsewhere name ++ declaration.code else declaration.code;
+            option = if annotates then "checks.${name}" else null;
+            refusal =
+              if declaration.top != null && definedElsewhere name then
+                ''
+                  caisson: `perSystem.caisson.checks.${name}`, defined at ${integrations.showCode declaration.code},
+                  sets a `top`, and `checks.${name}` is defined as well. An entry with a `top`
+                  declares the checks of a test caisson top under `${name}-`, so it annotates
+                  no entry of `checks`. Declare the test caisson top under another name.
+                ''
+              else
+                null;
           };
     in
     {
@@ -126,13 +150,42 @@ in
         '';
       };
 
+      # Each entry of `caisson.checks` with `enable = true` and no `top`
+      # defines the entry of `checks` of the same name, so the names of
+      # `checks` are read from the names and the `enable` and `top` of
+      # the entries, and not from their `derivation`. An entry with a
+      # `derivation` defines it. An entry without one defines a value
+      # of the lowest priority, which the definition of another module
+      # replaces. Where no other module defines the name, reading the
+      # entry of `checks` fails with a message that says so.
+      imports = [
+        {
+          key = "caisson.flake-parts.checkEntries";
+          _file = entriesFile;
+          config.checks =
+            builtins.mapAttrs
+              (
+                name: entry:
+                if entry.derivation != null then
+                  entry.derivation
+                else
+                  lib.mkOverride 2000 (throw ''
+                    caisson: `checks.${name}` of the flake has no value: `perSystem.caisson.checks.${name}`
+                    sets no `derivation`, so it annotates the check `${name}`, and no other module
+                    defines `checks.${name}`. The flake-parts integration reads the entry as an
+                    annotation of its default check of that name, or refuses it.
+                  '')
+              )
+              (
+                lib.filterAttrs (
+                  _: entry: !(entry.unreadable or false) && entry.enable && entry.top == null
+                ) declared
+              );
+        }
+      ];
+
       config = {
         _module.check = lib.mkDefault flakeCheck;
-        checks = builtins.mapAttrs (_: entry: entry.derivation) (
-          lib.filterAttrs (
-            _: entry: !(entry.unreadable or false) && entry.enable && entry.derivation != null
-          ) declared
-        );
         caisson.checkDeclarations = plain // builtins.mapAttrs annotated declared;
       };
     };
