@@ -3718,7 +3718,8 @@ let
     # The home-manager integration names a home-manager configuration
     # after the NixOS configuration it is inside, and the entry holds
     # the sentence the integration wrote for that, and the position in
-    # the file of the integration where it gives its `exportsTo`.
+    # the file of the integration where it gives its `exportsTo`, in
+    # the project `caisson`.
     exportRecordLeadsToWhatIsPublished =
       let
         top = nixosConfigurationWithHomeManagerConfigurations.caisson.manifest;
@@ -3728,7 +3729,9 @@ let
         probe = record.nixosConfigurations.probe;
         inIntegration =
           integration: position:
-          position.file == "lib-overlays/${integration}/default.nix" && builtins.isInt position.line;
+          position.project == "caisson"
+          && position.file == "lib-overlays/${integration}/default.nix"
+          && builtins.isInt position.line;
       in
       builtins.attrNames record == [
         "homeConfigurations"
@@ -4011,6 +4014,7 @@ let
       in
       top.moduleImports.act == "reset"
       && top.moduleImports.selected == [ ]
+      && top.moduleImports.position.project == "caisson"
       && top.moduleImports.position.file == "tests/pinned-world/default.nix"
       && builtins.isInt top.moduleImports.position.line
       &&
@@ -4445,6 +4449,8 @@ let
     # integration. The selector is in a module imported from a
     # directory, and the record names the `default.nix` of the
     # directory, with no line number, since the selector is a function.
+    # Both files are in the source of caisson, which the library lists
+    # as the project `caisson`, and each position names that project.
     exportRecordFollowsTheSelector =
       let
         nixosConfiguration =
@@ -4486,9 +4492,11 @@ let
       && builtins.length entry.code == 2
       &&
         builtins.elemAt entry.code 0 == {
+          project = "caisson";
           file = "tests/pinned-world/export-selector/default.nix";
           line = null;
         }
+      && (builtins.elemAt entry.code 1).project == "caisson"
       && (builtins.elemAt entry.code 1).file == "lib-overlays/nixos/default.nix"
       && builtins.isInt (builtins.elemAt entry.code 1).line;
 

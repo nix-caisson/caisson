@@ -49,14 +49,14 @@ let
 
   # What this configuration adds to the export record of what it
   # exports, by integration: its `exportNote`, and the files that
-  # define its `exported` (`definitionFileOf`). The module system
-  # records the file of each definition of an option and not the
-  # attribute set the definition is written in. Nix gives the position
-  # of an attribute from the attribute set that holds it
+  # define its `exported` with their projects (`definitionPositionOf`).
+  # The module system records the file of each definition of an option
+  # and not the attribute set the definition is written in. Nix gives
+  # the position of an attribute from the attribute set that holds it
   # (`builtins.unsafeGetAttrPos`) and has no builtin that gives the
   # position of a function. A selector is a function, so a position
-  # here has the file and a `line` of null. The module
-  # system counts the default of an option among its definitions, at
+  # here has the file and a `line` of null. The module system counts
+  # the default of an option among its definitions, at
   # the priority of `mkOptionDefault`, with the file that declares the
   # option, so a selector left at its default has no position.
   defaultPriority = (lib.mkOptionDefault null).priority;
@@ -73,10 +73,9 @@ let
         if exported.highestPrio >= defaultPriority then
           [ ]
         else
-          builtins.map (definition: {
-            file = lib.caisson.integrations.definitionFileOf definition.file;
-            line = null;
-          }) exported.definitionsWithLocations;
+          builtins.map (
+            definition: lib.caisson.integrations.definitionPositionOf definition.file
+          ) exported.definitionsWithLocations;
     }
   );
 
