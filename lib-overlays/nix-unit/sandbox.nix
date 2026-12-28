@@ -133,7 +133,9 @@ let
         if composition.root == null then
           null
         else
-          composition.root.info // { outPath = composition.root.path; };
+          # The record keeps no path, so the root in the sandbox has no
+          # working tree.
+          { workingTree = null; } // composition.root.info // { outPath = composition.root.path; };
       # The registry entries, each made from the file it was registered
       # from by the constructor of the library, as the directory readers
       # of caisson-core make them (`mkModules`, `mkLibOverlays`,

@@ -2,7 +2,7 @@
 # pins.flake-compat test fixture: a relative path input that is not a
 # flake and one that is (both read without fetching), a follows of the
 # first, a remote input that the suite describes and does not fetch, and an
-# input landing on a relative path inside another input (refused).
+# input landing on a relative path inside that remote input.
 {
   inputs = {
     local.url = "path:./sub";

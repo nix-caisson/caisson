@@ -1,0 +1,43 @@
+{
+  "nodes": {
+    "inner": {
+      "flake": false,
+      "locked": {
+        "path": "./inner",
+        "type": "path"
+      },
+      "original": {
+        "path": "./inner",
+        "type": "path"
+      },
+      "parent": [
+        "outer"
+      ]
+    },
+    "outer": {
+      "inputs": {
+        "inner": "inner"
+      },
+      "locked": {
+        "path": "./outer",
+        "type": "path"
+      },
+      "original": {
+        "path": "./outer",
+        "type": "path"
+      },
+      "parent": []
+    },
+    "root": {
+      "inputs": {
+        "inner": [
+          "outer",
+          "inner"
+        ],
+        "outer": "outer"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

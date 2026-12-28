@@ -2058,6 +2058,18 @@ in
       };
     };
 
+    "test: callConsumerFlake names an input from a formal argument of outputs that the pool lacks" = {
+      expr =
+        (lib.caisson.callConsumerFlake {
+          path = ./fixtures/formal-inputs;
+          pool.declared.text = "declared";
+        }).value;
+      expectedError = {
+        type = "ThrownError";
+        msg = "input `formal` of .* is declared\\s+as an input but could not be resolved";
+      };
+    };
+
     "test: mkLibOverlay with null throws" = {
       expr = builtins.tryEval ((caisson.mkLibOverlay null) { } { });
       expected = {
@@ -4829,6 +4841,70 @@ in
             nearest = [ "modules.nixos.a" ];
             direct = [ "modules.nixos.b" ];
           };
+        };
+
+      # The account of the default selection lists the additions given
+      # through `caisson.forChildren`, then those given through
+      # `caisson.forNearestChildren`, marked `nearest = true`, then those
+      # given through `caisson.forDirectChildren`, marked `direct = true`.
+      "test: the default account marks nearest and direct additions" =
+        let
+          accountLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "account-markers";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos = {
+                every = lib.caisson.nixos.mkModule ({ ... }: { });
+                nearest = lib.caisson.nixos.mkModule ({ ... }: { });
+                direct = lib.caisson.nixos.mkModule ({ ... }: { });
+              };
+            };
+          };
+          top = accountLib.caisson-core.finalizeTop (
+            accountLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.nixos.direct
+                  ];
+                  caisson.forNearestChildren.extraDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.nixos.nearest
+                  ];
+                  caisson.forChildren.extraDefaultModuleImports.nixos = lib: [ lib.caisson.modules.nixos.every ];
+                  caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+        in
+        {
+          expr = builtins.map (
+            entry:
+            builtins.removeAttrs entry [
+              "file"
+              "level"
+            ]
+          ) top.children.system.x86_64-linux.children.nixos.host.moduleImports.default;
+          expected = [
+            { key = "modules.nixos.every"; }
+            {
+              key = "modules.nixos.nearest";
+              nearest = true;
+            }
+            {
+              key = "modules.nixos.direct";
+              direct = true;
+            }
+          ];
         };
 
       # A configuration is exported to the caisson top through each level

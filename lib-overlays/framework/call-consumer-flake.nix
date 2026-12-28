@@ -13,7 +13,8 @@ let
   callFlake = builtins.import ./call-flake.nix;
 
   # Evaluate a consumer-style flake from source with explicitly
-  # supplied inputs. The flake's declared inputs resolve by name:
+  # supplied inputs. The flake's inputs, those `inputs` declares and
+  # each formal argument of `outputs` other than `self`, resolve by name:
   # `overrides` first, then `follows` chains through the other
   # resolved inputs, then `pool`; anything else throws, naming the
   # input. The empty follows path, `follows = ""`, is the flake
@@ -34,7 +35,11 @@ let
     }:
     let
       flakeExpr = builtins.import (path + "/flake.nix");
-      declared = flakeExpr.inputs or { };
+      # Nix also takes an input from each formal argument of `outputs`
+      # other than `self` that `inputs` does not declare, as an input
+      # declared with no ref, so each such argument is declared as `{ }`.
+      formals = builtins.removeAttrs (builtins.functionArgs (flakeExpr.outputs or (_: { }))) [ "self" ];
+      declared = builtins.mapAttrs (_: _: { }) formals // flakeExpr.inputs or { };
 
       segments = s: builtins.filter (x: builtins.isString x && x != "") (builtins.split "/" s);
 

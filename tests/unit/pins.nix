@@ -91,6 +91,20 @@ let
       in
       called.meIsTheFlake && called.throughMe == "dependency";
 
+    # An input taken from a formal argument of `outputs` alone resolves
+    # from `pool` by name, as an input `inputs` declares does.
+    callConsumerFlakeResolvesFormalArguments =
+      let
+        called = lib.caisson.callConsumerFlake {
+          path = ./fixtures/formal-inputs;
+          pool = {
+            declared.text = "declared";
+            formal.text = "formal";
+          };
+        };
+      in
+      called.value == "declared formal" && called.inputs.formal.text == "formal";
+
     # `follows = ""` is the flake itself, as Nix and flake-compat
     # resolve it, and a follows path through it steps into the inputs
     # of the flake. An input of an input may follow the flake itself
@@ -174,6 +188,7 @@ let
         read.root == {
           outPath = ./fixtures/pins-flake;
           dirty = false;
+          workingTree = null;
           rev = "0000000000000000000000000000000000000abc";
           shortRev = "0000000";
           dirtyRev = null;
@@ -306,6 +321,26 @@ let
       && s.undeclared.pin.url == null
       && !s.declared.pin.overridden;
 
+    # The same flake's input declared with both a `type` and a `url`:
+    # Nix reads the declaration as ref attributes, `url`, `ref`, and
+    # `submodules` among them, and the ref is the one the evaluator
+    # renders for those attributes.
+    pinsFlakeUnlockedTypedUrlIsRefAttributes =
+      let
+        s =
+          (pins.flake {
+            self.outPath = ./fixtures/pins-flake-unlocked;
+            typed-url.outPath = "/nix/store/55555555555555555555555555555555-source";
+          }).dependencies;
+      in
+      s.typed-url.pin.url == builtins.flakeRefToString {
+        type = "git";
+        url = "https://example.org/typed.git";
+        ref = "dev";
+        submodules = true;
+      }
+      && s.typed-url.pin.url == "git+https://example.org/typed.git?ref=dev&submodules=1";
+
     # The same flake's relative path inputs: each is the `path:` ref
     # Nix writes for it in a lock, whether flake.nix declares it as a
     # bare relative path or as a `path:` ref.
@@ -390,6 +425,7 @@ let
       }).root == {
         outPath = ./fixtures/pins-flake;
         dirty = true;
+        workingTree = null;
         rev = null;
         shortRev = null;
         dirtyRev = "0000000000000000000000000000000000000abc-dirty";
@@ -414,6 +450,7 @@ let
         "outPath"
         "rev"
         "shortRev"
+        "workingTree"
       ];
 
     pinsFlakeRefusesMissingSelfAndOldLock =
@@ -465,12 +502,27 @@ let
       && s.localFlake.pin.url == "path:./subflake"
       && !(s.local ? outputs);
 
-    pinsFlakeCompatRefusals =
+    # A relative path input inside another input is located relative
+    # to the tree of the input that declares it, as flake-compat
+    # locates it, whether it is read through that input or through a
+    # `follows`.
+    pinsFlakeCompatNestedRelativeInput =
       let
-        s = (pins.flake-compat ./fixtures/pins-flake-compat).dependencies;
+        s = (pins.flake-compat ./fixtures/pins-flake-compat-nested).dependencies;
       in
-      throws s.nested.outPath
-      && throws (pins.flake-compat ./fixtures/pins-plain-dir).dependencies
+      s.inner.outPath == ./fixtures/pins-flake-compat-nested/outer/inner
+      && builtins.pathExists (s.inner.outPath + "/marker")
+      &&
+        s.inner.pin.follows == [
+          "outer"
+          "inner"
+        ]
+      && s.inner.pin.url == "path:./inner"
+      && s.outer.innerPath == ./fixtures/pins-flake-compat-nested/outer/inner
+      && s.outer.inputs.inner.outPath == s.inner.outPath;
+
+    pinsFlakeCompatRefusals =
+      throws (pins.flake-compat ./fixtures/pins-plain-dir).dependencies
       && throws (pins.flake-compat ./fixtures/pins-flake-v4).dependencies;
 
     pinsFlakeLockDescriptors =
@@ -647,6 +699,26 @@ let
             repo = "r";
             inherit rev;
           }
+          # A subgroup owner, and a `/` in each place the evaluator
+          # encodes one: the owner, the repository, and the ref.
+          {
+            type = "gitlab";
+            owner = "veloren/dev";
+            repo = "rfcs";
+          }
+          {
+            type = "gitlab";
+            owner = "a/b/c";
+            repo = "r/s";
+            ref = "x/y";
+            dir = "d/e";
+          }
+          {
+            type = "github";
+            owner = "a/b";
+            repo = "c/d";
+            inherit rev;
+          }
           {
             type = "sourcehut";
             owner = "~o";
@@ -654,6 +726,12 @@ let
             ref = "main";
             host = "git.example.org";
             dir = "d e";
+          }
+          {
+            type = "sourcehut";
+            owner = "~a/b";
+            repo = "c/d";
+            ref = "e/f";
           }
         ];
       in
@@ -914,6 +992,7 @@ let
       pins.gitRoot ./fixtures/pins-plain-dir == {
         outPath = ./fixtures/pins-plain-dir;
         dirty = false;
+        workingTree = null;
         rev = null;
         shortRev = null;
         dirtyRev = null;

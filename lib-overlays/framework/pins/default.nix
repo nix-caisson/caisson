@@ -71,9 +71,11 @@
 #                  `pins.flake` compares the tree with the lock, so an
 #                  input the lock does not name is never overridden
 #
-# A root is { outPath; dirty; rev; shortRev; dirtyRev; dirtyShortRev;
-# lastModified; lastModifiedDate; narHash; }, the source-info fields a
-# flake's `self` carries, each null where the reader has none. The
+# A root is { outPath; dirty; workingTree; rev; shortRev; dirtyRev;
+# dirtyShortRev; lastModified; lastModifiedDate; narHash; }: the
+# source-info fields a flake's `self` carries, and `workingTree`, the
+# directory in the git working tree the root was fetched from
+# (`pins.gitRoot`), each null where the reader has none. The
 # names are fixed and the values lazy: inside a flake's `outputs`,
 # asking which attributes `self` has forces the outputs being computed,
 # so a root read from `self` can be taken apart only by its values.
@@ -123,11 +125,13 @@ let
   ];
 
   # A root from `info`: every field of `rootFields`, null where `info`
-  # has none, with values read lazily.
+  # has none, with values read lazily, and `workingTree`, the directory
+  # in the working tree the root was fetched from, null where the
+  # reader has none.
   mkRoot =
-    outPath: dirty: info:
+    outPath: dirty: workingTree: info:
     {
-      inherit outPath dirty;
+      inherit outPath dirty workingTree;
     }
     // builtins.listToAttrs (
       builtins.map (name: {
@@ -173,8 +177,9 @@ let
   # null when the flake has no `flake.nix`). They stand for an input the
   # lock does not name: every input of a flake evaluated with no
   # `flake.lock` in its source, which Nix locks in memory. The ref is
-  # the declared `url`, written as Nix writes it in a lock (a relative
-  # path as a `path:` ref), or the declared ref attributes. An input
+  # the declared ref attributes where the declaration has a `type`,
+  # `url` among them, or else the declared `url`, written as Nix writes
+  # it in a lock (a relative path as a `path:` ref). An input
   # declared with neither, such as one taken from a formal argument of
   # `outputs`, is an indirect ref to its name, as Nix resolves it. An
   # input that `flake.nix` neither declares nor names as a formal
@@ -202,6 +207,16 @@ let
                 (resolve (seen ++ [ target ]) target).url
               else
                 null
+            else if declared ? type then
+              # A declaration with a `type` is read as ref attributes,
+              # its `url` among them, as Nix reads it.
+              flakeLock.refToString (
+                builtins.removeAttrs declared [
+                  "inputs"
+                  "flake"
+                  "follows"
+                ]
+              )
             else if declared ? url then
               # A relative path (`./sub`, `../sub`, `.`) is a `path:`
               # ref, which is how Nix reads and locks it, written as it
@@ -214,13 +229,6 @@ let
                 flakeLock.refToString (builtins.parseFlakeRef declared.url)
               else
                 declared.url
-            else if declared ? type then
-              flakeLock.refToString (
-                builtins.removeAttrs declared [
-                  "inputs"
-                  "flake"
-                ]
-              )
             else
               flakeLock.refToString {
                 type = "indirect";
@@ -295,7 +303,7 @@ let
     in
     {
       dependencies = builtins.mapAttrs sourceOf (builtins.removeAttrs inputs [ "self" ]);
-      root = mkRoot self.outPath (self ? dirtyRev) self;
+      root = mkRoot self.outPath (self ? dirtyRev) null self;
     };
 
   flake-compat =
@@ -323,32 +331,33 @@ let
       # is its source tree. Nodes resolve lazily, so an input's inputs
       # are fetched and evaluated only when read.
       #
-      # A relative `path:` node of the flake itself lies inside the
-      # directory, so it is located as a path value and never coerced to
-      # a store path: the read stays valid under read-only evaluation
-      # (`nix flake check --no-build`). Every other node is fetched from
-      # its locked attrs, which read-only evaluation allows. The root
-      # node is the flake in the directory, located there. An input
-      # that follows the flake itself, `follows = ""`, lands on it, and
-      # its `outputs` are evaluated only where such an input is read.
+      # A relative `path:` node lies inside the flake that declares it,
+      # the node its `parent` path of input names lands on from the root
+      # node, and is located relative to that flake's tree, as
+      # flake-compat locates it. A relative `path:` node of the flake
+      # itself lies inside the directory, so it is located as a path
+      # value and never coerced to a store path: the read stays valid
+      # under read-only evaluation (`nix flake check --no-build`). Every
+      # other node is fetched from its locked attrs, which read-only
+      # evaluation allows. The root node is the flake in the directory,
+      # located there. An input that follows the flake itself,
+      # `follows = ""`, lands on it, and its `outputs` are evaluated only
+      # where such an input is read.
       nodes = builtins.mapAttrs (
         key: node:
         let
           locked = node.locked or { };
           relative = (locked.type or null) == "path" && builtins.substring 0 1 (locked.path or "/") != "/";
-          parent = node.parent or [ ];
+          parentKey = builtins.foldl' (
+            holder: name: flakeLock.resolveInput context lock holder name
+          ) lock.root (node.parent or [ ]);
           sourceInfo =
             if key == lock.root then
               { outPath = dir; }
             else if relative then
-              if parent != [ ] then
-                builtins.throw ''
-                  caisson:pins.flake-compat: the lock node `${key}` of `${builtins.toString dir}` is a
-                  relative path input inside the input `${builtins.concatStringsSep "/" parent}`,
-                  which is not supported; only relative path inputs of the flake itself are.
-                ''
-              else
-                { outPath = if locked.path == "" then dir else dir + "/${locked.path}"; }
+              {
+                outPath = nodes.${parentKey}.outPath + (if locked.path == "" then "" else "/${locked.path}");
+              }
             else
               builtins.fetchTree ((node.info or { }) // builtins.removeAttrs locked [ "dir" ]);
           subdir = if relative then "" else locked.dir or "";
@@ -374,7 +383,7 @@ let
               sourceInfo // { inherit outPath sourceInfo; };
         in
         {
-          inherit result sourceInfo;
+          inherit result sourceInfo outPath;
         }
       ) lock.nodes;
       # A source is the input itself with `pin` beside its outputs; the
@@ -474,7 +483,7 @@ let
   # a pin directory in the working tree relative to the root, as it
   # records one in the fetched tree. A directory that is in no git
   # working tree has no revision to name, and its root is the
-  # directory.
+  # directory, with `workingTree` null.
   gitRoot =
     dir:
     let
@@ -485,7 +494,7 @@ let
       clean = fetched ? rev && fetched.rev != zeros;
     in
     if tree == null then
-      mkRoot dir false { }
+      mkRoot dir false null { }
     else if !builtins.pathExists outPath then
       builtins.throw ''
         caisson:pins.gitRoot reads `${builtins.toString dir}`, which is in the git
@@ -493,7 +502,7 @@ let
         there. Add its files to git (`git add`).
       ''
     else
-      mkRoot outPath (!clean) (
+      mkRoot outPath (!clean) (tree.top + tree.below) (
         if clean then
           fetched
         else
@@ -501,10 +510,7 @@ let
             "rev"
             "shortRev"
           ]
-      )
-      // {
-        workingTree = tree.top + tree.below;
-      };
+      );
 
 in
 {

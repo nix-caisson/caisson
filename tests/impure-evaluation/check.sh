@@ -89,7 +89,13 @@ holds "gitRoot below the top-level directory of a clean working tree has its rev
 
 holds "gitRoot of a directory in no working tree is the directory" \
   "let r = $gitRoot (/. + \"$work\"); in
-     r.rev == null && !r.dirty && r.outPath == /. + \"$work\""
+     r.rev == null && !r.dirty && r.outPath == /. + \"$work\" && r.workingTree == null"
+
+rootNames='[ "dirty" "dirtyRev" "dirtyShortRev" "lastModified" "lastModifiedDate" "narHash" "outPath" "rev" "shortRev" "workingTree" ]'
+holds "gitRoot has the fixed names of a root, in a working tree and in none" \
+  "builtins.attrNames ($gitRoot (/. + \"$repo/sub\")) == $rootNames
+     && builtins.attrNames ($gitRoot (/. + \"$work\")) == $rootNames
+     && ($gitRoot (/. + \"$repo/sub\")).workingTree == /. + \"$repo/sub\""
 
 mkdir "$repo/untracked"
 printf 'x\n' > "$repo/untracked/file"
