@@ -8314,6 +8314,45 @@ in
         };
       };
 
+      # A root fetched from a working tree, as `pins.gitRoot` returns
+      # it: its out path is the copy, and `workingTree` the directory
+      # of the working tree that holds the pin directory.
+      "test: the manifest records the pin files of an added dependency in the working tree of the root relative to the root" =
+        {
+          expr =
+            let
+              workingTreeLib = caisson.mkLib {
+                dependencies = mockDependencies;
+                root = {
+                  outPath = "/fetched";
+                  workingTree = "/src";
+                };
+                systems = [ "x86_64-linux" ];
+              };
+              top = workingTreeLib.caisson.flake-parts.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
+                      dependencies = added;
+                      moduleImports = _lib: [ ];
+                    };
+                  };
+              };
+            in
+            top.caisson.manifest.children.flake-parts.checks.dependencies.extra.pin;
+          expected = {
+            system = "flake";
+            files = {
+              refs = "eval-data-dirs/flake-pins/dev-dependencies/flake.nix";
+              revisions = "eval-data-dirs/flake-pins/dev-dependencies/flake.lock";
+            };
+            url = null;
+            follows = null;
+          };
+        };
+
       "test: an added dependency moves natively by default, as a dependency of the caisson top that upgrades does not name" =
         {
           expr = {

@@ -1468,11 +1468,23 @@
           # inside it. The pin is relativized inside its own value, so
           # reading the tree of a dependency or its other attributes
           # does not read the root.
+          # A root fetched from a working tree names the directory of the
+          # working tree as `workingTree` (`pins.gitRoot`), and a pin
+          # directory inside it is relative to the root too, as mkLib
+          # records it.
+          relativeToRoot =
+            dir:
+            let
+              inTree = relativeTo (builtins.toString root.outPath) dir;
+            in
+            if inTree == null && (root.workingTree or null) != null then
+              relativeTo (builtins.toString root.workingTree) dir
+            else
+              inTree;
           relativizedPin =
             pin:
             let
-              relative =
-                if !(pin ? dir) || root == null then null else relativeTo (builtins.toString root.outPath) pin.dir;
+              relative = if !(pin ? dir) || root == null then null else relativeToRoot pin.dir;
             in
             if relative == null then
               pin

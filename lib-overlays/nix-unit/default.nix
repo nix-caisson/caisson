@@ -37,6 +37,11 @@
 # - Every registry entry of the library is named by the file it was
 #   registered from, and the sandbox registers it again from that file
 #   with the constructor that caisson-core's directory readers use.
+#   An eval data directory is the directory itself, named as such a
+#   file is. A source directory is a copy in the store, named by its
+#   store path and the name of that store path, and the sandbox copies
+#   it to the store again under that name, which gives the same store
+#   path.
 # - The lib overlays applied are named by registry name, in the order
 #   the library applied them.
 #
@@ -60,9 +65,9 @@
 #   caisson top, which fetches.
 #
 # A registry entry that was given as a value, with no file, cannot be
-# registered again, and a file outside the Nix store is not in the
-# sandbox: either makes the check fail at evaluation, naming the
-# entry.
+# registered again, nor can a source directory that a derivation
+# built, and a file outside the Nix store is not in the sandbox: each
+# makes the check fail at evaluation, naming the entry.
 {
   mkLibOverlay,
   ...
@@ -276,6 +281,55 @@
               builtins.mapAttrs (name: fileOf "the ${kind} `${kind}s.${group}.${name}`" "_file") (local entries)
             ) registry;
 
+          # The local entries of a data directory registry, by kind and
+          # name, each as `entryOf` records it.
+          dataDirEntries =
+            argument: entryOf: registry:
+            builtins.mapAttrs (
+              kind: entries: builtins.mapAttrs (name: entryOf "`${argument}.${kind}.${name}`") (local entries)
+            ) registry;
+
+          # An eval data directory is the directory itself, named as the
+          # file of a registry entry is.
+          evalDataDirOf = key: inStore "the eval data directory ${key}";
+
+          # A source directory is a store path that a copy of a directory
+          # made, as `mkSourceDir` makes it: the sandbox copies the same
+          # directory to the store again under the same name, which gives
+          # the same store path. The record names the store path, its
+          # name, and the path of the entry below it. A store path that a
+          # derivation built has the store path of its derivation as its
+          # context, and no copy gives it.
+          sourceDirOf =
+            key: entry:
+            let
+              string = toString entry;
+              plain = builtins.unsafeDiscardStringContext string;
+              storePath = builtins.concatStringsSep "/" (final.take 4 (final.splitString "/" plain));
+              context = builtins.getContext string;
+            in
+            if builtins.isPath entry then
+              {
+                path = inStore "the source directory ${key}" entry;
+                name = null;
+                below = "";
+              }
+            else if builtins.attrNames context == [ storePath ] && context.${storePath} == { path = true; } then
+              {
+                path = string;
+                name = builtins.substring 33 (builtins.stringLength storePath) (baseNameOf storePath);
+                below = builtins.substring (builtins.stringLength storePath) (builtins.stringLength plain) plain;
+              }
+            else
+              throw ''
+                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                again from its record, and the source directory ${key} is `${plain}`, a store
+                path that no copy of a directory gives, such as the output of a derivation.
+                The sandbox registers a source directory again by copying it to the store.
+                Register a directory with `lib.caisson-core.mkSourceDir`, as the directory
+                readers of caisson-core do.
+              '';
+
           libOverlays = final.filterAttrs (
             name: _: ((libManifest.libOverlayProjects or { }).${name} or null) == null
           ) (libManifest.libOverlays or { });
@@ -374,6 +428,8 @@
             pkgOverlays = builtins.mapAttrs (name: fileOf "the package overlay `${name}`" "origin") (
               local (libManifest.pkgOverlays or { })
             );
+            evalDataDirs = dataDirEntries "evalDataDirs" evalDataDirOf (libManifest.evalDataDirs or { });
+            sourceDirs = dataDirEntries "sourceDirs" sourceDirOf (libManifest.sourceDirs or { });
             pkgSets = builtins.attrNames (libManifest.pkgSets or { });
           };
           dependencies = idsOf dependencies;
