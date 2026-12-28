@@ -3584,6 +3584,34 @@ in
           };
         };
 
+      # A configuration holds its integration as `type` before it is
+      # finalized, so reading it evaluates nothing of the
+      # configuration.
+      "test: a configuration holds its integration before it is finalized" = {
+        expr =
+          let
+            nixpkgsLib = crossingLib {
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+            };
+          in
+          {
+            terranix =
+              ((crossingLib { }).caisson.terranix.mkConfiguration {
+                configModule = throw "evaluated";
+              }).type;
+            nixpkgs =
+              (nixpkgsLib.caisson.nixpkgs.mkConfiguration {
+                configModule = throw "evaluated";
+              }).type;
+          };
+        expected = {
+          terranix = "terranix";
+          nixpkgs = "nixpkgs";
+        };
+      };
+
       # In the tree of manifests a configuration of the minimal evaluator is a NixOS
       # configuration: it is declared where NixOS configurations are,
       # has their type, and is published with them.

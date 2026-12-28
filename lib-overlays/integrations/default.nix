@@ -2541,26 +2541,41 @@
         in
         classChecked lib.types.deferredModule;
 
+      # The integration a plain function of `{ name, parent }` belongs
+      # to, read from what finalizing it returned: the type of the
+      # manifest, or of the evaluations of a configuration evaluated
+      # per system, null where it has none.
+      typeOfFinalized =
+        finalized:
+        if !builtins.isAttrs finalized then
+          null
+        else if isManifest finalized || final.caisson-core.isDeferred finalized then
+          finalized.type
+        else if finalized == { } then
+          null
+        else
+          (builtins.head (builtins.attrValues finalized)).type or null;
+
       # The option type of a configuration of the integration
       # `integration`: what `lib.caisson.<integration>.mkConfiguration`
-      # returns, a function of exactly `{ name, parent }`, or a deferred
-      # configuration (`caisson-core.mkDeferredConfiguration`). A
-      # configuration of another integration is refused when it is
-      # finalized, with the option and the file that define it,
-      # whatever systems are in force. The type reads the integration
-      # of a configuration with `caisson-core.typeOfConfiguration`,
-      # which evaluates nothing of the configuration, and reads it for
-      # a per-system configuration with no system in force too. A
-      # deferred configuration states its type before any args are
-      # given, so the type reads it there.
+      # returns, called as a function of exactly `{ name, parent }`, or
+      # a deferred configuration (`caisson-core.mkDeferredConfiguration`).
+      # A configuration of another integration is refused when it is
+      # finalized, with the option and the file that define it. A
+      # configuration holds its integration as `type` before it is
+      # finalized, so the type reads it there whatever systems are in
+      # force, as it reads the type a deferred configuration states.
+      # A plain function of `{ name, parent }` holds no `type`, so the
+      # type reads its integration from the manifest that finalizing
+      # it returns.
       configurationTypeOf =
         lib: integration:
         let
           isConfiguration =
             value:
-            builtins.isFunction value
+            (builtins.isFunction value || (builtins.isAttrs value && value ? __functor))
             &&
-              builtins.functionArgs value == {
+              functionArgs value == {
                 name = false;
                 parent = false;
               };
@@ -2590,11 +2605,13 @@
             def
             // {
               value =
-                if isConfiguration child then
+                if isConfiguration child && child ? type then
+                  if child.type == integration then child else throw (refusal loc def child.type)
+                else if isConfiguration child then
                   { name, parent }:
                   let
                     finalized = child { inherit name parent; };
-                    declared = final.caisson-core.typeOfConfiguration { inherit name parent; } child;
+                    declared = typeOfFinalized finalized;
                   in
                   if declared == null || declared == integration then finalized else throw (refusal loc def declared)
                 else if child.type == integration then
@@ -5772,7 +5789,7 @@
               "the path ${toString value}"
             else if type == "list" then
               "a list"
-            else if type == "lambda" then
+            else if type == "lambda" || value ? __functor then
               "a function"
             else if isManifest value || final.caisson-core.isDeferred value then
               let

@@ -104,7 +104,7 @@
           inherit over;
           # The arguments of `lib.caisson.nixos.mkConfiguration`,
           # documented there, plus `prefix`, and the same result: a
-          # configuration, a function of `{ name, parent }`. The
+          # configuration, called with `{ name, parent }`. The
           # minimal evaluator takes no base modules;
           # lib.caisson.nixos.mkConfiguration evaluates with NixOS'
           # module list.
