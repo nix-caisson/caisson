@@ -159,7 +159,10 @@ in
           under `top`. The `category` and `description` of this entry,
           where they are given, apply to every check of the test caisson
           top, and a check that neither names falls in the category
-          `build`. An entry with a `top` sets no `derivation`.
+          `build`. An entry with a `top` sets no `derivation`. A test
+          caisson top whose checks for the system fail when they are
+          read, or are not an attribute set, gives a single check named
+          `<name>`, which fails with that error.
         '';
       };
       category = lib.mkOption {

@@ -17,9 +17,19 @@
 #   `defaultPkgs` selects it, from the sets of every package config of
 #   the tree for that system. Picking a package config that builds no
 #   set for that system fails with a message that names it.
-{ lib, ... }:
+#
+# The check of definitions of options that do not exist
+# (`_module.check`) of `perSystem` follows that of the structural
+# configuration. caisson reads the checks of a structural
+# configuration nested in a caisson top from an evaluation of the
+# configuration with the check off, so the checks of a configuration
+# whose `perSystem` defines an option that does not exist are listed,
+# and fail where they are read
+# (`lib.caisson.integrations.deferOptionCheckFollowing`).
+{ lib, config, ... }:
 let
   integrations = lib.caisson.integrations;
+  configurationCheck = config._module.check;
   manifest = lib.caisson-core.evalManifest;
 
   # The package set of every package config that builds one for
@@ -32,9 +42,11 @@ let
       )
     );
 
-  # The module arguments of `perSystem` for `system`.
+  # The module arguments of `perSystem` for `system`, and its check
+  # of definitions.
   argumentsFor = system: {
     _file = "caisson-structural:perSystem";
+    _module.check = lib.mkDefault configurationCheck;
     _module.args = {
       pkgSets = pkgSetsFor system;
       pkgs =

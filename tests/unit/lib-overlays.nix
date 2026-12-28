@@ -5297,6 +5297,98 @@ in
         }
       );
       names = top: builtins.mapAttrs (_: builtins.attrNames) top.checks;
+      # The check `smoke` of the configuration `name`.
+      smokeOf = name: {
+        caisson.checks.smoke = {
+          derivation = check "${name}-smoke";
+          category = "eval";
+        };
+      };
+      # A structural caisson top with the NixOS configurations `nas-1`
+      # and `pi`, each declaring the check `smoke`, and `module`, a
+      # function of the library of the caisson top, beside them.
+      failingTopWith =
+        module:
+        topWith (
+          { lib, ... }:
+          {
+            imports = [ (module lib) ];
+            caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+              imports = [ (smokeOf "nas-1") ];
+            };
+            caisson.nixos.configurations.pi = nixosConfiguration lib (smokeOf "pi");
+          }
+        );
+      # The same, with `module` added to the NixOS configuration
+      # `nas-1`.
+      failingTop =
+        module:
+        topWith (
+          { lib, ... }:
+          {
+            caisson.nixos.configurations.nas-1 = nixosConfiguration lib {
+              imports = [
+                (smokeOf "nas-1")
+                module
+              ];
+            };
+            caisson.nixos.configurations.pi = nixosConfiguration lib (smokeOf "pi");
+          }
+        );
+      nas1Checks = [
+        "nas-1/smoke"
+        "nas-1/toplevel"
+      ];
+      # A structural configuration and a flake-parts configuration
+      # whose `perSystem` declares the check `smoke` and holds `module`.
+      structuralWith =
+        lib: module:
+        lib.caisson.structural.mkConfiguration {
+          moduleImports = _lib: [ ];
+          configModule.perSystem.imports = [
+            (smokeOf "lab")
+            module
+          ];
+        };
+      flakePartsWith =
+        lib: module:
+        lib.caisson.flake-parts.mkConfiguration {
+          moduleImports = _lib: [ ];
+          configModule.perSystem.imports = [
+            (smokeOf "sub")
+            module
+          ];
+        };
+      # The names of the checks of `top` for x86_64-linux, and the names
+      # of those whose derivation fails.
+      confinement =
+        top:
+        let
+          checks = top.checks.x86_64-linux;
+        in
+        {
+          names = builtins.attrNames checks;
+          failing = builtins.filter (name: !(builtins.tryEval checks.${name}.outPath).success) (
+            builtins.attrNames checks
+          );
+        };
+      # What `confinement` returns for a `failingTop` or a
+      # `failingTopWith` whose checks `failing` fail, and whose other
+      # checks evaluate.
+      confined = failing: {
+        names = builtins.sort builtins.lessThan (
+          lib.unique (
+            failing
+            ++ nas1Checks
+            ++ [
+              "pi/smoke"
+              "pi/toplevel"
+              "registries"
+            ]
+          )
+        );
+        inherit failing;
+      };
     in
     {
       "test: a caisson top names the checks inside it by the segments that tell them apart" = {
@@ -5691,6 +5783,186 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "annotates the check `missing`, and the configuration\\s+has no check of that name";
+        };
+      };
+
+      # A configuration whose entry of `caisson.checks`, entry of
+      # `caisson.checkCategories` or `perSystem` the module system
+      # refuses fails the checks it declares, and the names of every
+      # check are read. The checks of the configurations beside it and
+      # of the caisson top evaluate.
+      "test: a misspelled field of an entry of caisson.checks fails the checks of its configuration alone" =
+        {
+          expr = confinement (failingTop {
+            caisson.checks.toplevel.enabel = false;
+          });
+          expected = confined nas1Checks;
+        };
+
+      "test: a misspelled field of an entry of caisson.checks fails with the error of the module system" =
+        {
+          expr =
+            (failingTop { caisson.checks.toplevel.enabel = false; }).checks.x86_64-linux."nas-1/smoke".drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `caisson\\.checks\\.toplevel\\.enabel' does not exist";
+          };
+        };
+
+      "test: an entry of caisson.checks whose enable is not a boolean fails the checks of its configuration alone" =
+        {
+          expr = confinement (failingTop {
+            caisson.checks.smoke.enable = "no";
+          });
+          expected = confined nas1Checks;
+        };
+
+      "test: an entry of caisson.checks whose enable is not a boolean fails with the error of the module system" =
+        {
+          expr =
+            (failingTop { caisson.checks.smoke.enable = "no"; }).checks.x86_64-linux."nas-1/toplevel".outPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "A definition for option `caisson\\.checks\\.smoke\\.enable' is not of type `boolean'";
+          };
+        };
+
+      "test: a misspelled field of an entry of caisson.checkCategories fails the checks of its configuration alone" =
+        {
+          expr = confinement (failingTop {
+            caisson.checkCategories.eval.volatil = true;
+          });
+          expected = confined nas1Checks;
+        };
+
+      "test: a misspelled field of an entry of caisson.checkCategories fails with the error of the module system" =
+        {
+          expr =
+            (failingTop { caisson.checkCategories.eval.volatil = true; })
+            .checks.x86_64-linux."nas-1/smoke".drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `caisson\\.checkCategories\\.eval\\.volatil' does not exist";
+          };
+        };
+
+      # A test caisson top whose checks throw when they are read gives
+      # the entry a single check, named after the entry, which fails
+      # with that error.
+      "test: an entry of caisson.checks whose test caisson top throws fails its check alone" = {
+        expr = confinement (failingTop {
+          caisson.checks.suite.top.checks = throw "the suite fails";
+        });
+        expected = confined [ "suite" ];
+      };
+
+      "test: an entry of caisson.checks whose test caisson top throws fails with that error" = {
+        expr =
+          (failingTop { caisson.checks.suite.top.checks = throw "the suite fails"; })
+          .checks.x86_64-linux.suite.drvPath;
+        expectedError = {
+          type = "ThrownError";
+          msg = "the suite fails";
+        };
+      };
+
+      "test: an entry of caisson.checks whose test caisson top has no attribute set of checks for the system is refused" =
+        {
+          expr =
+            (failingTop { caisson.checks.suite.top.checks.x86_64-linux = "none"; })
+            .checks.x86_64-linux.suite.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks\\.x86_64-linux` of the test caisson top is not an attribute set of checks\\.";
+          };
+        };
+
+      # `perSystem` of a structural configuration and of a flake-parts
+      # configuration is checked as the configuration is.
+      "test: a misspelled option under perSystem of a structural configuration fails its checks alone" = {
+        expr = confinement (
+          failingTopWith (lib: {
+            caisson.structural.configurations.lab = structuralWith lib { checkz = { }; };
+          })
+        );
+        expected = confined [ "lab/smoke" ];
+      };
+
+      "test: a misspelled option under perSystem of a structural configuration fails with the error of the module system" =
+        {
+          expr =
+            (failingTopWith (lib: {
+              caisson.structural.configurations.lab = structuralWith lib { checkz = { }; };
+            })).checks.x86_64-linux."lab/smoke".drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `perSystem\\.x86_64-linux\\.checkz' does not exist";
+          };
+        };
+
+      "test: a misspelled field of an entry of caisson.checks under perSystem of a structural configuration fails its checks alone" =
+        {
+          expr = confinement (
+            failingTopWith (lib: {
+              caisson.structural.configurations.lab = structuralWith lib { caisson.checks.smoke.enabel = false; };
+            })
+          );
+          expected = confined [ "lab/smoke" ];
+        };
+
+      "test: a misspelled option under perSystem of a flake-parts configuration fails its checks alone" =
+        {
+          expr = confinement (
+            failingTopWith (lib: {
+              caisson.flake-parts.configurations.sub = flakePartsWith lib { packagez.hello = check "hello"; };
+            })
+          );
+          expected = confined [ "sub/smoke" ];
+        };
+
+      "test: a misspelled option under perSystem of a flake-parts configuration fails with the error of the module system" =
+        {
+          expr =
+            (failingTopWith (lib: {
+              caisson.flake-parts.configurations.sub = flakePartsWith lib { packagez.hello = check "hello"; };
+            })).checks.x86_64-linux."sub/smoke".drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `perSystem\\.x86_64-linux\\.packagez' does not exist";
+          };
+        };
+
+      "test: a misspelled field of an entry of caisson.checks under perSystem of a flake-parts configuration fails its checks alone" =
+        {
+          expr = confinement (
+            failingTopWith (lib: {
+              caisson.flake-parts.configurations.sub = flakePartsWith lib {
+                caisson.checks.smoke.enabel = false;
+              };
+            })
+          );
+          expected = confined [ "sub/smoke" ];
+        };
+
+      # The configuration whose `perSystem` defines an option that does
+      # not exist still fails where its value is read.
+      "test: a configuration with a misspelled option under perSystem fails where its value is read" = {
+        expr =
+          let
+            children =
+              (failingTopWith (lib: {
+                caisson.structural.configurations.lab = structuralWith lib { checkz = { }; };
+                caisson.flake-parts.configurations.sub = flakePartsWith lib { packagez.hello = check "hello"; };
+              })).caisson.manifest.children;
+            fails = value: !(builtins.tryEval (builtins.deepSeq value value)).success;
+          in
+          {
+            lab = fails (builtins.attrNames children.structural.lab.value.config.allSystems.x86_64-linux);
+            sub = fails (builtins.attrNames children.flake-parts.sub.value.config.flake.packages.x86_64-linux);
+          };
+        expected = {
+          lab = true;
+          sub = true;
         };
       };
 

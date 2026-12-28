@@ -67,7 +67,11 @@
             ++ moduleImports registry
             ++ (if configModule == null then [ ] else [ configModule ]);
 
-          deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
+          # The result of `perSystem` for each system follows the check
+          # of the configuration (modules/structural/core/perSystem.nix).
+          deferred = final.caisson.integrations.deferOptionCheckFollowing manifest (
+            config: builtins.attrValues config.allSystems
+          ) evaluation;
           evaluated = deferred.value;
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
