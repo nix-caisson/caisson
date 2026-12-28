@@ -3,7 +3,8 @@
 # The options of caisson: the part of every framework module that is
 # the same for every class. It declares the composition's manifest, the
 # registry selectors (`caisson.libOverlays`, `caisson.pkgOverlays`,
-# `caisson.modules.<class>`),
+# `caisson.modules.<class>`, `caisson.evalDataDirs`,
+# `caisson.sourceDirs`),
 # `caisson.exports`, what the selectors chose, which a caisson top returns and
 # any other configuration exports to its parent, and, through
 # `configurationsModuleOfLib` of the composed library, the child
@@ -35,6 +36,7 @@
         ./checkStages.nix
         (import ./classKeys.nix { inherit closure-lib; })
         ./configurations.nix
+        ./evalDataDirs.nix
         ./exportedChecks.nix
         ./exports.nix
         ./forChildren.nix
@@ -43,6 +45,7 @@
         ./libOverlays.nix
         ./modules.nix
         ./pkgOverlays.nix
+        ./sourceDirs.nix
       ]
       ++ (
         if lib.caisson ? integrations then [ lib.caisson.integrations.configurationsModuleOfLib ] else [ ]

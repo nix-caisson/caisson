@@ -10,7 +10,7 @@
     #   nix-unit.url = "github:nix-community/nix-unit";
     #   parent.url = "github:nix-caisson/caisson";
 
-    deps.url = "path:../dependencies";
+    deps.url = "path:../../eval-data-dirs/flake-pins/dev-dependencies";
 
     # Source-only: the tests register the parent's overlay files into
     # their composition and never evaluate the parent's outputs
@@ -31,7 +31,7 @@
     # of caisson, `deps` holds the inputs of the checks configuration,
     # whose caisson-core is the caisson-core that the lock of caisson
     # names. A standalone evaluation of this flake takes the
-    # caisson-core of tests/dependencies.
+    # caisson-core of eval-data-dirs/flake-pins/dev-dependencies.
     caisson-core.follows = "deps/caisson-core";
 
   };

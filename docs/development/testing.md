@@ -40,7 +40,7 @@ plumbing works.
   check for aarch64-darwin, `checks.aarch64-darwin.darwin-system`, which the
   `darwin-build` job of the check workflow builds on a macOS runner. Every upstream expectation caisson relies on is a probe here.
 - **Location:** `tests/pinned-world/default.nix`; the pins in
-  `tests/dependencies/flake.lock`.
+  `eval-data-dirs/flake-pins/dev-dependencies/flake.lock`.
 - **Mechanism:** The checks configuration forces the suite's `summary` at
   evaluation time as the `pinned-world` check, so `nix flake check` runs it
   at the committed pins and a change to caisson is judged against the last
@@ -56,10 +56,10 @@ plumbing works.
   nix build .#checks.<system>.pinned-world -L
 
   # Against today's upstreams, the way the drift workflow does:
-  nix flake update --flake ./tests/dependencies
+  nix flake update --flake ./eval-data-dirs/flake-pins/dev-dependencies
   nix flake update caisson-core flake-parts nixpkgs-lib
   nix build .#checks.<system>.pinned-world -L
-  git checkout -- tests/dependencies/flake.lock flake.lock
+  git checkout -- eval-data-dirs/flake-pins/dev-dependencies/flake.lock flake.lock
   ```
 
 ## Argument Errors (Trace Shape)
@@ -120,6 +120,29 @@ plumbing works.
   tests/impure-evaluation/check.sh \
     'let f = builtins.getFlake "path:'"$PWD"'"; in f.lib' --impure
   ```
+
+## Read-Only Evaluation (Data Directories)
+
+- **Scope:** The entries of `evalDataDirs` and `sourceDirs`, read by a
+  configuration in a read-only evaluation, the mode
+  `nix flake check --no-build` runs in, with no entry in the store. A
+  configuration reads the pins of a flake and a key file through eval
+  data directories and computes a derivation whose `src` is a source
+  directory. A read through a store copy of an eval data directory,
+  and a read through a source directory, fail with "is not valid",
+  which shows that the copies are not in the store.
+- **Location:** `tests/read-only-evaluation/check.sh`
+- **Mechanism:** nix-unit evaluates with a writable store, so the
+  script writes a tree whose files hold a value made for the run and
+  runs `nix eval --impure --read-only` on each case. The
+  `read-only-evaluation` check runs it in the sandbox. Its library is
+  composed from store paths: caisson-core's `mkLib` over the modules
+  and lib overlays of caisson, with the `evalDataDirs` and
+  `sourceDirs` that `defaultDirs` reads under the root of that tree.
+  Its nixpkgs-lib dependency is an attribute set whose `outPath` is
+  the store path as a string, as a pin reader gives it, because a path
+  in its place would be copied to the store, which a read-only
+  evaluation does not do.
 
 ## Volatile Checks (Builds in the Local Store)
 

@@ -5,9 +5,9 @@
 # (no lock handling, no fetching). call-flake.nix is self-contained on
 # purpose; see its header. `pins.flake-compat` reads the inputs of a
 # flake.nix and flake.lock pair that Nix's flake evaluator does not
-# see, such as tests/dependencies, which a flake-parts configuration
-# nested in a caisson top takes as its `dependencies`. This file
-# is the function itself.
+# see, such as eval-data-dirs/flake-pins/dev-dependencies, which a
+# flake-parts configuration nested in a caisson top takes as its
+# `dependencies`. This file is the function itself.
 let
 
   callFlake = builtins.import ./call-flake.nix;
@@ -20,9 +20,9 @@ let
   # itself, as in Nix. The self fixpoint and decoration (`inputs`, `outputs`,
   # `outPath`, `_type`) are handled by callFlake. Nothing is fetched:
   # URL-declared inputs must be supplied (test-only pins
-  # conventionally come from a tests/dependencies flake). Locks,
-  # follows across unsupplied inputs, and sourceInfo are not consulted
-  # or emulated.
+  # conventionally come from an eval-data-dirs/flake-pins/<name>
+  # flake). Locks, follows across unsupplied inputs, and sourceInfo
+  # are not consulted or emulated.
   callConsumerFlake =
     {
       path,

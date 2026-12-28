@@ -37,8 +37,14 @@ let
     root = pins.gitRoot ./.;
     name = "caisson";
     systems = import ./systems.nix;
-    # The registrations read from modules, configs and lib-overlays.
-    inherit (conventions ./.) modules configs libOverlays;
+    # The registrations read from modules, configs, lib-overlays and
+    # eval-data-dirs.
+    inherit (conventions ./.)
+      modules
+      configs
+      libOverlays
+      evalDataDirs
+      ;
   };
 
 in

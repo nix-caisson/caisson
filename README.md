@@ -18,7 +18,7 @@
   <a href="https://github.com/nix-caisson/caisson/actions/workflows/drift.yml"><img alt="drift" src="https://github.com/nix-caisson/caisson/actions/workflows/drift.yml/badge.svg?branch=main&event=schedule"></a>
 </p>
 
-<p align="center"><sub>The drift badge reports a daily run against the latest upstream versions. The run builds the checks that hold caisson's expectations of its upstreams. It advances every pin in <code>tests/dependencies</code> (nixpkgs, nixpkgs-lib, flake-parts, home-manager, nix-darwin, system-manager, hjem, colmena, disko, terranix, microvm.nix, NixOps4, nixops4-nixos, nix-topology, kubenix, nixidy, nvf, nixvim, nemacs, treefmt-nix, nix-unit, nix-vm-test, and caisson-core) and caisson's flake inputs. Red means an upstream moved and broke an expectation caisson holds.</sub></p>
+<p align="center"><sub>The drift badge reports a daily run against the latest upstream versions. The run builds the checks that hold caisson's expectations of its upstreams. It advances every pin in <code>eval-data-dirs/flake-pins/dev-dependencies</code> (nixpkgs, nixpkgs-lib, flake-parts, home-manager, nix-darwin, system-manager, hjem, colmena, disko, terranix, microvm.nix, NixOps4, nixops4-nixos, nix-topology, kubenix, nixidy, nvf, nixvim, nemacs, treefmt-nix, nix-unit, nix-vm-test, and caisson-core) and caisson's flake inputs. Red means an upstream moved and broke an expectation caisson holds.</sub></p>
 
 ---
 
@@ -332,7 +332,7 @@ the VM tests, the `eval-weight` check of evaluation cost against
 integration flakes are consumer flakes that use
 caisson and assert that composition behaves as documented. The
 pinned-world suite evaluates caisson against the upstreams pinned in
-`tests/dependencies/flake.lock`.
+`eval-data-dirs/flake-pins/dev-dependencies/flake.lock`.
 [`docs/development/testing.md`](docs/development/testing.md) describes
 each suite.
 

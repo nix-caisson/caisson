@@ -3,7 +3,7 @@
   description = "Integration test final layer for lib closure behavior";
 
   inputs = {
-    deps.url = "path:../../../dependencies";
+    deps.url = "path:../../../../eval-data-dirs/flake-pins/dev-dependencies";
 
     parent.url = "path:../../../../";
     middle-flake.url = "path:../middle-flake";

@@ -3,7 +3,7 @@
   description = "Integration test: a project whose checks configuration adds dependencies that throw when they are read";
 
   inputs = {
-    deps.url = "path:../../../dependencies";
+    deps.url = "path:../../../../eval-data-dirs/flake-pins/dev-dependencies";
 
     parent.url = "path:../../../..";
 

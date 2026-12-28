@@ -385,21 +385,26 @@
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
             # Pinned dependencies added to those of the parent
-            # configuration, as a pin reader
-            # returns them: `inherit (lib.caisson.pins.flake-compat
-            # ../../../tests/dependencies) dependencies;`. The flake's
-            # `inputs` are then both, for this configuration and the
-            # configurations nested in it, and every integration
+            # configuration, as a pin reader returns them:
+            #
+            #   inherit
+            #     (lib.caisson.pins.flake-compat
+            #       lib.caisson.evalDataDirs.flake-pins.dev-dependencies
+            #     )
+            #     dependencies
+            #     ;
+            #
+            # The flake's `inputs` are then both, for this configuration
+            # and the configurations nested in it, and every integration
             # resolves the ecosystem sources of those configurations
-            # from both. A name the
-            # configuration above already pins keeps the dependency of
-            # that configuration, and the manifest records the added
-            # dependency of that name as shadowed. A configuration that
-            # holds the checks of a flake declares the pins only its
-            # checks need here, so the pin file of the caisson top, which
-            # every flake that uses the caisson top locks, does not hold
-            # them. Refused at the caisson top, whose dependencies are
-            # passed to mkLib.
+            # from both. A name the configuration above already pins
+            # keeps the dependency of that configuration, and the
+            # manifest records the added dependency of that name as
+            # shadowed. A configuration that holds the checks of a flake
+            # declares the pins only its checks need here, so the pin
+            # file of the caisson top, which every flake that uses the
+            # caisson top locks, does not hold them. Refused at the
+            # caisson top, whose dependencies are passed to mkLib.
             dependencies ? null,
           }@args:
           configuration args;

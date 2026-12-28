@@ -1383,13 +1383,19 @@
 
       # The dependencies of a configuration that adds `dependencies` to
       # those of its parent configuration, as its manifest records
-      # them. A flake-parts configuration that holds
-      # the checks of a flake declares the pins only its checks need
-      # this way, so the pin file of the caisson top stays free of them:
+      # them. A flake-parts configuration that holds the checks of a
+      # flake declares the pins only its checks need this way, so the
+      # pin file of the caisson top stays free of them:
       #
-      #   caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
-      #     inherit (lib.caisson.pins.flake-compat ../../../tests/dependencies) dependencies;
-      #   };
+      #   caisson.flake-parts.configurations.checks =
+      #     lib.caisson.flake-parts.mkConfiguration {
+      #       inherit
+      #         (lib.caisson.pins.flake-compat
+      #           lib.caisson.evalDataDirs.flake-pins.dev-dependencies
+      #         )
+      #         dependencies
+      #         ;
+      #     };
       #
       # `dependencies` of the record are the dependencies of the parent
       # with the added dependencies beside them, so the configuration
@@ -1435,9 +1441,15 @@
             else
               throw ''
                 caisson: ${what} takes `dependencies` as an attribute set of pinned
-                dependencies by name, as a pin reader returns them
-                (`inherit (lib.caisson.pins.flake-compat ./tests/dependencies) dependencies;`),
-                and was given a ${builtins.typeOf dependencies}.
+                dependencies by name, and was given a ${builtins.typeOf dependencies}.
+                A pin reader returns them in that shape:
+
+                  inherit
+                    (lib.caisson.pins.flake-compat
+                      lib.caisson.evalDataDirs.flake-pins.dev-dependencies
+                    )
+                    dependencies
+                    ;
               '';
           relativeTo =
             prefix: dir:
@@ -2842,6 +2854,8 @@
             "configs"
             "libOverlays"
             "pkgOverlays"
+            "evalDataDirs"
+            "sourceDirs"
           ];
         in
         builtins.filter (
@@ -4522,15 +4536,15 @@
       #
       # It checks that every entry of the registries of the library can
       # be read. A directory reader (`mkModules`, `mkLibOverlays`,
-      # `mkPkgOverlays`) lists every entry of the directory it reads,
-      # and an entry that is not a directory holding a default.nix
-      # throws when it is read, and so does an entry of a group of
-      # `configs` that names no integration. Nothing else reads every
-      # entry of `configs`, so without this check a stray file there, or
-      # a group under the wrong name, would vanish from the registry
-      # unreported. A module of a class that the library registers
-      # itself whose file throws when it is imported cannot be read
-      # either (`loadedModule`).
+      # `mkPkgOverlays`, `mkEvalDataDirs`, `mkSourceDirs`) lists every
+      # entry of the directory it reads, and an entry that is not what
+      # the directory holds throws when it is read, and so does an entry
+      # of a group of `configs` that names no integration. Nothing else
+      # reads every entry of `configs`, so without this check a stray
+      # file there, or a group under the wrong name, would vanish from
+      # the registry unreported. A module of a class that the library
+      # registers itself whose file throws when it is imported cannot be
+      # read either (`loadedModule`).
       #
       # It checks that every registry entry that defines an option under
       # `caisson` imports a module that declares that option. It reads
@@ -4739,6 +4753,8 @@
             builtins.concatMap (registry: unreadableByClass registry (registered.${registry} or { })) [
               "modules"
               "configs"
+              "evalDataDirs"
+              "sourceDirs"
             ]
             ++ unreadableByClass "configs" (final.caisson.configs or { })
             ++ builtins.concatMap (registry: unreadableIn registry (registered.${registry} or { })) [
@@ -4753,13 +4769,15 @@
             ${builtins.concatStringsSep "\n" (builtins.map (name: "  ${name}") unreadable)}
 
             Each entry of a directory that `mkModules`, `mkLibOverlays` or `mkPkgOverlays`
-            reads is a directory that holds a default.nix, or a symlink to such a directory,
-            and any other entry of the directory throws when it is read. Each group of `configs`
-            names an integration, and an entry of a group that names none throws when it is
-            read. A module whose file throws when it is imported throws when it is read.
-            Reading one of these entries gives its error, which names the file or the group,
-            or is the error of the file. Move each where its error says, fix its file, or
-            register the entries by hand.
+            reads is a directory that holds a default.nix, or a symlink to such a directory.
+            Each entry of a directory of a kind that `mkEvalDataDirs` or `mkSourceDirs`
+            reads is a directory, or a symlink to a directory. Any other entry of the
+            directory throws when it is read. Each group of `configs` names an integration,
+            and an entry of a group that names none throws when it is read. A module whose
+            file throws when it is imported throws when it is read. Reading one of these
+            entries gives its error, which names the file or the group, or is the error of
+            the file. Move each where its error says, fix its file, or register the entries
+            by hand.
           '';
           # Finding the undeclared definitions reads the entries, so it
           # waits until every entry can be read.

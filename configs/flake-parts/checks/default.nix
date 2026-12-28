@@ -3,12 +3,14 @@
 # The checks of caisson: a flake-parts configuration nested in
 # the flake-parts caisson top (configs/flake-parts/caisson), whose
 # dependencies are those of the caisson top with the pins of
-# tests/dependencies beside them. The caisson top gathers the checks
-# declared here into its `checks` output. A flake that uses caisson
-# reads nothing of this configuration, so it locks none of the pins of
-# tests/dependencies.
+# eval-data-dirs/flake-pins/dev-dependencies beside them, which the
+# caisson top reads as the eval data directory
+# `lib.caisson.evalDataDirs.flake-pins.dev-dependencies`. The caisson
+# top gathers the checks declared here into its `checks` output. A
+# flake that uses caisson reads nothing of this configuration, so it
+# locks none of those pins.
 #
-# `inputs` are those dependencies. Where tests/dependencies names a
+# `inputs` are those dependencies. Where those pins name a
 # dependency that flake.lock pins as well (caisson-core, flake-parts,
 # nixpkgs-lib), `inputs` hold the pin of flake.lock. `self` is the
 # flake of this configuration, and `self.outPath` is the source tree of
@@ -215,6 +217,27 @@ in
         }
       '';
 
+      # The library of the read-only evaluation check, as a function of
+      # the root of the tree that the check writes: the library above
+      # with the eval data directories and the source directories that
+      # `defaultDirs` reads under that root. Its nixpkgs-lib is a tree
+      # whose `outPath` is a string, as a pin reader hands a dependency
+      # over: the nixpkgs-lib integration reads the library through
+      # that string, and a path in its place would be copied to the
+      # store, which a read-only evaluation does not do.
+      readOnlyEvaluationLib = ''
+        root:
+        let
+          core = import ${inputs.caisson-core.outPath};
+        in
+        core.mkLib {
+          dependencies.nixpkgs-lib.outPath = "${inputs.nixpkgs-lib.outPath}";
+          modules = lib: lib.caisson-core.mkModules ${self.outPath}/modules;
+          libOverlays = lib: lib.caisson-core.mkLibOverlays ${self.outPath}/lib-overlays;
+          inherit (core.defaultDirs root) evalDataDirs sourceDirs;
+        }
+      '';
+
       # The checks of the test flake `name` for this system. A test
       # flake that is a caisson top has the check `registries`, and the
       # caisson top of caisson publishes the check `registries` of
@@ -250,9 +273,9 @@ in
             pkgs.runCommand "debug-disabled" { } "touch $out";
           # The pinned-world suite, forced at evaluation time: the
           # caisson itself composed with the upstream pins of
-          # tests/dependencies, so the check evaluates caisson
-          # against the committed world. The drift workflow builds
-          # this check alone over advanced pins.
+          # eval-data-dirs/flake-pins/dev-dependencies, so the check
+          # evaluates caisson against the committed world. The drift
+          # workflow builds this check alone over advanced pins.
           #
           # The suite is forced through an attribute of the
           # derivation, so instantiating the derivation forces it.
@@ -420,6 +443,25 @@ in
                 export NIX_STORE_DIR=${builtins.storeDir}
                 export NIX_REMOTE="$HOME/storedata"
                 bash ${self.outPath}/tests/impure-evaluation/check.sh ${lib.escapeShellArg argumentErrorsLib} \
+                  --impure --extra-experimental-features nix-command
+                touch $out
+              '';
+          # The entries of the eval data directories and the source
+          # directories, read by a configuration in a read-only
+          # evaluation, the mode of `nix flake check --no-build`, with
+          # no entry in the store. It runs as the argument-error check
+          # does.
+          read-only-evaluation =
+            pkgs.runCommand "read-only-evaluation"
+              {
+                nativeBuildInputs = [ pkgs.nix ];
+              }
+              ''
+                export HOME="$(realpath .)"
+                unset NIX_STORE
+                export NIX_STORE_DIR=${builtins.storeDir}
+                export NIX_REMOTE="$HOME/storedata"
+                bash ${self.outPath}/tests/read-only-evaluation/check.sh ${lib.escapeShellArg readOnlyEvaluationLib} \
                   --impure --extra-experimental-features nix-command
                 touch $out
               '';

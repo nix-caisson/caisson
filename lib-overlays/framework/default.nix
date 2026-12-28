@@ -11,8 +11,9 @@
 # value of the same name under `lib.caisson-core` in the same library.
 # The registries are the exception: caisson-core keeps them in the
 # manifest of the library, and `lib.caisson.modules`,
-# `lib.caisson.configs`, `lib.caisson.libOverlays` and
-# `lib.caisson.pkgOverlays` read them from there. So does
+# `lib.caisson.configs`, `lib.caisson.libOverlays`,
+# `lib.caisson.pkgOverlays`, `lib.caisson.evalDataDirs` and
+# `lib.caisson.sourceDirs` read them from there. So does
 # `lib.caisson.dependencies`, the pinned source trees the library was built
 # from, which a registered file reads through its `closure-lib`. The rest of
 # `lib.caisson-core` is what integrations and caisson itself are
@@ -74,6 +75,10 @@ let
       mkLibOverlays
       mkPkgOverlay
       mkPkgOverlays
+      mkEvalDataDir
+      mkEvalDataDirs
+      mkSourceDir
+      mkSourceDirs
       importApply
       pkgOverlaysFor
       # the manifests
@@ -96,6 +101,8 @@ let
     configs = knownConfigs lib (keyedConfigs lib (registryIn lib "configs"));
     libOverlays = registryIn lib "libOverlays";
     pkgOverlays = registryIn lib "pkgOverlays";
+    evalDataDirs = registryIn lib "evalDataDirs";
+    sourceDirs = registryIn lib "sourceDirs";
   };
 
   # The module registry as a selection reads it: each module wrapped
@@ -329,6 +336,8 @@ let
         "configs"
         "libOverlays"
         "pkgOverlays"
+        "evalDataDirs"
+        "sourceDirs"
       ];
     in
     builtins.filter (
@@ -402,8 +411,8 @@ let
   # A registry, read from the manifest of the library. A registry is
   # empty in a library that no mkLib built, and in a stage of the
   # library that does not hold it yet: the registered modules,
-  # configurations and package overlays join the manifest after the
-  # stage that the `modules` function receives.
+  # configurations, package overlays and data directories join the
+  # manifest after the stage that the `modules` function receives.
   registryIn =
     lib: name:
     let
@@ -425,6 +434,8 @@ let
     "libOverlayImports"
     "extraLibOverlayImports"
     "pkgOverlays"
+    "evalDataDirs"
+    "sourceDirs"
     "pkgSets"
   ];
 

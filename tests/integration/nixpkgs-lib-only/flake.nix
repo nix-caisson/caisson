@@ -3,7 +3,7 @@
   description = "Integration test: a package set built on a library source that holds only nixpkgs' lib directory";
 
   inputs = {
-    deps.url = "path:../../dependencies";
+    deps.url = "path:../../../eval-data-dirs/flake-pins/dev-dependencies";
 
     parent.url = "path:../../..";
 

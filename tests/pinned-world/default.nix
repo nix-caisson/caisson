@@ -3,11 +3,11 @@
 # The pinned-world suite: caisson, the repository this file lives in,
 # composed with concrete pinned versions of the upstream world
 # (nixpkgs, home-manager, colmena, disko, nix-darwin, terranix,
-# system-manager, microvm.nix, read from tests/dependencies) and
-# exercised end to end. Every upstream
-# expectation caisson relies on is held by a probe here, so a pin
-# that moves and breaks an expectation fails at evaluation, in this
-# suite, rather than in a consumer.
+# system-manager, microvm.nix, read from
+# eval-data-dirs/flake-pins/dev-dependencies) and exercised end to end.
+# Every upstream expectation caisson relies on is held by a probe here,
+# so a pin that moves and breaks an expectation fails at evaluation, in
+# this suite, rather than in a consumer.
 #
 # The checks configuration (configs/flake-parts/checks) runs it as the
 # `pinned-world` check, so `nix flake check` evaluates the suite at the
@@ -18,10 +18,10 @@
 #
 # `inputs` are the inputs of the checks configuration, with `caisson`
 # set to the flake of caisson evaluated from the source of this
-# repository. Where tests/dependencies names a dependency that the
-# flake.lock of caisson pins as well (caisson-core, flake-parts,
-# nixpkgs-lib), `inputs` hold the pin of flake.lock. caisson-core is read
-# through the composed library of caisson,
+# repository. Where eval-data-dirs/flake-pins/dev-dependencies names a
+# dependency that the flake.lock of caisson pins as well (caisson-core,
+# flake-parts, nixpkgs-lib), `inputs` hold the pin of flake.lock.
+# caisson-core is read through the composed library of caisson,
 # `inputs.caisson.lib.caisson-core`, the caisson-core that caisson
 # pins, and the suite composes no other. `pkgs` is nixpkgs for
 # x86_64-linux, which the checks configuration imports for all of its
@@ -129,6 +129,7 @@ let
     "ecosystemSrc"
     "elide"
     "eval-weight"
+    "evalDataDirs"
     "evalManifest"
     "finalizeTop"
     "flake-parts"
@@ -141,6 +142,8 @@ let
     "libOverlays"
     "manifestOf"
     "microvm"
+    "mkEvalDataDir"
+    "mkEvalDataDirs"
     "mkLib"
     "mkLibOverlay"
     "mkLibOverlays"
@@ -149,6 +152,8 @@ let
     "mkModules"
     "mkPkgOverlay"
     "mkPkgOverlays"
+    "mkSourceDir"
+    "mkSourceDirs"
     "mkVolatileCheck"
     "modules"
     "nemacs"
@@ -167,6 +172,7 @@ let
     "pkgOverlaysFor"
     "pkgsManifest"
     "realizeInputs"
+    "sourceDirs"
     "structural"
     "system-manager"
     "terranix"
@@ -181,12 +187,16 @@ let
     "evalManifest"
     "importApply"
     "libManifest"
+    "mkEvalDataDir"
+    "mkEvalDataDirs"
     "mkExtendedLib"
     "mkLib"
     "mkLibOverlay"
     "mkLibOverlays"
     "mkModule"
     "mkModules"
+    "mkSourceDir"
+    "mkSourceDirs"
     "pkgsManifest"
     "resolve"
   ];
@@ -271,6 +281,7 @@ let
       configKeys = builtins.mapAttrs (_: keysOf) manifest.configs;
       libOverlays = keysOf manifest.libOverlays;
       pkgOverlays = keysOf manifest.pkgOverlays;
+      inherit (manifest) evalDataDirs sourceDirs;
       pkgSets = builtins.attrNames manifest.pkgSets;
     };
 
@@ -1772,13 +1783,18 @@ let
   # default.nix, the configuration `old` in `configs/flake`, a group
   # that names no integration, and the file `README.md` beside the
   # groups. The modules are the NixOS module `probe` and the file
-  # `README.md` beside the classes.
+  # `README.md` beside the classes. The eval data directories are the
+  # directory `ssh-keys/admins`, the file `notes.md` beside it, and the
+  # file `README.md` beside the kinds. The source directories are the
+  # directory `rust-crates/app` and the file `notes.md` beside it.
   registriesStrayTop =
     (core.mkLib (
       checksLibArgs
       // {
         modules = lib: lib.caisson-core.mkModules ./registries-stray/modules;
         configs = lib: lib.caisson-core.mkModules ./registries-stray/configs;
+        evalDataDirs = lib: lib.caisson-core.mkEvalDataDirs ./registries-stray/eval-data-dirs;
+        sourceDirs = lib: lib.caisson-core.mkSourceDirs ./registries-stray/source-dirs;
       }
     )).caisson.structural.mkTopConfiguration
       {
@@ -3377,9 +3393,9 @@ let
     # world, not from the pin of the flake that built the exported
     # overlays. In the checks of caisson the declared world takes
     # nixpkgs-lib from the flake.lock of caisson, since that pin shadows
-    # the nixpkgs-lib of tests/dependencies, so the two are the same
-    # tree there. The drift workflow advances that pin in flake.lock,
-    # so the probe runs against today's nixpkgs-lib.
+    # the nixpkgs-lib of eval-data-dirs/flake-pins/dev-dependencies, so
+    # the two are the same tree there. The drift workflow advances that
+    # pin in flake.lock, so the probe runs against today's nixpkgs-lib.
     composedLibraryIsTheDeclaredNixpkgsLib =
       (builtins.unsafeGetAttrPos "evalModules" composed.lib.modules).file
       == "${inputs.nixpkgs-lib}/lib/modules.nix";
@@ -5228,6 +5244,8 @@ let
               configs
               libOverlays
               pkgOverlays
+              evalDataDirs
+              sourceDirs
               pkgSets
               ;
           }
@@ -5239,6 +5257,8 @@ let
             configs = lib: lib.caisson.mkModules (root + "/configs");
             libOverlays = lib: lib.caisson.mkLibOverlays (root + "/lib-overlays");
             pkgOverlays = lib: lib.caisson.mkPkgOverlays (root + "/pkg-overlays");
+            evalDataDirs = lib: lib.caisson.mkEvalDataDirs (root + "/eval-data-dirs");
+            sourceDirs = lib: lib.caisson.mkSourceDirs (root + "/source-dirs");
             pkgSets = lib: lib.caisson.nixpkgs.mkConfigurations { };
           }
         );
@@ -5246,12 +5266,18 @@ let
       in
       builtins.attrNames conventions == [
         "configs"
+        "evalDataDirs"
         "libOverlays"
         "modules"
         "pkgOverlays"
         "pkgSets"
+        "sourceDirs"
       ]
       && registered == conventionsRegistriesOf byHand
+      && registered.evalDataDirs.ssh-keys.admins == root + "/eval-data-dirs/ssh-keys/admins"
+      && builtins.match ".*-app-source" registered.sourceDirs.rust-crates.app != null
+      && byConventions.caisson.evalDataDirs == registered.evalDataDirs
+      && byConventions.caisson.sourceDirs == registered.sourceDirs
       && registered.modules == { nixos = [ "conventions" ]; }
       && registered.configs == { nixpkgs = [ "probe" ]; }
       && registered.pkgSets == [ "probe" ]
@@ -5357,6 +5383,69 @@ let
           "extra"
           "probe"
         ];
+
+    # A structural caisson top exports the data directories its
+    # composition registers itself: `caisson.evalDataDirs.exported` and
+    # `caisson.sourceDirs.exported` keep the local entries by default.
+    # A composition that lists the project reads each exported entry
+    # under `<kind>.<project>/<name>`, as it reads an exported module,
+    # and an entry the producer took from a project it lists leaves
+    # only when a selector names it. A selector that returns nothing
+    # exports nothing.
+    dataDirsExportToListingProjects =
+      let
+        root = ./conventions/with-package-configs;
+        conventions = inputs.caisson.lib.caisson.conventions root;
+        producerLib = inputs.caisson.lib.caisson.mkLib (
+          conventionsLibArgs
+          // {
+            name = "producer";
+            projects = _dependencies: {
+              caisson = inputs.caisson;
+              upstream = {
+                evalDataDirs.ssh-keys.upstream-admins = root + "/eval-data-dirs/ssh-keys/admins";
+              };
+            };
+            inherit (conventions) evalDataDirs sourceDirs;
+          }
+        );
+        producerWith =
+          configModule:
+          producerLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            inherit configModule;
+          };
+        producer = producerWith { };
+        consumerOf =
+          top:
+          inputs.caisson.lib.caisson.mkLib (
+            conventionsLibArgs
+            // {
+              name = "consumer";
+              projects = _dependencies: {
+                caisson = inputs.caisson;
+                producer = top;
+              };
+            }
+          );
+        consumer = consumerOf producer;
+        silent = consumerOf (producerWith {
+          caisson.evalDataDirs.exported = _: { };
+          caisson.sourceDirs.export.enabled = false;
+        });
+      in
+      producer.evalDataDirs == {
+        ssh-keys.admins = root + "/eval-data-dirs/ssh-keys/admins";
+      }
+      && builtins.attrNames producer.sourceDirs.rust-crates == [ "app" ]
+      &&
+        consumer.caisson.evalDataDirs == {
+          ssh-keys."producer/admins" = root + "/eval-data-dirs/ssh-keys/admins";
+        }
+      && consumer.caisson.sourceDirs.rust-crates."producer/app" == producer.sourceDirs.rust-crates.app
+      && consumer.caisson-core.libManifest.evalDataDirProjects.ssh-keys."producer/admins" == "producer"
+      && silent.caisson.evalDataDirs == { }
+      && silent.caisson.sourceDirs == { };
 
     # The NixOS integration records what `nixos-rebuild` reads from a
     # configuration: the system, the VM, the VM with a boot loader,
@@ -7235,11 +7324,13 @@ let
         builtins.attrNames top == [
           "caisson"
           "checks"
+          "evalDataDirs"
           "lib"
           "libOverlays"
           "modules"
           "nixops4"
           "pkgOverlays"
+          "sourceDirs"
         ];
 
     # `getProviders` finalizes the root without outputs, so a provider
@@ -12421,10 +12512,11 @@ let
           }).checks.x86_64-linux.treefmt.drvPath;
 
     # A directory reader lists every entry of the directory it reads,
-    # and an entry that is not a directory holding a default.nix
-    # throws when it is read. A file beside the classes of a modules
-    # directory is listed as a class that holds one such entry under
-    # its name. An entry of a group of `configs` that names no
+    # and an entry that is not a directory holding a default.nix, or
+    # in a directory of data directories an entry that is not a
+    # directory, throws when it is read. A file beside the classes of a
+    # modules directory is listed as a class that holds one such entry
+    # under its name. An entry of a group of `configs` that names no
     # integration throws when it is read too. No configuration reads
     # the stray entries, so the caisson top lists its checks, and the
     # check `registries` reads them: it fails to build, and its message
@@ -12441,8 +12533,13 @@ let
       && has "  configs.\"README.md\".\"README.md\"\n"
       && has "  configs.flake.old\n"
       && has "  modules.\"README.md\".\"README.md\"\n"
+      && has "  evalDataDirs.\"README.md\".\"README.md\"\n"
+      && has "  evalDataDirs.ssh-keys.\"notes.md\"\n"
+      && has "  sourceDirs.rust-crates.\"notes.md\"\n"
       && !(has "configs.nixos.laptop")
       && !(has "modules.nixos.probe")
+      && !(has "evalDataDirs.ssh-keys.admins")
+      && !(has "sourceDirs.rust-crates.app")
       && builtins.elem "exit 1" (
         builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
       );

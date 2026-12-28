@@ -8,7 +8,7 @@
     #   flake-parts.url = "github:hercules-ci/flake-parts";
     #   parent.url = "github:nix-caisson/caisson";
 
-    deps.url = "path:../../dependencies";
+    deps.url = "path:../../../eval-data-dirs/flake-pins/dev-dependencies";
 
     parent.url = "path:../../..";
 

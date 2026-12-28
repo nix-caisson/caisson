@@ -23,17 +23,20 @@ in
 
   debug = false;
 
-  # The checks of caisson, with the pins of tests/dependencies that
-  # only the checks need. The caisson top gathers the checks of the
-  # configurations nested in the caisson top into its `checks` output,
-  # whatever `exported` selects. This selector exports nothing of
-  # the configuration, so a flake that reads the exports of
-  # caisson evaluates neither the configuration nor its pins: the
+  # The checks of caisson, with the pins of
+  # eval-data-dirs/flake-pins/dev-dependencies that only the checks
+  # need. The caisson top gathers the checks of the configurations
+  # nested in the caisson top into its `checks` output, whatever
+  # `exported` selects. This selector exports nothing of the
+  # configuration, so a flake that reads the exports of caisson
+  # evaluates neither the configuration nor its pins: the
   # configuration is evaluated when the `checks` output, the
   # `containerTests` output or the `nestedVmTests` output of caisson
   # is read.
   caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
-    inherit (lib.caisson.pins.flake-compat ../../../tests/dependencies) dependencies;
+    inherit (lib.caisson.pins.flake-compat lib.caisson.evalDataDirs.flake-pins.dev-dependencies)
+      dependencies
+      ;
   };
   caisson.flake-parts.exported = _: { };
 
