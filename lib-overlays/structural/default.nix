@@ -130,8 +130,8 @@
         # What a tool reads from a caisson top: the registries it
         # exports, the checks it gathers as `caisson.exportedChecks`
         # selects them (`checks.<system>.<name>`, which
-        # `nix-build -A checks` builds), and the configurations nested
-        # in it, each published under the output attribute set its
+        # `nix-build -A checks.<system>` builds), and the configurations
+        # nested in it, each published under the output attribute set its
         # integration declares and named from its path
         # (`nixosConfigurations.<name>`), with the manifest beside them
         # for `manifestOf` and `topside --file`, carrying the export

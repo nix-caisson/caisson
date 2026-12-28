@@ -306,6 +306,40 @@ let
       && s.undeclared.pin.url == null
       && !s.declared.pin.overridden;
 
+    # The same flake's relative path inputs: each is the `path:` ref
+    # Nix writes for it in a lock, whether flake.nix declares it as a
+    # bare relative path or as a `path:` ref.
+    pinsFlakeUnlockedRelativePathUrls =
+      let
+        tree = "/nix/store/55555555555555555555555555555555-source";
+        s =
+          (pins.flake {
+            self.outPath = ./fixtures/pins-flake-unlocked;
+            relative.outPath = tree;
+            relative-parent.outPath = tree;
+            relative-here.outPath = tree;
+            relative-dir.outPath = tree;
+            relative-path.outPath = tree;
+          }).dependencies;
+      in
+      s.relative.pin.url == "path:./sub"
+      && s.relative-parent.pin.url == "path:../sub"
+      && s.relative-here.pin.url == "path:."
+      && s.relative-dir.pin.url == "path:./sub?dir=inner"
+      && s.relative-path.pin.url == "path:./sub";
+
+    # The same flake's input that only a formal argument of its
+    # `outputs` names: Nix locks it as an indirect ref to its name.
+    pinsFlakeUnlockedFormalArgumentUrl =
+      let
+        s =
+          (pins.flake {
+            self.outPath = ./fixtures/pins-flake-unlocked;
+            formal.outPath = "/nix/store/55555555555555555555555555555555-source";
+          }).dependencies;
+      in
+      s.formal.pin.url == "flake:formal" && s.formal.pin.follows == null;
+
     # The same flake's `follows` inputs: the path each declares, with
     # the ref of the input it lands on when that is an input of the
     # flake, and no ref when it steps into the inputs of an input or

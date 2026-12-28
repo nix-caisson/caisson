@@ -20,6 +20,9 @@
 # - `composition`, what the mkLib call that composed the library
 #   declared, with each registry entry named by the file it was
 #   registered from;
+# - `pins`, the names of the `pin` of each dependency of the library,
+#   each project, and each dependency of the nix-unit configuration
+#   that has one;
 # - `dependencies`, the dependencies of the nix-unit configuration,
 #   `tests`, the file nix-unit reads, and `what`, the nix-unit
 #   configuration as messages name it.
@@ -71,7 +74,35 @@ let
 
   nodeOf = chain: id: if spec.nodes.${id}.closed then closed.${id} else sourceOf chain id;
 
-  sourcesOf = builtins.mapAttrs (_: id: closed.${id});
+  # The sources of `ids`, by name, each that had a `pin` outside the
+  # sandbox with a `pin` of the same names (`pinNames`, by name), every
+  # one of which fails when read: no pin reader runs here.
+  sourcesOf =
+    pinNames: ids:
+    builtins.mapAttrs (
+      name: id:
+      let
+        source = closed.${id};
+        names = pinNames.${name} or null;
+      in
+      if names == null then
+        source
+      else
+        source
+        // {
+          pin = builtins.listToAttrs (
+            builtins.map (field: {
+              name = field;
+              value = throw ''
+                caisson: a nix-unit test of ${spec.what} read `pin.${field}` of the source `${name}`.
+                nix-unit runs the tests in the build sandbox, where no pin reader runs, so pins
+                are not available there: each source is the store path its pin resolved to
+                outside the sandbox. Test what a pin holds outside the nix-unit configuration.
+              '';
+            }) names
+          );
+        }
+    ) ids;
 
   inherit (spec) composition;
 
@@ -97,7 +128,7 @@ let
 
   composed = core.mkLib (
     {
-      dependencies = sourcesOf composition.dependencies;
+      dependencies = sourcesOf spec.pins.libDependencies composition.dependencies;
       root =
         if composition.root == null then
           null
@@ -132,8 +163,13 @@ let
         { }
       else
         {
-          projects = _dependencies: sourcesOf composition.projects;
+          projects = _dependencies: sourcesOf spec.pins.projects composition.projects;
         }
+    )
+    // (
+      # The default updaters `upgrades` declared, which mkLib records
+      # again. The position of each is the position of this attribute.
+      if composition.upgrades == { } then { } else { inherit (composition) upgrades; }
     )
     // (
       if composition.defaultEcosystemSrc == { } then
@@ -175,5 +211,5 @@ in
 suite {
   inherit lib;
   manifest = lib.caisson-core.libManifest;
-  dependencies = sourcesOf spec.dependencies;
+  dependencies = sourcesOf spec.pins.dependencies spec.dependencies;
 }

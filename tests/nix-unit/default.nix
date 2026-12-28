@@ -19,6 +19,13 @@
 # input `b` has `a` as its input. Its nix-unit configuration
 # `input-cycle` builds: the sandbox evaluates the cycle again and its
 # cases read around it.
+#
+# A third caisson top (sandbox-records) has dependencies that
+# `pins.flake` read, a root, and a default updater that `upgrades`
+# declares. Its nix-unit configuration `sandbox-records` builds: in the
+# sandbox, the manifest records the declared updater, the root has its
+# fixed names, and each pinned source has a `pin` whose fields fail when
+# read. The assertion below checks the same values outside the sandbox.
 { inputs }:
 let
   core = inputs.caisson.lib.caisson-core;
@@ -116,7 +123,67 @@ let
   };
 
   inputCycleCheck = (inputCycleLib.caisson.flake-parts.mkTopConfiguration { }).checks.${system}.unit;
+
+  # The dependencies and the root as `pins.flake` reads them for a flake
+  # whose source is the source of caisson, and a default updater
+  # declared for one of the dependencies.
+  pinned = inputs.caisson.lib.caisson.pins.flake {
+    self = {
+      inherit (inputs.caisson) outPath;
+      narHash = "sha256-ROOT";
+    };
+    inherit (inputs) nixpkgs flake-parts;
+  };
+
+  sandboxRecordsLib = core.mkLib {
+    name = "sandbox-records";
+    inherit (pinned) dependencies root;
+    upgrades.nixpkgs.updater = "release";
+    systems = [ "x86_64-linux" ];
+    projects = _dependencies: { caisson = inputs.caisson; };
+    defaultEcosystemSrc = dependencies: {
+      nixpkgs-lib = dependencies.nixpkgs;
+    };
+    inherit (inputs.caisson.lib.caisson.conventions ./sandbox-records) configs;
+    pkgSets = lib: {
+      default = lib.caisson.nixpkgs.mkConfiguration { };
+    };
+  };
+
+  sandboxRecordsManifest = sandboxRecordsLib.caisson-core.libManifest;
+
+  # The values the cases of `sandbox-records` expect in the sandbox, as
+  # the library holds them outside it.
+  sandboxRecordsOutside = {
+    updater = sandboxRecordsManifest.dependencies.nixpkgs.upgrade.updater;
+    root = {
+      inherit (sandboxRecordsManifest.root) rev dirtyRev narHash;
+    };
+    pins = [
+      (pinned.dependencies.nixpkgs ? pin)
+      (sandboxRecordsLib.caisson.dependencies.nixpkgs ? pin)
+      (sandboxRecordsManifest.dependencies.flake-parts.pin ? url)
+    ];
+  };
+
+  sandboxRecordsCheck =
+    (sandboxRecordsLib.caisson.flake-parts.mkTopConfiguration { }).checks.${system}.unit;
 in
+assert
+  sandboxRecordsOutside == {
+    updater = "release";
+    root = {
+      rev = null;
+      dirtyRev = null;
+      narHash = "sha256-ROOT";
+    };
+    pins = [
+      true
+      true
+      true
+    ];
+  }
+  || throw "the library of sandbox-records holds ${builtins.toJSON sandboxRecordsOutside} outside the sandbox";
 assert
   !(builtins.tryEval importedProjectCheck.drvPath).success
   || throw "the check of a nix-unit configuration whose library imports a project evaluated";
@@ -131,6 +198,7 @@ pkgs.runCommand "nix-unit-integration"
     passing = top.checks.${system}."passing/unit";
     inherit failing;
     inputCycle = inputCycleCheck;
+    sandboxRecords = sandboxRecordsCheck;
   }
   ''
     grep -qF '❌ testFailsOnPurpose' $failing/testBuildFailure.log

@@ -28,6 +28,12 @@
 #   caisson's `callFlake` over its inputs (sandbox.nix). No pin reader
 #   runs in the sandbox, because a pin reader calls `fetchTree`, which
 #   downloads a source even when the source is already in the store.
+#   The record names the fields of the `pin` of each source.
+# - The root of the library is named by its store path and its source
+#   information, every field of the root null included.
+# - The default updaters that `upgrades` declared are recorded, and the
+#   sandbox declares them again, so the manifest records the position
+#   of each in sandbox.nix.
 # - Every registry entry of the library is named by the file it was
 #   registered from, and the sandbox registers it again from that file
 #   with the constructor that caisson-core's directory readers use.
@@ -35,12 +41,16 @@
 #   the library applied them.
 #
 # The library composed in the sandbox differs from the library of a
-# module of the declaring configuration in two places, and a test that
-# reads either fails with a message that names it:
+# module of the declaring configuration in three places, and a test
+# that reads any of them fails with a message that names it:
 #
 # - The record does not hold the declarations of the package configs of
 #   the library, which are functions, so the library has the names of
 #   its package configs and no package config.
+# - The record does not hold the pins of the sources, and no pin reader
+#   runs in the sandbox, so each source that has a `pin` has the names
+#   of its pin and no pin. This holds for the dependencies and the projects of
+#   the library and for the dependencies of the nix-unit configuration.
 # - The record holds no evaluation, so the library has no evaluation
 #   manifest, `lib.caisson-core.evalManifest`. That manifest holds the
 #   evaluation of the declaring configuration, the configurations above
@@ -307,6 +317,26 @@
                 ${ecosystem} source that is none of its dependencies.
               ''
           ) (libManifest.defaultEcosystemSrcNames or { });
+
+          # The names of the `pin` of each source that has one, without
+          # `dir`, which mkLib reads to relativize a pin. The sandbox
+          # gives each such source a `pin` with these names, each of
+          # which fails when read, since no pin reader runs there.
+          pinNamesOf = builtins.mapAttrs (
+            _: source:
+            if builtins.isAttrs source && source ? pin && builtins.isAttrs source.pin then
+              builtins.attrNames (builtins.removeAttrs source.pin [ "dir" ])
+            else
+              null
+          );
+
+          # The default updaters `upgrades` declared, by dependency name:
+          # each recorded dependency whose `upgrade` has a position.
+          upgrades = builtins.mapAttrs (_: dependency: { inherit (dependency.upgrade) updater args; }) (
+            final.filterAttrs (
+              _: dependency: builtins.isAttrs dependency && (dependency.upgrade.position or null) != null
+            ) (libManifest.dependencies or { })
+          );
         in
         {
           callFlake = "${../framework/call-flake.nix}";
@@ -322,17 +352,22 @@
           composition = {
             dependencies = idsOf libDependencies;
             projects = idsOf projects;
+            # A root has fixed names, each null where the pin reader has
+            # no value, so the root keeps every name with a value that
+            # JSON writes, null included.
             root =
               if root == null then
                 null
               else
                 {
-                  info = sourceInfoOf root;
+                  info = final.filterAttrs (
+                    _: value: value == null || builtins.isString value || builtins.isInt value || builtins.isBool value
+                  ) (builtins.removeAttrs root [ "outPath" ]);
                   path = toString root.outPath;
                 };
             name = libManifest.name or null;
             systems = libManifest.systems or null;
-            inherit defaultEcosystemSrc libOverlayImports;
+            inherit defaultEcosystemSrc libOverlayImports upgrades;
             libOverlays = builtins.mapAttrs (name: fileOf "the lib overlay `${name}`" "origin") libOverlays;
             modules = classEntries "module" (libManifest.modules or { });
             configs = classEntries "config" (libManifest.configs or { });
@@ -342,6 +377,11 @@
             pkgSets = builtins.attrNames (libManifest.pkgSets or { });
           };
           dependencies = idsOf dependencies;
+          pins = {
+            libDependencies = pinNamesOf (libManifest.dependencies or { });
+            projects = pinNamesOf (libManifest.projects or { });
+            dependencies = pinNamesOf (manifest.dependencies or libManifest.dependencies or { });
+          };
           tests = inStore "the file of the tests" tests;
           inherit what;
         };

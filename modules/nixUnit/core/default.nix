@@ -33,11 +33,14 @@
       record of the library and from the store paths of its
       dependencies, so the file must lie in the Nix store, as every file
       of a flake does. The record holds neither the declarations of the
-      package configs, which are functions, nor the evaluation of the
-      declaring configuration. So the library the file receives has the
-      names of its package configs and no package config, and it has no
-      evaluation manifest, `lib.caisson-core.evalManifest`. A test that
-      reads either fails with a message that names it.
+      package configs, which are functions, nor the pins of the sources,
+      nor the evaluation of the declaring configuration. So the library
+      the file receives has the names of its package configs and no
+      package config. Each source with a `pin`, among the dependencies
+      and projects of the library and the dependencies of this nix-unit
+      configuration, has the names of its pin and no pin. The library has
+      no evaluation manifest, `lib.caisson-core.evalManifest`. A test
+      that reads any of these fails with a message that names it.
     '';
   };
 
