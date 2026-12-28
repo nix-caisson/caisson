@@ -62,8 +62,9 @@
         else
           toString value;
 
-      # The home-manager this composition declares:
-      # `defaultEcosystemSrc.home-manager` of the mkLib call, else the
+      # The home-manager this composition declares: the `home-manager`
+      # that the `defaultEcosystemSrc` function of the mkLib call
+      # returns, else the
       # pinned source of that name; null when it declares none. The layered
       # lookup of the integrations entry, read without its miss
       # message: a composition may leave the home-manager source to the
@@ -99,9 +100,10 @@
           mkHmLib declaredSrc final
         else
           throw ''
-            lib.hm: this composition declares no home-manager. Declare it as
-            `defaultEcosystemSrc.home-manager` in the mkLib call, or pin a
-            source named `home-manager` in the `dependencies` passed to mkLib; a configuration
+            lib.hm: this composition declares no home-manager. Return a
+            `home-manager` from the `defaultEcosystemSrc` function of the mkLib
+            call, or pin a source named `home-manager` in the `dependencies`
+            passed to mkLib; a configuration
             that names its home-manager through `ecosystemSrc` runs on the
             composed library carrying `hm` from that source.
           '';
@@ -189,8 +191,8 @@
             from the home-manager this composition declares,
               ${declaredSrc}.
             A home-manager evaluation runs on one library, so the two must be
-            the same source. Declare the other source as
-            `defaultEcosystemSrc.home-manager` in a mkLib call and evaluate
+            the same source. Return the other source as `home-manager` from
+            the `defaultEcosystemSrc` function of a mkLib call and evaluate
             under the library that composes, or drop the `ecosystemSrc`
             argument.
           '';

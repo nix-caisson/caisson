@@ -62,8 +62,9 @@ let
     if found == null then
       throw ''
         caisson's `colmena-deployment` NixOS module needs the colmena source.
-        Declare `defaultEcosystemSrc.colmena` in the mkLib call, or pin a
-        source named `colmena` in the `dependencies` passed to mkLib.
+        Return a `colmena` from the `defaultEcosystemSrc` function of the mkLib
+        call, or pin a source named `colmena` in the `dependencies` passed to
+        mkLib.
       ''
     else
       lib.caisson.integrations.resolveEcosystemSrc ecosystem { };

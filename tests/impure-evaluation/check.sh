@@ -267,6 +267,70 @@ NPINS_OVERRIDE_local_repo_v2="$work/local" holds \
      !(pin ? dir) && !pin.workingTreeNamed
      && pin.files == { refs = \"npins/sources.json\"; revisions = \"npins/sources.json\"; }"
 
+# A flakeless caisson top whose root is `pins.gitRoot` of its working
+# tree, with the nix-unit configurations `t` and `u` registered from
+# that tree. The record of `t` names its files at the same positions
+# in the root's store copy. The file of the tests of `u` is not
+# tracked, so the root's copy does not hold it, and the record of `u`
+# refuses it. The package set is a stand-in whose `writeText` is
+# `builtins.toFile`, so the record is written without a build.
+unit="$work/nix-unit"
+mkdir -p "$unit/configs/nix-unit/t" "$unit/configs/nix-unit/u"
+printf '{ ... }: { testTrue = { expr = true; expected = true; }; }\n' > "$unit/configs/nix-unit/t/tests.nix"
+printf '{ ... }: { tests = ./tests.nix; }\n' > "$unit/configs/nix-unit/t/default.nix"
+printf '{ ... }: { tests = ./untracked.nix; }\n' > "$unit/configs/nix-unit/u/default.nix"
+git -C "$unit" init -q
+git -C "$unit" add configs
+git -C "$unit" commit -q -m init
+printf '{ ... }: { }\n' > "$unit/configs/nix-unit/u/untracked.nix"
+
+unitRecord="name: let
+    base = lib.caisson-core.libManifest;
+    root = $gitRoot (/. + \"$unit\");
+    composed = lib.caisson-core.mkLib {
+      dependencies = { inherit (base.dependencies) nixpkgs-lib; };
+      inherit root;
+      systems = [ \"x86_64-linux\" ];
+      modules = _: base.modules;
+      libOverlays = _: lib.filterAttrs (name: _: !(lib.hasPrefix \"caisson-core/\" name)) base.libOverlays;
+      configs = composed: composed.caisson-core.mkModules (/. + \"$unit/configs\");
+      pkgSets = _: {
+        default = { name, parent }: {
+          _type = \"caisson-manifest\";
+          type = \"nixpkgs\";
+          inherit name parent;
+          children.nixpkgs.x86_64-linux = {
+            _type = \"caisson-manifest\";
+            type = \"nixpkgs\";
+            name = \"x86_64-linux\";
+            value.writeText = builtins.toFile;
+          };
+        };
+      };
+    };
+    top = composed.caisson.structural.mkTopConfiguration {
+      configModule = { lib, ... }: {
+        caisson.nix-unit.configurations = lib.caisson.nix-unit.mkConfigurations { };
+      };
+    };
+    unit = top.caisson.manifest.children.system.x86_64-linux.children.nix-unit.\${name};
+    expression = builtins.readFile unit.outputs.expression;
+    data = builtins.elemAt (builtins.match \".*data = ([^;]+); .*\" expression) 0;
+  in { inherit root; record = builtins.fromJSON (builtins.unsafeDiscardStringContext (builtins.readFile data)); }"
+
+holds "a nix-unit record names a file in the working tree of a gitRoot at its position in the root's copy" \
+  "let
+     inherit (($unitRecord) \"t\") root record;
+     copy = builtins.unsafeDiscardStringContext (toString root.outPath);
+   in
+     record.tests == \"\${copy}/configs/nix-unit/t/tests.nix\"
+     && record.composition.configs.nix-unit.t == \"\${copy}/configs/nix-unit/t\"
+     && record.composition.root.path == copy"
+
+refuses "a nix-unit record refuses a file in the working tree of a gitRoot that git does not track" \
+  "(($unitRecord) \"u\").record" \
+  "is the file \`$unit/configs/nix-unit/u/untracked.nix\`, which is in the working"
+
 # The same lock read by `pins.flake-compat` and by call-flake.nix of
 # the Nix source, the expression flake-compat follows, in CALL_FLAKE_NIX:
 # a relative path input of the flake itself (`sub`), and one inside an

@@ -17,8 +17,8 @@
 # the NixOS module collection, each supplied from a separate key, so a
 # flake that takes the library from its nixpkgs checkout names that
 # checkout under `nixpkgs-lib` as well. What a composition supplies for
-# a part is its `defaultEcosystemSrc.<name>`, else the source it pins
-# under that exact name.
+# a part is the `<name>` its `defaultEcosystemSrc` function returns,
+# else the source it pins under that exact name.
 #
 # The source is read from `prev.caisson-core.ecosystemSrc`, which
 # caisson-core publishes in the first layers of a library from the

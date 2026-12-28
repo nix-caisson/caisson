@@ -31,10 +31,12 @@
 # the same values outside the sandbox.
 #
 # A fourth caisson top (sandbox-paths) has no root, an eval data
-# directory, and source directories below the copy of a directory and
-# below the store path of a dependency. Its nix-unit configuration
-# `sandbox-paths` builds: in the sandbox, each of them is at the path
-# it has outside.
+# directory registered as a path and one registered as a string, source
+# directories below the copy of a directory and below the store path of
+# a dependency, and two dependencies that are no flake. Its nix-unit
+# configuration `sandbox-paths` builds: in the sandbox, each directory
+# is at the path it has outside, the string is the same string, and
+# each dependency has the source information it has outside.
 { inputs }:
 let
   core = inputs.caisson.lib.caisson-core;
@@ -200,21 +202,39 @@ let
   # A library with no root, so each file it registers is named through
   # the store path that holds it, and source directories below a store
   # path: one below the copy of a directory and one below the store path
-  # of a dependency.
+  # of a dependency. It has two dependencies that are no flake: `tree`,
+  # the tree of flake-parts as Nix gives an input with `flake = false`,
+  # and `data`, a relative path input that pins.flake-compat reads. It
+  # registers an eval data directory as a path and one as a string with
+  # the store path of a dependency as its context.
+  sandboxPathsConventions = inputs.caisson.lib.caisson.conventions ./sandbox-paths;
   sandboxPathsLib = core.mkLib {
     name = "sandbox-paths";
     dependencies = {
       inherit (inputs) nixpkgs flake-parts;
+      tree =
+        let
+          inherit (inputs.flake-parts) sourceInfo;
+        in
+        sourceInfo
+        // {
+          inherit sourceInfo;
+          inherit (sourceInfo) outPath;
+        };
+      inherit ((inputs.caisson.lib.caisson.pins.flake-compat ./sandbox-paths/pins).dependencies) data;
     };
     systems = [ "x86_64-linux" ];
     projects = _dependencies: { caisson = inputs.caisson; };
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    inherit (inputs.caisson.lib.caisson.conventions ./sandbox-paths)
-      configs
-      evalDataDirs
-      ;
+    inherit (sandboxPathsConventions) configs;
+    evalDataDirs =
+      lib:
+      sandboxPathsConventions.evalDataDirs lib
+      // {
+        strings.below-a-dependency = "${lib.caisson.dependencies.flake-parts}/lib";
+      };
     sourceDirs = lib: {
       below = {
         copy = "${lib.caisson-core.mkSourceDir ./sandbox-paths/crates}/app";

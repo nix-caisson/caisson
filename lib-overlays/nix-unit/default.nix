@@ -24,13 +24,18 @@
 #
 # - Every source the library and the configuration reach, the
 #   dependencies, the projects and the inputs of each, is named by its
-#   store path, and a source that is a flake is evaluated again with
-#   caisson's `callFlake` over its inputs (sandbox.nix). No pin reader
+#   store path and its source information. A source that is a flake is
+#   evaluated again with caisson's `callFlake` over its inputs, and a
+#   source that is no flake is its source information with `sourceInfo`
+#   and `outPath`, as Nix gives it (sandbox.nix). No pin reader
 #   runs in the sandbox, because a pin reader calls `fetchTree`, which
 #   downloads a source even when the source is already in the store.
 #   The record names the fields of the `pin` of each source.
 # - The root of the library is named by its store path and its source
-#   information, every field of the root null included.
+#   information, every field of the root null included. A file in the
+#   working tree the root was fetched from (`root.workingTree`, as
+#   `pins.gitRoot` gives it) is named at the same position in the
+#   root's store path, as mkLib states a pin directory in that tree.
 # - The default updaters that `upgrades` declared are recorded, and the
 #   sandbox declares them again, so the manifest records the position
 #   of each in sandbox.nix.
@@ -38,7 +43,9 @@
 #   registered from, and the sandbox registers it again from that file
 #   with the constructor that caisson-core's directory readers use.
 #   An eval data directory is the directory itself, named as such a
-#   file is. A source directory is a copy in the store, named by its
+#   file is: one registered as a path is a path in the sandbox, and one
+#   registered as a string is the same string with the same context. A
+#   source directory is a copy in the store, named by its
 #   store path and the name of that store path, and the sandbox copies
 #   it to the store again under that name, which gives the same store
 #   path.
@@ -73,6 +80,8 @@
 # - a file outside the Nix store, which is not in the sandbox; evaluate
 #   the caisson top as a flake, whose files Nix copies to the store, or
 #   move the file into a source the caisson top pins;
+# - a file in the working tree of the root that the root's store copy
+#   does not hold, such as a file git does not track; track it in git;
 # - a source directory that a derivation built, which no copy of a
 #   directory gives; register the directory with
 #   `lib.caisson-core.mkSourceDir`;
@@ -142,13 +151,21 @@
           root = libManifest.root or null;
           rootString =
             if root == null then null else builtins.unsafeDiscardStringContext (toString root.outPath);
+          # The directory of the working tree the root was fetched
+          # from, as `pins.gitRoot` names it, or null.
+          workingTreeString =
+            if root == null || (root.workingTree or null) == null then null else toString root.workingTree;
 
           # A file as the sandbox names it: a string that carries the
           # store path holding the file as its context, so the
           # derivation that writes the string depends on that store path.
           # A file inside the root of the caisson top is named under the
-          # store path of the root. Any other file in the store is named
-          # under the store path its name begins with.
+          # store path of the root. A file inside the working tree of the
+          # root is named at the same position under the store path of
+          # the root, as mkLib states a pin directory inside it, and a
+          # file the root's copy does not hold is refused. Any other file
+          # in the store is named under the store path its name begins
+          # with.
           #
           # Nix copies a flake source to the store when a derivation
           # depends on it, so a source can be read in an evaluation before
@@ -168,10 +185,27 @@
               storePathOf =
                 path: if toString (dirOf path) == builtins.storeDir then path else storePathOf (dirOf path);
               storeName = builtins.substring 33 (builtins.stringLength storePath) (baseNameOf storePath);
+              inWorkingTree =
+                workingTreeString != null
+                && (plain == workingTreeString || final.hasPrefix "${workingTreeString}/" plain);
+              inRootCopy =
+                toString root.outPath
+                + builtins.substring (builtins.stringLength workingTreeString) (builtins.stringLength plain) plain;
             in
             if rootString != null && (plain == rootString || final.hasPrefix "${rootString}/" plain) then
               toString root.outPath
               + builtins.substring (builtins.stringLength rootString) (builtins.stringLength plain) plain
+            else if inWorkingTree then
+              if builtins.pathExists inRootCopy then
+                inRootCopy
+              else
+                throw ''
+                  caisson: ${what} runs nix-unit in the build sandbox, which holds only files in
+                  the Nix store, and ${entry} is the file `${string}`, which is in the working
+                  tree of the root, `${workingTreeString}`, but not in the root's store copy,
+                  `${rootString}`. Git copies only the files it tracks. Track the file in git
+                  (`git add`).
+                ''
             else if final.hasPrefix "${builtins.storeDir}/" plain && builtins.length parts >= 4 then
               if builtins.isPath file then
                 # Interpolating a path in the store copies it to another
@@ -230,6 +264,16 @@
             let
               isFlake = isFlakeSource source;
               outPath = inStore entry (if builtins.isAttrs source then source.outPath else source);
+              # The `outPath` of the source information where it differs
+              # from the `outPath` of the source: the tree a relative path
+              # input lies in, or the tree whose subdirectory `dir` the
+              # source is. Null where the two are the same.
+              sourceInfoPath =
+                let
+                  path = if builtins.isAttrs source then source.sourceInfo.outPath or null else null;
+                  plainOf = value: builtins.unsafeDiscardStringContext (toString value);
+                in
+                if path == null || plainOf path == plainOf source.outPath then null else inStore entry path;
               within = [ (flakeKeyOf source) ] ++ chain;
               edgeOf =
                 name: input:
@@ -263,6 +307,7 @@
                   _: edge: if edge ? graph then { inherit (edge.graph) id; } else { inherit (edge) back; }
                 ) edges;
                 info = sourceInfoOf source;
+                inherit sourceInfoPath;
                 closed = reach == 0;
               };
               id = builtins.hashString "sha256" (builtins.unsafeDiscardStringContext (builtins.toJSON node));
@@ -314,8 +359,19 @@
             ) registry;
 
           # An eval data directory is the directory itself, named as the
-          # file of a registry entry is.
-          evalDataDirOf = key: inStore "the eval data directory ${key}";
+          # file of a registry entry is, and whether it was registered as
+          # a string. A string keeps its context, which JSON does not
+          # write, so the record holds the context beside it.
+          evalDataDirOf =
+            key: entry:
+            let
+              file = inStore "the eval data directory ${key}" entry;
+              string = !(builtins.isPath entry);
+            in
+            {
+              inherit file string;
+              context = if string then builtins.getContext file else { };
+            };
 
           # A source directory is a store path that a copy of a directory
           # made, as `mkSourceDir` makes it, or a directory below one,

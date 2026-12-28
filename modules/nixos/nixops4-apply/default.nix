@@ -36,8 +36,9 @@ let
     if found == null then
       throw ''
         caisson's `nixops4-apply` NixOS module needs the nixops4-nixos source.
-        Declare `defaultEcosystemSrc.nixops4-nixos` in the mkLib call, or pin a
-        source named `nixops4-nixos` in the `dependencies` passed to mkLib.
+        Return a `nixops4-nixos` from the `defaultEcosystemSrc` function of the
+        mkLib call, or pin a source named `nixops4-nixos` in the `dependencies`
+        passed to mkLib.
       ''
     else
       lib.caisson.integrations.resolveEcosystemSrc ecosystem { };

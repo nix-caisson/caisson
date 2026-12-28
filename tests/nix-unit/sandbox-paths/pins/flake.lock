@@ -1,0 +1,23 @@
+{
+  "nodes": {
+    "data": {
+      "flake": false,
+      "locked": {
+        "path": "./data",
+        "type": "path"
+      },
+      "original": {
+        "path": "./data",
+        "type": "path"
+      },
+      "parent": []
+    },
+    "root": {
+      "inputs": {
+        "data": "data"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}

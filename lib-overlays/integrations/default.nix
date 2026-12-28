@@ -1508,12 +1508,13 @@
             else
               dependency;
           # `upgrades` is an argument of mkLib alone, so an added
-          # dependency that is an attribute set carries the default
-          # updater mkLib records for a dependency `upgrades` does not
-          # name: the pin system's updater.
+          # dependency with a `pin` carries the default updater mkLib
+          # records for a dependency `upgrades` does not name: the pin
+          # system's updater. A dependency without a `pin` has no pin
+          # system to move it and is kept as it is, as mkLib keeps it.
           recorded =
             dependency:
-            if builtins.isAttrs dependency then
+            if builtins.isAttrs dependency && (dependency.pin or null) != null then
               relativized dependency
               // {
                 upgrade = {

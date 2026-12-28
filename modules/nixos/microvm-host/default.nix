@@ -55,8 +55,9 @@ let
     if found == null then
       throw ''
         caisson's `microvm-host` NixOS module needs the microvm.nix source.
-        Declare `defaultEcosystemSrc.microvm` in the mkLib call, or pin a
-        source named `microvm` in the `dependencies` passed to mkLib.
+        Return a `microvm` from the `defaultEcosystemSrc` function of the mkLib
+        call, or pin a source named `microvm` in the `dependencies` passed to
+        mkLib.
       ''
     else
       integrations.resolveEcosystemSrc ecosystem { };
