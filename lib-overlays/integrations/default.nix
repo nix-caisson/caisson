@@ -383,7 +383,9 @@
       # given `configModule` is not checked, and the file stays
       # registered for everything else that reads the registry. With `optional`,
       # it has no config module and returns null: the structural
-      # integration and the nixpkgs config `default` pass it. A
+      # integration passes it for a nested configuration and for a
+      # caisson top with nothing registered for the integration, and
+      # the nixpkgs config `default` passes it. A
       # configuration declared with no config module passes
       # `configModule = { };`. A module given is returned as it was
       # given, except an inline module, which is returned with a
@@ -5677,16 +5679,52 @@
               builtins.mapAttrs (_: final.caisson-core.namePathOf) value;
           # A value is declared when it is the configuration declared
           # under its name. A configuration of another integration, or
-          # one nested elsewhere, with the same name is not.
+          # one nested elsewhere, with the same name is not. The empty
+          # evaluation results by system of a configuration with no
+          # system in force carry no name, and an empty attribute set
+          # is declared where such a configuration is declared.
           isDeclared =
             value:
             let
               name = nameOf value;
             in
-            name == ""
-            || (
-              name != null && configurations ? ${name} && identityOf value == identityOf configurations.${name}
+            if isEvaluations value && value == { } then
+              builtins.any (configuration: isEvaluations configuration && configuration == { }) (
+                builtins.attrValues configurations
+              )
+            else
+              name != null
+              && name != ""
+              && configurations ? ${name}
+              && identityOf value == identityOf configurations.${name};
+          # Where a configuration is nested, from the caisson top.
+          pathOf =
+            value:
+            showNamePath (
+              if final.caisson-core.isDeferred value then
+                final.caisson-core.namePathOf value.parent
+                ++ [
+                  {
+                    inherit (value) type name;
+                  }
+                ]
+              else
+                final.caisson-core.namePathOf value
             );
+          # The systems of the evaluation results by system `value` that
+          # are evaluation results of the configuration declared as
+          # `name`, and the evaluation results of the others.
+          systemsOf =
+            name: value:
+            let
+              own = configurations.${name};
+              isOwn =
+                system:
+                isEvaluations own
+                && own ? ${system}
+                && final.caisson-core.namePathOf value.${system} == final.caisson-core.namePathOf own.${system};
+            in
+            final.partition isOwn (builtins.attrNames value);
           describe =
             value:
             let
@@ -5710,20 +5748,38 @@
             else if type == "lambda" then
               "a function"
             else if isManifest value || final.caisson-core.isDeferred value then
-              "the ${value.type or "unknown"} configuration `${
-                toString (value.name or "(unnamed)")
-              }`, which is not declared in ${declared}"
+              let
+                name = value.name or null;
+                type = value.type or "unknown";
+              in
+              if type == integration && name != null && configurations ? ${name} then
+                "the ${type} configuration `${toString name}` nested at ${pathOf value}, not the configuration declared as `${toString name}` in ${declared}"
+              else
+                "the ${type} configuration `${
+                  toString (value.name or "(unnamed)")
+                }`, which is not declared in ${declared}"
             else if isEvaluations value then
               let
                 name = nameOf value;
-                types = final.unique (
-                  builtins.map (evaluation: evaluation.type or "unknown") (builtins.attrValues value)
+                types = builtins.concatStringsSep " and " (
+                  final.unique (builtins.map (evaluation: evaluation.type or "unknown") (builtins.attrValues value))
                 );
+                systems = systemsOf name value;
+                own = configurations.${name};
               in
-              if name == null then
+              if value == { } then
+                "an empty attribute set, which is not one of the configurations declared in ${declared}"
+              else if name == null then
                 "the evaluation results by system of more than one configuration"
+              else if types == integration && configurations ? ${name} && systems.wrong == [ ] then
+                "a part of the ${types} configuration declared as `${toString name}` in ${declared}, its evaluation results for ${builtins.concatStringsSep ", " systems.right} of its systems ${builtins.concatStringsSep ", " (builtins.attrNames own)}"
+              else if types == integration && configurations ? ${name} then
+                let
+                  system = builtins.head systems.wrong;
+                in
+                "the evaluation results by system of the ${types} configuration `${toString name}` whose result for ${system} is nested at ${pathOf value.${system}}, not the configuration declared as `${toString name}` in ${declared}"
               else
-                "the evaluation results by system of the ${builtins.concatStringsSep " and " types} configuration `${toString name}`, which is not declared in ${declared}"
+                "the evaluation results by system of the ${types} configuration `${toString name}`, which is not declared in ${declared}"
             else
               "an attribute set that is not a configuration";
           check =

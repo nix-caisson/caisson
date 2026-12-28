@@ -3794,6 +3794,39 @@ in
           };
         };
 
+      # A structural caisson top whose name finds no registered
+      # structural configuration is refused where configurations are
+      # registered for the structural integration.
+      "test: a structural caisson top whose name finds no registered structural configuration is refused" =
+        {
+          expr = builtins.attrNames (
+            selfNestingLib.caisson.structural.mkTopConfiguration { moduleImports = _lib: [ ]; }
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = "the structural configuration `self-nesting` is given no `configModule`, and[[:space:]]+no configuration is registered under its name, at configs/structural/self-nesting.[[:space:]]+The configurations registered for structural are host, loop, ping, pong.";
+          };
+        };
+
+      # A nested structural configuration needs no registration: with
+      # nothing registered under its name, it has no config module.
+      "test: a nested structural configuration with nothing registered under its name has no config module" =
+        {
+          expr =
+            let
+              top = selfNestingTop (
+                { lib, ... }:
+                {
+                  caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                    moduleImports = _lib: [ ];
+                  };
+                }
+              );
+            in
+            builtins.deepSeq (structuralAt top [ "group" ]).value.config.caisson.exports true;
+          expected = true;
+        };
+
       # `configModule = { }` declares a configuration with no config
       # module, where nothing is registered under its name.
       "test: a configuration given an empty configModule has no config module" = {
@@ -5185,6 +5218,155 @@ in
             }).nixosConfigurations;
         expected = [ "original" ];
       };
+
+      # An empty attribute set is the evaluation results by system of a
+      # configuration with no system in force, and is refused where no
+      # such configuration is declared.
+      "test: a selector that returns an empty attribute set is refused" = {
+        expr =
+          (selectorTop (configurations: {
+            inherit (configurations) original;
+            extra = { };
+          })).nixosConfigurations;
+        expectedError = {
+          type = "ThrownError";
+          msg = "returns `extra` as an empty attribute set, which is not one of the configurations declared in `caisson\\.nixos\\.configurations`";
+        };
+      };
+
+      # The empty evaluation results by system of a configuration with
+      # no system in force are among the configurations the selector
+      # receives, under any name.
+      "test: a selector that returns the empty evaluation results of a configuration with no system in force is accepted" =
+        {
+          expr =
+            let
+              top =
+                (caisson.mkLib {
+                  dependencies = dependenciesWithNixos;
+                  name = "no-system";
+                  defaultEcosystemSrc = nixosEcosystemSrc;
+                  systems = [ "x86_64-linux" ];
+                  libOverlays = _lib: {
+                    nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+                  };
+                }).caisson.structural.mkTopConfiguration
+                  {
+                    moduleImports = _lib: [ ];
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forChildren.systems = [ ];
+                        caisson.nixos.configurations.original = lib.caisson.nixos.mkConfiguration {
+                          configModule = probeModule;
+                        };
+                        caisson.nixos.exported = configurations: { renamed = configurations.original; };
+                      };
+                  };
+            in
+            top.nixosConfigurations or { };
+          expected = { };
+        };
+
+      # A configuration of another integration declared under the name
+      # `""` is not the configuration of the empty name it is mistaken
+      # for: it is refused, and not published.
+      "test: a selector that returns a configuration of another integration named with the empty name is refused" =
+        {
+          expr =
+            (sameNameTop (
+              { config, lib, ... }:
+              {
+                caisson.structural.configurations."" = lib.caisson.structural.mkConfiguration {
+                  moduleImports = _lib: [ ];
+                  configModule = { };
+                };
+                caisson.nixos.exported =
+                  configurations:
+                  if lib.caisson-core.evalManifest.childless then
+                    configurations
+                  else
+                    configurations // { other = config.caisson.structural.configurations.""; };
+              }
+            )).nixosConfigurations;
+          expectedError = {
+            type = "ThrownError";
+            msg = "returns `other` as the structural configuration ``, which is not declared in `caisson\\.nixos\\.configurations`";
+          };
+        };
+
+      # The evaluation results of some of the systems of a declared
+      # configuration are refused as a part of that configuration.
+      "test: a selector that returns a declared configuration for some of its systems is refused as a part of it" =
+        {
+          expr =
+            (
+              (caisson.mkLib {
+                dependencies = dependenciesWithNixos;
+                name = "part";
+                defaultEcosystemSrc = nixosEcosystemSrc;
+                systems = [
+                  "x86_64-linux"
+                  "aarch64-linux"
+                ];
+                libOverlays = _lib: {
+                  nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+                };
+              }).caisson.structural.mkTopConfiguration
+                {
+                  moduleImports = _lib: [ ];
+                  configModule =
+                    { lib, ... }:
+                    {
+                      caisson.nixos.configurations.original = lib.caisson.nixos.mkConfiguration {
+                        configModule = probeModule;
+                      };
+                      caisson.nixos.exported = configurations: {
+                        original = { inherit (configurations.original) x86_64-linux; };
+                      };
+                    };
+                }
+            ).nixosConfigurations;
+          expectedError = {
+            type = "ThrownError";
+            msg = "returns `original` as a part of the nixos configuration declared as `original` in `caisson\\.nixos\\.configurations`, its evaluation results for x86_64-linux of its systems aarch64-linux, x86_64-linux, where one of the";
+          };
+        };
+
+      # A configuration of the same integration and name nested
+      # elsewhere is refused with the path it is nested at.
+      "test: a selector that returns a configuration of a declared name nested elsewhere is refused with its path" =
+        {
+          expr =
+            (sameNameTop (
+              { config, lib, ... }:
+              {
+                caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                  moduleImports = _lib: [ ];
+                  configModule =
+                    { lib, ... }:
+                    {
+                      caisson.nixos.configurations.original = lib.caisson.nixos.mkConfiguration {
+                        configModule = probeModule;
+                      };
+                    };
+                };
+                caisson.nixos.exported =
+                  configurations:
+                  if lib.caisson-core.evalManifest.childless then
+                    configurations
+                  else
+                    {
+                      original =
+                        config.caisson.structural.configurations.group.value.config.caisson.nixos.configurations.original;
+                    };
+              }
+            )).nixosConfigurations;
+          expectedError = {
+            type = "ThrownError";
+            msg = "returns `original` as the evaluation results by system of the nixos configuration `original` whose result for x86_64-linux is nested at children\\.structural\\.group\\.children\\.system\\.x86_64-linux\\.children\\.nixos\\.original, not the configuration declared as `original` in `caisson\\.nixos\\.configurations`";
+          };
+        };
 
       # `publish` names the entries of an output attribute set from
       # their paths. Entries with the same path cannot be told apart,
@@ -10217,6 +10399,47 @@ in
             in
             builtins.attrNames outputs.packages;
           expected = [ "x86_64-linux" ];
+        };
+
+      # A structural caisson top is refused the same way where
+      # configurations are registered for the structural integration.
+      "test: a structural caisson top with no name and registered structural configurations is refused" =
+        {
+          expr = builtins.attrNames (
+            (caisson.mkLib {
+              dependencies = mockDependencies;
+              systems = [ "x86_64-linux" ];
+              configs = callbackLib: {
+                structural.my-project = callbackLib.caisson.structural.mkModule { };
+              };
+            }).caisson.structural.mkTopConfiguration
+              { moduleImports = _lib: [ ]; }
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = "the structural configuration at the caisson top has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for structural are my-project.[[:space:]]+Set `name` in the mkLib call";
+          };
+        };
+
+      # A structural caisson top with no name and nothing registered for
+      # the structural integration has no config module.
+      "test: a structural caisson top with no name and nothing registered for its integration has no config module" =
+        {
+          expr = builtins.attrNames (
+            (caisson.mkLib {
+              dependencies = mockDependencies;
+              systems = [ "x86_64-linux" ];
+            }).caisson.structural.mkTopConfiguration
+              { moduleImports = _lib: [ ]; }
+          );
+          expected = [
+            "caisson"
+            "checks"
+            "lib"
+            "libOverlays"
+            "modules"
+            "pkgOverlays"
+          ];
         };
 
       # The package set of `colmena eval` is refused with the name of
