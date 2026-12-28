@@ -3,11 +3,11 @@
 # The nixops4 integration, the upstream-compatible one: the module of a
 # nixops4 configuration is a root module as NixOps4 users write root
 # modules for NixOps4's `mkRoot`, of NixOps4's class `nixops4Component`,
-# and caisson evaluates every component of the deployment. The native
+# and caisson evaluates every component under the root. The native
 # integrations, caisson-nixops4-composite and caisson-nixops4-resource,
 # take caisson's form instead.
 #
-# A nixops4 configuration is the root composite of the deployment, a
+# A nixops4 configuration is the root, a composite and a
 # deferred configuration as a native composite is. Its modules are its
 # `configModule`, or the configuration registered under its name
 # (`configs/nixops4/nixops4`), and the modules selected from the
@@ -27,12 +27,14 @@
 # NixOps4. A member becomes a caisson-nixops4-resource or a
 # caisson-nixops4-composite configuration nested in the
 # composite, evaluated with the same modules. A member that sets `type`
-# and also has members is refused; upstream drops the members.
+# and also has members is refused; upstream drops the members. A root
+# that sets `type` is refused where its members are read, as NixOps4
+# refuses a root that is a resource.
 #
 # The `members` module argument and `config.members` are what upstream
 # gives: in a composite, the configs of its members, which a composite
 # reads to wire one member to another (`members.db.outputs.address`)
-# and to name the resource that holds the state of another
+# and to name the state resource another member is tracked in
 # (`state = members.state`); in a resource, nothing. A composite reads
 # its members' configs through its full evaluation, so every composite
 # sets `unsafeCrossChildReferences` for the class of its members.
@@ -138,7 +140,10 @@
       # the composite finalized (`finalized`), and in the childless
       # evaluation those in the result of the full evaluation, which the
       # composite reads through
-      # `unsafeCrossChildReferences`.
+      # `unsafeCrossChildReferences`. The root is a composite: a root
+      # whose `resourceType` is defined is refused where its members are
+      # read, as NixOps4 refuses a root that is a resource. A member is
+      # a resource or a composite by `kindOf`.
       membersModule =
         ctx:
         {
@@ -165,7 +170,16 @@
                   inherit lib resourceProviderSystem;
                 };
               }) declared;
-              ofKind = kind: lib.filterAttrs (name: _: kinds.${name} == kind) declared;
+              ofKind =
+                kind:
+                if path == [ ] && options.resourceType.isDefined then
+                  throw ''
+                    ${context}: the root sets `type`, which makes it a resource. NixOps4 requires
+                    the root to be a composite, which holds the members, so it can not also be
+                    a resource. Declare the resource as a member, such as `members.myResource`.
+                  ''
+                else
+                  lib.filterAttrs (name: _: kinds.${name} == kind) declared;
               members =
                 if manifest.childless then
                   let
@@ -328,7 +342,7 @@
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # The outputs a tool that evaluates the deployment ahead of
+            # The outputs a tool that evaluates the components ahead of
             # time may cache, by member path, the names from the root
             # joined with `.`: `{ "web.address" = [ "stdout" ]; }`.
             # NixOps4 marks no output as secret, so none is cacheable

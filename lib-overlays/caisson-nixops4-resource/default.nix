@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
-# The caisson-nixops4-resource integration: a resource of a NixOps4
-# deployment, one real thing a provider creates, updates and deletes.
+# The caisson-nixops4-resource integration: a NixOps4 resource,
+# a component that represents one real-world entity, which a provider
+# creates, updates and destroys.
 # A resource is a member of a caisson-nixops4-composite configuration,
 # nested in the composite, and a deferred configuration like the composite
 # (caisson-core's `mkDeferredConfiguration`). Its args are
@@ -29,7 +30,7 @@
 # disk layout that the resource declares.
 #
 # The resource declares which of its outputs a tool that evaluates the
-# deployment ahead of time may keep in a cache (`cacheableOutputs`);
+# components ahead of time may keep in a cache (`cacheableOutputs`);
 # NixOps4 marks no output as secret, so none is cacheable unless
 # listed.
 #
@@ -167,15 +168,16 @@
       # system of the tool that runs it, on the package set selected at
       # `manifest` for that system: it prints the args NixOps4 recorded.
       # It runs `nixops4 state dump` for each of `stateResources`, the
-      # member paths of the resources that hold state joined with `.`,
-      # in the working directory, which NixOps4 finds the flake from. It
+      # member paths of the state resources joined with `.`, in the
+      # working directory, which NixOps4 finds the flake from. It
       # passes the arguments it is run with to NixOps4, such as `--override-input`,
       # and prints `{ outputValues, resourceProviderSystem }`. A dump
-      # holds the resources that record their outputs in that state, at
-      # their member paths from the root: the resources of the root
+      # holds the state of the resources tracked in that state resource,
+      # at their member paths from the root: the resources of the root
       # under `resources`, and those of a composite `a` under
-      # `deployments.a`, in the same shape. Only resources with a state
-      # have recorded outputs.
+      # `composites.a`, in the same shape. Only tracked resources have
+      # recorded outputs. NixOps4 refuses to dump a state resource that
+      # does not exist yet, and the program fails with it.
       discoverArgsOf =
         {
           manifest,
@@ -200,7 +202,7 @@
               merged=$(jq -cn --argjson merged "$merged" --argjson dump "$dump" '
                 def outputValues:
                   ((.resources // {}) | map_values(.output_properties))
-                  + ((.deployments // {}) | map_values(outputValues));
+                  + ((.composites // {}) | map_values(outputValues));
                 $merged * ($dump | outputValues)
               ')
             done
@@ -225,7 +227,7 @@
             default = [ ];
             description = ''
               The names of the outputs of this resource that a tool which
-              evaluates the deployment ahead of time may keep in a cache
+              evaluates the components ahead of time may keep in a cache
               only its user can read. NixOps4 marks no output as secret,
               so an output is not cacheable unless it is listed here.
             '';

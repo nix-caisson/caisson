@@ -471,7 +471,7 @@ let
     };
   colmenaTop = colmenaTopWith { };
 
-  # A caisson top holding the root composite of a NixOps4 deployment, declared
+  # A caisson top holding the root composite of NixOps4, declared
   # under the name `nixops4`, which declares a resource for each NixOS
   # module given, by name, holding a NixOS configuration of that name. `root`
   # is a further module of the root composite, `resources` a further
@@ -709,7 +709,7 @@ let
   nixops4Fails = value: !(builtins.tryEval (builtins.deepSeq value true)).success;
 
   # A deferred configuration of a tool that is not NixOps4, declared
-  # beside a NixOps4 deployment: it takes the cacheable arg `who` and
+  # beside a NixOps4 root: it takes the cacheable arg `who` and
   # greets it. Its entry is published as `greetings.<name>`, a function
   # of `who`, and its discovery program is named `greeter-discover`.
   greeterConfiguration =
@@ -2555,7 +2555,7 @@ let
       };
   };
 
-  # The NixOS configuration `good` beside a NixOps4 deployment, as the
+  # The NixOS configuration `good` beside a NixOps4 root, as the
   # nixops4 integration takes it, whose member `address` misspells an
   # option.
   misspelledNixops4Top = hiveLib.caisson.structural.mkTopConfiguration {
@@ -2655,7 +2655,7 @@ let
   # The manifests at the root of the class probe: the caisson top of
   # `classProbeWorld`, a caisson top holding a nix-darwin configuration
   # over the composition of tests/darwin-system, and the root
-  # composites of two NixOps4 deployments, each finalized as NixOps4
+  # composites of two NixOps4 roots, each finalized as NixOps4
   # finalizes it. Every configuration below them imports the module
   # `class-probe`.
   classProbeRoots =
@@ -6570,11 +6570,12 @@ let
       && seen.address.absoluteMemberPath == [ "address" ]
       && seen.address.outputs.stdout == "stub";
 
-    # A deployment that holds a resource with a state gives a program,
-    # built for the system of the tool that asks, that reads the
-    # outputs NixOps4 recorded. The program finds the resources that
-    # hold state from the `state` option of each resource. A deployment
-    # with no state gives none.
+    # A root that holds a tracked resource gives a program, built for
+    # the system of the tool that asks, that reads the outputs NixOps4
+    # recorded. The program finds the state resources from the `state`
+    # option of each resource. A root with no tracked resource gives
+    # none. The export of a state resource says that it provides state,
+    # as NixOps4's resource module writes it from the resource type.
     nixops4RootDiscoversRecordedOutputs =
       let
         stateful = nixops4TopWith {
@@ -6602,11 +6603,13 @@ let
       (nixops4RootManifest (nixops4TopWith { } { })).discoverArgs { system = "x86_64-linux"; } == null
       && root.outputs.stateResources == [ [ "state" ] ]
       && (nixops4Export stateful.nixops4).members.probe.resource.state == [ "state" ]
+      && (nixops4Export stateful.nixops4).members.state.resource.providesState
+      && !(nixops4Export stateful.nixops4).members.probe.resource.providesState
       && discover.name == "caisson-nixops4-discover"
       && discover.system == "x86_64-linux";
 
-    # A deferred configuration of another tool beside the root of a
-    # NixOps4 deployment in one flake has a separate entry, publication,
+    # A deferred configuration of another tool beside a
+    # NixOps4 root in one flake has a separate entry, publication,
     # args and discovery program, and each entry finalizes without the
     # other.
     nixops4BesideAnotherDeferredTool =
