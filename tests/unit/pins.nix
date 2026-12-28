@@ -570,6 +570,105 @@ let
         "https://example.com/x.tar.gz"
       ];
 
+    # The fallback renderer renders a ref of each type a lock records as
+    # the evaluator renders it: the parameters each type writes, in
+    # order, percent-encoded, merged with the query of a URL, and
+    # without the parameters a type does not write. The evaluator that
+    # runs the suite has the flakes feature, and its renderer.
+    pinsFlakeRefFallbackRendersEveryType =
+      let
+        narHash = "sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=";
+        rev = "0000000000000000000000000000000000000001";
+        refs = [
+          {
+            type = "indirect";
+            id = "nixpkgs";
+            ref = "release/24.05";
+            inherit rev narHash;
+            dir = "pkgs";
+          }
+          {
+            type = "path";
+            path = "./sub dir/é😀€";
+            inherit rev narHash;
+            revCount = 2;
+            lastModified = 5;
+            dir = "a+b";
+          }
+          {
+            type = "git";
+            url = "https://example.org/r.git?x=a%20b&ref=old";
+            ref = "refs/heads/a+b";
+            inherit rev narHash;
+            shallow = true;
+            submodules = false;
+            lfs = true;
+            exportIgnore = true;
+            allRefs = true;
+            revCount = 3;
+            lastModified = 4;
+            dir = "d";
+          }
+          {
+            type = "git";
+            url = "/tmp/r";
+          }
+          {
+            type = "git";
+            url = "git://example.org/r#frag";
+          }
+          {
+            type = "tarball";
+            url = "https://example.org/download?y=2";
+            inherit rev narHash;
+            lastModified = 4;
+            unpack = true;
+            dir = "d";
+          }
+          {
+            type = "file";
+            url = "file:///tmp/a.txt";
+            inherit narHash;
+            unpack = false;
+          }
+          {
+            type = "github";
+            owner = "o";
+            repo = "r";
+            ref = "feature/x";
+            host = "ghe.example.org";
+            inherit narHash;
+            lastModified = 4;
+            dir = "pkg";
+          }
+          {
+            type = "gitlab";
+            owner = "o";
+            repo = "r";
+            inherit rev;
+          }
+          {
+            type = "sourcehut";
+            owner = "~o";
+            repo = "r";
+            ref = "main";
+            host = "git.example.org";
+            dir = "d e";
+          }
+        ];
+      in
+      builtins.map flakeLock.renderRef refs == builtins.map builtins.flakeRefToString refs
+      # The evaluator that runs the suite fetches no mercurial input and
+      # cannot render one.
+      &&
+        flakeLock.renderRef {
+          type = "mercurial";
+          url = "https://example.org/hg";
+          ref = "default";
+          inherit rev;
+          dir = "d";
+        } == "hg+https://example.org/hg?dir=d&ref=default&rev=${rev}";
+
     pinsNpinsDescriptors =
       let
         d = npinsData.describe "test" (
