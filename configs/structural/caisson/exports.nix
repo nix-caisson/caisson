@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: MIT
 #
 # What caisson exports: every registered lib overlay, which the
-# default selector of `caisson.libOverlays.exported` gives, and the
-# modules listed below. The flake-parts caisson top and the structural
-# caisson top each import this module, since the registry selectors of
-# the caisson top decide what a project exports.
+# default selector of `caisson.libOverlays.exported` gives, the
+# modules listed below, and none of the eval data directories, which
+# hold the pins that only the checks of caisson read. The flake-parts
+# caisson top and the structural caisson top each import this module,
+# since the registry selectors of the caisson top decide what a project
+# exports.
 {
 
   caisson = {
@@ -22,6 +24,8 @@
       };
       structural.exported = modules: { inherit (modules) core; };
     };
+
+    evalDataDirs.exported = _: { };
 
   };
 

@@ -2,13 +2,14 @@
 #
 # The flake outputs of what the selectors chose. Of the exported
 # modules, `flake.modules` holds those that
-# `caisson.flakeOutputs.modules` selects. The exported lib overlays
-# and package overlays are in the manifest, which is in the `lib`
-# output, as entries in the shape caisson registers. These
-# flake-parts conventions are on top: the `flake` class always exports a
-# `default` entry (an empty module unless the selection provides it),
-# so `flakeModules.default` exists for consumers that import it by
-# convention, and `flake.flakeModules` is the same as `flake.modules.flake`.
+# `caisson.flakeOutputs.modules` selects. The exported lib overlays,
+# package overlays, eval data directories, and source directories are
+# in the manifest, which is in the `lib` output, as entries in the
+# shape caisson registers. These flake-parts conventions are on top:
+# the `flake` class always exports a `default` entry (an empty module
+# unless the selection provides it), so `flakeModules.default` exists
+# for consumers that import it by convention, and `flake.flakeModules`
+# is the same as `flake.modules.flake`.
 #
 # The configurations nested in the flake-parts configuration, at any
 # depth, that are exported to it are published as well, each under the

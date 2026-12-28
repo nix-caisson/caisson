@@ -3,7 +3,7 @@
   description = "Integration test: package configs declared on mkLib and built by the nixpkgs integration";
 
   inputs = {
-    deps.url = "path:../../dependencies";
+    deps.url = "path:../../../eval-data-dirs/flake-pins/dev-dependencies";
 
     parent.url = "path:../../..";
 

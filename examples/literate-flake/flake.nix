@@ -15,9 +15,10 @@
       when it fabricates inputs.
 
       **Shared dependency pinning (`deps` / `follows`):**  Common dependencies
-      (nixpkgs, flake-parts) are declared in `tests/dependencies/flake.nix`
-      and inherited here via `follows`.  This keeps every test and example flake
-      on the same versions without maintaining separate lockfiles.
+      (nixpkgs, flake-parts) are declared in
+      `eval-data-dirs/flake-pins/dev-dependencies/flake.nix` and inherited
+      here via `follows`.  This keeps every test and example flake on the
+      same versions without maintaining separate lockfiles.
 
       A standalone consumer flake would instead declare all inputs directly:
 
@@ -26,7 +27,7 @@
           flake-parts.url = "github:hercules-ci/flake-parts";
           nixpkgs-lib.follows = "nixpkgs";
     */
-    deps.url = "path:../../tests/dependencies";
+    deps.url = "path:../../eval-data-dirs/flake-pins/dev-dependencies";
 
     caisson.url = "path:../..";
 

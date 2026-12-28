@@ -25,8 +25,9 @@ All checks are declared in the **checks configuration**
 `configs/flake-parts/caisson` declares under
 `caisson.flake-parts.configurations.checks`. The checks configuration:
 
-1. Adds the development-time dependencies of `tests/dependencies` to the
-   dependencies of the caisson top, read by the flake-compat pin reader,
+1. Adds the development-time dependencies of
+   `eval-data-dirs/flake-pins/dev-dependencies` to the dependencies of the
+   caisson top, read by the flake-compat pin reader,
    `lib.caisson.pins.flake-compat`
 2. Evaluates each test and example flake from source with
    `callConsumerFlake`, resolving the flake's declared inputs from a shared
@@ -51,12 +52,18 @@ heavier dependencies of the checks without adding them to caisson's `flake.nix`.
 ### How the extra dependencies load
 
 The caisson top declares the checks configuration with the dependencies of
-`tests/dependencies`:
+`eval-data-dirs/flake-pins/dev-dependencies`:
 
 ```nix
-caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
-  inherit (lib.caisson.pins.flake-compat ../../../tests/dependencies) dependencies;
-};
+caisson.flake-parts.configurations.checks =
+  lib.caisson.flake-parts.mkConfiguration {
+    inherit
+      (lib.caisson.pins.flake-compat
+        lib.caisson.evalDataDirs.flake-pins.dev-dependencies
+      )
+      dependencies
+      ;
+  };
 caisson.flake-parts.exported = _: { };
 ```
 
@@ -71,31 +78,32 @@ The flake-parts integration adds those dependencies to the dependencies of the
 caisson top, and the `inputs` of the checks configuration hold both. For a name
 that `flake.lock` pins as well (caisson-core, flake-parts, nixpkgs-lib),
 `inputs` hold the pin of `flake.lock`, and the manifest of the checks
-configuration records the entry of `tests/dependencies` under
-`shadowedDependencies`. The entry of `tests/dependencies` still serves the
-`follows` lines of `tests/dependencies/flake.nix`, which can name only the
-inputs of that file. So the checks evaluate caisson with the pins every flake
-that uses caisson gets.
+configuration records the entry of
+`eval-data-dirs/flake-pins/dev-dependencies` under `shadowedDependencies`.
+That entry still serves the `follows` lines of
+`eval-data-dirs/flake-pins/dev-dependencies/flake.nix`, which can name only
+the inputs of that file. So the checks evaluate caisson with the pins every
+flake that uses caisson gets.
 
 The caisson top gathers the checks of the checks configuration whatever its
 `caisson.flake-parts.exported` selector exports. The selector `_: { }` exports
 nothing of the checks configuration, so a flake that lists caisson in
 `projects` reads the exports of caisson without evaluating the checks
-configuration or reading `tests/dependencies`. The `checks-evaluation-consumer`
-check shows it, with a producer whose checks configuration has dependencies
-that throw when they are read.
+configuration or reading `eval-data-dirs/flake-pins/dev-dependencies`. The
+`checks-evaluation-consumer` check shows it, with a producer whose checks
+configuration has dependencies that throw when they are read.
 
 ### Checks configuration module structure
 
 Inside the checks configuration, `inputs` holds the dependencies of the caisson
-top and those of `tests/dependencies`. `self` is the flake of the checks
-configuration, and `self.outPath` is caisson's source tree. The checks read
-caisson itself as `caisson`, the flake of caisson evaluated from that source
-tree with `callConsumerFlake` over `inputs`, as a flake that lists caisson as
-an input reads it. The module has a full flake-parts evaluation context with
-its `perSystem`, `imports`, etc. Its `containerTests` and `nestedVmTests`
-outputs are not checks: the caisson top publishes them under the same names,
-and the workflows build them by name.
+top and those of `eval-data-dirs/flake-pins/dev-dependencies`. `self` is the
+flake of the checks configuration, and `self.outPath` is caisson's source
+tree. The checks read caisson itself as `caisson`, the flake of caisson
+evaluated from that source tree with `callConsumerFlake` over `inputs`, as a
+flake that lists caisson as an input reads it. The module has a full
+flake-parts evaluation context with its `perSystem`, `imports`, etc. Its
+`containerTests` and `nestedVmTests` outputs are not checks: the caisson top
+publishes them under the same names, and the workflows build them by name.
 
 ## Evaluating Consumer Flakes with `callConsumerFlake`
 
@@ -141,10 +149,11 @@ example consumes the current source tree.
 
 ### The `deps` mapping
 
-In standalone mode, the test flakes declare `deps.url = "path:../dependencies"`
-and use `follows` to pull inputs through it (e.g., `nixpkgs.follows = "deps/nixpkgs"`).
-The `deps` input is the shared dependencies flake, and `follows` resolution means
-a test flake ends up with `deps.inputs.nixpkgs`, `deps.inputs.nix-unit`, etc.
+In standalone mode, the test flakes declare `deps.url` as a `path:` reference
+to `eval-data-dirs/flake-pins/dev-dependencies` and use `follows` to pull
+inputs through it (e.g., `nixpkgs.follows = "deps/nixpkgs"`). The `deps`
+input is the shared dependencies flake, and `follows` resolution means a test
+flake ends up with `deps.inputs.nixpkgs`, `deps.inputs.nix-unit`, etc.
 
 In the checks configuration, the pool provides `deps = self`, the flake of the
 checks configuration, whose `inputs` are the inputs of the checks configuration
@@ -276,7 +285,8 @@ outputs exactly as a published consumer would.
 
 ## Shared Dependencies Flake
 
-`tests/dependencies/flake.nix` declares the development-time inputs shared by the test and example flakes:
+`eval-data-dirs/flake-pins/dev-dependencies/flake.nix` declares the
+development-time inputs shared by the test and example flakes:
 
 ```nix
 inputs.caisson-core.url = "github:nix-caisson/caisson-core";
@@ -300,9 +310,10 @@ Its `outputs` is empty. It exists for these reasons:
    standalone.
 
 3. **Single lockfile:** All development dependencies are locked in
-   `tests/dependencies/flake.lock`, making version management straightforward.
-   The test flakes' lockfiles are gitignored; standalone use generates
-   them locally, and the `follows` wiring resolves them to the same versions.
+   `eval-data-dirs/flake-pins/dev-dependencies/flake.lock`, making version
+   management straightforward. The test flakes' lockfiles are gitignored;
+   standalone use generates them locally, and the `follows` wiring resolves
+   them to the same versions.
 
 The dependencies flake uses `follows` internally to deduplicate transitive inputs
 (e.g., `inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs"`).
@@ -347,5 +358,6 @@ its `checks.<system>` attrset, and the caisson top gathers them. `nix flake chec
 | `argument-errors` | `configs/flake-parts/checks` + `tests/argument-errors/` | The argument error of every entry point comes from Nix itself, raised at the call site with no frame of caisson |
 | `deferred-errors` | `configs/flake-parts/checks` + `tests/deferred-errors/` | The errors of deferred configurations and the NixOps4 integrations carry their text: `caisson-deferred: needs <path>` with the member path from the root, and the errors that refuse members or outputs named from outputs, a name declared as composite and resource, a root of the `nixops4` integration that is a resource, and a second root |
 | `impure-evaluation` | `configs/flake-parts/checks` + `tests/impure-evaluation/` | `pins.gitRoot` gives the revision or the dirty marks of the git working tree that holds a directory, `pins.npins` fetches each pin under the store name npins gives it and replaces a pin with the local path in `NPINS_OVERRIDE_<name>`, and `lib.caisson.nixpkgs.mkTopPkgSet` gives the set of another system, named by `system` or `localSystem`, where the current system has none |
+| `read-only-evaluation` | `configs/flake-parts/checks` + `tests/read-only-evaluation/` | A configuration reads the entries of `evalDataDirs` through their paths, and computes a derivation whose `src` is an entry of `sourceDirs`, in a read-only evaluation with no entry in the store, the conditions of `nix flake check --no-build` |
 | `nixops4-discovery` | `configs/flake-parts/checks` + `tests/nixops4-discovery/` | The discovery program of a NixOps4 root builds, with one state resource and with two, and prints, from recorded state dumps, the output values at the paths the root names in `argsNeeded` |
 | `eval-weight` | `configs/flake-parts/checks` + `tests/eval-weight/` | Framework evaluation cost held to committed ceilings ([guide](https://nix-caisson.github.io/docs/eval-weight.html)) |

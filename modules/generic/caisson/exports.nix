@@ -43,6 +43,16 @@ in
       description = "The registered package overlays `caisson.pkgOverlays.exported` selected.";
     };
 
+    evalDataDirs = lib.mkOption {
+      type = types.dataDirs;
+      description = "Per kind, the registered eval data directories `caisson.evalDataDirs.exported` selected.";
+    };
+
+    sourceDirs = lib.mkOption {
+      type = types.dataDirs;
+      description = "Per kind, the registered source directories `caisson.sourceDirs.exported` selected.";
+    };
+
     checks = lib.mkOption {
       type = lib.types.lazyAttrsOf (lib.types.lazyAttrsOf lib.types.package);
       description = ''

@@ -56,32 +56,34 @@ caisson top calls: `mkLib`, the directory readers and the registries
 of caisson-core, the pin readers, and `conventions`. `conventions
 root` gives the arguments of a `mkLib` call that the layout settles
 for the tree at `root`: the registrations read from `modules`,
-`configs`, `lib-overlays` and `pkg-overlays`, and a package config for
-each configuration under `configs/nixpkgs`. A caisson top names its
-projects in the `mkLib` call, because whether a dependency is a
-caisson project is known only by evaluating it.
+`configs`, `lib-overlays`, `pkg-overlays`, `eval-data-dirs`, and
+`source-dirs`, and a package config for each configuration under
+`configs/nixpkgs`. A caisson top names its projects in the `mkLib`
+call, because whether a dependency is a caisson project is known only
+by evaluating it.
 
 ## The pinned world
 
 The upstream world caisson is tested against (nixpkgs, home-manager,
-colmena, disko, nix-darwin, hjem, terranix, system-manager, microvm.nix, and the test
-tooling) is pinned in
-`tests/dependencies/flake.lock`, a lock that only the checks
-configuration (`configs/flake-parts/checks`) and the formatter partition read,
-so caisson's `flake.nix` carries no churning pin. Where that lock names a
-dependency that `flake.lock` pins as well (caisson-core, flake-parts,
-nixpkgs-lib), the checks use the pin of `flake.lock`. The
-pinned-world suite, `tests/pinned-world`, composes caisson with those
-pins and exercises it end to end; it is the `pinned-world` check, so a
-pull request is judged against the last known good world, and a
-change to caisson lands with the probe changes it needs in the same
-commit.
+colmena, disko, nix-darwin, hjem, terranix, system-manager,
+microvm.nix, and the test tooling) is pinned in
+`eval-data-dirs/flake-pins/dev-dependencies/flake.lock`, a lock that
+only the checks configuration (`configs/flake-parts/checks`) and the
+formatter partition read, so caisson's `flake.nix` carries no churning
+pin. Where that lock names a dependency that `flake.lock` pins as well
+(caisson-core, flake-parts, nixpkgs-lib), the checks use the pin of
+`flake.lock`. The pinned-world suite, `tests/pinned-world`, composes
+caisson with those pins and exercises it end to end; it is the
+`pinned-world` check, so a pull request is judged against the last
+known good world, and a change to caisson lands with the probe changes
+it needs in the same commit.
 
 Drift is detected separately. The `drift` workflow runs daily on
-`main`, advances the pins of `tests/dependencies/flake.lock` and the pins
+`main`, advances the pins of
+`eval-data-dirs/flake-pins/dev-dependencies/flake.lock` and the pins
 of caisson-core, flake-parts and nixpkgs-lib in `flake.lock` in the
 working tree without committing, and builds the suite check against
-today's upstreams. A red run means an
-upstream moved and broke an expectation caisson holds; the committed
-pins are the last known good and move in the commit that fixes it.
+today's upstreams. A red run means an upstream moved and broke an
+expectation caisson holds; the committed pins are the last known good
+and move in the commit that fixes it.
 The README badge reports that run.

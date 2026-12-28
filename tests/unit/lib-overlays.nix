@@ -8202,11 +8202,11 @@ in
       added = {
         extra = {
           outPath = "/extra";
-          pin = pin "/src/tests/dependencies";
+          pin = pin "/src/eval-data-dirs/flake-pins/dev-dependencies";
         };
         nixpkgs-lib = {
           outPath = "/shadowed-nixpkgs-lib";
-          pin = pin "/src/tests/dependencies";
+          pin = pin "/src/eval-data-dirs/flake-pins/dev-dependencies";
         };
       };
       dependenciesLib = caisson.mkLib {
@@ -8301,15 +8301,15 @@ in
           added = {
             system = "flake";
             files = {
-              refs = "tests/dependencies/flake.nix";
-              revisions = "tests/dependencies/flake.lock";
+              refs = "eval-data-dirs/flake-pins/dev-dependencies/flake.nix";
+              revisions = "eval-data-dirs/flake-pins/dev-dependencies/flake.lock";
             };
             url = null;
             follows = null;
           };
           shadowed = {
-            refs = "tests/dependencies/flake.nix";
-            revisions = "tests/dependencies/flake.lock";
+            refs = "eval-data-dirs/flake-pins/dev-dependencies/flake.nix";
+            revisions = "eval-data-dirs/flake-pins/dev-dependencies/flake.lock";
           };
         };
       };
@@ -8444,8 +8444,8 @@ in
           expected = {
             seen = "imported";
             files = {
-              refs = "tests/dependencies/flake.nix";
-              revisions = "tests/dependencies/flake.lock";
+              refs = "eval-data-dirs/flake-pins/dev-dependencies/flake.nix";
+              revisions = "eval-data-dirs/flake-pins/dev-dependencies/flake.lock";
             };
           };
         };
@@ -10435,10 +10435,12 @@ in
           expected = [
             "caisson"
             "checks"
+            "evalDataDirs"
             "lib"
             "libOverlays"
             "modules"
             "pkgOverlays"
+            "sourceDirs"
           ];
         };
 

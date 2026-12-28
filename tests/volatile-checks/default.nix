@@ -15,12 +15,14 @@
 # script builds markers no store holds yet.
 #
 # caisson is the flake of this checkout, and nixpkgs is the pin of
-# tests/dependencies. The script evaluates this file with `--impure`,
-# since it reads both flakes with `builtins.getFlake` by path.
+# eval-data-dirs/flake-pins/dev-dependencies. The script evaluates this
+# file with `--impure`, since it reads both flakes with
+# `builtins.getFlake` by path.
 { nonce }:
 let
   caisson = builtins.getFlake (toString ../..);
-  nixpkgs = (builtins.getFlake (toString ../dependencies)).inputs.nixpkgs;
+  nixpkgs =
+    (builtins.getFlake (toString ../../eval-data-dirs/flake-pins/dev-dependencies)).inputs.nixpkgs;
   pkgs = nixpkgs.legacyPackages.${builtins.currentSystem};
   check =
     name: status:

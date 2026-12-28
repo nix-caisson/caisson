@@ -8,14 +8,17 @@
 #   configs      lib: lib.caisson-core.mkModules (root + "/configs")
 #   libOverlays  lib: lib.caisson-core.mkLibOverlays (root + "/lib-overlays")
 #   pkgOverlays  lib: lib.caisson-core.mkPkgOverlays (root + "/pkg-overlays")
+#   evalDataDirs lib: lib.caisson-core.mkEvalDataDirs (root + "/eval-data-dirs")
+#   sourceDirs   lib: lib.caisson-core.mkSourceDirs (root + "/source-dirs")
 #   pkgSets      lib: lib.caisson.nixpkgs.mkConfigurations { }
 #
-# `modules`, `configs`, `libOverlays` and `pkgOverlays` are the
-# `defaultDirs root` of caisson-core. `pkgSets` gives a package config
-# for each configuration registered under configs/nixpkgs/<name>. Where
-# that directory registers nothing, it gives the empty set, and
-# `lib.caisson.mkLib` then gives the package config `default`. Every
-# name is present whatever `root` holds.
+# `modules`, `configs`, `libOverlays`, `pkgOverlays`, `evalDataDirs`,
+# and `sourceDirs` are the `defaultDirs root` of caisson-core.
+# `pkgSets` gives a package config for each configuration registered
+# under configs/nixpkgs/<name>. Where that directory registers nothing,
+# it gives the empty set, and `lib.caisson.mkLib` then gives the
+# package config `default`. Every name is present whatever `root`
+# holds.
 #
 # A caisson top names its projects in the `mkLib` call. Whether a
 # dependency is a caisson project is a fact of the dependency, which

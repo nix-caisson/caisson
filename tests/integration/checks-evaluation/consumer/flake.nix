@@ -3,7 +3,7 @@
   description = "Integration test: a consumer of a project whose checks configuration adds dependencies";
 
   inputs = {
-    deps.url = "path:../../../dependencies";
+    deps.url = "path:../../../../eval-data-dirs/flake-pins/dev-dependencies";
 
     parent.url = "path:../../../..";
     producer.url = "path:../producer";

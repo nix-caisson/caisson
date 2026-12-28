@@ -114,6 +114,36 @@ in
     checkEntry = isPkgOverlay;
   };
 
+  # The registered data directories, by kind and then name, as a
+  # configuration exports them: each a path, or a string that names
+  # a store path. The definitions are joined kind by kind with `//`,
+  # as the entries above are, and an entry is checked when it is read.
+  dataDirs = lib.mkOptionType {
+    name = "dataDirs";
+    description = "attribute set of kinds of directories (path)";
+    descriptionClass = "composite";
+    check = builtins.isAttrs;
+    merge =
+      loc: defs:
+      builtins.mapAttrs
+        (
+          kind:
+          builtins.mapAttrs (
+            entryName: entry:
+            if builtins.isPath entry || builtins.isString entry then
+              entry
+            else
+              throw "The entry `${kind}.${entryName}` of `${lib.showOption loc}` is not a path."
+          )
+        )
+        (
+          builtins.foldl' (
+            merged: def:
+            merged // builtins.mapAttrs (kind: kindEntries: (merged.${kind} or { }) // kindEntries) def.value
+          ) { } defs
+        );
+  };
+
   # A check a configuration declares, an entry of `caisson.checks`. In
   # a NixOS configuration, `caisson.checks.toplevel.enable = false;`
   # turns off the default check `toplevel` of the nixos integration. An

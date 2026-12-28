@@ -1,14 +1,16 @@
 name: drift
 # The checks that hold caisson's expectations of the upstreams, against
-# today's upstreams. The pins in tests/dependencies/flake.lock are
-# advanced in the working tree, committing nothing, and those checks
-# are built over them. Red here means an upstream pin moved and broke an
+# today's upstreams. The pins in
+# eval-data-dirs/flake-pins/dev-dependencies/flake.lock are advanced in
+# the working tree, committing nothing, and those checks are built over
+# them. Red here means an upstream pin moved and broke an
 # expectation caisson holds, not that caisson changed: the committed
 # pins are the last known good and move only in the commit that fixes
 # what the advance broke. The checks are built by name rather than the
 # whole `nix flake check`, whose eval-weight baseline and formatter
 # would report nixpkgs churn as failures. The checks configuration
-# (configs/flake-parts/checks) reads tests/dependencies/flake.lock, and for a
+# (configs/flake-parts/checks) reads
+# eval-data-dirs/flake-pins/dev-dependencies/flake.lock, and for a
 # dependency that flake.lock pins as well (caisson-core, flake-parts,
 # nixpkgs-lib) it uses the pin of flake.lock. So each job advances
 # those dependencies in flake.lock as well, in the same working tree.
@@ -37,7 +39,7 @@ jobs:
           # defaulted determinate to true since v21, and this
           # project targets the Nix everyone else runs.
           determinate: false
-      - run: nix flake update --flake ./tests/dependencies
+      - run: nix flake update --flake ./eval-data-dirs/flake-pins/dev-dependencies
       - run: nix flake update caisson-core flake-parts nixpkgs-lib
       - run: nix build -L '.#checks.x86_64-linux.pinned-world'
       - run: nix build -L '.#checks.x86_64-linux.hjem-system'
@@ -69,7 +71,7 @@ jobs:
             auto-allocate-uids = true
             use-cgroups = true
             extra-system-features = uid-range
-      - run: nix flake update --flake ./tests/dependencies
+      - run: nix flake update --flake ./eval-data-dirs/flake-pins/dev-dependencies
       - run: nix flake update caisson-core flake-parts nixpkgs-lib
       - run: nix build -L '.#containerTests.x86_64-linux.system-manager-${{ matrix.distro }}'
   darwin:
@@ -79,7 +81,7 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@v22
         with:
           determinate: false
-      - run: nix flake update --flake ./tests/dependencies
+      - run: nix flake update --flake ./eval-data-dirs/flake-pins/dev-dependencies
       - run: nix flake update caisson-core flake-parts nixpkgs-lib
       - run: nix build -L '.#checks.aarch64-darwin.darwin-system'
       - run: bash tests/darwin-system/hjem-standalone.sh "$(readlink -f result)"

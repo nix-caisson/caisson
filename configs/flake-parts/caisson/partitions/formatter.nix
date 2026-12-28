@@ -3,7 +3,8 @@
 {
 
   partitions.formatter = {
-    extraInputs = (lib.caisson.pins.flake-compat ../../../../tests/dependencies).dependencies;
+    extraInputs =
+      (lib.caisson.pins.flake-compat lib.caisson.evalDataDirs.flake-pins.dev-dependencies).dependencies;
     module =
       { inputs, ... }:
       {
