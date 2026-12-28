@@ -18,7 +18,7 @@
   <a href="https://github.com/nix-caisson/caisson/actions/workflows/drift.yml"><img alt="drift" src="https://github.com/nix-caisson/caisson/actions/workflows/drift.yml/badge.svg?branch=main&event=schedule"></a>
 </p>
 
-<p align="center"><sub>The drift badge reports a daily run against the latest version of each upstream. The run builds the checks that hold caisson's expectations of its upstreams. It advances every pin in <code>tests/dependencies</code> (nixpkgs, nixpkgs-lib, flake-parts, home-manager, nix-darwin, system-manager, hjem, colmena, disko, terranix, microvm.nix, NixOps4, nixops4-nixos, nix-topology, kubenix, nixidy, nvf, nixvim, nemacs, treefmt-nix, nix-unit, nix-vm-test, and caisson-core) and caisson's flake inputs. Red means an upstream moved and broke an expectation caisson holds.</sub></p>
+<p align="center"><sub>The drift badge reports a daily run against the latest upstream versions. The run builds the checks that hold caisson's expectations of its upstreams. It advances every pin in <code>tests/dependencies</code> (nixpkgs, nixpkgs-lib, flake-parts, home-manager, nix-darwin, system-manager, hjem, colmena, disko, terranix, microvm.nix, NixOps4, nixops4-nixos, nix-topology, kubenix, nixidy, nvf, nixvim, nemacs, treefmt-nix, nix-unit, nix-vm-test, and caisson-core) and caisson's flake inputs. Red means an upstream moved and broke an expectation caisson holds.</sub></p>
 
 ---
 
@@ -29,25 +29,23 @@ nix-darwin, home-manager, system-manager, hjem, colmena, disko,
 microvm.nix, terranix, nvf, nixvim, and other configurations. Each of
 those can declare more configurations. A colmena configuration holds
 the NixOS configurations it deploys, and a NixOS configuration holds
-the home-manager configurations of its users. A nested configuration
-is evaluated with what its parent gives it: the library and pins of
-the project, the systems, the package set, and modules added to its
-defaults.
+the home-manager configurations for its users. A nested configuration
+is evaluated with what its parent gives it: the library and pins, the
+systems, the package set, and modules added to its defaults.
 
-caisson keeps the library functions, modules, and configurations of a
-project in separate files and finds each file by its path. Library
-functions live in `lib` under the name of their project. Modules are
-registered under their class, the module system they belong to. A NixOS
-module therefore stays out of a home-manager configuration. Each
-registered file reads the pinned dependencies of the project that
-defines it, its closed-over dependencies. A project that imports a
-module from another project does not declare that module's
-dependencies.
+caisson keeps library functions, modules, and configurations in
+separate files and finds each file by its path. Library functions
+live in `lib` under the project name. Modules are registered under
+their class, the module system they belong to. A NixOS module
+therefore stays out of a home-manager configuration. Each registered
+file reads the dependencies pinned by the project that defines it,
+its closed-over dependencies. A project that imports a module from
+another project does not declare that module's dependencies.
 
 A project can be a flake, or a `default.nix` whose dependencies are
 pinned with npins or read from a `flake.lock` with flake-compat.
 [topside](https://github.com/nix-caisson/topside) is the command-line
-tool for a caisson project. For the project of the
+tool for a caisson project. For the project in the
 [NixOS, home-manager, and colmena](https://nix-caisson.github.io/docs/guides/nixos-home-manager-colmena.html)
 guide, `topside tree` prints the configurations and the output each is
 published under:
@@ -185,16 +183,16 @@ pkg-overlays/default/default.nix
 ```
 
 `nix build` builds the `greet` script, and `nix flake check` builds the
-check `greeting`.
+`greeting` check.
 
 ## Integrations
 
-An integration evaluates the configurations of a tool. Each
-integration is a library overlay of caisson, under
+An integration evaluates the configurations written for a tool. Each
+integration is a library overlay in caisson, under
 `lib.caisson.<integration>`. The ecosystem keys are the names it looks
-up the sources of its tool by.
+up the tool's sources by.
 [Choosing an integration](https://nix-caisson.github.io/docs/guides/integrations.html)
-lists the module class, the output, and the checks of each integration.
+lists the module class, output, and checks for each integration.
 
 | Integration | Ecosystem keys | Evaluates |
 | --- | --- | --- |
@@ -209,19 +207,19 @@ lists the module class, the output, and the checks of each integration.
 | `system-manager` | `system-manager`, `nixos` | system-manager configurations on other Linux distributions |
 | `home-manager` | `home-manager` | home-manager configurations |
 | `home-manager-minimal` | `home-manager` | home-manager configurations evaluated with home-manager's minimal module list |
-| `hjem` | `hjem` | the files and packages of a user, as hjem manifests |
+| `hjem` | `hjem` | the files and packages for a user, as hjem manifests |
 | `caisson-colmena` | `colmena` | a colmena hive whose nodes are the NixOS configurations nested in it |
 | `colmena` | `colmena` | a hive written for colmena, taken as it is |
 | `caisson-disko` | `disko` | a disk layout, with the NixOS configurations installed onto it nested in it |
 | `disko` | `disko` | a standalone disk layout, written as disko reads it |
-| `caisson-facter` | | the hardware of a machine, as a nixos-facter report, with its NixOS configurations and disk layouts nested in it |
+| `caisson-facter` | | the hardware in a machine, as a nixos-facter report, with its NixOS configurations and disk layouts nested in it |
 | `caisson-microvm` | `microvm` | microvm.nix guests nested in the NixOS configuration that runs them |
 | `microvm` | `microvm`, `nixos` | a microvm.nix guest written as microvm.nix reads it |
-| `caisson-nixops4-composite` | `nixops4` | a composite of a NixOps4 deployment |
-| `caisson-nixops4-resource` | `nixops4` | a resource of a NixOps4 deployment |
-| `nixops4` | `nixops4` | the root modules of a NixOps4 deployment, as NixOps4's `mkRoot` takes them |
+| `caisson-nixops4-composite` | `nixops4` | a composite in a NixOps4 deployment |
+| `caisson-nixops4-resource` | `nixops4` | a resource in a NixOps4 deployment |
+| `nixops4` | `nixops4` | the root modules for a NixOps4 deployment, as NixOps4's `mkRoot` takes them |
 | `terranix` | `terranix` | Terraform configurations written as terranix modules |
-| `treefmt-nix` | `treefmt-nix` | the formatters of a source tree, as treefmt-nix modules |
+| `treefmt-nix` | `treefmt-nix` | the formatters for a source tree, as treefmt-nix modules |
 | `nvf` | `nvf` | a Neovim written as nvf modules |
 | `nixvim` | `nixvim` | a Neovim written as nixvim modules |
 | `nemacs` | | an Emacs written as nemacs modules |
@@ -236,27 +234,26 @@ configurations written in the tool's upstream form, for porting.
 
 ## Ecosystem sources
 
-An integration takes the source of its tool from the first of these
+An integration takes the source for its tool from the first of these
 that names one:
 
-1. the `ecosystemSrc` argument of the configuration, a function of the
+1. the `ecosystemSrc` argument to the configuration, a function of the
    dependencies, as in `ecosystemSrc = dependencies: dependencies.nixos-unstable;`
-2. the attribute of the key in what the `defaultEcosystemSrc` function
-   of the `mkLib` call returns
+2. the attribute named by the key in what the `defaultEcosystemSrc`
+   function passed to `mkLib` returns
 3. the dependency named exactly as the key
 
 A flake-parts configuration declared with `dependencies` adds pins for
 itself and the configurations nested in it. A name that the
-configuration above already pins keeps the pin of that configuration.
-The library of nixpkgs comes from the key `nixpkgs-lib`, by the second
-and third steps.
+configuration above already pins keeps that pin. The nixpkgs library
+comes from the `nixpkgs-lib` key, by the second and third steps.
 
 An integration refuses a source that lacks a file or an attribute it
 reads. The message names the configuration, the key, the source, and
 what the source lacks. The refusal fails that configuration, its
 outputs, and its checks, and the configurations beside it and above it
 keep working. A refused `nixpkgs-lib` source fails every output, and a
-refused nixpkgs source of a package config fails the package sets built
+refused nixpkgs source in a package config fails the package sets built
 from it.
 
 caisson pins none of these ecosystems. caisson's flake inputs are
@@ -268,13 +265,13 @@ describes the keys.
 
 ## Aspects
 
-The lib overlay `denish` gives `lib.caisson.denish.mkAspect`, which
+The `denish` lib overlay gives `lib.caisson.denish.mkAspect`, which
 writes an aspect in the manner of [den](https://github.com/denful/den).
-An aspect is a module of the class `generic` whose parts are modules
-registered in their classes. A NixOS, nix-darwin, or system-manager
-configuration that selects it imports its part for that class. Its
-home-manager and hjem parts join the defaults of the home-manager and
-hjem configurations nested in that configuration. caisson's `default`
+An aspect is a `generic` module whose parts are modules registered in
+their classes. A NixOS, nix-darwin, or system-manager configuration
+that selects it imports its part for that class. Its home-manager and
+hjem parts join the defaults for the home-manager and hjem
+configurations nested in that configuration. caisson's `default`
 entry does not import `denish`, so a `mkLib` call names it:
 
 ```nix
@@ -283,8 +280,8 @@ extraLibOverlayImports = lib: [ lib.caisson-core.libManifest.libOverlays."caisso
 
 The [Aspects](https://nix-caisson.github.io/docs/guides/aspects.html)
 guide writes an aspect, and
-[`docs/development/denish.md`](docs/development/denish.md) maps the
-features of den onto caisson.
+[`docs/development/denish.md`](docs/development/denish.md) maps den's
+features onto caisson.
 
 ## Documentation
 
@@ -315,7 +312,7 @@ This repository carries the contributor notes under
 nix flake check
 ```
 
-builds the checks of `configs/flake-parts/checks`. They include the
+builds the checks in `configs/flake-parts/checks`. They include the
 nix-unit tests in `tests/unit`, the integration flakes in
 `tests/integration`, the pinned-world suite in `tests/pinned-world`,
 the VM tests, the `eval-weight` check of evaluation cost against
