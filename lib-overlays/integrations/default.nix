@@ -115,9 +115,15 @@
 #                             check
 #   registries-check.nix      the check `registries`
 #   selection.nix             the selection of registered modules
+#   check-ecosystem-src.nix   the check of an ecosystem source
 #
-# Each file is a function of `{ final, closure-lib, h }` that returns an
-# attribute set of functions. `h` is the attribute set of the functions
+# Each file in `files` below is a function of
+# `{ final, closure-lib, h }` that returns an attribute set of
+# functions. check-ecosystem-src.nix is not among them. It is a
+# function of the source and what to check, and it uses builtins
+# alone. ecosystem-sources.nix and the nixpkgs-lib entry import it
+# directly, so the nixpkgs-lib entry can apply it before a library
+# exists. `h` is the attribute set of the functions
 # of every file, and a file reads every function it uses from `h`,
 # including the functions of the same file. The names of the set a file
 # returns do not depend on `h`, so `h` can be built from the files that
@@ -259,6 +265,8 @@
             namespacesOf
             mkIntegration
             mkAltIntegration
+            findsModuleByName
+            configurationsOf
             typesOf
             typeOfFinalized
             frameworkModules

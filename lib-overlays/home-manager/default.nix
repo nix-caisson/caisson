@@ -342,7 +342,7 @@
           special =
             integrations.ecosystemSpecialArgsOf
               {
-                inherit context;
+                context = "${context}WithEcosystemArgs";
                 attr = "extraSpecialArgs";
               }
               (
@@ -731,12 +731,13 @@
       # configuration, which is what the home-manager CLI reads, with
       # the standalone activation as `activationPackage`
       # (`standaloneActivationPackage` of the outputs). A
-      # home-manager configuration nested in a NixOS or nix-darwin
-      # configuration is named `<name>@<configuration>`, the name the
-      # home-manager configuration is declared under and the name that
-      # NixOS or nix-darwin configuration is declared under. The CLI
-      # looks for `$USER@$(hostname)`, so a home-manager configuration
-      # named after its user is found there. A home-manager
+      # home-manager configuration nested in a NixOS, nix-darwin, or
+      # system-manager configuration is named `<name>@<configuration>`,
+      # the name the home-manager configuration is declared under and
+      # the name that NixOS, nix-darwin, or system-manager configuration
+      # is declared under. The CLI looks for `$USER@$(hostname)`, so a
+      # home-manager configuration named after its user is found there.
+      # A home-manager
       # configuration with no such configuration above it keeps its
       # name.
       exportsTo = {
@@ -771,7 +772,7 @@
       # holds, and what sets each, as data read from the evaluated
       # home-manager configuration of `manifest`. The activation
       # module of a NixOS or nix-darwin configuration reads it to install the packages it sets,
-      # and topside reads it to show the profiles.
+      # and `topside profile list` reads it to show the profiles.
       #
       # `activate` is the program that activates the home-manager
       # configuration, the `activate` script of its activation
@@ -800,7 +801,9 @@
       # `submoduleSupport.externalPackageInstall` is true, which
       # `caisson.useUserPackages` sets, the path is
       # `/etc/profiles/per-user/<user>` and the NixOS or nix-darwin
-      # configuration sets it.
+      # configuration sets it. A system-manager configuration refuses a
+      # home-manager configuration nested in it that sets
+      # `caisson.useUserPackages`.
       profileAdapter =
         manifest:
         let

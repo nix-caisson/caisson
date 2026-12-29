@@ -101,6 +101,7 @@
     {
       caisson = (prev.caisson or { }) // {
         nixos-minimal = final.caisson.integrations.mkAltIntegration {
+          name = "nixos-minimal";
           inherit over;
           # The arguments of `lib.caisson.nixos.mkConfiguration`,
           # documented there, plus `prefix`, and the same result: a

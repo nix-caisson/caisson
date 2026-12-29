@@ -1751,8 +1751,8 @@ in
     };
   };
 
-  mkExtendedLib = {
-    "test: empty overlay list returns base lib unchanged" = {
+  libOverlaysComposedThroughMkLib = {
+    "test: a library with no registered lib overlays holds the caisson namespace" = {
       expr =
         let
           myLib = mkTestLib { };
@@ -3903,6 +3903,46 @@ in
         };
       };
 
+      # A module that defines `caisson.children.<integration>` with the
+      # priority of an option default, as `lib.mkOptionDefault` gives
+      # it, declares the configurations it holds as children: they are
+      # children of the manifest and the caisson top publishes them.
+      "test: children defined with mkOptionDefault are children and are published" = {
+        expr =
+          let
+            nixosLib = caisson.mkLib {
+              dependencies = dependenciesWithNixos;
+              name = "publishing";
+              defaultEcosystemSrc = nixosEcosystemSrc;
+              systems = [ "x86_64-linux" ];
+              pkgSets = stubPkgSets { default = { }; };
+              libOverlays = _lib: {
+                nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+              };
+            };
+            top = nixosLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos = lib.mkOptionDefault {
+                    a = lib.caisson.nixos.mkConfiguration {
+                      configModule = { ... }: { };
+                    };
+                  };
+                };
+            };
+          in
+          {
+            children = builtins.attrNames top.caisson.manifest.children.system.x86_64-linux.children.nixos;
+            published = builtins.attrNames top.nixosConfigurations;
+          };
+        expected = {
+          children = [ "a" ];
+          published = [ "a" ];
+        };
+      };
+
       # The registry of configurations is keyed by integration. A NixOS
       # configuration of the nixos integration takes the module
       # registered as `configs/nixos/<name>`, and a NixOS configuration
@@ -3947,6 +3987,119 @@ in
               minimal-only = "nixos";
             };
           };
+        };
+      };
+
+      # nixos-minimal finds its module under `configs/nixos-minimal/<name>`,
+      # so its `mkConfigurations` declares a configuration for each
+      # configuration registered there, with the module registered
+      # under its name, as the `mkConfigurations` of nixos does for
+      # `configs/nixos`.
+      "test: mkConfigurations of nixos-minimal declares the configurations registered for nixos-minimal" =
+        {
+          expr = {
+            nixos = registeringTop (lib: lib.caisson.nixos.mkConfigurations { });
+            nixos-minimal = registeringTop (lib: lib.caisson.nixos-minimal.mkConfigurations { });
+          };
+          expected = {
+            nixos = {
+              shared = "nixos";
+              full-only = "nixos";
+            };
+            nixos-minimal = {
+              shared = "nixos-minimal";
+              minimal-only = "nixos-minimal";
+            };
+          };
+        };
+
+      # `lib.caisson.integrations.findsModuleByName` holds for a
+      # `mkConfiguration` that takes `configModule` as optional, and not
+      # for one that requires it or does not take it.
+      "test: findsModuleByName holds for a constructor that takes configModule as optional" = {
+        expr = builtins.mapAttrs (_: registeringLib.caisson.integrations.findsModuleByName) {
+          nixos = registeringLib.caisson.nixos.mkConfiguration;
+          nixos-minimal = registeringLib.caisson.nixos-minimal.mkConfiguration;
+          required = { configModule }: configModule;
+          absent =
+            {
+              ecosystemSrc ? null,
+            }:
+            ecosystemSrc;
+        };
+        expected = {
+          nixos = true;
+          nixos-minimal = true;
+          required = false;
+          absent = false;
+        };
+      };
+
+      # `lib.caisson.integrations.configurationsOf` builds the
+      # `mkConfigurations` of an integration from its name and its
+      # `mkConfiguration`: a configuration for each configuration
+      # registered under that name, with the pattern of
+      # `mkConfiguration` without `configModule`.
+      "test: configurationsOf declares the configurations registered under the name it is given" = {
+        expr =
+          let
+            build =
+              lib:
+              lib.caisson.integrations.configurationsOf "nixos-minimal" lib.caisson.nixos-minimal.mkConfiguration;
+          in
+          {
+            declared = registeringTop (lib: build lib { });
+            takesConfigModule = (lib.functionArgs (build registeringLib)) ? configModule;
+          };
+        expected = {
+          declared = {
+            shared = "nixos-minimal";
+            minimal-only = "nixos-minimal";
+          };
+          takesConfigModule = false;
+        };
+      };
+
+      "test: configurationsOf refuses configModule" = {
+        expr =
+          registeringLib.caisson.integrations.configurationsOf "nixos-minimal"
+            registeringLib.caisson.nixos-minimal.mkConfiguration
+            { configModule = { }; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "lib.caisson.nixos-minimal.mkConfigurations gives every configuration the";
+        };
+      };
+
+      # microvm finds its module under `configs/microvm/<name>`, so its
+      # `mkConfigurations` declares a configuration for each
+      # configuration registered there, and takes no `configModule`.
+      "test: mkConfigurations of microvm declares the configurations registered for microvm" = {
+        expr =
+          let
+            microvmLib = caisson.mkLib {
+              dependencies = dependenciesWithNixos;
+              name = "registering-microvm";
+              defaultEcosystemSrc = nixosEcosystemSrc;
+              systems = [ "x86_64-linux" ];
+              pkgSets = stubPkgSets { default = { }; };
+              libOverlays = _lib: {
+                nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+                microvm = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/microvm");
+              };
+              configs = callbackLib: {
+                nixos.host = callbackLib.caisson.nixos.mkModule (registeredAs "nixos");
+                microvm.guest = callbackLib.caisson.nixos.mkModule (registeredAs "microvm");
+              };
+            };
+          in
+          {
+            names = builtins.attrNames (microvmLib.caisson.microvm.mkConfigurations { });
+            takesConfigModule = (lib.functionArgs microvmLib.caisson.microvm.mkConfigurations) ? configModule;
+          };
+        expected = {
+          names = [ "guest" ];
+          takesConfigModule = false;
         };
       };
 
@@ -6480,7 +6633,9 @@ in
       };
 
       # caisson supplies the special argument `lib`, the composed
-      # library, so a `lib` in `ecosystemArgs.specialArgs` is refused.
+      # library, so a `lib` in `ecosystemArgs.specialArgs` is refused,
+      # and the refusal names the entry point that takes
+      # `ecosystemArgs`.
       "test: the caller's specialArgs may not name lib" = {
         expr =
           (myLib.caisson-core.finalizeTop (
@@ -6493,7 +6648,7 @@ in
           )).x86_64-linux.value.config.seenLib.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "`ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+          msg = "lib\\.caisson\\.nixos\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.specialArgs` names `lib`, which caisson supplies";
         };
       };
     };
@@ -6826,6 +6981,45 @@ in
           smoke = "arm-smoke";
         };
       };
+
+      # A disko configuration is evaluated once, with no system, and
+      # declares its default check `format` for each system through
+      # `checkDeclarations`. A disko configuration whose disko source
+      # caisson refuses, here the stand-in nixos tree, is read from the
+      # stand-in. Its check keeps the name `format` and fails with the
+      # refusal.
+      "test: a disko configuration whose source caisson refuses publishes its check format, which fails" =
+        {
+          expr =
+            let
+              diskoLib = caisson.mkLib {
+                dependencies = mockDependencies // {
+                  inherit nixosStub;
+                };
+                systems = [ "x86_64-linux" ];
+                pkgSets = stubPkgSets { default = { }; };
+                libOverlays = _lib: {
+                  disko = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/disko");
+                };
+              };
+              top = diskoLib.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.children.disko.refused = lib.caisson.disko.mkConfiguration {
+                      configModule = { };
+                      ecosystemSrc = dependencies: dependencies.nixosStub;
+                    };
+                  };
+              };
+            in
+            builtins.mapAttrs (_: check: !(builtins.tryEval check.drvPath).success) top.checks.x86_64-linux;
+          expected = {
+            format = true;
+            registries = false;
+          };
+        };
 
       # The paths of the checks `toplevel` of the NixOS configuration
       # `laptop` and of the NixOS configuration `installer` nested in it
@@ -9983,6 +10177,24 @@ in
         expected = "from-ecosystemArgs";
       };
 
+      # caisson supplies the special argument `osConfig`, so an
+      # `osConfig` in `ecosystemArgs.extraSpecialArgs` is refused, and
+      # the refusal names the entry point that takes `ecosystemArgs`.
+      "test: the caller's extraSpecialArgs may not name osConfig" = {
+        expr =
+          (topOf myLib (
+            myLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+              configModule = probeModule;
+              check = false;
+              ecosystemArgs.extraSpecialArgs.osConfig = { };
+            }
+          )).config.seenLib.marker;
+        expectedError = {
+          type = "ThrownError";
+          msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `osConfig`, which caisson supplies";
+        };
+      };
+
       # An `ecosystemSrc` naming the declared source names the source
       # the entry composed `hm` from, and the configuration runs on the
       # composed library.
@@ -12074,6 +12286,7 @@ in
                 {
                   caisson = (prev.caisson or { }) // {
                     probe-alt = final.caisson.integrations.mkAltIntegration {
+                      name = "probe-alt";
                       over = final.caisson.probe;
                       mkConfiguration =
                         {
@@ -12159,6 +12372,7 @@ in
                 {
                   caisson = (prev.caisson or { }) // {
                     probe-strict-alt = final.caisson.integrations.mkAltIntegration {
+                      name = "probe-strict-alt";
                       over = final.caisson.probe-strict;
                       mkConfiguration = { configModule }@args: evaluation args;
                       mkConfigurationWithEcosystemArgs =
@@ -12222,6 +12436,7 @@ in
                 {
                   caisson = (prev.caisson or { }) // {
                     probe-forcing-alt = final.caisson.integrations.mkAltIntegration {
+                      name = "probe-forcing-alt";
                       over = final.caisson.probe-forcing;
                       mkConfiguration = { configModule }@args: evaluation args;
                       mkConfigurationWithEcosystemArgs =
@@ -12315,6 +12530,8 @@ in
             "class"
             "mkConfiguration"
             "mkConfigurationWithEcosystemArgs"
+            # Its `mkConfiguration` takes `configModule` as optional.
+            "mkConfigurations"
             "types"
           ];
           alt = true;
@@ -12683,9 +12900,88 @@ in
           "class"
           "mkConfiguration"
           "mkConfigurationWithEcosystemArgs"
+          "mkConfigurations"
           "mkTopConfiguration"
           "types"
         ];
+      };
+
+      # The alt finds its module under `configs/home-manager-minimal/<name>`,
+      # so its `mkConfigurations` declares a configuration for each
+      # configuration registered there, evaluated by the alt with the
+      # module registered under its name. Declared in a caisson top,
+      # each is a home-manager configuration, published in
+      # `configurations.home-manager` and in `homeConfigurations`,
+      # which is derived from it.
+      "test: mkConfigurations of the alt declares the configurations registered for the alt" = {
+        expr =
+          let
+            registeringLib = caisson.mkLib {
+              dependencies = mockDependencies // {
+                inherit hmStub;
+              };
+              # The name of a caisson top, which `alice` is finalized as.
+              name = "alice";
+              defaultEcosystemSrc = dependencies: { home-manager = dependencies.hmStub; };
+              systems = [ "x86_64-linux" ];
+              pkgSets = stubPkgSets { default = { }; };
+              libOverlays = _lib: {
+                home-manager = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/home-manager");
+                home-manager-minimal = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/home-manager-minimal");
+              };
+              configs = callbackLib: {
+                home-manager.whole = callbackLib.caisson.home-manager.mkModule { };
+                home-manager-minimal.alice = callbackLib.caisson.home-manager.mkModule (
+                  { ... }:
+                  { lib, ... }:
+                  {
+                    options.registeredAs = lib.mkOption { type = lib.types.str; };
+                    config.registeredAs = "home-manager-minimal";
+                  }
+                );
+              };
+            };
+            declared = registeringLib.caisson.home-manager-minimal.mkConfigurations { check = false; };
+            alice = (registeringLib.caisson-core.finalizeTop declared.alice).x86_64-linux;
+            top = registeringLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.home-manager = lib.caisson.home-manager-minimal.mkConfigurations {
+                    check = false;
+                  };
+                };
+            };
+          in
+          {
+            names = builtins.attrNames declared;
+            type = alice.type;
+            inherit (alice.value.config) registeredAs;
+            inherit (alice.value.config.stub) minimal;
+            published = {
+              configurations = builtins.attrNames top.configurations.home-manager;
+              homeConfigurations = builtins.attrNames top.homeConfigurations;
+              inherit (top.homeConfigurations.alice.config) registeredAs;
+              inherit (top.caisson.manifest.exportRecord.homeConfigurations.alice) derivedFrom;
+            };
+          };
+        expected = {
+          names = [ "alice" ];
+          type = "home-manager";
+          registeredAs = "home-manager-minimal";
+          minimal = true;
+          published = {
+            configurations = [ "alice" ];
+            homeConfigurations = [ "alice" ];
+            registeredAs = "home-manager-minimal";
+            derivedFrom = [
+              "configurations"
+              "home-manager"
+              "alice"
+            ];
+          };
+        };
       };
 
       # The alt takes the arguments of the integration that owns the
@@ -13737,6 +14033,213 @@ in
             nixosConfigurations.laptop = "laptop value";
             packages.x86_64-linux.hello = "hello value";
           };
+        };
+      };
+
+      # A module with `_class` states the class of its `_class`, even
+      # where it also carries a key of the registry that names another
+      # class.
+      "test: classOfModule prefers _class over the class of a key" = {
+        expr = {
+          registered = integrations.classOfModule {
+            _class = "nixos";
+            key = "modules.homeManager.shell@project";
+          };
+          wrapped = integrations.classOfModule {
+            _class = "nixos";
+            key = "registered.modules.darwin.base@project";
+          };
+        };
+        expected = {
+          registered = "nixos";
+          wrapped = "nixos";
+        };
+      };
+
+      # The paths of the nodes start from the caisson top, also where
+      # the checks are gathered in a nested configuration, so the
+      # first node is written as its address and not as the caisson
+      # top.
+      "test: checkNodesOf gives paths from the caisson top for a nested configuration" = {
+        expr = builtins.map (node: integrations.showNamePath node.namePath) (
+          integrations.checkNodesOf (
+            manifestOf "nixos" {
+              home-manager.alice = manifestOf "home-manager" { };
+            }
+            // {
+              name = "laptop";
+              ancestors = [
+                { type = "lib"; }
+                (manifestOf "structural" { })
+              ];
+            }
+          )
+        );
+        expected = [
+          "children.nixos.laptop"
+          "children.nixos.laptop.children.home-manager.alice"
+        ];
+      };
+
+      # The checks a nested configuration gathers keep the names they
+      # would have in a caisson top: the segments of the path above
+      # that configuration are dropped.
+      "test: checksOf names the checks of a nested configuration as in a caisson top" = {
+        expr =
+          let
+            check = derivation: {
+              enable = true;
+              category = "build";
+              inherit derivation;
+              code = [ ];
+            };
+          in
+          integrations.checksOf (
+            manifestOf "nixos" {
+              nixos.installer = manifestOf "nixos" { } // {
+                checks.x86_64-linux.toplevel = check "installer derivation";
+              };
+            }
+            // {
+              name = "laptop";
+              ancestors = [
+                { type = "lib"; }
+                (manifestOf "structural" { })
+              ];
+              checkCategories.build = {
+                description = "Builds.";
+                volatile = false;
+              };
+              checks.x86_64-linux.toplevel = check "laptop derivation";
+            }
+          );
+        expected = {
+          x86_64-linux = {
+            toplevel = "laptop derivation";
+            "installer/toplevel" = "installer derivation";
+          };
+        };
+      };
+
+      # The entry of a deferred configuration is not a manifest, and
+      # nothing in it is evaluated before its args are given, so the
+      # nodes leave it out.
+      "test: checkNodesOf leaves out a deferred entry" = {
+        expr = builtins.map (node: integrations.showNamePath node.namePath) (
+          integrations.checkNodesOf (
+            manifestOf "structural" {
+              nixos.later = {
+                _type = "caisson-deferred";
+                type = "nixos";
+              };
+              nixos.server = manifestOf "nixos" { };
+            }
+          )
+        );
+        expected = [
+          "the caisson top"
+          "children.nixos.server"
+        ];
+      };
+
+      # A member that appears with the same path more than once gets
+      # the same name each time.
+      "test: namedByPath gives a repeated path the same name" = {
+        expr = builtins.map (item: item.name) (
+          integrations.namedByPath [
+            {
+              path = [
+                (segment "structural" "office")
+                (segment "nixos" "server")
+              ];
+            }
+            {
+              path = [
+                (segment "structural" "lab")
+                (segment "nixos" "server")
+              ];
+            }
+            {
+              path = [
+                (segment "structural" "office")
+                (segment "nixos" "server")
+              ];
+            }
+          ]
+        );
+        expected = [
+          "office/server"
+          "lab/server"
+          "office/server"
+        ];
+      };
+
+      # An output whose upstream mapping says `single` holds the value
+      # of its one entry with no name key, under each system for an
+      # output keyed by system.
+      "test: publicationOf holds the one value of a single output" = {
+        expr = integrations.publicationOf (entry: entry.value) (_path: value: value) [
+          {
+            integration = "flake-parts";
+            upstream = {
+              attrset = "lib";
+              single = true;
+            };
+            path = [ (segment "flake-parts" "lib") ];
+            value = "lib value";
+          }
+          {
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "formatter";
+              single = true;
+              bySystem = true;
+            };
+            system = "x86_64-linux";
+            path = [
+              (segment "system" "x86_64-linux")
+              (segment "treefmt-nix" "formatter")
+            ];
+            value = "formatter value";
+          }
+        ];
+        expected = {
+          configurations = {
+            flake-parts.lib = "lib value";
+            treefmt-nix.formatter = "formatter value";
+          };
+          lib = "lib value";
+          formatter.x86_64-linux = "formatter value";
+        };
+      };
+
+      # An output keyed by system refuses an entry that has no system.
+      "test: publicationOf refuses an entry without a system in an output keyed by system" = {
+        expr =
+          (integrations.publicationOf (entry: entry.value) (_path: value: value) [
+            {
+              integration = "nixpkgs";
+              upstream = {
+                attrset = "packages";
+                bySystem = true;
+              };
+              system = "x86_64-linux";
+              path = [
+                (segment "system" "x86_64-linux")
+                (segment "nixpkgs" "hello")
+              ];
+              value = "hello value";
+            }
+            {
+              integration = "nixpkgs";
+              upstream.attrset = "packages";
+              path = [ (segment "nixpkgs" "cowsay") ];
+              value = "cowsay value";
+            }
+          ]).packages;
+        expectedError = {
+          type = "ThrownError";
+          msg = "packages: this output is keyed by system, and these configurations";
         };
       };
     };

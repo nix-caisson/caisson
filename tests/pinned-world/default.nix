@@ -7095,6 +7095,41 @@ let
       builtins.attrNames childlessMembers == builtins.attrNames root.value.config.members
       && childlessMembers.address.resourceType == root.value.config.members.address.resourceType;
 
+    # A structural configuration nested in a member resource is of a
+    # class that no `unsafeCrossChildReferences` names. Its parent and
+    # the composite above it hold null as `crossChildLevel`. The
+    # childless value of the composite holds the evaluated values of
+    # its members as `members`, and the value of a member holds the
+    # full manifest of that member as `caisson.manifest`, whose
+    # `crossChildLevel` is the full manifest of the composite. So the
+    # nested configuration reads that full manifest through the value
+    # of the composite.
+    nixops4UpstreamMembersValuesCarryTheirCrossChildLevel =
+      let
+        root = nixops4RootManifest (
+          nixops4UpstreamTopWith { } [
+            nixops4UpstreamRoot
+            (
+              { lib, ... }:
+              {
+                members.address.caisson.children.structural.nested = lib.caisson.structural.mkConfiguration {
+                  configModule = _: { };
+                };
+              }
+            )
+          ]
+        );
+        nested = root.children.caisson-nixops4-resource.address.children.structural.nested;
+        composite = nested.parent.parent;
+        member = composite.value.config.members.address.caisson.manifest;
+      in
+      nested.parent.crossChildLevel == null
+      && composite.childless
+      && composite.crossChildLevel == null
+      && !member.childless
+      && member.crossChildLevel.name == "nixops4"
+      && !member.crossChildLevel.childless;
+
     # Upstream code reads a member through `members` and through
     # `config.members`: its outputs, and the member itself as the
     # resource that holds the state of another, which NixOps4's `state`

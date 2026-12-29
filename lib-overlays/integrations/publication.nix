@@ -571,10 +571,16 @@ in
   # then by the name the entry is published under there
   # (`namedByPath`), and the compatibility outputs, by the
   # `upstream.attrset` of each entry, then by system where the
-  # mapping says `bySystem`, then by name, with the refusals of
-  # `publish`. A value in a compatibility output is `derive` applied
-  # to the path of the value in `configurations` it is derived from
-  # and to that value. `publish` is
+  # mapping says `bySystem`, then by name. A value in a compatibility
+  # output is `derive` applied to the path of the value in
+  # `configurations` it is derived from and to that value. An output
+  # whose mapping says `single` holds that value for its one entry,
+  # under each system for an output keyed by system, with no name
+  # key. It refuses an output keyed by system where an entry lacks
+  # `bySystem` or a system, an output with `single` that holds more
+  # than one entry, entries that share a name in one output or in
+  # `configurations.<integration>` (`refuseShared`), and an upstream
+  # mapping that names the output `configurations`. `publish` is
   # `publicationOf (entry: entry.value) (_path: value: value)`, and
   # `recordOf` applies it to the record of each entry.
   publicationOf =

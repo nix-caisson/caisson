@@ -161,6 +161,17 @@ let
   # `sources` in their place.
   stubSourceValue =
     integration: sources:
+    (stubManifest integration sources (
+      lib:
+      lib.caisson.${integration}.mkConfiguration {
+        configModule = { };
+      }
+    )).value;
+
+  # The manifest of the configuration `box` that `configuration`
+  # returns from the library of such a caisson top.
+  stubManifest =
+    integration: sources: configuration:
     let
       stubLib = lib.caisson-core.mkLib {
         inherit (lib.caisson-core.libManifest) dependencies;
@@ -181,13 +192,11 @@ let
         configModule =
           { lib, ... }:
           {
-            caisson.children.${integration}.box = lib.caisson.${integration}.mkConfiguration {
-              configModule = { };
-            };
+            caisson.children.${integration}.box = configuration lib;
           };
       };
     in
-    top.caisson.manifest.children.system.${system}.children.${integration}.box.value;
+    top.caisson.manifest.children.system.${system}.children.${integration}.box;
 
   # A resource holding the NixOS configurations `first` and `second`,
   # whose NixOS source is the stand-in source of tests/unit. The value
@@ -531,5 +540,33 @@ in
       nixos = ./sources/nixos-daemon-options;
     };
     message = "caisson.system-manager: the `system-manager` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nix/modules/upstream/nixpkgs/nix.nix`, the module that caisson's bridge for the `nix.enable` and `nix.package` declarations of NixOS' nixos/modules/config/nix.nix disables (`compatModulesFor` in lib-overlays/system-manager). The clash it bridges is gone, so the bridge can be removed.";
+  };
+
+  # A system-manager configuration refuses a special argument caisson
+  # supplies and `overlays` in `ecosystemArgs`, with a message that
+  # names the entry point that takes `ecosystemArgs`. The
+  # configuration's checks fail with the refusal, and the stub sources
+  # evaluate no further than that.
+  systemManagerSpecialArgsRefusal = {
+    value =
+      (stubManifest "system-manager" { } (
+        lib:
+        lib.caisson.system-manager.mkConfigurationWithEcosystemArgs {
+          configModule = { };
+          ecosystemArgs.specialArgs.lib = lib;
+        }
+      )).checks;
+    message = "lib.caisson.system-manager.mkConfigurationWithEcosystemArgs: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+  };
+  systemManagerOverlaysRefusal = {
+    value =
+      (stubManifest "system-manager" { } (
+        lib:
+        lib.caisson.system-manager.mkConfigurationWithEcosystemArgs {
+          configModule = { };
+          ecosystemArgs.overlays = [ (_final: _prev: { }) ];
+        }
+      )).checks;
+    message = "lib.caisson.system-manager.mkConfigurationWithEcosystemArgs: the system-manager configuration `box` for ${system} passes `overlays` in `ecosystemArgs`";
   };
 }
