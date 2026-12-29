@@ -54,12 +54,13 @@ let
   # A root from `info` at `path`: `outPath` and every field of
   # `rootFields` read lazily from `info`, null where `info` has none,
   # `dirty` false where `info` has none, and `path`, refused when it is
-  # neither a path value nor null. `info` without `outPath` is refused,
-  # and an `outPath` that is null is refused when it is read, so the
-  # root of a flake does not read `self.outPath` while the flake's
-  # outputs are computed.
-  mkRoot =
-    info: path:
+  # neither a path value nor null. The refusal of `path` names `reader`,
+  # the root reader that was given it. `info` without `outPath` is
+  # refused, and an `outPath` that is null is refused when it is read,
+  # so the root of a flake does not read `self.outPath` while the
+  # flake's outputs are computed.
+  rootOf =
+    reader: info: path:
     if !(builtins.isAttrs info && info ? outPath) then
       builtins.throw ''
         lib.caisson.roots.mkRoot takes the info of the tree as an attribute set that
@@ -74,8 +75,8 @@ let
             path
           else
             builtins.throw ''
-              lib.caisson.roots takes the location of the tree as a path value, such as
-              `./.`, or null, but got a ${builtins.typeOf path}.
+              lib.caisson.${reader} takes the location of the tree as a path value, such
+              as `./.`, or null, but got a ${builtins.typeOf path}.
             '';
         outPath =
           if info.outPath == null then
@@ -97,34 +98,40 @@ let
   # The root of a flake: `path` as given, and `outPath`, `dirty` and the
   # revision fields from `inputs.self`, each read when it is read. The
   # info is built with fixed names, so building the root does not ask
-  # which attributes `self` has. Asking whether `inputs` holds `self`
-  # reads the names of the inputs and not `self`, so a set without
-  # `self` is refused when any field of the root is read.
+  # which attributes `self` has, and reading `path` reads nothing of
+  # `inputs`. A value that is not a set holding `self` is refused when
+  # `outPath`, `dirty`, or a revision field is read. A flake that passes
+  # its `self` in place of its `inputs` therefore gets the refusal from
+  # those fields: asking whether `self` holds `self` needs the names of
+  # the flake's outputs, and `mkLib` reads `path` while it computes them.
   flake =
     inputs: path:
     let
-      inherit (inputs) self;
+      self =
+        if !(builtins.isAttrs inputs && inputs ? self) then
+          builtins.throw ''
+            lib.caisson.roots.flake takes the inputs that a flake's `outputs` function
+            receives, and reads the revision from `inputs.self`, but got
+            ${if builtins.isAttrs inputs then "a set without `self`" else "a ${builtins.typeOf inputs}"}.
+            Pass the `inputs` of `outputs = inputs@{ ... }: ...`.
+          ''
+        else
+          inputs.self;
     in
-    if !(builtins.isAttrs inputs && inputs ? self) then
-      builtins.throw ''
-        lib.caisson.roots.flake takes the inputs that a flake's `outputs` function
-        receives, and reads the revision from `inputs.self`, but got
-        ${if builtins.isAttrs inputs then "a set without `self`" else "a ${builtins.typeOf inputs}"}.
-        Pass the `inputs` of `outputs = inputs@{ ... }: ...`.
-      ''
-    else
-      mkRoot (
-        {
-          outPath = self.outPath;
-          dirty = self ? dirtyRev;
-        }
-        // builtins.listToAttrs (
-          builtins.map (name: {
-            inherit name;
-            value = self.${name} or null;
-          }) rootFields
-        )
-      ) path;
+    rootOf "roots.flake" (
+      {
+        outPath = self.outPath;
+        dirty = self ? dirtyRev;
+      }
+      // builtins.listToAttrs (
+        builtins.map (name: {
+          inherit name;
+          value = self.${name} or null;
+        }) rootFields
+      )
+    ) path;
+
+  mkRoot = rootOf "roots.mkRoot";
 
   # The git working tree that holds `dir`: the nearest of `dir` and the
   # directories above it with a `.git` (a directory, or the file of a
@@ -159,7 +166,8 @@ let
   # `rev`, `shortRev`, or `revCount`, as the `self` Nix gives a dirty
   # git flake has none. A directory that is in no git
   # working tree has no revision to name, and its root is the
-  # directory, as both `path` and `outPath`.
+  # directory, as both `path` and `outPath`. A `dir` that is not a path
+  # value is refused, since the root's `path` is the directory.
   git =
     dir:
     let
@@ -169,8 +177,13 @@ let
       zeros = "0000000000000000000000000000000000000000";
       clean = fetched ? rev && fetched.rev != zeros;
     in
-    if tree == null then
-      mkRoot {
+    if !builtins.isPath dir then
+      builtins.throw ''
+        lib.caisson.roots.git takes the location of the tree as a path value, such
+        as `./.`, but got a ${builtins.typeOf dir}.
+      ''
+    else if tree == null then
+      rootOf "roots.git" {
         outPath = dir;
       } dir
     else if !builtins.pathExists outPath then
@@ -180,7 +193,7 @@ let
         there. Add its files to git (`git add`).
       ''
     else
-      mkRoot (
+      rootOf "roots.git" (
         (
           if clean then
             fetched

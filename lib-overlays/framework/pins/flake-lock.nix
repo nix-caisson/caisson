@@ -338,11 +338,11 @@ let
   # A flake reference rendered as a string, from attrs such as the
   # `original` of a lock node, as `builtins.flakeRefToString` renders
   # it, for each type of input a lock records: `indirect`, `path`,
-  # `git`, `mercurial`, `tarball`, `file`, `github`, `gitlab`, and
-  # `sourcehut`. Each type writes the parameters Nix writes for it, and
-  # every type writes `dir`. A Boolean parameter is written where it is
-  # true. A mercurial reference is `hg+` and its URL, with `ref`, `rev`,
-  # and `dir`, as the versions of Nix that fetch mercurial write it.
+  # `git`, `hg`, `tarball`, `file`, `github`, `gitlab`, and `sourcehut`.
+  # Each type writes the parameters Nix writes for it, and every type
+  # writes `dir`. A Boolean parameter is written where it is true. A
+  # mercurial reference, of type `hg`, is `hg+` and its URL, with `ref`,
+  # `rev`, and `dir`.
   renderRef =
     ref:
     let
@@ -384,7 +384,7 @@ let
           "dir"
         ] ref
       )
-    else if type == "mercurial" then
+    else if type == "hg" then
       renderURL "hg+" ref.url (
         present [
           "ref"

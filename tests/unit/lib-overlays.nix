@@ -1603,14 +1603,15 @@ in
       };
     };
 
-    "test: the builder composes in a library with no nixpkgs library" = {
-      # The functions every integration is written from use builtins
-      # and the helpers of caisson-core, so composing them alone
-      # brings no upstream library and needs no source for one.
+    "test: the builder composes the library of nixpkgs that it calls" = {
+      # The functions every integration is written from call functions
+      # of the library of nixpkgs through the composed library, so
+      # composing them alone composes that library, from the
+      # `nixpkgs-lib` of the dependencies, and `positionAt` evaluates.
       expr =
         let
           myLib = lib.caisson-core.mkLib {
-            dependencies = { };
+            dependencies = { inherit (mockDependencies) nixpkgs-lib; };
             libOverlayImports = coreLib: [ coreLib.caisson-core.libManifest.libOverlays.integrations ];
             libOverlays = coreLib: {
               integrations = coreLib.caisson-core.mkLibOverlay (
@@ -1625,14 +1626,21 @@ in
           composed = builtins.filter (key: builtins.match "caisson-core/.*" key == null) (
             builtins.map (entry: entry.key) myLib.caisson-core.libManifest.entries
           );
+          position = myLib.caisson.integrations.positionAt "${builtins.storeDir}/0000-source/sub/a.nix" 3;
         };
       expected = {
         builder = true;
-        upstream = false;
+        upstream = true;
         composed = [
+          "nixpkgs-lib"
           "framework"
           "integrations"
         ];
+        position = {
+          project = null;
+          file = "sub/a.nix";
+          line = 3;
+        };
       };
     };
 

@@ -22,7 +22,7 @@ let
   coreNode =
     lock.nodes.${
       (import ./lib-overlays/framework/pins/flake-lock.nix).resolveInput {
-        reader = "default.nix";
+        reader = "pins.flake-compat";
         file = "${toString ./.}/flake.lock";
       } lock lock.root "caisson-core"
     };
