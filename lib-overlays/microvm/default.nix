@@ -167,6 +167,7 @@
     {
       caisson = (prev.caisson or { }) // {
         microvm = final.caisson.integrations.mkAltIntegration {
+          name = "microvm";
           over = nixos;
           # What these return is a configuration, an attribute set that
           # holds the integration as `type` and is called as a function of
