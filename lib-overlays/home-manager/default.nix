@@ -731,10 +731,11 @@
       # configuration, which is what the home-manager CLI reads, with
       # the standalone activation as `activationPackage`
       # (`standaloneActivationPackage` of the outputs). A
-      # home-manager configuration nested in a NixOS or nix-darwin
-      # configuration is named `<name>@<configuration>`, the name the
-      # home-manager configuration is declared under and the name that
-      # NixOS or nix-darwin configuration is declared under. The CLI
+      # home-manager configuration nested in a NixOS, nix-darwin, or
+      # system-manager configuration is named `<name>@<configuration>`,
+      # the name the home-manager configuration is declared under and
+      # the name that NixOS, nix-darwin, or system-manager configuration
+      # is declared under. The CLI
       # looks for `$USER@$(hostname)`, so a home-manager configuration
       # named after its user is found there. A home-manager
       # configuration with no such configuration above it keeps its
@@ -800,7 +801,9 @@
       # `submoduleSupport.externalPackageInstall` is true, which
       # `caisson.useUserPackages` sets, the path is
       # `/etc/profiles/per-user/<user>` and the NixOS or nix-darwin
-      # configuration sets it.
+      # configuration sets it. A system-manager configuration refuses a
+      # home-manager configuration nested in it that sets
+      # `caisson.useUserPackages`.
       profileAdapter =
         manifest:
         let
