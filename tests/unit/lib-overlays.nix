@@ -3012,10 +3012,13 @@ in
           };
           expected = {
             # The record names this file relative to the source of the
-            # unit tests, the flake in `tests/unit`, which holds it.
+            # unit tests, the flake in `tests/unit`, which holds it. The
+            # library has no root and lists no project, so no project
+            # holds the file.
             evaluatorArgs.ecosystemArgs = {
               names = [ "specialArgs" ];
               position = {
+                project = null;
                 file = "lib-overlays.nix";
                 inherit (builtins.unsafeGetAttrPos "ecosystemArgs" withEcosystemArgsArgs) line;
               };
@@ -8218,6 +8221,7 @@ in
             positionFields = [
               "file"
               "line"
+              "project"
             ];
             file = true;
             inStore = false;
