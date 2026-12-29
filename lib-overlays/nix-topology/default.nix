@@ -26,10 +26,12 @@
 # nix-topology configuration.
 #
 # The outputs are `output`, the rendered diagram, and `ecosystemSrc`,
-# the nix-topology source the NixOS module `topology` imports from. The
-# configuration declared under the name `topology`, for the output it
-# fills, is published as `topology.<system>`, the evaluation result,
-# where nix-topology's flake module publishes it, so
+# the nix-topology source the NixOS module `topology` imports from. An
+# exported configuration is published as its evaluation result in
+# `configurations.nix-topology.<name>`, and from there in
+# `topology.<system>`, which takes the one exported configuration and
+# refuses a second. nix-topology's flake module publishes the
+# evaluation result there, so
 # `nix build .#topology.<system>.config.output` builds the diagram.
 {
   mkLibOverlay,
@@ -123,12 +125,9 @@
                   else
                     (selection.publish (
                       builtins.filter (
-                        entry:
-                        entry.attrset == "nixosConfigurations"
-                        && entry.system == system
-                        && selection.belongsHere "nixos" entry
+                        entry: entry.integration == "nixos" && entry.system == system && selection.belongsHere "nixos" entry
                       ) config.caisson.exports.configurations
-                    )).nixosConfigurations or { };
+                    )).configurations.nixos or { };
               };
           };
 
@@ -193,14 +192,17 @@
           };
         };
 
-      # Only the configuration named `topology`, for the output it fills,
-      # is published: as `topology.<system>`, the evaluation result.
+      # A configuration is published as its evaluation result, as
+      # `configurations.nix-topology.<name>`, and from there as
+      # `topology.<system>`. That output holds one configuration per
+      # system.
       exportsTo = {
-        attrset = "topology";
-        single = true;
-        bySystem = true;
-        only = manifest: (manifest.name or null) == "topology";
         value = manifest: manifest.value;
+        upstream = {
+          attrset = "topology";
+          single = true;
+          bySystem = true;
+        };
       };
 
       configuration =

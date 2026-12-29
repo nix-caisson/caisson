@@ -33,8 +33,9 @@ in
         The configurations nested in this configuration, at any depth,
         that this configuration exports to its parent: for each, its manifest and its path
         from here, a list of `{ type, name }` segments. A caisson top names
-        them from their paths and publishes each under the output
-        attribute set its integration declares.
+        them from their paths and publishes each in
+        `configurations.<integration>.<name>`, and in the compatibility
+        output that its integration's upstream mapping names.
       '';
     };
 

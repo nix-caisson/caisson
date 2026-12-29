@@ -207,8 +207,8 @@
       # `darwinConfigurations.<name>`, the evaluated configuration with
       # `system` beside `config`, which is what `darwin-rebuild` reads.
       exportsTo = {
-        attrset = "darwinConfigurations";
         value = manifest: manifest.value;
+        upstream.attrset = "darwinConfigurations";
       };
 
       configuration =

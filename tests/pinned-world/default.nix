@@ -723,14 +723,15 @@ let
 
   # A deferred configuration of a tool that is not NixOps4, declared
   # beside a NixOps4 root: it takes the cacheable arg `who` and
-  # greets it. Its entry is published as `greetings.<name>`, a function
-  # of `who`, and its discovery program is named `greeter-discover`.
+  # greets it. The tool reads no output of a flake, so its integration
+  # gives no upstream mapping, and its entry is published as
+  # `configurations.greeter.<name>` alone, a function of `who`. Its
+  # discovery program is named `greeter-discover`.
   greeterConfiguration =
     lib:
     lib.caisson-core.mkDeferredConfiguration {
       type = "greeter";
       record.exportsTo = {
-        attrset = "greetings";
         value =
           entry: who:
           (entry.finalize {
@@ -2322,8 +2323,7 @@ let
   # A caisson top of the registered world with the NixOS configuration
   # `good` and, beside it, a configuration of each integration whose
   # module misspells an option, `bogusOption`. Each takes the module
-  # registered for its integration. A configuration published in an
-  # output that holds a single value takes the name of that output.
+  # registered for its integration.
   misspelledInEveryIntegrationTop = registeredLib.caisson.structural.mkTopConfiguration {
     moduleImports = _lib: [ ];
     configModule =
@@ -3719,14 +3719,17 @@ let
     # after the NixOS configuration it is inside, and the entry holds
     # the sentence the integration wrote for that, and the position in
     # the file of the integration where it gives its `exportsTo`, in
-    # the project `caisson`.
+    # the project `caisson`. An entry of a compatibility output holds
+    # the same name path and the path in `configurations` that its
+    # value is derived from.
     exportRecordLeadsToWhatIsPublished =
       let
-        top = nixosConfigurationWithHomeManagerConfigurations.caisson.manifest;
+        flake = nixosConfigurationWithHomeManagerConfigurations;
+        top = flake.caisson.manifest;
         record = top.exportRecord;
         follow = builtins.foldl' (manifest: segment: manifest.children.${segment.type}.${segment.name}) top;
-        declared = record.homeConfigurations."declared@probe";
-        probe = record.nixosConfigurations.probe;
+        declared = record.configurations.home-manager."declared@probe";
+        probe = record.configurations.nixos.probe;
         inIntegration =
           integration: position:
           position.project == "caisson"
@@ -3734,14 +3737,35 @@ let
           && builtins.isInt position.line;
       in
       builtins.attrNames record == [
+        "configurations"
         "homeConfigurations"
         "nixosConfigurations"
       ]
+      &&
+        builtins.attrNames record.configurations.home-manager == [
+          "declared@probe"
+          "undeclared@probe"
+        ]
       &&
         builtins.attrNames record.homeConfigurations == [
           "declared@probe"
           "undeclared@probe"
         ]
+      &&
+        record.homeConfigurations."declared@probe" == {
+          inherit (declared) from;
+          derivedFrom = [
+            "configurations"
+            "home-manager"
+            "declared@probe"
+          ];
+        }
+      &&
+        flake.configurations.home-manager."declared@probe".activationPackage.drvPath
+        == flake.homeConfigurations."declared@probe".activationPackage.drvPath
+      &&
+        flake.configurations.nixos.probe.config.system.build.toplevel.drvPath
+        == flake.nixosConfigurations.probe.config.system.build.toplevel.drvPath
       &&
         (follow declared.from.namePath).outputs.standaloneActivationPackage.drvPath
         == nixosConfigurationWithHomeManagerConfigurations.homeConfigurations."declared@probe".activationPackage.drvPath
@@ -4471,10 +4495,20 @@ let
               };
             };
         };
-        entry = top.caisson.manifest.exportRecord.nixosConfigurations.office-nas-1;
+        entry = top.caisson.manifest.exportRecord.configurations.nixos.office-nas-1;
       in
       builtins.attrNames top.nixosConfigurations == [ "office-nas-1" ]
+      && builtins.attrNames top.configurations.nixos == [ "office-nas-1" ]
       && builtins.attrNames top.caisson.manifest.exportRecord.nixosConfigurations == [ "office-nas-1" ]
+      &&
+        top.caisson.manifest.exportRecord.nixosConfigurations.office-nas-1 == {
+          inherit (entry) from;
+          derivedFrom = [
+            "configurations"
+            "nixos"
+            "office-nas-1"
+          ];
+        }
       &&
         entry.from.namePath == [
           {
@@ -6929,7 +6963,22 @@ let
       in
       core.isDeferred greeter
       && greeter.type == "greeter"
-      && top.greetings.hello "world" == "hello world"
+      && top.configurations.greeter.hello "world" == "hello world"
+      &&
+        builtins.attrNames top.configurations == [
+          "caisson-nixops4-composite"
+          "greeter"
+        ]
+      && !(top ? greetings)
+      &&
+        (nixops4Export top.configurations.caisson-nixops4-composite.nixops4).members.address.resource.type
+        == "exec"
+      &&
+        top.caisson.manifest.exportRecord.nixops4.derivedFrom == [
+          "configurations"
+          "caisson-nixops4-composite"
+          "nixops4"
+        ]
       && greeted.outputs.greeting == "hello caisson"
       && greeted.argsNeeded.who.cacheable
       && (greeted.discoverArgs { system = "x86_64-linux"; }).name == "greeter-discover"
@@ -7432,8 +7481,9 @@ let
         )).argsNeeded;
 
     # A flake publishes one root as `nixops4`: two roots, declared side
-    # by side or in two groups, are refused, and so is a root declared
-    # under another name. tests/deferred-errors reads the text.
+    # by side or in two groups, are refused. The root `deploy` is
+    # published as `configurations.caisson-nixops4-composite.deploy`
+    # and fills `nixops4`. tests/deferred-errors reads the text.
     nixops4OneRootPerFlake =
       let
         topWith =
@@ -7466,14 +7516,19 @@ let
               caisson.children.structural.two = rootIn lib;
             }
           )).nixops4._type
-      &&
-        nixops4Fails
-          (topWith (
+      && (
+        let
+          top = topWith (
             { lib, ... }:
             {
               caisson.children.caisson-nixops4-composite.deploy = nixops4Composite lib nixops4AddressRoot;
             }
-          )).nixops4._type;
+          );
+        in
+        top.nixops4._type == "nixops4Component"
+        && builtins.attrNames top.configurations.caisson-nixops4-composite == [ "deploy" ]
+        && top.configurations.caisson-nixops4-composite.deploy._type == "nixops4Component"
+      );
 
     # A root composite nested in a NixOS configuration, which is evaluated
     # per system, is published as `nixops4` when the NixOS configuration
@@ -7550,6 +7605,7 @@ let
         builtins.attrNames top == [
           "caisson"
           "checks"
+          "configurations"
           "evalDataDirs"
           "lib"
           "libOverlays"
@@ -7684,21 +7740,34 @@ let
       hive.toplevel.alpha.drvPath == upstream.toplevel.alpha.drvPath
       && hive.toplevel.beta.drvPath == upstream.toplevel.beta.drvPath;
 
-    # `colmenaHive` holds a single value, so only a colmena
-    # configuration declared under the name of that output,
-    # `colmenaHive`, is published there.
-    colmenaHiveIsTheConfigurationNamedForIt =
-      !(builtins.tryEval
-        (hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _lib: [ ];
-          configModule =
-            { lib, ... }:
-            {
-              caisson.children.caisson-colmena.other = lib.caisson.caisson-colmena.mkConfiguration {
-                configModule = { };
+    # `colmenaHive` holds a single value: the hive of the one colmena
+    # configuration a caisson top publishes, here `other`, which is
+    # also `configurations.caisson-colmena.other`. A second colmena
+    # configuration is refused there.
+    colmenaHiveIsTheOneColmenaConfiguration =
+      let
+        topWith =
+          names:
+          hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.caisson-colmena = lib.genAttrs names (
+                  _: lib.caisson.caisson-colmena.mkConfiguration { configModule = { }; }
+                );
               };
-            };
-        }).colmenaHive
+          };
+        one = topWith [ "other" ];
+      in
+      builtins.attrNames one.configurations.caisson-colmena == [ "other" ]
+      && one.colmenaHive.nodes == { }
+      && one.configurations.caisson-colmena.other.nodes == { }
+      && !(builtins.tryEval
+        (topWith [
+          "one"
+          "two"
+        ]).colmenaHive
       ).success;
 
     # A NixOS configuration installed onto a caisson-disko layout gets
@@ -9488,17 +9557,20 @@ let
       && !corrected.uefi.supported
       && corrected.hardware == plain.hardware;
 
-    # A treefmt-nix configuration declared under the name `formatter` is
-    # published as `formatter.<system>`, and its wrapper is the
+    # The treefmt-nix configuration `formatter`, the one that
+    # `caisson.exported.treefmt-nix` exports, is published as
+    # `formatter.<system>`, and its wrapper is the
     # derivation the `mkWrapper` of treefmt-nix builds from the same
     # module on the same package set. Its outputs include the
-    # configuration file and the check over a source tree. In a
-    # composition that knows its root, its check over the root is its
-    # default check `treefmt`, of the category `format`, which the
-    # caisson top gathers into `checks.<system>.treefmt` and records. A
-    # flake may declare treefmt-nix configurations under other names beside
-    # `formatter`, and those have no default check, so they declare the
-    # check `evaluation`.
+    # configuration file and the check over a source tree. A caisson
+    # top that knows its root has the check `treefmt`, of the category
+    # `format`: the check over the root of the configuration that
+    # `formatter` takes, whatever its name. It gathers that check into
+    # `checks.<system>.treefmt` and records it. A caisson top that
+    # exports no treefmt-nix configuration has no such check, and one
+    # that exports two has a check `treefmt` that fails as `formatter`
+    # refuses them. A treefmt-nix configuration has no default check,
+    # so it declares the check `evaluation`.
     treefmtIsTheFormatterTreefmtNixBuilds =
       let
         module = {
@@ -9520,7 +9592,21 @@ let
               };
             };
           };
+        exportsFormatter = {
+          caisson.exported.treefmt-nix = configurations: { inherit (configurations) formatter; };
+        };
         top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule = {
+            imports = [
+              declares
+              exportsFormatter
+            ];
+          };
+        };
+        # Both configurations exported: `formatter.<system>` holds one
+        # configuration, so it refuses them.
+        both = hiveLib.caisson.structural.mkTopConfiguration {
           moduleImports = _lib: [ ];
           configModule = declares;
         };
@@ -9536,27 +9622,48 @@ let
             defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
           }
         );
-        rooted = rootedLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _lib: [ ];
-          configModule = declares;
-        };
+        # A caisson top that knows its root and exports what `exported`
+        # selects of its treefmt-nix configurations.
+        rootedWith =
+          exported:
+          rootedLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule = {
+              imports = [ declares ];
+              caisson.exported.treefmt-nix = exported;
+            };
+          };
+        rooted = rootedWith (configurations: {
+          inherit (configurations) formatter;
+        });
+        rootedDocs = rootedWith (configurations: {
+          inherit (configurations) docs;
+        });
+        rootedNone = rootedWith (_: { });
+        rootedBoth = rootedWith (configurations: configurations);
         children = top.caisson.manifest.children.system.x86_64-linux.children.treefmt-nix;
         evaluation = children.formatter;
-        rootedEvaluation =
-          rooted.caisson.manifest.children.system.x86_64-linux.children.treefmt-nix.formatter;
+        rootedChildren = rooted.caisson.manifest.children.system.x86_64-linux.children.treefmt-nix;
+        rootedEvaluation = rootedChildren.formatter;
         upstream = inputs.treefmt-nix.lib.mkWrapper pkgs module;
       in
       builtins.attrNames top.formatter == [ "x86_64-linux" ]
       && top.formatter.x86_64-linux.drvPath == upstream.drvPath
+      && builtins.attrNames top.configurations.treefmt-nix == [ "formatter" ]
+      &&
+        builtins.attrNames both.configurations.treefmt-nix == [
+          "docs"
+          "formatter"
+        ]
+      && !(builtins.tryEval both.formatter.x86_64-linux).success
       && evaluation.outputs.programs ? nixfmt
       && builtins.isString evaluation.outputs.configFile.drvPath
       && builtins.isString (evaluation.outputs.check ./.).drvPath
-      # The check is gathered in the composition that has a root, as the
-      # check of `formatter` over it, beside the check `registries` that
-      # every caisson top carries, and the check record lists it with its
-      # category. A configuration without a default check declares the
-      # check `evaluation`: both configurations in the composition
-      # without a root, and `docs` in the composition that has one.
+      # The caisson top that has a root checks it with the exported
+      # configuration, beside the check `registries` that every caisson
+      # top carries, and the check record lists the check with its
+      # category. Each treefmt-nix configuration declares the check
+      # `evaluation`.
       &&
         builtins.mapAttrs (_: builtins.attrNames) top.checks == {
           x86_64-linux = [
@@ -9568,7 +9675,8 @@ let
       && builtins.attrNames rooted.checks == [ "x86_64-linux" ]
       &&
         builtins.attrNames rooted.checks.x86_64-linux == [
-          "evaluation"
+          "docs/evaluation"
+          "formatter/evaluation"
           "registries"
           "treefmt"
         ]
@@ -9578,9 +9686,18 @@ let
         builtins.head (
           builtins.map (position: position.file) rooted.caisson.manifest.checkRecord.x86_64-linux.treefmt.code
         ) == "lib-overlays/treefmt-nix/default.nix"
-      && rootedEvaluation.outputs.rootCheck.drvPath == (rootedEvaluation.outputs.check root).drvPath
-      && children.docs.outputs.rootCheck == null
       && rooted.formatter.x86_64-linux.drvPath == upstream.drvPath
+      # The configuration `docs`, exported alone, is the one the check
+      # `treefmt` runs.
+      &&
+        rootedDocs.checks.x86_64-linux.treefmt.drvPath == (rootedChildren.docs.outputs.check root).drvPath
+      # With no treefmt-nix configuration exported there is no check
+      # `treefmt`.
+      && !(rootedNone.checks.x86_64-linux ? treefmt)
+      # With two exported, the check `treefmt` is listed and fails as
+      # `formatter` does.
+      && rootedBoth.checks.x86_64-linux ? treefmt
+      && !(builtins.tryEval rootedBoth.checks.x86_64-linux.treefmt.drvPath).success
       # The configuration `docs` is evaluated.
       && builtins.isString children.docs.outputs.wrapper.drvPath
       # Each configuration records the treefmt-nix it selects.
@@ -10029,10 +10146,10 @@ let
     # configuration `alpha` declares. Its
     # NixOS configurations get caisson's NixOS module `topology` from
     # the default of the topology class, and `inner` does not. It is
-    # published as `topology.<system>` under the name `topology`, and its
-    # NixOS configurations as `nixosConfigurations`. A nix-topology
-    # configuration declared under another name beside it is evaluated
-    # and is not published as `topology.<system>`.
+    # published as `topology.<system>`, and its NixOS configurations as
+    # `nixosConfigurations`. The nix-topology configuration `lab` beside
+    # it is evaluated, and `caisson.exported.nix-topology` leaves it out
+    # of `configurations.nix-topology` and of `topology.<system>`.
     topologyReadsTheNixosConfigurationsDeclaredInside =
       let
         nixosModule = {
@@ -10081,6 +10198,7 @@ let
                 ecosystemSrc = dependencies: dependencies.nix-topology;
                 configModule = { };
               };
+              caisson.exported.nix-topology = configurations: { inherit (configurations) topology; };
             };
         };
         nixosChildren = topologyManifest.children.system.x86_64-linux.children.nixos;
@@ -10114,6 +10232,7 @@ let
         topologyManifest = topologyChildren.topology;
       in
       builtins.attrNames top.topology == [ "x86_64-linux" ]
+      && builtins.attrNames top.configurations.nix-topology == [ "topology" ]
       && builtins.attrNames topologyChildren.lab.value.config.nodes == [ ]
       &&
         builtins.attrNames top.nixosConfigurations == [
@@ -12170,7 +12289,7 @@ let
             key = "nodes.machine/0";
           }
         ]
-      && builtins.attrNames nixosTestTop.caisson.manifest.exportRecord == [ ];
+      && nixosTestTop.caisson.manifest.exportRecord == { configurations = { }; };
 
     # A test declared with no module takes the module registered under
     # its name, `configs/nixos-test/<name>`, and the event of its node
@@ -12677,13 +12796,15 @@ let
       && fails checks.environment.drvPath
       && builtins.isString checks.registries.drvPath;
 
-    # The treefmt-nix configuration `formatter` of a composition that
-    # knows its root has the check `treefmt` whether or not its
-    # package set and its source evaluate. A `formatter` whose package
-    # set selection fails, or whose treefmt-nix source caisson refuses,
-    # fails that check and its `formatter` output alone. The NixOS
-    # configuration beside it and its check evaluate, and the
-    # `checks` output lists every check.
+    # A caisson top that knows its root and exports a treefmt-nix
+    # configuration has the check `treefmt` whether or not the package
+    # set and the source of that configuration evaluate. A treefmt-nix
+    # configuration whose package set selection fails, or whose
+    # treefmt-nix source caisson refuses, fails that check and the
+    # `formatter` output. The NixOS configuration beside it and its
+    # check evaluate, and the `checks` output lists every check,
+    # among them the check `evaluation` of the treefmt-nix
+    # configuration.
     aFailingFormatterFailsItsCheckAlone =
       let
         rootedLib = core.mkLib (hiveLibArgs // { root.outPath = ./.; });
@@ -12712,6 +12833,7 @@ let
         confined =
           top:
           builtins.attrNames top.checks.x86_64-linux == [
+            "evaluation"
             "registries"
             "toplevel"
             "treefmt"

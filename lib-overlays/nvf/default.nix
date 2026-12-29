@@ -208,8 +208,10 @@
       # `neovimConfiguration` returns, with the standalone activation of
       # its profile as `activationPackage` and the profile as `profile`.
       exportsTo = {
-        attrset = "nvfConfigurations";
-        bySystem = true;
+        upstream = {
+          attrset = "nvfConfigurations";
+          bySystem = true;
+        };
         value = manifest: {
           inherit (manifest.outputs) neovim profile;
           inherit (manifest.value) config options;

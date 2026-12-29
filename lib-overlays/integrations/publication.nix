@@ -34,34 +34,40 @@ let
   inherit (final.caisson-core.strings) hasInfix;
 in
 {
-  # How a configuration is published: the exports its manifest
-  # records in `exportsTo`, as a list, empty for a configuration
-  # that is not published under a name (structural, flake-parts).
-  # An integration may give one export or a list of them; an export
-  # with `only` applies to the configurations whose manifest it
-  # holds true for. The entry of a deferred configuration
+  # How a configuration is published: the export its manifest
+  # records in `exportsTo`, as a list of one export, empty for a
+  # configuration that is not published under a name (structural,
+  # flake-parts) and for one that the export's `only` does not hold
+  # true for. The entry of a deferred configuration
   # (`caisson-core.deferChild`) is published in the same way, from
   # the `exportsTo` its `record` holds: `value` and `only` receive
   # the entry, which holds its name, type, class and parent.
   exportsOf =
     manifest:
     let
-      recorded = manifest.exportsTo or null;
-      all =
-        if recorded == null then
-          [ ]
-        else if builtins.isList recorded then
-          recorded
-        else
-          [ recorded ];
+      exportsTo = manifest.exportsTo or null;
     in
-    builtins.filter (exportsTo: (exportsTo.only or (_: true)) manifest) all;
+    if exportsTo == null then
+      [ ]
+    else if builtins.isList exportsTo then
+      throw ''
+        The ${manifest.type or "unknown"} configuration records a list as its
+        `exportsTo`. A configuration is published once, under
+        `configurations.<integration>.<name>`, so `exportsTo` is a single
+        export, whose `upstream` says which compatibility output holds it.
+      ''
+    else if (exportsTo.only or (_: true)) manifest then
+      [ exportsTo ]
+    else
+      [ ];
 
   # The entry of a configuration that is exported under `prefix`,
-  # whose last segment holds the name it is exported under: the
-  # output attribute set and the value its `exportsTo` gives, and
-  # its path, on which the name its `exportsTo` gives, where it
-  # gives one, stands in place of that name.
+  # whose last segment holds the integration it is declared under
+  # and the name it is exported under: that integration, the value
+  # its `exportsTo` gives and the upstream mapping its `exportsTo`
+  # gives (`upstream`, null where it gives none), and its path, on
+  # which the name its `exportsTo` gives, where it gives one, stands
+  # in place of that name.
   #
   # The entry also carries what the export record of the caisson top holds
   # for it (`recordOf`): `namePath`, its path by the attribute names
@@ -89,9 +95,8 @@ in
     in
     {
       inherit manifest;
-      inherit (exportsTo) attrset;
-      single = exportsTo.single or false;
-      bySystem = exportsTo.bySystem or false;
+      integration = leaf.type;
+      upstream = exportsTo.upstream or null;
       system = manifest.system or null;
       value = exportsTo.value manifest;
       path = init prefix ++ [
@@ -101,7 +106,7 @@ in
             name =
               if hasInfix "/" named.value then
                 throw ''
-                  ${exportsTo.attrset}: the configuration at ${showPath prefix} is
+                  configurations.${leaf.type}: the configuration at ${showPath prefix} is
                   named `${named.value}`, and a published name may not contain
                   `/`, which separates the parts of a name.
                 ''
@@ -321,9 +326,9 @@ in
     if builtins.all check option.definitionsWithLocations then option.value configurations else { };
 
   # The entries a configuration exports to its parent for the
-  # configurations nested in it: for each, its
-  # manifest, the output attribute set it is published under, the
-  # value published, and its path from here, a list of
+  # configurations nested in it: for each, its manifest, the
+  # integration it is declared under, the upstream mapping of that
+  # integration, the value published, and its path from here, a list of
   # `{ type, name }` segments. An evaluation result of a configuration
   # evaluated per system has its system above its name on the
   # path. `selected`
@@ -417,64 +422,223 @@ in
     ) (builtins.attrNames selected);
 
   # What a caisson top publishes of the entries exported to it, by
-  # the output attribute set each entry carries and then name. The
-  # caisson top reads nothing but the entries. Within an attribute set the names come from
+  # the integration each entry is declared under and then name, in
+  # the output `configurations`: `configurations.<integration>.<name>`,
+  # each value one evaluation result. The caisson top reads nothing
+  # but the entries. Within an integration the names come from
   # `caisson-core.elide` over the paths: a name that is alone stays
   # bare, and names that collide gain the segments that tell them
-  # apart. Entries that still share a name are refused, with their
-  # paths.
+  # apart, systems included. Entries that still share a name are
+  # refused, with their paths.
   #
-  # An output that holds a single value (`colmenaHive`) is the value
-  # of the entry named for that output, `colmenaHive`, the entry
-  # whose `exportsTo` says `single`. Any other entry for that output is refused, since the
-  # output has no names to hold it under.
+  # The compatibility outputs, those named as the upstream tools of
+  # an integration read them (`nixosConfigurations`), are derived
+  # from `configurations`: each entry whose `exportsTo` gives an
+  # `upstream` mapping is published in the output attribute set
+  # `upstream.attrset`, and the value there is its value in
+  # `configurations`. Within an attribute set the names come from
+  # the paths of its entries as above, so an attribute set that
+  # holds the entries of one integration names them as
+  # `configurations.<integration>` does.
   #
-  # An output whose entries' `exportsTo` says `bySystem` is keyed by
-  # the system of each evaluation result first, as flakes key `packages`
-  # and `formatter`: `<attrset>.<system>`, holding the entries
-  # evaluated for that system, or the single value there. The
-  # entries are named by the rules above over their paths without
-  # the systems on them, from the entries of every system together,
-  # so an entry has the same name under each system.
-  publish = entries: publicationOf (entry: entry.value) entries;
+  # An output whose mapping says `single` (`colmenaHive`) holds a
+  # single value, the value of its one entry. A second entry for
+  # that output is refused, since the output has no names to hold it
+  # under.
+  #
+  # An output whose mapping says `bySystem` is keyed by the system of
+  # each evaluation result first, as flakes key `packages` and
+  # `formatter`: `<attrset>.<system>`, holding the entries evaluated
+  # for that system, or the single value there. The entries are
+  # named by the rules above over their paths without the systems on
+  # them, from the entries of every system together, so an entry has
+  # the same name under each system.
+  publish = entries: publicationOf (entry: entry.value) (_path: value: value) entries;
+
+  # The checks over the root of a caisson top for `system`, by name,
+  # which the caisson top declares beside `registries`. `entries`
+  # are the configurations the caisson top publishes, and `root` is
+  # its root (`mkLib`'s `root`). A single output whose upstream
+  # mapping gives `rootChecks` (`formatter`) has the checks that
+  # function returns for the configuration the output takes. The
+  # function receives `{ manifest, value, root, system }` and returns
+  # checks by name, each `{ derivation; category; description; }`.
+  # Where the output refuses its configurations, each of these checks
+  # fails with that refusal. A caisson top with no root, or with no
+  # configuration for such an output, has none of these checks. The
+  # names are read from the first configuration for the output, so
+  # they do not depend on the refusal. A name that two outputs give
+  # is refused where the names are read, with the check and both
+  # outputs.
+  rootChecksOf =
+    {
+      entries,
+      system,
+      root,
+    }:
+    let
+      published = h.publish entries;
+      bySystem = entry: entry.upstream.bySystem or false;
+      holding = builtins.filter (
+        entry:
+        entry.upstream != null
+        && (entry.upstream.rootChecks or null) != null
+        && (!bySystem entry || entry.system == system)
+      ) entries;
+      checksFor =
+        attrset:
+        let
+          members = builtins.filter (entry: entry.upstream.attrset == attrset) holding;
+          first = builtins.head members;
+          output = if bySystem first then published.${attrset}.${system} else published.${attrset};
+          position = h.positionOf (builtins.unsafeGetAttrPos "rootChecks" first.upstream);
+          declared = first.upstream.rootChecks {
+            inherit (first) manifest value;
+            inherit root system;
+          };
+        in
+        if !(first.upstream.single or false) then
+          throw ''
+            ${attrset}: the upstream mapping gives `rootChecks`, which only an output
+            that holds a single value gives. Give `single = true`, or leave out `rootChecks`.
+          ''
+        else
+          builtins.mapAttrs (
+            _: check:
+            check
+            // {
+              derivation = builtins.seq output check.derivation;
+              code = (if position == null then [ ] else [ position ]) ++ first.code;
+            }
+          ) declared;
+      # The checks of each output added to those of the outputs
+      # before it, with the output that gives each check (`from`).
+      # A name that two outputs give is refused.
+      add =
+        merged: attrset:
+        let
+          checks = checksFor attrset;
+          shared = builtins.filter (name: merged.checks ? ${name}) (builtins.attrNames checks);
+          name = builtins.head shared;
+        in
+        if shared != [ ] then
+          throw ''
+            checks.${system}: the check `${name}` over the root is given by the upstream
+            mappings of both `${merged.from.${name}}` and `${attrset}`. Rename the check in
+            the `rootChecks` of one of them.
+          ''
+        else
+          {
+            checks = merged.checks // checks;
+            from = merged.from // builtins.mapAttrs (_: _: attrset) checks;
+          };
+    in
+    if root == null then
+      { }
+    else
+      (builtins.foldl' add {
+        checks = { };
+        from = { };
+      } (unique (builtins.map (entry: entry.upstream.attrset) holding))).checks;
 
   # The export record of a caisson top, keyed as `publish` keys the
-  # outputs: for each name published, `from.namePath`, the path from
-  # the caisson top to the manifest of the configuration by the
-  # names declared, which is its address under the `children` of the
-  # manifest of the caisson top; `notes`, the sentences each side that transformed the
-  # configuration on the way up wrote, from the configuration up to
-  # the caisson top; and `code`, the positions of that code, the
-  # definitions of each `exported` and each integration's
-  # `exportsTo`, in the same order.
+  # outputs. For each name in `configurations`: `from.namePath`, the
+  # path from the caisson top to the manifest of the configuration by
+  # the names declared, which is its address under the `children` of
+  # the manifest of the caisson top; `notes`, the sentences each side
+  # that transformed the configuration on the way up wrote, from the
+  # configuration up to the caisson top; and `code`, the positions of
+  # that code, the definitions of each `exported` and each
+  # integration's `exportsTo`, in the same order. For each name in a
+  # compatibility output: `from`, as above, and `derivedFrom`, the
+  # path of the value it is derived from, as
+  # `[ "configurations" <integration> <name> ]`.
   recordOf =
     entries:
-    publicationOf (entry: {
-      from.namePath = entry.namePath;
-      inherit (entry) notes code;
-    }) entries;
+    publicationOf
+      (entry: {
+        from.namePath = entry.namePath;
+        inherit (entry) notes code;
+      })
+      (path: record: {
+        inherit (record) from;
+        derivedFrom = path;
+      })
+      entries;
 
   # `of` applied to each of `entries`, keyed as `publish` keys the
-  # outputs: by the output attribute set of each entry, then by system
-  # where the entries say `bySystem`, then by the name the entry is
-  # published under (`namedByPath`), with the refusals of `publish`.
-  # An output whose entry says `single` holds what `of` gives for its
-  # one entry, under each system for an output keyed by system, with
-  # no name key, and that entry's path ends in the name of the output. It refuses an output keyed by system where an
-  # entry lacks `bySystem` or a system, an output with `single` that
-  # holds more than one entry or a misnamed one, and entries that
-  # share a name in one output (`refuseShared`).
-  # `publish` is `publicationOf (entry: entry.value)`, and `recordOf`
-  # applies it to the record of each entry.
+  # outputs: `configurations`, by the integration of each entry and
+  # then by the name the entry is published under there
+  # (`namedByPath`), and the compatibility outputs, by the
+  # `upstream.attrset` of each entry, then by system where the
+  # mapping says `bySystem`, then by name. A value in a compatibility
+  # output is `derive` applied to the path of the value in
+  # `configurations` it is derived from and to that value. An output
+  # whose mapping says `single` holds that value for its one entry,
+  # under each system for an output keyed by system, with no name
+  # key. It refuses an output keyed by system where an entry lacks
+  # `bySystem` or a system, an output with `single` that holds more
+  # than one entry, entries that share a name in one output or in
+  # `configurations.<integration>` (`refuseShared`), and an upstream
+  # mapping that names the output `configurations`. `publish` is
+  # `publicationOf (entry: entry.value) (_path: value: value)`, and
+  # `recordOf` applies it to the record of each entry.
   publicationOf =
-    of: entries:
+    of: derive: entries:
     let
-      attrsets = unique (builtins.map (entry: entry.attrset) entries);
+      # Each entry with its place in `entries`, which tells it apart
+      # from the others.
+      indexed = builtins.genList (index: builtins.elemAt entries index // { inherit index; }) (
+        builtins.length entries
+      );
+      integrations = unique (builtins.map (entry: entry.integration) indexed);
+      # The entries of each integration paired with their names
+      # (`namedByPath`).
+      namedIn = genAttrs integrations (
+        integration:
+        refuseShared "configurations" "configurations.${integration}" (
+          namedByPath (builtins.filter (entry: entry.integration == integration) indexed)
+        )
+      );
+      configurations = builtins.mapAttrs (
+        _: items:
+        builtins.listToAttrs (
+          builtins.map (item: {
+            inherit (item) name;
+            value = of item.entry;
+          }) items
+        )
+      ) namedIn;
+      # The name of each entry in `configurations.<integration>`, by
+      # integration and then by the place of the entry.
+      namesByIndex = builtins.mapAttrs (
+        _: items:
+        builtins.listToAttrs (
+          builtins.map (item: {
+            name = toString item.entry.index;
+            value = item.name;
+          }) items
+        )
+      ) namedIn;
+      # What a compatibility output holds for `entry`: `derive` of
+      # its value in `configurations`.
+      derivedOf =
+        entry:
+        let
+          name = namesByIndex.${entry.integration}.${toString entry.index};
+        in
+        derive [
+          "configurations"
+          entry.integration
+          name
+        ] configurations.${entry.integration}.${name};
+      mapped = builtins.filter (entry: entry.upstream != null) indexed;
+      attrsets = unique (builtins.map (entry: entry.upstream.attrset) mapped);
       publishIn =
         attrset:
         let
-          members = builtins.filter (entry: entry.attrset == attrset) entries;
-          keyed = builtins.filter (entry: entry.bySystem or false) members;
+          members = builtins.filter (entry: entry.upstream.attrset == attrset) mapped;
+          keyed = builtins.filter (entry: entry.upstream.bySystem or false) members;
           systems = unique (builtins.map (entry: entry.system) keyed);
           # The entry named by its path without systems. A refusal
           # prints the path with them (`pathWithSystems`).
@@ -494,7 +658,7 @@ in
             would be published there without a system:
             ${builtins.concatStringsSep "\n" (
               builtins.map (entry: "  ${showPath entry.path}") (
-                builtins.filter (entry: !(entry.bySystem or false) || entry.system == null) members
+                builtins.filter (entry: !(entry.upstream.bySystem or false) || entry.system == null) members
               )
             )}
           ''
@@ -512,31 +676,44 @@ in
         attrset: items:
         let
           members = builtins.map (item: item.entry) items;
-          single = builtins.any (entry: entry.single or false) members;
-          # A configuration with a single output is named for that
-          # output.
-          misnamed = builtins.filter (entry: (last entry.path).name != entry.attrset) members;
-          singleName = (builtins.head members).attrset;
+          single = builtins.any (entry: entry.upstream.single or false) members;
         in
         if single then
-          if builtins.length members == 1 && misnamed == [ ] then
-            of (builtins.head members)
+          if builtins.length members == 1 then
+            derivedOf (builtins.head members)
           else
             throw ''
-              ${attrset}: this output holds a single value, the configuration
-              declared under the name `${singleName}`, but these configurations would
-              be published there:
+              ${attrset}: this output holds a single value, but these configurations
+              would be published there:
               ${builtins.concatStringsSep "\n" (builtins.map (entry: "  ${showEntryPath entry}") members)}
+              Export one of them, with ${
+                builtins.concatStringsSep " or " (
+                  builtins.map (integration: "`caisson.exported.${integration}`") (
+                    unique (builtins.map (entry: entry.integration) members)
+                  )
+                )
+              }.
             ''
         else
           builtins.listToAttrs (
             builtins.map (item: {
               inherit (item) name;
-              value = of item.entry;
+              value = derivedOf item.entry;
             }) (refuseShared "configurations" attrset items)
           );
     in
-    genAttrs attrsets publishIn;
+    genAttrs attrsets publishIn
+    // {
+      configurations =
+        if builtins.elem "configurations" attrsets then
+          throw ''
+            configurations: an upstream mapping names the output `configurations`,
+            which holds every configuration the caisson top publishes, by
+            integration and then name. A compatibility output takes another name.
+          ''
+        else
+          configurations;
+    };
 
   # Members paired with the names they are published under, as
   # `{ name, entry }`. Each member has a `path` of `{ type, name }`

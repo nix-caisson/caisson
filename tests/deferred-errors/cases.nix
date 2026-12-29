@@ -446,21 +446,7 @@ in
             };
           };
       }).nixops4;
-    message = "nixops4: this output holds a single value, the configuration";
-  };
-
-  # A root is declared under the name of the output it fills.
-  rootNamedOtherwise = {
-    value =
-      (lib.caisson.structural.mkTopConfiguration {
-        moduleImports = _lib: [ ];
-        configModule =
-          { lib, ... }:
-          {
-            caisson.children.caisson-nixops4-composite.deploy = composite lib { };
-          };
-      }).nixops4;
-    message = "caisson-nixops4-composite deploy";
+    message = "nixops4: this output holds a single value, but these configurations";
   };
 
   # A source of another ecosystem is refused with the configuration,

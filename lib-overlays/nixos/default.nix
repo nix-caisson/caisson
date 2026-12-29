@@ -191,8 +191,8 @@
       # `nixosConfigurations.<name>`, the evaluated configuration,
       # which is what `nixos-rebuild` reads.
       exportsTo = {
-        attrset = "nixosConfigurations";
         value = manifest: manifest.value;
+        upstream.attrset = "nixosConfigurations";
       };
 
       configuration =

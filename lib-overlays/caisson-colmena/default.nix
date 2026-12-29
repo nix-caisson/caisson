@@ -19,9 +19,10 @@
 # evaluated NixOS configuration, so settings written for colmena's
 # `makeHive`, such as `defaults` and `meta.nixpkgs`, do not apply here.
 #
-# A colmena configuration is published as `colmenaHive`, an output that
-# holds a single value, so the configuration declared under the name of
-# that output, `colmenaHive`, fills it. The nodes are published as well, as the NixOS
+# A colmena configuration is published as
+# `configurations.<integration>.<name>`, and from there as
+# `colmenaHive`, an output that holds a single value, so a caisson top
+# publishes one colmena configuration. The nodes are published as well, as the NixOS
 # configurations they are, so `nixos-rebuild` and `colmena apply` build
 # the same system.
 {
@@ -135,7 +136,7 @@
       evaluatedMoreThanOnce =
         entries:
         let
-          nixosEntries = builtins.filter (entry: entry.attrset == "nixosConfigurations") entries;
+          nixosEntries = builtins.filter (entry: entry.integration == "nixos") entries;
           nameOf =
             entry:
             final.caisson.integrations.displayName (
@@ -164,11 +165,10 @@
         context: allEntries:
         let
           entries = builtins.filter (
-            entry:
-            entry.attrset == "nixosConfigurations" && final.caisson.integrations.belongsHere "nixos" entry
+            entry: entry.integration == "nixos" && final.caisson.integrations.belongsHere "nixos" entry
           ) allEntries;
           repeated = evaluatedMoreThanOnce entries;
-          published = (final.caisson.integrations.publish entries).nixosConfigurations or { };
+          published = (final.caisson.integrations.publish entries).configurations.nixos or { };
           bad = builtins.filter unaddressable (builtins.attrNames published);
           checked =
             name: node:
@@ -352,12 +352,15 @@
           };
         };
 
-      # A colmena configuration is published as `colmenaHive`, an output
-      # that holds a single value: the hive.
+      # A colmena configuration is published as its hive, under
+      # `configurations.<integration>.<name>`, and from there as
+      # `colmenaHive`, an output that holds a single value.
       exportsTo = {
-        attrset = "colmenaHive";
-        single = true;
         value = manifest: manifest.outputs.hive;
+        upstream = {
+          attrset = "colmenaHive";
+          single = true;
+        };
       };
 
       configuration =
