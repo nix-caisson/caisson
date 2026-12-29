@@ -2323,8 +2323,7 @@ let
   # A caisson top of the registered world with the NixOS configuration
   # `good` and, beside it, a configuration of each integration whose
   # module misspells an option, `bogusOption`. Each takes the module
-  # registered for its integration. A configuration published in an
-  # output that holds a single value takes the name of that output.
+  # registered for its integration.
   misspelledInEveryIntegrationTop = registeredLib.caisson.structural.mkTopConfiguration {
     moduleImports = _lib: [ ];
     configModule =
@@ -9523,8 +9522,9 @@ let
       && !corrected.uefi.supported
       && corrected.hardware == plain.hardware;
 
-    # A treefmt-nix configuration declared under the name `formatter` is
-    # published as `formatter.<system>`, and its wrapper is the
+    # The treefmt-nix configuration `formatter`, the one that
+    # `caisson.exported.treefmt-nix` exports, is published as
+    # `formatter.<system>`, and its wrapper is the
     # derivation the `mkWrapper` of treefmt-nix builds from the same
     # module on the same package set. Its outputs include the
     # configuration file and the check over a source tree. In a
@@ -9555,7 +9555,21 @@ let
               };
             };
           };
+        exportsFormatter = {
+          caisson.exported.treefmt-nix = configurations: { inherit (configurations) formatter; };
+        };
         top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule = {
+            imports = [
+              declares
+              exportsFormatter
+            ];
+          };
+        };
+        # Both configurations exported: `formatter.<system>` holds one
+        # configuration, so it refuses them.
+        both = hiveLib.caisson.structural.mkTopConfiguration {
           moduleImports = _lib: [ ];
           configModule = declares;
         };
@@ -9573,7 +9587,12 @@ let
         );
         rooted = rootedLib.caisson.structural.mkTopConfiguration {
           moduleImports = _lib: [ ];
-          configModule = declares;
+          configModule = {
+            imports = [
+              declares
+              exportsFormatter
+            ];
+          };
         };
         children = top.caisson.manifest.children.system.x86_64-linux.children.treefmt-nix;
         evaluation = children.formatter;
@@ -9583,6 +9602,13 @@ let
       in
       builtins.attrNames top.formatter == [ "x86_64-linux" ]
       && top.formatter.x86_64-linux.drvPath == upstream.drvPath
+      && builtins.attrNames top.configurations.treefmt-nix == [ "formatter" ]
+      &&
+        builtins.attrNames both.configurations.treefmt-nix == [
+          "docs"
+          "formatter"
+        ]
+      && !(builtins.tryEval both.formatter.x86_64-linux).success
       && evaluation.outputs.programs ? nixfmt
       && builtins.isString evaluation.outputs.configFile.drvPath
       && builtins.isString (evaluation.outputs.check ./.).drvPath
@@ -10064,10 +10090,10 @@ let
     # configuration `alpha` declares. Its
     # NixOS configurations get caisson's NixOS module `topology` from
     # the default of the topology class, and `inner` does not. It is
-    # published as `topology.<system>` under the name `topology`, and its
-    # NixOS configurations as `nixosConfigurations`. A nix-topology
-    # configuration declared under another name beside it is evaluated
-    # and is not published as `topology.<system>`.
+    # published as `topology.<system>`, and its NixOS configurations as
+    # `nixosConfigurations`. The nix-topology configuration `lab` beside
+    # it is evaluated, and `caisson.exported.nix-topology` leaves it out
+    # of `configurations.nix-topology` and of `topology.<system>`.
     topologyReadsTheNixosConfigurationsDeclaredInside =
       let
         nixosModule = {
@@ -10116,6 +10142,7 @@ let
                 ecosystemSrc = dependencies: dependencies.nix-topology;
                 configModule = { };
               };
+              caisson.exported.nix-topology = configurations: { inherit (configurations) topology; };
             };
         };
         nixosChildren = topologyManifest.children.system.x86_64-linux.children.nixos;
@@ -10149,6 +10176,7 @@ let
         topologyManifest = topologyChildren.topology;
       in
       builtins.attrNames top.topology == [ "x86_64-linux" ]
+      && builtins.attrNames top.configurations.nix-topology == [ "topology" ]
       && builtins.attrNames topologyChildren.lab.value.config.nodes == [ ]
       &&
         builtins.attrNames top.nixosConfigurations == [

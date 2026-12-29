@@ -594,6 +594,13 @@ in
               ${attrset}: this output holds a single value, but these configurations
               would be published there:
               ${builtins.concatStringsSep "\n" (builtins.map (entry: "  ${showEntryPath entry}") members)}
+              Export one of them, with ${
+                builtins.concatStringsSep " or " (
+                  builtins.map (integration: "`caisson.exported.${integration}`") (
+                    unique (builtins.map (entry: entry.integration) members)
+                  )
+                )
+              }.
             ''
         else
           builtins.listToAttrs (

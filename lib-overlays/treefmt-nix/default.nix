@@ -18,10 +18,13 @@
 # configuration, which `nix fmt` runs; `configFile`, the `treefmt.toml`;
 # `programs`, the formatters by name; and `check`, the function that
 # takes a source tree and builds a derivation that fails when the tree
-# is not formatted. The configuration declared under the name `formatter`
-# is published as `formatter.<system>`, its wrapper, which `nix fmt`
-# reads. In a caisson top that knows its root (`mkLib`'s `root`), it
-# also has the output `rootCheck`, its check over that root, which is
+# is not formatted. An exported configuration is published as its
+# wrapper in `configurations.treefmt-nix.<name>`, and from there in
+# `formatter.<system>`, which `nix fmt` reads. That output takes the
+# one exported configuration and refuses a second. In a caisson top
+# that knows its root (`mkLib`'s `root`), the configuration declared
+# under the name `formatter` also has the output `rootCheck`, its
+# check over that root, which is
 # its default check `treefmt`, of the category `format`. The caisson
 # top gathers that check into its `checks`, which `nix flake check`
 # builds.
@@ -178,11 +181,10 @@
           };
         };
 
-      # Only the configuration named `formatter`, for the output it
-      # fills, is published: as `formatter.<system>`, its wrapper,
-      # which `nix fmt` reads.
+      # A configuration is published as its wrapper, which `nix fmt`
+      # reads from `formatter.<system>`. That output holds one
+      # configuration per system.
       exportsTo = {
-        only = manifest: (manifest.name or null) == "formatter";
         value = manifest: manifest.outputs.wrapper;
         upstream = {
           attrset = "formatter";

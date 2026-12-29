@@ -6196,6 +6196,50 @@ in
           };
         };
 
+      "test: two exported treefmt-nix configurations are both in configurations, and formatter refuses them, naming both and the selector" =
+        let
+          entryFor = name: {
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "formatter";
+              single = true;
+              bySystem = true;
+            };
+            value = "formatter ${name}";
+            manifest = { };
+            system = "x86_64-linux";
+            path = [
+              {
+                type = "system";
+                name = "x86_64-linux";
+              }
+              {
+                type = "treefmt-nix";
+                inherit name;
+              }
+            ];
+          };
+          published = myLib.caisson.integrations.publish [
+            (entryFor "formatter")
+            (entryFor "docs")
+          ];
+        in
+        {
+          expr =
+            assert
+              published.configurations == {
+                treefmt-nix = {
+                  docs = "formatter docs";
+                  formatter = "formatter formatter";
+                };
+              };
+            published.formatter.x86_64-linux;
+          expectedError = {
+            type = "ThrownError";
+            msg = "formatter\\.x86_64-linux: this output holds a single value, but these configurations\\s+would be published there:\\s+system x86_64-linux / treefmt-nix formatter\\s+system x86_64-linux / treefmt-nix docs\\s+Export one of them, with `caisson\\.exported\\.treefmt-nix`\\.";
+          };
+        };
+
       # The fork keeps `nixos/a` and `structural/a` for the name `a`
       # that two types hold. The branch `structural nixos` holds two
       # paths, which fork again at `a` and `b`. Kept as its name, it
