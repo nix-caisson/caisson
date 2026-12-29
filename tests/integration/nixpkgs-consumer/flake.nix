@@ -30,7 +30,6 @@
         projects = dependencies: {
           caisson = dependencies.parent;
         };
-        conventions = parent.lib.caisson.conventions;
         # `default` finds its module by name, configs/nixpkgs/default;
         # `slim` is given no module and applies the default selection
         # alone; `explicit` names the `default` configuration as its

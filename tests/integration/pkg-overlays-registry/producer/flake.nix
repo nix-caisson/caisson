@@ -24,7 +24,6 @@
         projects = dependencies: {
           caisson = dependencies.parent;
         };
-        conventions = core.conventions;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration {

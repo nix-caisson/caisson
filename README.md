@@ -106,7 +106,8 @@ pkg-overlays/default/default.nix
         # of the flake.
         dependencies = caisson.lib.caisson.pins.flake inputs;
         # The identity of the project: this directory, with its revision
-        # from `self`.
+        # from `self`. mkLib reads the registrations from the
+        # directories under it.
         root = caisson.lib.caisson.roots.flake self ./.;
 
         # The name of the project: the namespace its lib overlays
@@ -121,10 +122,6 @@ pkg-overlays/default/default.nix
         # `lib.caisson`, and its modules join the module registry under
         # `caisson/<name>`.
         projects = dependencies: { inherit (dependencies) caisson; };
-
-        # The registrations, read from the directories under the
-        # root's path.
-        conventions = caisson.lib.caisson.conventions;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration { };

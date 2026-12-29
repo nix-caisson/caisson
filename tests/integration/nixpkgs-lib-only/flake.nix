@@ -32,7 +32,6 @@
             name = "nixpkgs-lib-only";
           };
         };
-        conventions = core.conventions;
         pkgSets = lib: { default = lib.caisson.nixpkgs.mkConfiguration { }; };
       };
     in

@@ -31,7 +31,6 @@
           caisson = dependencies.parent;
           inherit (dependencies) producer;
         };
-        conventions = core.conventions;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration { };

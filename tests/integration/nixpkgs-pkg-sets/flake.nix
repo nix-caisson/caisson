@@ -24,7 +24,6 @@
           caisson = dependencies.parent;
         };
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
-        conventions = core.conventions;
         # The package configs: `default` takes the default selections,
         # `unfree` selects the registered nixpkgsConfig module as well.
         pkgSets = lib: {

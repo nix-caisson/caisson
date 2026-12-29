@@ -31,9 +31,6 @@
           caisson = dependencies.parent;
           inherit (dependencies) producer;
         };
-        # pkgSets: a package config per configuration in
-        # configs/nixpkgs: `default`, `withExtra` and `withAdded`.
-        conventions = core.conventions;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration {

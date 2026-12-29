@@ -5332,7 +5332,6 @@ let
           conventionsLibArgs
           // {
             root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
-            conventions = inputs.caisson.lib.caisson.conventions;
           }
         );
         flake = lib.caisson.flake-parts.mkTopConfiguration {
@@ -5363,7 +5362,6 @@ let
           conventionsLibArgs
           // {
             root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
-            conventions = inputs.caisson.lib.caisson.conventions;
             libOverlays =
               lib:
               lib.caisson-core.mkLibOverlays (lib.caisson.root.path + "/lib-overlays")
@@ -5424,6 +5422,120 @@ let
       }
       && registered.configs == { }
       && registered.pkgSets == [ "default" ];
+
+    # A call that gives a root with a path and leaves `conventions` out
+    # registers what `lib.caisson.conventions` gives for the root's
+    # path.
+    conventionsDefaultWithARoot =
+      let
+        root = ./conventions/with-package-configs;
+        rootArgs = conventionsLibArgs // {
+          root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
+        };
+        byDefault = inputs.caisson.lib.caisson.mkLib rootArgs;
+        byConventions = inputs.caisson.lib.caisson.mkLib (
+          rootArgs // { conventions = inputs.caisson.lib.caisson.conventions; }
+        );
+        registered = conventionsRegistriesOf byDefault;
+      in
+      registered == conventionsRegistriesOf byConventions
+      && registered.modules == { nixos = [ "conventions" ]; }
+      && registered.configs == { nixpkgs = [ "probe" ]; }
+      && registered.pkgSets == [ "probe" ]
+      && byDefault.fromConventions;
+
+    # A call with no root gets no `conventions`, and neither does a call
+    # whose root has a null path: each evaluates, registers nothing from
+    # a directory, and has the package config `default`.
+    conventionsNoDefaultWithoutARoot =
+      let
+        unrooted = conventionsRegistriesOf (inputs.caisson.lib.caisson.mkLib conventionsLibArgs);
+        pathless = conventionsRegistriesOf (
+          inputs.caisson.lib.caisson.mkLib (
+            conventionsLibArgs
+            // {
+              root = inputs.caisson.lib.caisson.roots.mkRoot {
+                outPath = ./conventions/with-package-configs;
+              } null;
+            }
+          )
+        );
+        empty = registered: registered.modules == { } && registered.configs == { };
+      in
+      empty unrooted
+      && unrooted.pkgSets == [ "default" ]
+      && empty pathless
+      && pathless.pkgSets == [ "default" ];
+
+    # `conventions = null` turns the default off: a call with a root
+    # registers nothing from the directories under its path and has
+    # the package config `default`.
+    conventionsNullRegistersNothing =
+      let
+        root = ./conventions/with-package-configs;
+        registered = conventionsRegistriesOf (
+          inputs.caisson.lib.caisson.mkLib (
+            conventionsLibArgs
+            // {
+              root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
+              conventions = null;
+            }
+          )
+        );
+      in
+      registered.modules == { }
+      && registered.configs == { }
+      && registered.libOverlays == [ ]
+      && registered.pkgOverlays == [ ]
+      && !(registered.evalDataDirs ? ssh-keys)
+      && !(registered.sourceDirs ? rust-crates)
+      && registered.pkgSets == [ "default" ];
+
+    # A `conventions` the call gives wins over the default: a function
+    # that gives `modules` alone registers no configuration.
+    conventionsGivenWinsOverTheDefault =
+      let
+        root = ./conventions/with-package-configs;
+        registered = conventionsRegistriesOf (
+          inputs.caisson.lib.caisson.mkLib (
+            conventionsLibArgs
+            // {
+              root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
+              conventions = path: {
+                modules = lib: lib.caisson.mkModules (path + "/modules");
+              };
+            }
+          )
+        );
+      in
+      registered.modules == {
+        nixos = [ "conventions" ];
+      }
+      && registered.configs == { }
+      && registered.pkgSets == [ "default" ];
+
+    # A registry argument the call gives wins over the field of the
+    # default `conventions`, and the default gives the rest.
+    conventionsRegistryArgumentWinsOverTheDefault =
+      let
+        root = ./conventions/with-package-configs;
+        registered = conventionsRegistriesOf (
+          inputs.caisson.lib.caisson.mkLib (
+            conventionsLibArgs
+            // {
+              root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
+              modules = lib: {
+                structural.extra = lib.caisson.structural.mkModule ./conventions/extra;
+              };
+            }
+          )
+        );
+      in
+      registered.modules == {
+        structural = [ "extra" ];
+      }
+      && registered.configs == { nixpkgs = [ "probe" ]; }
+      && registered.pkgSets == [ "probe" ];
 
     # A structural caisson top exports the data directories its
     # composition registers itself: `caisson.evalDataDirs.exported` and
