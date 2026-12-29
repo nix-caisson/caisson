@@ -6,8 +6,8 @@
 # caisson when it does not select its modules itself.
 #
 # `./networking` defaults the host name of the NixOS configuration to
-# its attribute name in the parent's `caisson.nixos.configurations`
-# (`laptop` for `caisson.nixos.configurations.laptop`), with `mkDefault`
+# its attribute name in the parent's `caisson.children.nixos`
+# (`laptop` for `caisson.children.nixos.laptop`), with `mkDefault`
 # priority.
 #
 # The registered module `hjem-activation` activates the hjem

@@ -84,26 +84,26 @@ let
             );
         in
         {
-          caisson.caisson-nixops4-composite.configurations.nixops4 =
+          caisson.children.caisson-nixops4-composite.nixops4 =
             lib.caisson.caisson-nixops4-composite.mkConfiguration
               {
                 ecosystemSrc = _dependencies: ecosystemSrc;
                 configModule =
                   { lib, members, ... }:
                   {
-                    caisson.caisson-nixops4-composite.configurations.group =
+                    caisson.children.caisson-nixops4-composite.group =
                       lib.caisson.caisson-nixops4-composite.mkConfiguration
                         {
                           configModule =
                             { members, ... }:
                             {
-                              caisson.caisson-nixops4-resource.configurations = {
+                              caisson.children.caisson-nixops4-resource = {
                                 gstate = stateFile "group-state.json";
                                 inner = exec members.gstate;
                               };
                             };
                         };
-                    caisson.caisson-nixops4-resource.configurations = lib.optionalAttrs rootState {
+                    caisson.children.caisson-nixops4-resource = lib.optionalAttrs rootState {
                       state = stateFile "state.json";
                       a = exec members.state;
                     };

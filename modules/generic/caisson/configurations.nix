@@ -2,8 +2,8 @@
 #
 # Re-export: for each integration whose configurations this
 # configuration can declare as children (the module of each integration
-# declares `caisson.<integration>.configurations`),
-# `caisson.<integration>.exported` selects, from those configurations,
+# declares `caisson.children.<integration>`),
+# `caisson.exported.<integration>` selects, from those configurations,
 # those this configuration exports to its parent, with the
 # configurations each of them exports in turn. They are
 # `caisson.exports.configurations` here. It runs in the full
@@ -26,7 +26,7 @@ let
 
   # The integrations whose configurations a module of this configuration
   # declares. An integration with none declared exports nothing,
-  # whatever its `exported` selects, so it is not read.
+  # whatever its `caisson.exported.<integration>` selects, so it is not read.
   integrations = lib.caisson.integrations.integrationsDeclaringIn options;
 
   # What each integration's `exported` selected of the configurations
@@ -42,14 +42,14 @@ let
         integration:
         lib.caisson.integrations.exportedSelectionOf {
           inherit integration manifest;
-          option = options.caisson.${integration}.exported;
-          inherit (config.caisson.${integration}) configurations;
+          option = options.caisson.exported.${integration};
+          configurations = config.caisson.children.${integration};
         }
       );
 
   # What this configuration adds to the export record of what it
-  # exports, by integration: its `exportNote`, and the files that
-  # define its `exported` with their projects (`definitionPositionOf`).
+  # exports, by integration: its `caisson.exportNote.<integration>`, and the files that
+  # define its `caisson.exported.<integration>` with their projects (`definitionPositionOf`).
   # The module system records the file of each definition of an option
   # and not the attribute set the definition is written in. Nix gives
   # the position of an attribute from the attribute set that holds it
@@ -63,12 +63,12 @@ let
   levels = lib.genAttrs integrations (
     integration:
     let
-      exported = options.caisson.${integration}.exported;
+      exported = options.caisson.exported.${integration};
     in
     {
       notes = lib.optional (
-        config.caisson.${integration}.exportNote != null
-      ) config.caisson.${integration}.exportNote;
+        config.caisson.exportNote.${integration} != null
+      ) config.caisson.exportNote.${integration};
       code =
         if exported.highestPrio >= defaultPriority then
           [ ]

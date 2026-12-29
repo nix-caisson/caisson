@@ -6,5 +6,5 @@
 { ... }:
 { lib, ... }:
 {
-  caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration { };
+  caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration { };
 }

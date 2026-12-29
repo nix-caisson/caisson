@@ -99,12 +99,12 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.probe-nixos = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.probe-nixos = lib.caisson.nixos.mkConfiguration {
           configModule =
             { lib, ... }:
             {
               imports = [ baseModule ];
-              caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+              caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
                 configModule = unitUser;
               };
             };

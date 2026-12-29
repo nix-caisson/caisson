@@ -14,9 +14,9 @@
 # the host (`lib.caisson.integrations.belongsHere`), so a guest nested in
 # another guest belongs to that other guest. Each guest is read from
 # the configurations the host exports, so the host's
-# `caisson.<integration>.exported` selectors decide which guests it
+# `caisson.exported.<integration>` selectors decide which guests it
 # runs. A guest is named in `microvm.vms` after its attribute name in
-# its parent, such as `web` for `caisson.nixos.configurations.web`.
+# its parent, such as `web` for `caisson.children.nixos.web`.
 #
 # For each guest, `evaluatedConfig` is caisson's evaluation of the
 # guest, the configuration published as `nixosConfigurations.<guest>`.

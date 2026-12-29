@@ -742,7 +742,7 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.nix-unit.configurations.<name>` finalizes it. A
+        # `caisson.children.nix-unit.<name>` finalizes it. A
         # nix-unit configuration is always the child of another
         # configuration, whose library its tests receive, so it has no
         # `mkTopConfiguration`.

@@ -432,7 +432,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.${integration}.configurations.nas-1 = lib.caisson.${integration}.mkConfiguration (
+          caisson.children.${integration}.nas-1 = lib.caisson.${integration}.mkConfiguration (
             args
             // {
               configModule =
@@ -445,7 +445,7 @@ let
                     { }
                   else
                     {
-                      caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+                      caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
                         configModule = nixosModule;
                       };
                     }
@@ -470,12 +470,12 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+          caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
             configModule =
               { lib, ... }:
               {
                 meta.allowApplyAll = false;
-                caisson.nixos.configurations = builtins.mapAttrs (
+                caisson.children.nixos = builtins.mapAttrs (
                   _: configModule: lib.caisson.nixos.mkConfiguration ({ inherit configModule; } // nixosArgs)
                 ) nixosModules;
               };
@@ -508,7 +508,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.caisson-nixops4-composite.configurations.nixops4 =
+          caisson.children.caisson-nixops4-composite.nixops4 =
             lib.caisson.caisson-nixops4-composite.mkConfiguration
               {
                 inherit defaultPkgs;
@@ -516,7 +516,7 @@ let
                   { lib, members, ... }:
                   {
                     imports = [ root ];
-                    caisson.caisson-nixops4-resource.configurations = builtins.mapAttrs (
+                    caisson.children.caisson-nixops4-resource = builtins.mapAttrs (
                       name: nixosModule:
                       lib.caisson.caisson-nixops4-resource.mkConfiguration {
                         configModule =
@@ -526,7 +526,7 @@ let
                               (resources.${name} or { })
                               ((wiring members).${name} or { })
                             ];
-                            caisson.nixos.configurations.${name} = lib.caisson.nixos.mkConfiguration (
+                            caisson.children.nixos.${name} = lib.caisson.nixos.mkConfiguration (
                               { configModule = nixosModule; } // nixosArgs
                             );
                           };
@@ -595,7 +595,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration {
+          caisson.children.nixops4.nixops4 = lib.caisson.nixops4.mkConfiguration {
             inherit cacheableOutputs;
             configModule.imports = modules;
           };
@@ -637,7 +637,7 @@ let
   nixops4AddressRoot =
     { lib, ... }:
     {
-      caisson.caisson-nixops4-resource.configurations.address =
+      caisson.children.caisson-nixops4-resource.address =
         lib.caisson.caisson-nixops4-resource.mkConfiguration
           {
             configModule =
@@ -714,7 +714,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.caisson-nixops4-composite.configurations.nixops4 = nixops4Composite lib module;
+          caisson.children.caisson-nixops4-composite.nixops4 = nixops4Composite lib module;
         };
     };
 
@@ -829,31 +829,31 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
           extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-host" ];
           configModule =
             { lib, ... }:
             {
               imports = [ minimalNixosBase ];
-              caisson.caisson-microvm.configurations.pool = lib.caisson.caisson-microvm.mkConfiguration {
+              caisson.children.caisson-microvm.pool = lib.caisson.caisson-microvm.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     autostart = true;
                     restartIfChanged = false;
-                    caisson.nixos.configurations.a = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.a = lib.caisson.nixos.mkConfiguration {
                       configModule = cloudHypervisorGuest;
                     };
-                    caisson.nixos.configurations.b = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.b = lib.caisson.nixos.mkConfiguration {
                       configModule = microvmGuestBase;
                     };
-                    caisson.nixos.configurations.c = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.c = lib.caisson.nixos.mkConfiguration {
                       moduleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-guest" ];
                       configModule = microvmGuestBase;
                     };
                   };
               };
-              caisson.nixos.configurations.upstream = lib.caisson.microvm.mkConfiguration {
+              caisson.children.nixos.upstream = lib.caisson.microvm.mkConfiguration {
                 configModule = upstreamMicrovmGuest;
               };
             };
@@ -907,7 +907,7 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+        caisson.children.colmena.colmenaHive = lib.caisson.colmena.mkConfiguration {
           hive = upstreamHive;
         };
       };
@@ -924,7 +924,7 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.nixpkgs;
           configModule =
             { lib, ... }:
@@ -948,7 +948,7 @@ let
                 uid = 1001;
               };
               caisson.home-manager.activation.usersDeclaredElsewhere = [ "undeclared" ];
-              caisson.home-manager.configurations = {
+              caisson.children.home-manager = {
                 declared = homeManagerConfiguration { };
                 undeclared = homeManagerConfiguration { home.homeDirectory = "/home/undeclared"; };
               };
@@ -979,7 +979,7 @@ let
         configModule =
           { lib, ... }:
           {
-            caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+            caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.nixpkgs;
               extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
               configModule =
@@ -1011,7 +1011,7 @@ let
                       uid = 1002;
                     };
                   };
-                  caisson.home-manager.configurations = {
+                  caisson.children.home-manager = {
                     declared = homeManagerConfiguration { };
                     selecting = homeManagerConfiguration {
                       moduleImports = lib: [
@@ -1042,7 +1042,7 @@ let
         configModule =
           { lib, ... }:
           {
-            caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+            caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.nixpkgs;
               extraModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
               configModule =
@@ -1054,7 +1054,7 @@ let
                     home = "/home/declared";
                     uid = 1001;
                   };
-                  caisson.home-manager.configurations.declared = lib.caisson.home-manager.mkConfiguration {
+                  caisson.children.home-manager.declared = lib.caisson.home-manager.mkConfiguration {
                     ecosystemSrc = dependencies: dependencies.home-manager;
                     configModule = {
                       home.stateVersion = "25.05";
@@ -1334,7 +1334,7 @@ let
         configModule =
           { lib, ... }:
           {
-            caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+            caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.nixpkgs;
               configModule =
                 { lib, ... }:
@@ -1348,7 +1348,7 @@ let
                     home = "/home/declared";
                     uid = 1001;
                   };
-                  caisson.home-manager.configurations.declared = lib.caisson.home-manager.mkConfiguration {
+                  caisson.children.home-manager.declared = lib.caisson.home-manager.mkConfiguration {
                     ecosystemSrc = dependencies: dependencies.home-manager;
                     configModule = {
                       home.stateVersion = "25.05";
@@ -1369,7 +1369,7 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.nixpkgs;
           configModule =
             { lib, ... }:
@@ -1400,7 +1400,7 @@ let
                 uid = 1002;
               };
               caisson.home-manager.activation.usersDeclaredElsewhere = [ "undeclared" ];
-              caisson.home-manager.configurations = {
+              caisson.children.home-manager = {
                 declared = homeManagerConfiguration { caisson.useUserPackages = true; };
                 undeclared = homeManagerConfiguration {
                   home.homeDirectory = "/home/undeclared";
@@ -1527,14 +1527,14 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.good = checksNixosConfiguration lib { };
-        caisson.structural.configurations = {
+        caisson.children.nixos.good = checksNixosConfiguration lib { };
+        caisson.children.structural = {
           typo = lib.caisson.structural.mkConfiguration {
             configModule =
               { lib, ... }:
               {
                 caisson.forChildrn.extraDefaultModuleImports.nixos = _lib: [ ];
-                caisson.nixos.configurations.inner = checksNixosConfiguration lib { };
+                caisson.children.nixos.inner = checksNixosConfiguration lib { };
               };
           };
           class-key = lib.caisson.structural.mkConfiguration {
@@ -1543,7 +1543,7 @@ let
             };
           };
         };
-        caisson.flake-parts.configurations.per-system-typo = lib.caisson.flake-parts.mkConfiguration {
+        caisson.children.flake-parts.per-system-typo = lib.caisson.flake-parts.mkConfiguration {
           moduleImports = _lib: [ ];
           configModule = {
             perSystm =
@@ -1565,11 +1565,11 @@ let
       { lib, ... }:
       {
         systems = [ "x86_64-linux" ];
-        caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.good = lib.caisson.nixos.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.nixpkgs;
           configModule = minimalNixosBase;
         };
-        caisson.nixos.configurations.laptop = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.laptop = lib.caisson.nixos.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.nixpkgs;
           configModule = {
             imports = [ minimalNixosBase ];
@@ -1577,7 +1577,7 @@ let
             caisson.checks.toplevel.enable = false;
           };
         };
-        caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+        caisson.children.home-manager.alice = lib.caisson.home-manager.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.home-manager;
           configModule = {
             imports = [ aliceHomeModule ];
@@ -1624,7 +1624,7 @@ let
       { lib, ... }:
       {
         systems = [ "x86_64-linux" ];
-        caisson.home-manager.configurations.alice = lib.caisson.home-manager-minimal.mkConfiguration {
+        caisson.children.home-manager.alice = lib.caisson.home-manager-minimal.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.home-manager;
           configModule =
             { modulesPath, ... }:
@@ -1662,12 +1662,12 @@ let
             description = "the checks that evaluate";
             select = entry: entry.category == "eval";
           };
-          caisson.structural.configurations.lab = lib.caisson.structural.mkConfiguration {
+          caisson.children.structural.lab = lib.caisson.structural.mkConfiguration {
             configModule =
               { lib, ... }:
               {
                 caisson.forChildren.systems = [ "aarch64-linux" ];
-                caisson.nixos.configurations.arm = checksNixosConfiguration lib {
+                caisson.children.nixos.arm = checksNixosConfiguration lib {
                   caisson.checks.smoke = {
                     derivation = checkMarker "arm-smoke";
                     category = "eval";
@@ -1676,7 +1676,7 @@ let
                 };
               };
           };
-          caisson.nixos.configurations.nas-1 = checksNixosConfiguration lib {
+          caisson.children.nixos.nas-1 = checksNixosConfiguration lib {
             caisson.checks.smoke = {
               derivation = checkMarker "nas-1-smoke";
               category = "eval";
@@ -1738,13 +1738,13 @@ let
               enable = false;
             };
           };
-        caisson.nixos.configurations.nas-1 = checksNixosConfiguration lib {
+        caisson.children.nixos.nas-1 = checksNixosConfiguration lib {
           caisson.checks.smoke = {
             derivation = checkMarker "nas-1-smoke";
             category = "eval";
           };
         };
-        caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
+        caisson.children.flake-parts.checks = lib.caisson.flake-parts.mkConfiguration {
           moduleImports = _lib: [ ];
           configModule = {
             perSystem.checks.suite = checkMarker "suite";
@@ -1831,7 +1831,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+          caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.nixpkgs;
             extraModuleImports = lib: [ lib.caisson.modules.nixos.${entry} ];
             configModule = minimalNixosBase;
@@ -1848,7 +1848,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+          caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.nixpkgs;
             configModule = minimalNixosBase;
           };
@@ -1897,7 +1897,7 @@ let
     pkgs.lib.setFunctionArgs (
       args:
       pkgs.lib.optionalAttrs (args.${name} == "nixos") {
-        caisson.structural.exportNote = "a note of a module that asks for `${name}`";
+        caisson.exportNote.structural = "a note of a module that asks for `${name}`";
       }
     ) { ${name} = false; };
 
@@ -1940,11 +1940,11 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.nixpkgs;
           configModule = minimalNixosBase;
         };
-        caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+        caisson.children.home-manager.alice = lib.caisson.home-manager.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.home-manager;
           configModule = {
             home.username = "alice";
@@ -1952,15 +1952,15 @@ let
             home.stateVersion = "25.05";
           };
         };
-        caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+        caisson.children.system-manager.box = lib.caisson.system-manager.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.system-manager;
           configModule.config.system-manager.allowAnyDistro = true;
         };
-        caisson.terranix.configurations.infra = lib.caisson.terranix.mkConfiguration {
+        caisson.children.terranix.infra = lib.caisson.terranix.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.terranix;
           configModule.config.terraform.required_version = ">= 1.0";
         };
-        caisson.flake-parts.configurations.tools = lib.caisson.flake-parts.mkConfiguration {
+        caisson.children.flake-parts.tools = lib.caisson.flake-parts.mkConfiguration {
           moduleImports = _lib: [ ];
           configModule = {
             perSystem =
@@ -1983,14 +1983,14 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.terranix.configurations.infra = lib.caisson.terranix.mkConfiguration {
+        caisson.children.terranix.infra = lib.caisson.terranix.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.terranix;
           configModule = {
             terraform.required_version = ">= 1.0";
             caisson.checks.jsno.enable = false;
           };
         };
-        caisson.flake-parts.configurations.tools = lib.caisson.flake-parts.mkConfiguration {
+        caisson.children.flake-parts.tools = lib.caisson.flake-parts.mkConfiguration {
           moduleImports = _lib: [ ];
           configModule = {
             perSystem =
@@ -2057,7 +2057,7 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos-test.configurations.probe = lib.caisson.nixos-test.mkConfiguration {
+        caisson.children.nixos-test.probe = lib.caisson.nixos-test.mkConfiguration {
           configModule = nixosTestModule;
         };
       };
@@ -2070,7 +2070,7 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos-test.configurations.probe = lib.caisson.nixos-test.mkConfiguration {
+        caisson.children.nixos-test.probe = lib.caisson.nixos-test.mkConfiguration {
           configModule = nixosTestModule;
         };
       };
@@ -2085,11 +2085,11 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.nas-1 = checksNixosConfiguration lib (
+        caisson.children.nixos.nas-1 = checksNixosConfiguration lib (
           { lib, ... }:
           {
             networking.hostName = "nas-one";
-            caisson.nixos-test.configurations.smoke = lib.caisson.nixos-test.mkConfiguration {
+            caisson.children.nixos-test.smoke = lib.caisson.nixos-test.mkConfiguration {
               configModule =
                 { lib, ... }:
                 {
@@ -2125,7 +2125,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.caisson-facter.configurations.probe = lib.caisson.caisson-facter.mkConfiguration {
+          caisson.children.caisson-facter.probe = lib.caisson.caisson-facter.mkConfiguration {
             inherit configModule;
           };
         };
@@ -2151,15 +2151,15 @@ let
         {
           imports = [ (refused lib) ];
           systems = [ "x86_64-linux" ];
-          caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+          caisson.children.nixos.good = lib.caisson.nixos.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.nixpkgs;
             configModule = minimalNixosBase;
           };
-          caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+          caisson.children.home-manager.alice = lib.caisson.home-manager.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.home-manager;
             configModule = aliceHomeModule;
           };
-          caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+          caisson.children.system-manager.box = lib.caisson.system-manager.mkConfiguration {
             ecosystemSrc = dependencies: dependencies.system-manager;
             configModule.config.system-manager.allowAnyDistro = true;
           };
@@ -2221,7 +2221,7 @@ let
       in
       {
         systems = [ "x86_64-linux" ];
-        caisson.nixos.configurations = {
+        caisson.children.nixos = {
           good = nixos { };
           misspelled = nixos { services.opensshh.enable = true; };
           refusing = nixos {
@@ -2241,7 +2241,7 @@ let
             ecosystemArgs.specialArgs.lib = lib;
           };
         };
-        caisson.flake-parts.configurations = {
+        caisson.children.flake-parts = {
           fine = flakeParts "fine" { };
           sub = flakeParts "sub" { misspeled = 1; };
         };
@@ -2285,16 +2285,16 @@ let
           };
       in
       {
-        caisson.nixos.configurations = {
+        caisson.children.nixos = {
           good = nixosConfiguration { };
           typo = nixosConfiguration {
             services.opensshh.enable = true;
             users.users.alice.isNormalUser = true;
-            caisson.home-manager.configurations.alice = homeManagerConfiguration { };
+            caisson.children.home-manager.alice = homeManagerConfiguration { };
           };
           refusing = nixosConfiguration {
             users.users.bob.isNormalUser = true;
-            caisson.home-manager.configurations.bob = homeManagerConfiguration {
+            caisson.children.home-manager.bob = homeManagerConfiguration {
               assertions = [
                 {
                   assertion = false;
@@ -2304,7 +2304,7 @@ let
             };
           };
         };
-        caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+        caisson.children.system-manager.box = lib.caisson.system-manager.mkConfiguration {
           ecosystemSrc = dependencies: dependencies.system-manager;
           configModule = {
             system-manager.allowAnyDistro = true;
@@ -2354,72 +2354,72 @@ let
           };
       in
       {
-        caisson.nixos.configurations = {
+        caisson.children.nixos = {
           good = lib.caisson.nixos.mkConfiguration { configModule = minimalNixosBase; };
           misspelled-nixos = registered "nixos";
           misspelled-nixos-minimal = misspelled "nixos-minimal" minimalNixosBase;
         };
-        caisson.home-manager.configurations = {
+        caisson.children.home-manager = {
           misspelled-home-manager = registered "home-manager";
           misspelled-home-manager-minimal = misspelled "home-manager-minimal" lib.caisson.configs.home-manager.registered;
         };
-        caisson.hjem.configurations = {
+        caisson.children.hjem = {
           misspelled-hjem = registered "hjem";
           refusing-hjem = refusing "hjem" [ "assertions" ];
         };
-        caisson.structural.configurations.misspelled-structural = registered "structural";
-        caisson.flake-parts.configurations.misspelled-flake-parts = registered "flake-parts";
-        caisson.caisson-colmena.configurations.colmenaHive = registered "caisson-colmena";
-        caisson.caisson-disko.configurations = {
+        caisson.children.structural.misspelled-structural = registered "structural";
+        caisson.children.flake-parts.misspelled-flake-parts = registered "flake-parts";
+        caisson.children.caisson-colmena.colmenaHive = registered "caisson-colmena";
+        caisson.children.caisson-disko = {
           misspelled-caisson-disko = registered "caisson-disko";
           refusing-caisson-disko = refusing "caisson-disko" [ "assertions" ];
         };
-        caisson.disko.configurations.misspelled-disko = registered "disko";
-        caisson.caisson-facter.configurations.misspelled-caisson-facter = registered "caisson-facter";
-        caisson.terranix.configurations.misspelled-terranix = registered "terranix";
-        caisson.system-manager.configurations.misspelled-system-manager = registered "system-manager";
-        caisson.treefmt-nix.configurations.formatter = registered "treefmt-nix";
-        caisson.nvf.configurations.misspelled-nvf = registered "nvf";
-        caisson.nixvim.configurations = {
+        caisson.children.disko.misspelled-disko = registered "disko";
+        caisson.children.caisson-facter.misspelled-caisson-facter = registered "caisson-facter";
+        caisson.children.terranix.misspelled-terranix = registered "terranix";
+        caisson.children.system-manager.misspelled-system-manager = registered "system-manager";
+        caisson.children.treefmt-nix.formatter = registered "treefmt-nix";
+        caisson.children.nvf.misspelled-nvf = registered "nvf";
+        caisson.children.nixvim = {
           misspelled-nixvim = registered "nixvim";
           refusing-nixvim = refusing "nixvim" [ "assertions" ];
         };
-        caisson.nemacs.configurations.misspelled-nemacs = registered "nemacs";
-        caisson.nix-topology.configurations.topology = registered "nix-topology";
-        caisson.kubenix.configurations.misspelled-kubenix = registered "kubenix";
-        caisson.nixidy.configurations = {
+        caisson.children.nemacs.misspelled-nemacs = registered "nemacs";
+        caisson.children.nix-topology.topology = registered "nix-topology";
+        caisson.children.kubenix.misspelled-kubenix = registered "kubenix";
+        caisson.children.nixidy = {
           misspelled-nixidy = registered "nixidy";
           refusing-nixidy = refusing "nixidy" [
             "nixidy"
             "assertions"
           ];
         };
-        caisson.nixos-test.configurations.misspelled-nixos-test = registered "nixos-test";
-        caisson.nix-unit.configurations.misspelled-nix-unit = misspelled "nix-unit" {
+        caisson.children.nixos-test.misspelled-nixos-test = registered "nixos-test";
+        caisson.children.nix-unit.misspelled-nix-unit = misspelled "nix-unit" {
           tests = ./misspelled/nix-unit-tests.nix;
         };
         # A NixOS host, which misspells nothing, holding a caisson-microvm
         # configuration and a microvm configuration that each misspell an
         # option.
-        caisson.nixos.configurations.microvm-host = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.microvm-host = lib.caisson.nixos.mkConfiguration {
           extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-host" ];
           configModule =
             { lib, ... }:
             {
               imports = [ minimalNixosBase ];
-              caisson.caisson-microvm.configurations.misspelled-caisson-microvm =
+              caisson.children.caisson-microvm.misspelled-caisson-microvm =
                 lib.caisson.caisson-microvm.mkConfiguration
                   {
                     configModule =
                       { lib, ... }:
                       {
                         bogusOption.x = 1;
-                        caisson.nixos.configurations.guest = lib.caisson.nixos.mkConfiguration {
+                        caisson.children.nixos.guest = lib.caisson.nixos.mkConfiguration {
                           configModule = cloudHypervisorGuest;
                         };
                       };
                   };
-              caisson.nixos.configurations.misspelled-microvm = misspelled "microvm" upstreamMicrovmGuest;
+              caisson.children.nixos.misspelled-microvm = misspelled "microvm" upstreamMicrovmGuest;
             };
         };
       };
@@ -2445,23 +2445,23 @@ let
           };
       in
       {
-        caisson.nixos.configurations = {
+        caisson.children.nixos = {
           good = lib.caisson.nixos.mkConfiguration { configModule = minimalNixosBase; };
           host = lib.caisson.nixos.mkConfiguration {
             configModule = {
               imports = [ minimalNixosBase ];
-              caisson.home-manager.configurations.alice = failing "home-manager" "home-manager";
-              caisson.hjem.configurations.alice = failing "hjem" "hjem";
+              caisson.children.home-manager.alice = failing "home-manager" "home-manager";
+              caisson.children.hjem.alice = failing "hjem" "hjem";
             };
           };
         };
-        caisson.home-manager.configurations = {
+        caisson.children.home-manager = {
           failing-home-manager = failing "home-manager" "home-manager";
           failing-home-manager-minimal = failing "home-manager" "home-manager-minimal";
         };
-        caisson.hjem.configurations.failing-hjem = failing "hjem" "hjem";
-        caisson.terranix.configurations.failing-terranix = failing "terranix" "terranix";
-        caisson.nixidy.configurations.failing-nixidy = failing "nixidy" "nixidy";
+        caisson.children.hjem.failing-hjem = failing "hjem" "hjem";
+        caisson.children.terranix.failing-terranix = failing "terranix" "terranix";
+        caisson.children.nixidy.failing-nixidy = failing "nixidy" "nixidy";
       };
   };
 
@@ -2499,7 +2499,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.nixos.configurations = {
+          caisson.children.nixos = {
             good = lib.caisson.nixos.mkConfiguration { configModule = minimalNixosBase; };
             on-refusing = lib.caisson.nixos.mkConfiguration {
               defaultPkgs = sets: sets.refusing;
@@ -2528,7 +2528,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.nix-darwin.configurations = {
+          caisson.children.nix-darwin = {
             good = lib.caisson.nix-darwin.mkConfiguration { configModule = probe.baseModule; };
             misspelled = lib.caisson.nix-darwin.mkConfiguration {
               configModule = {
@@ -2558,10 +2558,10 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.good = lib.caisson.nixos.mkConfiguration {
           configModule = minimalNixosBase;
         };
-        caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+        caisson.children.colmena.colmenaHive = lib.caisson.colmena.mkConfiguration {
           hive = {
             meta.nixpkgs = pkgs;
             alpha = {
@@ -2581,10 +2581,10 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.good = lib.caisson.nixos.mkConfiguration {
           configModule = minimalNixosBase;
         };
-        caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration {
+        caisson.children.nixops4.nixops4 = lib.caisson.nixops4.mkConfiguration {
           configModule.imports = [
             nixops4UpstreamRoot
             { members.address.bogusOption.x = 1; }
@@ -2629,31 +2629,31 @@ let
       { lib, ... }:
       {
         imports = [ lib.caisson.configs.structural.pinned-world ];
-        caisson.home-manager.configurations.minimal = lib.caisson.home-manager-minimal.mkConfiguration {
+        caisson.children.home-manager.minimal = lib.caisson.home-manager-minimal.mkConfiguration {
           configModule = lib.caisson.configs.home-manager.registered;
         };
-        caisson.nix-unit.configurations.registered = lib.caisson.nix-unit.mkConfiguration {
+        caisson.children.nix-unit.registered = lib.caisson.nix-unit.mkConfiguration {
           configModule.tests = ./misspelled/nix-unit-tests.nix;
         };
-        caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+        caisson.children.colmena.colmenaHive = lib.caisson.colmena.mkConfiguration {
           hive = upstreamHive;
         };
-        caisson.nixos.configurations.microvm-host = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.microvm-host = lib.caisson.nixos.mkConfiguration {
           extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-host" ];
           configModule =
             { lib, ... }:
             {
               imports = [ minimalNixosBase ];
-              caisson.caisson-microvm.configurations.pool = lib.caisson.caisson-microvm.mkConfiguration {
+              caisson.children.caisson-microvm.pool = lib.caisson.caisson-microvm.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
-                    caisson.nixos.configurations.guest = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.guest = lib.caisson.nixos.mkConfiguration {
                       configModule = cloudHypervisorGuest;
                     };
                   };
               };
-              caisson.nixos.configurations.upstream = lib.caisson.microvm.mkConfiguration {
+              caisson.children.nixos.upstream = lib.caisson.microvm.mkConfiguration {
                 configModule = upstreamMicrovmGuest;
               };
             };
@@ -2690,7 +2690,7 @@ let
         configModule =
           { lib, ... }:
           {
-            caisson.nix-darwin.configurations.probe = lib.caisson.nix-darwin.mkConfiguration {
+            caisson.children.nix-darwin.probe = lib.caisson.nix-darwin.mkConfiguration {
               configModule.imports = [
                 darwin.baseModule
                 probe
@@ -3049,7 +3049,7 @@ let
         inner =
           { lib, ... }:
           {
-            caisson.structural.configurations.inner = lib.caisson.structural.mkConfiguration {
+            caisson.children.structural.inner = lib.caisson.structural.mkConfiguration {
               configModule = { };
             };
           };
@@ -3058,13 +3058,13 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.terranix.configurations.infra = lib.caisson.terranix.mkConfiguration {
+              caisson.children.terranix.infra = lib.caisson.terranix.mkConfiguration {
                 configModule = {
                   imports = [ inner ];
                   resource.null_resource.infra = { };
                 };
               };
-              caisson.nixidy.configurations.apps = lib.caisson.nixidy.mkConfiguration {
+              caisson.children.nixidy.apps = lib.caisson.nixidy.mkConfiguration {
                 configModule = {
                   imports = [ inner ];
                   nixidy.target.repository = "https://example.com/manifests.git";
@@ -3107,13 +3107,13 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.terranix.configurations.ok = lib.caisson.terranix.mkConfiguration {
+              caisson.children.terranix.ok = lib.caisson.terranix.mkConfiguration {
                 configModule.resource.null_resource.ok = { };
               };
-              caisson.terranix.configurations.outer = lib.caisson.terranix.mkConfiguration {
+              caisson.children.terranix.outer = lib.caisson.terranix.mkConfiguration {
                 configModule = {
                   resource.null_resource.outer = { };
-                  caisson.terranix.configurations.inner = lib.caisson.terranix.mkConfiguration {
+                  caisson.children.terranix.inner = lib.caisson.terranix.mkConfiguration {
                     defaultPkgs = _pkgSets: throw "no package set";
                     configModule.resource.null_resource.inner = { };
                   };
@@ -3147,10 +3147,10 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.terranix.configurations.outer = lib.caisson.terranix.mkConfiguration {
+              caisson.children.terranix.outer = lib.caisson.terranix.mkConfiguration {
                 configModule = {
                   caisson.forChildren.defaultPkgs = pkgSets: pkgSets.default;
-                  caisson.terranix.configurations.inner = lib.caisson.terranix.mkConfiguration {
+                  caisson.children.terranix.inner = lib.caisson.terranix.mkConfiguration {
                     configModule =
                       { pkgs, ... }:
                       {
@@ -3185,7 +3185,7 @@ let
             { resource.null_resource.leaf = { }; }
           else
             {
-              caisson.terranix.configurations."t${toString depth}" = lib.caisson.terranix.mkConfiguration {
+              caisson.children.terranix."t${toString depth}" = lib.caisson.terranix.mkConfiguration {
                 configModule = { lib, ... }: chain lib (depth - 1);
               };
             };
@@ -3537,7 +3537,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nixos.configurations.probe = lib.caisson.nixos-minimal.mkConfiguration probeArgs;
+                caisson.children.nixos.probe = lib.caisson.nixos-minimal.mkConfiguration probeArgs;
               };
           }).nixosConfigurations.probe;
       in
@@ -3553,7 +3553,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+              caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                 ecosystemSrc = dependencies: { };
                 configModule = { };
               };
@@ -3648,13 +3648,13 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nixpkgs;
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ minimalNixosBase ];
-                    caisson.home-manager.configurations.unlisted = lib.caisson.home-manager.mkConfiguration {
+                    caisson.children.home-manager.unlisted = lib.caisson.home-manager.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.home-manager;
                       configModule = {
                         home.stateVersion = "25.05";
@@ -3689,13 +3689,13 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nixpkgs;
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ minimalNixosBase ];
-                    caisson.home-manager.configurations.unlisted = lib.caisson.home-manager.mkConfiguration {
+                    caisson.children.home-manager.unlisted = lib.caisson.home-manager.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.home-manager;
                       configModule.home.stateVersion = "25.05";
                     };
@@ -4127,7 +4127,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+              caisson.children.system-manager.box = lib.caisson.system-manager.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.system-manager;
                 extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
                 configModule =
@@ -4141,13 +4141,13 @@ let
                       group = "probe";
                       home = "/home/probe";
                     };
-                    caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration {
+                    caisson.children.home-manager.probe = lib.caisson.home-manager.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.home-manager;
                       configModule.home.stateVersion = "25.05";
                     };
                   };
               };
-              caisson.terranix.configurations.infra = lib.caisson.terranix.mkConfiguration {
+              caisson.children.terranix.infra = lib.caisson.terranix.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.terranix;
                 extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
                 configModule = { };
@@ -4465,7 +4465,7 @@ let
             { lib, ... }:
             {
               imports = [ ./export-selector ];
-              caisson.nixos.configurations = {
+              caisson.children.nixos = {
                 nas-1 = nixosConfiguration lib;
                 lab-3 = nixosConfiguration lib;
               };
@@ -4745,7 +4745,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                   ecosystemSrc = dependencies: dependencies.nixpkgs;
                   configModule =
                     { lib, ... }:
@@ -4756,11 +4756,11 @@ let
                         isNormalUser = true;
                         home = "/home/alice";
                       };
-                      caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+                      caisson.children.home-manager.alice = lib.caisson.home-manager.mkConfiguration {
                         ecosystemSrc = dependencies: dependencies.home-manager;
                         configModule.home.stateVersion = "25.05";
                       };
-                      caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                      caisson.children.nvf.editor = lib.caisson.nvf.mkConfiguration {
                         ecosystemSrc = dependencies: dependencies.nvf;
                         configModule.vim.viAlias = true;
                       };
@@ -4811,13 +4811,13 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.outer = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.outer = lib.caisson.nixos.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nixpkgs;
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ minimalNixosBase ];
-                    caisson.nixos.configurations.inner = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.inner = lib.caisson.nixos.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.nixpkgs;
                       configModule =
                         { lib, ... }:
@@ -4827,13 +4827,13 @@ let
                             isNormalUser = true;
                             home = "/home/alice";
                           };
-                          caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+                          caisson.children.home-manager.alice = lib.caisson.home-manager.mkConfiguration {
                             ecosystemSrc = dependencies: dependencies.home-manager;
                             configModule =
                               { lib, ... }:
                               {
                                 home.stateVersion = "25.05";
-                                caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                                caisson.children.nvf.editor = lib.caisson.nvf.mkConfiguration {
                                   ecosystemSrc = dependencies: dependencies.nvf;
                                   configModule.vim.viAlias = true;
                                 };
@@ -4892,17 +4892,17 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.probe-nixos = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.probe-nixos = lib.caisson.nixos.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ probe.baseModule ];
-                    caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+                    caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
                       configModule =
                         { lib, ... }:
                         {
                           imports = [ probe.user ];
-                          caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                          caisson.children.nvf.editor = lib.caisson.nvf.mkConfiguration {
                             ecosystemSrc = dependencies: dependencies.nvf;
                             configModule.vim.viAlias = true;
                           };
@@ -4961,14 +4961,14 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.workstation = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.workstation = lib.caisson.nixos.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ minimalNixosBase ];
-                    caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration nvfArgs;
-                    caisson.nixvim.configurations.editor = lib.caisson.nixvim.mkConfiguration nixvimArgs;
-                    caisson.nemacs.configurations.editor = lib.caisson.nemacs.mkConfiguration nemacsArgs;
+                    caisson.children.nvf.editor = lib.caisson.nvf.mkConfiguration nvfArgs;
+                    caisson.children.nixvim.editor = lib.caisson.nixvim.mkConfiguration nixvimArgs;
+                    caisson.children.nemacs.editor = lib.caisson.nemacs.mkConfiguration nemacsArgs;
                   };
               };
             };
@@ -5017,21 +5017,21 @@ let
             { lib, ... }:
             {
               imports = [ probe.baseModule ];
-              caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration {
+              caisson.children.home-manager.probe = lib.caisson.home-manager.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.home-manager;
                 configModule.home.stateVersion = "25.05";
               };
-              caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+              caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
                 configModule = probe.user;
               };
-              caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+              caisson.children.nvf.editor = lib.caisson.nvf.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nvf;
                 configModule.vim.viAlias = true;
               };
             };
         };
         inherit (nixosTop) config;
-        childOf = integration: name: config.caisson.${integration}.configurations.${name}.x86_64-linux;
+        childOf = integration: name: config.caisson.children.${integration}.${name}.x86_64-linux;
         checksNothing =
           manifest:
           hiveLib.caisson.integrations.checkedAncestorsOf manifest == [ ]
@@ -5046,7 +5046,7 @@ let
 
     # A NixOS configuration can be evaluated alone, with
     # `mkTopConfiguration`, or nested in a parent configuration under
-    # `caisson.nixos.configurations`. The parent here gives the
+    # `caisson.children.nixos`. The parent here gives the
     # configurations nested in it nothing. The NixOS configuration must then have the same
     # evaluation result in each position: its system is the same
     # derivation.
@@ -5066,7 +5066,7 @@ let
         declaresTheProbe =
           { lib, ... }:
           {
-            caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration probeArgs;
+            caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration probeArgs;
           };
         alone = hiveLib.caisson.nixos.mkTopConfiguration probeArgs;
         insideStructural =
@@ -5093,7 +5093,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nixpkgs;
                 configModule = minimalNixosBase;
               };
@@ -5141,7 +5141,7 @@ let
                 {
                   legacyPackages.probe = pkgs.pinnedWorldProbe;
                 };
-              caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                 configModule = minimalNixosBase;
               };
             };
@@ -5311,7 +5311,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nixos.configurations.${name} = lib.caisson.nixos.mkConfiguration { };
+                caisson.children.nixos.${name} = lib.caisson.nixos.mkConfiguration { };
               };
           };
         evaluates = top: (builtins.tryEval (builtins.deepSeq (builtins.attrNames top) true)).success;
@@ -5648,7 +5648,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration homeManagerConfiguration;
+                caisson.children.home-manager.probe = lib.caisson.home-manager.mkConfiguration homeManagerConfiguration;
               };
           }).homeConfigurations.probe;
         insideNixos =
@@ -5657,7 +5657,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nixos.configurations.parent = lib.caisson.nixos.mkConfiguration {
+                caisson.children.nixos.parent = lib.caisson.nixos.mkConfiguration {
                   ecosystemSrc = dependencies: dependencies.nixpkgs;
                   configModule =
                     { lib, ... }:
@@ -5667,7 +5667,7 @@ let
                         isNormalUser = true;
                         home = "/home/probe";
                       };
-                      caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration (
+                      caisson.children.home-manager.probe = lib.caisson.home-manager.mkConfiguration (
                         homeManagerConfiguration // { moduleImports = _lib: [ ]; }
                       );
                     };
@@ -5699,7 +5699,7 @@ let
             { lib, ... }:
             {
               caisson.libOverlays.exported = _overlays: { };
-              caisson.structural.configurations.inner = lib.caisson.structural.mkConfiguration {
+              caisson.children.structural.inner = lib.caisson.structural.mkConfiguration {
                 moduleImports = _lib: [ ];
                 configModule = selects;
               };
@@ -5710,7 +5710,7 @@ let
 
     # The same for a flake. A flake-parts configuration can be the
     # caisson top of a flake, or it can be nested in a parent
-    # configuration under `caisson.flake-parts.configurations`. A
+    # configuration under `caisson.children.flake-parts`. A
     # nested flake publishes its NixOS configurations through its
     # parent.
     #
@@ -5726,7 +5726,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nixpkgs;
                 configModule = {
                   imports = [ minimalNixosBase ];
@@ -5738,7 +5738,7 @@ let
         declaresTheFlake =
           { lib, ... }:
           {
-            caisson.flake-parts.configurations.inner = lib.caisson.flake-parts.mkConfiguration flake;
+            caisson.children.flake-parts.inner = lib.caisson.flake-parts.mkConfiguration flake;
           };
         alone = hiveLib.caisson.flake-parts.mkTopConfiguration flake;
         insideFlake = hiveLib.caisson.flake-parts.mkTopConfiguration {
@@ -5835,7 +5835,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nixos.configurations.web = lib.caisson.nixos.mkConfiguration {
+                caisson.children.nixos.web = lib.caisson.nixos.mkConfiguration {
                   configModule = nodeBase;
                 };
               };
@@ -5846,15 +5846,15 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+                caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                   configModule =
                     { lib, ... }:
                     {
-                      caisson.structural.configurations = {
+                      caisson.children.structural = {
                         a = group lib;
                         b = group lib;
                       };
-                      caisson.nixos.configurations = {
+                      caisson.children.nixos = {
                         "db.example.org" = lib.caisson.nixos.mkConfiguration { configModule = nodeBase; };
                         cache = lib.caisson.nixos.mkConfiguration {
                           configModule = nodeBase // {
@@ -5975,12 +5975,12 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+                caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                   configModule =
                     { lib, ... }:
                     {
                       caisson.forChildren.systems = childSystems;
-                      caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                      caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                         configModule = minimalNixosBase;
                       };
                     };
@@ -6019,12 +6019,12 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+                caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                   ecosystemSrc = _dependencies: ecosystemSrc;
                   configModule =
                     { lib, ... }:
                     {
-                      caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                      caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                         configModule = minimalNixosBase;
                       };
                     };
@@ -6060,12 +6060,12 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration (
+                caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration (
                   {
                     configModule =
                       { lib, ... }:
                       {
-                        caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                        caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                           configModule = probe;
                         };
                       };
@@ -6121,10 +6121,10 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+                caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                   configModule = colmenaModule;
                 };
-                caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+                caisson.children.nixos.good = lib.caisson.nixos.mkConfiguration {
                   configModule = minimalNixosBase;
                 };
               };
@@ -6183,7 +6183,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nixos.configurations = lib.genAttrs [ "host-1" "host-2" ] (
+                caisson.children.nixos = lib.genAttrs [ "host-1" "host-2" ] (
                   hostName:
                   lib.caisson.nixos.mkConfiguration {
                     configModule = {
@@ -6199,7 +6199,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.structural.configurations.hosts = group lib;
+              caisson.children.structural.hosts = group lib;
             };
         };
         deployed = hiveLib.caisson.structural.mkTopConfiguration {
@@ -6207,11 +6207,11 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+              caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
-                    caisson.structural.configurations.hosts = group lib;
+                    caisson.children.structural.hosts = group lib;
                   };
               };
             };
@@ -6280,7 +6280,7 @@ let
                 caisson.forChildren.extraDefaultModuleImports.nixos = lib: [
                   lib.caisson.modules.nixos."group-${groupName}"
                 ];
-                caisson.nixos.configurations = lib.genAttrs hostNames (
+                caisson.children.nixos = lib.genAttrs hostNames (
                   hostName:
                   lib.caisson.nixos.mkConfiguration {
                     configModule = {
@@ -6297,11 +6297,11 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+                caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                   configModule =
                     { lib, ... }:
                     {
-                      caisson.structural.configurations = {
+                      caisson.children.structural = {
                         first = group lib "first" [
                           "a"
                           "b"
@@ -6389,7 +6389,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+                caisson.children.colmena.colmenaHive = lib.caisson.colmena.mkConfiguration {
                   hive = {
                     meta.nixpkgs = pkgs;
                     defaults.imports = [ minimalNixosBase ];
@@ -6437,7 +6437,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration (
+                caisson.children.colmena.colmenaHive = lib.caisson.colmena.mkConfiguration (
                   {
                     hive = {
                       probe = {
@@ -6467,7 +6467,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+              caisson.children.colmena.colmenaHive = lib.caisson.colmena.mkConfiguration {
                 system = "x86_64-linux";
                 hive = {
                   defaults =
@@ -6531,21 +6531,21 @@ let
           };
         nearer = topWith (lib: {
           caisson.forChildren.unsafeCrossChildReferences.nixos = true;
-          caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+          caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
             moduleImports = _lib: [ ];
             configModule =
               { lib, ... }:
               {
                 caisson.forChildren.unsafeCrossChildReferences.nixos = false;
-                caisson.nixos.configurations.inside = nixosConfiguration lib;
+                caisson.children.nixos.inside = nixosConfiguration lib;
               };
           };
-          caisson.nixos.configurations.outside = nixosConfiguration lib;
+          caisson.children.nixos.outside = nixosConfiguration lib;
         });
         direct = topWith (lib: {
           caisson.forNearestChildren.unsafeCrossChildReferences.nixos = true;
           caisson.forDirectChildren.unsafeCrossChildReferences.nixos = false;
-          caisson.nixos.configurations.host = nixosConfiguration lib;
+          caisson.children.nixos.host = nixosConfiguration lib;
         });
         nearerManifest = nearer.caisson.manifest;
         inside =
@@ -6606,26 +6606,26 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-nixops4-composite.configurations.nixops4 = nixops4Composite lib (
+              caisson.children.caisson-nixops4-composite.nixops4 = nixops4Composite lib (
                 { lib, ... }:
                 {
-                  caisson.caisson-nixops4-resource.configurations.probe =
+                  caisson.children.caisson-nixops4-resource.probe =
                     lib.caisson.caisson-nixops4-resource.mkConfiguration
                       {
                         configModule =
                           { lib, ... }:
                           {
                             ssh.hostPublicKey = nixops4HostKey;
-                            caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                            caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
                               configModule =
                                 { lib, ... }:
                                 {
-                                  caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+                                  caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
                                     configModule =
                                       { lib, ... }:
                                       {
                                         imports = [ minimalNixosBase ];
-                                        caisson.nixos.configurations.image = lib.caisson.nixos.mkConfiguration {
+                                        caisson.children.nixos.image = lib.caisson.nixos.mkConfiguration {
                                           configModule = minimalNixosBase;
                                         };
                                       };
@@ -6798,7 +6798,7 @@ let
             { lib, members, ... }:
             {
               imports = [ nixops4AddressRoot ];
-              caisson.caisson-nixops4-resource.configurations.dependent =
+              caisson.children.caisson-nixops4-resource.dependent =
                 lib.caisson.caisson-nixops4-resource.mkConfiguration
                   {
                     configModule =
@@ -6877,7 +6877,7 @@ let
           root =
             { lib, ... }:
             {
-              caisson.caisson-nixops4-resource.configurations.state =
+              caisson.children.caisson-nixops4-resource.state =
                 lib.caisson.caisson-nixops4-resource.mkConfiguration
                   {
                     configModule =
@@ -6915,8 +6915,8 @@ let
             { lib, ... }:
             {
               imports = [ (lib.caisson.integrations.configurationsModuleFor [ "greeter" ]) ];
-              caisson.greeter.configurations.hello = greeterConfiguration lib;
-              caisson.caisson-nixops4-composite.configurations.nixops4 =
+              caisson.children.greeter.hello = greeterConfiguration lib;
+              caisson.children.caisson-nixops4-composite.nixops4 =
                 lib.caisson.caisson-nixops4-composite.mkConfiguration
                   { configModule = nixops4AddressRoot; };
             };
@@ -7014,7 +7014,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration {
+              caisson.children.nixops4.nixops4 = lib.caisson.nixops4.mkConfiguration {
                 configModule = nixops4UpstreamRoot;
                 defaultPkgs = pkgSets: pkgSets.default // { bash = pkgSets.default.dash; };
               };
@@ -7138,20 +7138,20 @@ let
           { lib, members, ... }:
           {
             imports = [ nixops4SeesMembers ];
-            caisson.caisson-nixops4-resource.configurations.state = nixops4StateFile lib;
-            caisson.caisson-nixops4-resource.configurations.m = nixops4Exec lib { state = members.state; };
-            caisson.caisson-nixops4-composite.configurations.a = nixops4Composite lib (
+            caisson.children.caisson-nixops4-resource.state = nixops4StateFile lib;
+            caisson.children.caisson-nixops4-resource.m = nixops4Exec lib { state = members.state; };
+            caisson.children.caisson-nixops4-composite.a = nixops4Composite lib (
               { lib, members, ... }:
               {
                 imports = [ nixops4SeesMembers ];
-                caisson.caisson-nixops4-resource.configurations.s = nixops4StateFile lib;
-                caisson.caisson-nixops4-resource.configurations.w = nixops4Exec lib { state = members.s; };
-                caisson.caisson-nixops4-resource.configurations.w2 = nixops4Exec lib { state = members.s; };
-                caisson.caisson-nixops4-composite.configurations.b = nixops4Composite lib (
+                caisson.children.caisson-nixops4-resource.s = nixops4StateFile lib;
+                caisson.children.caisson-nixops4-resource.w = nixops4Exec lib { state = members.s; };
+                caisson.children.caisson-nixops4-resource.w2 = nixops4Exec lib { state = members.s; };
+                caisson.children.caisson-nixops4-composite.b = nixops4Composite lib (
                   { lib, ... }:
                   {
                     imports = [ nixops4SeesMembers ];
-                    caisson.caisson-nixops4-resource.configurations.r = nixops4Exec lib {
+                    caisson.children.caisson-nixops4-resource.r = nixops4Exec lib {
                       cacheableOutputs = [ "stdout" ];
                     };
                   }
@@ -7256,17 +7256,17 @@ let
         top = nixops4RootTopWith (
           { lib, ... }:
           {
-            caisson.caisson-nixops4-composite.configurations.site = nixops4Composite lib (
+            caisson.children.caisson-nixops4-composite.site = nixops4Composite lib (
               { lib, ... }:
               {
-                caisson.caisson-nixops4-resource.configurations.web =
+                caisson.children.caisson-nixops4-resource.web =
                   lib.caisson.caisson-nixops4-resource.mkConfiguration
                     {
                       configModule =
                         { lib, ... }:
                         {
                           ssh.hostPublicKey = nixops4HostKey;
-                          caisson.nixos.configurations.web = lib.caisson.nixos.mkConfiguration {
+                          caisson.children.nixos.web = lib.caisson.nixos.mkConfiguration {
                             configModule = minimalNixosBase;
                           };
                         };
@@ -7300,7 +7300,7 @@ let
           { lib, members, ... }:
           {
             imports = [ nixops4AddressRoot ];
-            caisson.caisson-nixops4-resource.configurations = lib.optionalAttrs (
+            caisson.children.caisson-nixops4-resource = lib.optionalAttrs (
               members.address.outputs.stdout == "more"
             ) { extra = nixops4Exec lib { }; };
           }
@@ -7308,10 +7308,10 @@ let
         nested = nixops4RootTopWith (
           { lib, ... }:
           {
-            caisson.caisson-nixops4-composite.configurations.a = nixops4Composite lib (
+            caisson.children.caisson-nixops4-composite.a = nixops4Composite lib (
               { lib, members, ... }:
               {
-                caisson.caisson-nixops4-resource.configurations = lib.optionalAttrs (members ? x) {
+                caisson.children.caisson-nixops4-resource = lib.optionalAttrs (members ? x) {
                   x = nixops4Exec lib { };
                 };
               }
@@ -7366,7 +7366,7 @@ let
         top = nixops4RootTopWith (
           { lib, ... }:
           {
-            caisson.caisson-nixops4-resource.configurations.selfish = nixops4Exec lib (
+            caisson.children.caisson-nixops4-resource.selfish = nixops4Exec lib (
               { config, ... }:
               {
                 outputsSkeleton = lib.mkForce (
@@ -7390,8 +7390,8 @@ let
           nixops4RootTopWith (
             { lib, ... }:
             {
-              caisson.caisson-nixops4-resource.configurations.x = nixops4Exec lib { };
-              caisson.caisson-nixops4-composite.configurations.x = nixops4Composite lib { };
+              caisson.children.caisson-nixops4-resource.x = nixops4Exec lib { };
+              caisson.children.caisson-nixops4-composite.x = nixops4Composite lib { };
             }
           )
         )).argsNeeded;
@@ -7410,7 +7410,7 @@ let
         rootIn =
           lib:
           lib.caisson.structural.mkConfiguration {
-            configModule.caisson.caisson-nixops4-composite.configurations.nixops4 =
+            configModule.caisson.children.caisson-nixops4-composite.nixops4 =
               nixops4Composite lib nixops4AddressRoot;
           };
       in
@@ -7418,8 +7418,8 @@ let
         (topWith (
           { lib, ... }:
           {
-            caisson.caisson-nixops4-composite.configurations.nixops4 = nixops4Composite lib nixops4AddressRoot;
-            caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration { };
+            caisson.children.caisson-nixops4-composite.nixops4 = nixops4Composite lib nixops4AddressRoot;
+            caisson.children.nixops4.nixops4 = lib.caisson.nixops4.mkConfiguration { };
           }
         )).nixops4._type
       &&
@@ -7427,8 +7427,8 @@ let
           (topWith (
             { lib, ... }:
             {
-              caisson.structural.configurations.one = rootIn lib;
-              caisson.structural.configurations.two = rootIn lib;
+              caisson.children.structural.one = rootIn lib;
+              caisson.children.structural.two = rootIn lib;
             }
           )).nixops4._type
       &&
@@ -7436,7 +7436,7 @@ let
           (topWith (
             { lib, ... }:
             {
-              caisson.caisson-nixops4-composite.configurations.deploy = nixops4Composite lib nixops4AddressRoot;
+              caisson.children.caisson-nixops4-composite.deploy = nixops4Composite lib nixops4AddressRoot;
             }
           )).nixops4._type;
 
@@ -7451,10 +7451,10 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.deployer = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.deployer = lib.caisson.nixos.mkConfiguration {
                 configModule = {
                   imports = [ minimalNixosBase ];
-                  caisson.caisson-nixops4-composite.configurations.nixops4 = nixops4Composite lib nixops4AddressRoot;
+                  caisson.children.caisson-nixops4-composite.nixops4 = nixops4Composite lib nixops4AddressRoot;
                 };
               };
             };
@@ -7478,12 +7478,12 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-nixops4-resource.configurations.lone = nixops4Exec lib { };
-              caisson.caisson-nixops4-composite.configurations.nixops4 = nixops4Composite lib (
+              caisson.children.caisson-nixops4-resource.lone = nixops4Exec lib { };
+              caisson.children.caisson-nixops4-composite.nixops4 = nixops4Composite lib (
                 { lib, ... }:
                 {
-                  caisson.caisson-nixops4-resource.configurations.holder = nixops4Exec lib {
-                    caisson.caisson-nixops4-composite.configurations.inner = nixops4Composite lib nixops4AddressRoot;
+                  caisson.children.caisson-nixops4-resource.holder = nixops4Exec lib {
+                    caisson.children.caisson-nixops4-composite.inner = nixops4Composite lib nixops4AddressRoot;
                   };
                 }
               );
@@ -7556,7 +7556,7 @@ let
               executable = "/bin/root";
               resourceTypes = { };
             };
-            caisson.caisson-nixops4-composite.configurations.sub = nixops4Composite lib {
+            caisson.children.caisson-nixops4-composite.sub = nixops4Composite lib {
               providers.nested = {
                 executable = "/bin/nested";
                 resourceTypes = { };
@@ -7659,7 +7659,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-colmena.configurations.other = lib.caisson.caisson-colmena.mkConfiguration {
+              caisson.children.caisson-colmena.other = lib.caisson.caisson-colmena.mkConfiguration {
                 configModule = { };
               };
             };
@@ -7779,7 +7779,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
                 extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/disko" ];
                 configModule = {
                   imports = [
@@ -7832,7 +7832,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
                 extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/disko" ];
                 configModule = {
                   imports = [
@@ -7960,12 +7960,12 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-disko.configurations.nas-1 = lib.caisson.caisson-disko.mkConfiguration {
+              caisson.children.caisson-disko.nas-1 = lib.caisson.caisson-disko.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ luksLvmLayout ];
-                    caisson.nixos.configurations = lib.genAttrs [ "nas-1" "nas-1-rescue" ] (
+                    caisson.children.nixos = lib.genAttrs [ "nas-1" "nas-1-rescue" ] (
                       _hostName: lib.caisson.nixos.mkConfiguration { configModule = diskoNixosBase; }
                     );
                   };
@@ -7996,16 +7996,16 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+              caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
-                    caisson.caisson-disko.configurations.nas-1 = lib.caisson.caisson-disko.mkConfiguration {
+                    caisson.children.caisson-disko.nas-1 = lib.caisson.caisson-disko.mkConfiguration {
                       configModule =
                         { lib, ... }:
                         {
                           imports = [ luksLvmLayout ];
-                          caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+                          caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
                             configModule = diskoNixosBase // {
                               networking.hostName = "nas-1";
                             };
@@ -8049,40 +8049,40 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+              caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
-                    caisson.structural.configurations.rack = lib.caisson.structural.mkConfiguration {
+                    caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
                       moduleImports = _lib: [ ];
                       configModule =
                         { lib, ... }:
                         {
-                          caisson.caisson-disko.configurations.nas-1 = lib.caisson.caisson-disko.mkConfiguration {
+                          caisson.children.caisson-disko.nas-1 = lib.caisson.caisson-disko.mkConfiguration {
                             configModule =
                               { lib, ... }:
                               {
                                 imports = [ luksLvmLayout ];
-                                caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+                                caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
                                   configModule =
                                     { lib, ... }:
                                     diskoNixosBase
                                     // {
                                       networking.hostName = "nas-1";
-                                      caisson.nixos.configurations.image = nested lib "image";
+                                      caisson.children.nixos.image = nested lib "image";
                                     };
                                 };
                               };
                           };
                         };
                     };
-                    caisson.nixos.configurations.plain = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.plain = lib.caisson.nixos.mkConfiguration {
                       configModule =
                         { lib, ... }:
                         {
                           imports = [ minimalNixosBase ];
                           networking.hostName = "plain";
-                          caisson.nixos.configurations.guest = nested lib "guest";
+                          caisson.children.nixos.guest = nested lib "guest";
                         };
                     };
                   };
@@ -8163,7 +8163,7 @@ let
                   { }
                 else
                   {
-                    caisson.nixos.configurations.${inner} = nixosConfiguration lib inner minimalNixosBase null;
+                    caisson.children.nixos.${inner} = nixosConfiguration lib inner minimalNixosBase null;
                   }
               );
           };
@@ -8176,20 +8176,20 @@ let
                 lib.caisson.modules.nixos.nearest
               ];
               caisson.forChildren.extraDefaultModuleImports.nixos = lib: [ lib.caisson.modules.nixos.every ];
-              caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+              caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
                 moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
-                    caisson.nixos.configurations.a = nixosConfiguration lib "a" minimalNixosBase "a-inner";
+                    caisson.children.nixos.a = nixosConfiguration lib "a" minimalNixosBase "a-inner";
                   };
               };
-              caisson.caisson-disko.configurations.layout = lib.caisson.caisson-disko.mkConfiguration {
+              caisson.children.caisson-disko.layout = lib.caisson.caisson-disko.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ luksLvmLayout ];
-                    caisson.nixos.configurations.b = nixosConfiguration lib "b" diskoNixosBase "b-inner";
+                    caisson.children.nixos.b = nixosConfiguration lib "b" diskoNixosBase "b-inner";
                   };
               };
             };
@@ -8287,7 +8287,7 @@ let
               { lib, ... }:
               {
                 caisson.${container}.extraDefaultModuleImports.nixos = _lib: [ { } ];
-                caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration (
+                caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration (
                   {
                     configModule = minimalNixosBase;
                   }
@@ -8381,7 +8381,7 @@ let
     # configuration `host` starts it at boot, as microvm.nix does by default, and restarts it when
     # it changes. The microvm configuration is a NixOS configuration,
     # the manifest type `nixos`, declared under
-    # `caisson.nixos.configurations`, and it records microvm.nix's guest
+    # `caisson.children.nixos`, and it records microvm.nix's guest
     # module as one declaration of the source `microvm`.
     microvmConfigurationIsTheGuest =
       let
@@ -8492,31 +8492,31 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-colmena.configurations.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+              caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
-                    caisson.caisson-disko.configurations.host = lib.caisson.caisson-disko.mkConfiguration {
+                    caisson.children.caisson-disko.host = lib.caisson.caisson-disko.mkConfiguration {
                       configModule =
                         { lib, ... }:
                         {
                           imports = [ luksLvmLayout ];
-                          caisson.nixos.configurations.host = lib.caisson.nixos.mkConfiguration {
+                          caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
                             extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-host" ];
                             configModule =
                               { lib, ... }:
                               {
                                 imports = [ diskoNixosBase ];
-                                caisson.caisson-microvm.configurations.pool = lib.caisson.caisson-microvm.mkConfiguration {
+                                caisson.children.caisson-microvm.pool = lib.caisson.caisson-microvm.mkConfiguration {
                                   configModule =
                                     { lib, ... }:
                                     {
-                                      caisson.nixos.configurations.native = lib.caisson.nixos.mkConfiguration {
+                                      caisson.children.nixos.native = lib.caisson.nixos.mkConfiguration {
                                         configModule = microvmGuestBase;
                                       };
                                     };
                                 };
-                                caisson.nixos.configurations.upstream = lib.caisson.microvm.mkConfiguration {
+                                caisson.children.nixos.upstream = lib.caisson.microvm.mkConfiguration {
                                   configModule = upstreamMicrovmGuest;
                                 };
                               };
@@ -8556,14 +8556,14 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.caisson-disko.configurations.nas-1 = lib.caisson.caisson-disko.mkConfiguration {
+                caisson.children.caisson-disko.nas-1 = lib.caisson.caisson-disko.mkConfiguration {
                   configModule =
                     { lib, ... }:
                     {
                       imports = [ luksLvmLayout ];
-                      caisson.nixos.configurations.${lib.caisson-core.evalManifest.name} =
-                        lib.caisson.nixos.mkConfiguration
-                          { configModule = nixosModule; };
+                      caisson.children.nixos.${lib.caisson-core.evalManifest.name} = lib.caisson.nixos.mkConfiguration {
+                        configModule = nixosModule;
+                      };
                     };
                 };
               };
@@ -8585,7 +8585,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations."web.example.org" = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos."web.example.org" = lib.caisson.nixos.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nixpkgs;
                 configModule = minimalNixosBase;
               };
@@ -8695,7 +8695,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nix-darwin.configurations.probe = lib.caisson.nix-darwin.mkConfiguration probeArgs;
+                caisson.children.nix-darwin.probe = lib.caisson.nix-darwin.mkConfiguration probeArgs;
               };
           }).darwinConfigurations.probe;
       in
@@ -8806,15 +8806,15 @@ let
               configModule =
                 { lib, ... }:
                 {
-                  caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
+                  caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
                     configModule =
                       { lib, ... }:
                       {
                         imports = [ (probe.baseModule // { users.users.probe = account; }) ];
-                        caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration {
+                        caisson.children.home-manager.probe = lib.caisson.home-manager.mkConfiguration {
                           configModule = homeManagerModule;
                         };
-                        caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+                        caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
                           configModule = hjemUser;
                         };
                       };
@@ -8890,12 +8890,12 @@ let
               configModule =
                 { lib, ... }:
                 {
-                  caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
+                  caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
                     configModule =
                       { lib, ... }:
                       {
                         imports = [ probe.baseModule ];
-                        caisson.hjem.configurations.guest = lib.caisson.hjem.mkConfiguration hjemArgs;
+                        caisson.children.hjem.guest = lib.caisson.hjem.mkConfiguration hjemArgs;
                       };
                   };
                 };
@@ -8957,18 +8957,18 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
+              caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ probe.baseModule ];
-                    caisson.nvf.configurations.editor = nvfConfiguration lib { vim.viAlias = true; };
-                    caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+                    caisson.children.nvf.editor = nvfConfiguration lib { vim.viAlias = true; };
+                    caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
                       configModule =
                         { lib, ... }:
                         {
                           imports = [ probe.hjemUser ];
-                          caisson.nvf.configurations.hjem-editor = nvfConfiguration lib { vim.vimAlias = true; };
+                          caisson.children.nvf.hjem-editor = nvfConfiguration lib { vim.vimAlias = true; };
                         };
                     };
                   };
@@ -9042,7 +9042,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration probeArgs;
+                caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration probeArgs;
               };
           }).caisson.manifest.children.system.${probe.system}.children.hjem.probe;
       in
@@ -9095,12 +9095,12 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nixos.configurations.probe-nixos = lib.caisson.nixos.mkConfiguration {
+                caisson.children.nixos.probe-nixos = lib.caisson.nixos.mkConfiguration {
                   configModule =
                     { lib, ... }:
                     {
                       imports = [ probe.baseModule ];
-                      caisson.hjem.configurations.guest = lib.caisson.hjem.mkConfiguration hjemArgs;
+                      caisson.children.hjem.guest = lib.caisson.hjem.mkConfiguration hjemArgs;
                     };
                 };
               };
@@ -9149,7 +9149,7 @@ let
         withEditor =
           { lib, ... }:
           {
-            caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+            caisson.children.nvf.editor = lib.caisson.nvf.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.nvf;
               configModule.vim.viAlias = true;
             };
@@ -9170,12 +9170,12 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nixos.configurations.probe-nixos = lib.caisson.nixos.mkConfiguration {
+                caisson.children.nixos.probe-nixos = lib.caisson.nixos.mkConfiguration {
                   configModule =
                     { lib, ... }:
                     {
                       imports = [ linux.baseModule ];
-                      caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+                      caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
                         configModule = {
                           imports = [
                             linux.user
@@ -9302,12 +9302,12 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-facter.configurations.native = lib.caisson.caisson-facter.mkConfiguration {
+              caisson.children.caisson-facter.native = lib.caisson.caisson-facter.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     facter.reportPath = reportPath;
-                    caisson.nixos.configurations.native = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.native = lib.caisson.nixos.mkConfiguration {
                       configModule = facterNixosModule;
                     };
                   };
@@ -9379,17 +9379,17 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-facter.configurations.hardware = lib.caisson.caisson-facter.mkConfiguration {
+              caisson.children.caisson-facter.hardware = lib.caisson.caisson-facter.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     facter.reportPath = reportPath;
                     facter.report.virtualisation = "none";
                     facter.report.uefi.supported = true;
-                    caisson.nixos.configurations.plain = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.plain = lib.caisson.nixos.mkConfiguration {
                       configModule = facterNixosModule;
                     };
-                    caisson.nixos.configurations.corrected = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.corrected = lib.caisson.nixos.mkConfiguration {
                       configModule = facterNixosModule // {
                         hardware.facter.report.virtualisation = "kvm";
                       };
@@ -9425,16 +9425,16 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.caisson-facter.configurations.hardware = lib.caisson.caisson-facter.mkConfiguration {
+              caisson.children.caisson-facter.hardware = lib.caisson.caisson-facter.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     facter.reportPath = reportPath;
                     facter.report.uefi.supported = true;
-                    caisson.caisson-disko.configurations.plain = lib.caisson.caisson-disko.mkConfiguration {
+                    caisson.children.caisson-disko.plain = lib.caisson.caisson-disko.mkConfiguration {
                       configModule = { };
                     };
-                    caisson.caisson-disko.configurations.corrected = lib.caisson.caisson-disko.mkConfiguration {
+                    caisson.children.caisson-disko.corrected = lib.caisson.caisson-disko.mkConfiguration {
                       configModule = {
                         facter.report.uefi.supported = false;
                       };
@@ -9473,11 +9473,11 @@ let
         declares =
           { lib, ... }:
           {
-            caisson.treefmt-nix.configurations.formatter = lib.caisson.treefmt-nix.mkConfiguration {
+            caisson.children.treefmt-nix.formatter = lib.caisson.treefmt-nix.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.treefmt-nix;
               configModule = module;
             };
-            caisson.treefmt-nix.configurations.docs = lib.caisson.treefmt-nix.mkConfiguration {
+            caisson.children.treefmt-nix.docs = lib.caisson.treefmt-nix.mkConfiguration {
               ecosystemSrc = dependencies: dependencies.treefmt-nix;
               configModule = {
                 projectRootFile = "book.toml";
@@ -9577,8 +9577,8 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nvf.configurations.editor = nvfConfiguration lib;
-              caisson.nixos.configurations.workstation = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nvf.editor = nvfConfiguration lib;
+              caisson.children.nixos.workstation = lib.caisson.nixos.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
@@ -9588,17 +9588,17 @@ let
                       fsType = "tmpfs";
                     };
                     system.stateVersion = "25.05";
-                    caisson.nvf.configurations.system-editor = nvfConfiguration lib;
+                    caisson.children.nvf.system-editor = nvfConfiguration lib;
                   };
               };
-              caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+              caisson.children.home-manager.alice = lib.caisson.home-manager.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.home-manager;
                 configModule =
                   { lib, ... }:
                   {
                     home.homeDirectory = "/home/alice";
                     home.stateVersion = "25.05";
-                    caisson.nvf.configurations.home-editor = nvfConfiguration lib;
+                    caisson.children.nvf.home-editor = nvfConfiguration lib;
                   };
               };
             };
@@ -9681,7 +9681,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixvim.configurations.editor = lib.caisson.nixvim.mkConfiguration {
+              caisson.children.nixvim.editor = lib.caisson.nixvim.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nixvim;
                 configModule = module;
               };
@@ -9764,8 +9764,8 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nemacs.configurations.editor = nemacsConfiguration lib;
-              caisson.nixos.configurations.workstation = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nemacs.editor = nemacsConfiguration lib;
+              caisson.children.nixos.workstation = lib.caisson.nixos.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
@@ -9775,7 +9775,7 @@ let
                       fsType = "tmpfs";
                     };
                     system.stateVersion = "25.05";
-                    caisson.nemacs.configurations.workstation-editor = nemacsConfiguration lib;
+                    caisson.children.nemacs.workstation-editor = nemacsConfiguration lib;
                   };
               };
             };
@@ -9853,7 +9853,7 @@ let
                   configModule =
                     { lib, ... }:
                     {
-                      caisson.${kind}.configurations.${if distinct then "${place}-editor" else "editor"} =
+                      caisson.children.${kind}.${if distinct then "${place}-editor" else "editor"} =
                         configurationOf lib kind;
                     };
                 };
@@ -9870,12 +9870,12 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.nixos.configurations.workstation = lib.caisson.nixos.mkConfiguration {
+                caisson.children.nixos.workstation = lib.caisson.nixos.mkConfiguration {
                   configModule =
                     { lib, ... }:
                     {
                       imports = [ minimalNixosBase ];
-                      caisson.structural.configurations = placesOf lib kind distinct;
+                      caisson.children.structural = placesOf lib kind distinct;
                     };
                 };
               };
@@ -9887,14 +9887,14 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.home-manager.configurations.alice = lib.caisson.home-manager.mkConfiguration {
+                caisson.children.home-manager.alice = lib.caisson.home-manager.mkConfiguration {
                   ecosystemSrc = dependencies: dependencies.home-manager;
                   configModule =
                     { lib, ... }:
                     {
                       home.homeDirectory = "/home/alice";
                       home.stateVersion = "25.05";
-                      caisson.structural.configurations = placesOf lib "nvf" distinct;
+                      caisson.children.structural = placesOf lib "nvf" distinct;
                     };
                 };
               };
@@ -9952,12 +9952,12 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.workstation = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.workstation = lib.caisson.nixos.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ minimalNixosBase ];
-                    caisson.nixvim.configurations.system-editor = lib.caisson.nixvim.mkConfiguration {
+                    caisson.children.nixvim.system-editor = lib.caisson.nixvim.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.nixvim;
                       configModule = module;
                     };
@@ -10013,36 +10013,36 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nix-topology.configurations.topology = lib.caisson.nix-topology.mkConfiguration {
+              caisson.children.nix-topology.topology = lib.caisson.nix-topology.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nix-topology;
                 configModule =
                   { lib, ... }:
                   {
-                    caisson.nixos.configurations.alpha = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.alpha = lib.caisson.nixos.mkConfiguration {
                       configModule =
                         { lib, ... }:
                         {
                           imports = [ nixosModule ];
-                          caisson.nixos.configurations.inner = lib.caisson.nixos.mkConfiguration {
+                          caisson.children.nixos.inner = lib.caisson.nixos.mkConfiguration {
                             configModule = nixosModule;
                           };
                         };
                     };
-                    caisson.nixos.configurations.beta = lib.caisson.nixos.mkConfiguration {
+                    caisson.children.nixos.beta = lib.caisson.nixos.mkConfiguration {
                       configModule = nixosModule;
                     };
-                    caisson.structural.configurations.group = lib.caisson.structural.mkConfiguration {
+                    caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
                       configModule =
                         { lib, ... }:
                         {
-                          caisson.nixos.configurations.gamma = lib.caisson.nixos.mkConfiguration {
+                          caisson.children.nixos.gamma = lib.caisson.nixos.mkConfiguration {
                             configModule = nixosModule;
                           };
                         };
                     };
                   };
               };
-              caisson.nix-topology.configurations.lab = lib.caisson.nix-topology.mkConfiguration {
+              caisson.children.nix-topology.lab = lib.caisson.nix-topology.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nix-topology;
                 configModule = { };
               };
@@ -10129,7 +10129,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.kubenix.configurations.cluster = lib.caisson.kubenix.mkConfiguration {
+              caisson.children.kubenix.cluster = lib.caisson.kubenix.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.kubenix;
                 configModule = module;
               };
@@ -10177,7 +10177,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixidy.configurations = {
+              caisson.children.nixidy = {
                 prod = lib.caisson.nixidy.mkConfiguration {
                   ecosystemSrc = dependencies: dependencies.nixidy;
                   configModule = module;
@@ -10196,11 +10196,11 @@ let
                   };
                 };
               };
-              caisson.structural.configurations.cluster = lib.caisson.structural.mkConfiguration {
+              caisson.children.structural.cluster = lib.caisson.structural.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
-                    caisson.nixidy.configurations.nested = lib.caisson.nixidy.mkConfiguration {
+                    caisson.children.nixidy.nested = lib.caisson.nixidy.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.nixidy;
                       configModule = module;
                     };
@@ -10285,14 +10285,14 @@ let
           name:
           { lib, ... }:
           {
-            caisson.nvf.configurations.${name} = editor lib;
+            caisson.children.nvf.${name} = editor lib;
           };
         top = probe.lib.caisson.structural.mkTopConfiguration {
           moduleImports = _lib: [ ];
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.probe-nixos = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.probe-nixos = lib.caisson.nixos.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
@@ -10300,12 +10300,12 @@ let
                     users.users.alice.isNormalUser = true;
                     users.users.bob.isNormalUser = true;
                     users.users.carol.isNormalUser = true;
-                    caisson.nvf.configurations.system-editor = editor lib;
-                    caisson.hjem.configurations = {
+                    caisson.children.nvf.system-editor = editor lib;
+                    caisson.children.hjem = {
                       alice = lib.caisson.hjem.mkConfiguration { configModule = withEditor "alice-editor"; };
                       bob = lib.caisson.hjem.mkConfiguration { configModule = withEditor "bob-editor"; };
                     };
-                    caisson.home-manager.configurations.carol = lib.caisson.home-manager.mkConfiguration {
+                    caisson.children.home-manager.carol = lib.caisson.home-manager.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.home-manager;
                       configModule = {
                         imports = [ (withEditor "carol-editor") ];
@@ -10344,7 +10344,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+                caisson.children.system-manager.box = lib.caisson.system-manager.mkConfiguration {
                   ecosystemSrc = dependencies: dependencies.system-manager;
                   configModule =
                     { lib, ... }:
@@ -10357,7 +10357,7 @@ let
                         group = "probe";
                         home = "/home/probe";
                       };
-                      caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration {
+                      caisson.children.home-manager.probe = lib.caisson.home-manager.mkConfiguration {
                         ecosystemSrc = dependencies: dependencies.home-manager;
                         configModule = {
                           home.stateVersion = "25.05";
@@ -10569,8 +10569,8 @@ let
               configurations = refused lib;
             in
             {
-              caisson.nixos.configurations.refused = configurations.nixos;
-              caisson.home-manager.configurations.refused = configurations.home-manager;
+              caisson.children.nixos.refused = configurations.nixos;
+              caisson.children.home-manager.refused = configurations.home-manager;
             }
           );
         confined =
@@ -10591,7 +10591,7 @@ let
           && fails top.checks.x86_64-linux."refused/toplevel".drvPath
           && fails top.homeConfigurations.refused.activationPackage.drvPath;
         systemManager = refusedArgumentTopWith (lib: {
-          caisson.system-manager.configurations.refused =
+          caisson.children.system-manager.refused =
             lib.caisson.system-manager.mkConfigurationWithEcosystemArgs
               {
                 ecosystemSrc = dependencies: dependencies.system-manager;
@@ -10600,7 +10600,7 @@ let
               };
         });
         colmena = refusedArgumentTopWith (lib: {
-          caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+          caisson.children.colmena.colmenaHive = lib.caisson.colmena.mkConfiguration {
             hive = {
               meta.nixpkgs = pkgs;
               meta.nodeNixpkgs.refused = "/nix/store/not-a-package-set";
@@ -10815,7 +10815,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+              caisson.children.system-manager.box = lib.caisson.system-manager.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.system-manager;
                 configModule =
                   { lib, ... }:
@@ -10828,24 +10828,24 @@ let
                       group = "probe";
                       home = "/home/probe";
                     };
-                    caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration {
+                    caisson.children.home-manager.probe = lib.caisson.home-manager.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.home-manager;
                       configModule.home.stateVersion = "25.05";
                     };
-                    caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+                    caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.hjem;
                       configModule =
                         { lib, pkgs, ... }:
                         {
                           files.".config/probe/greeting".text = "hello";
                           packages = [ pkgs.hello ];
-                          caisson.nvf.configurations.hjem-editor = lib.caisson.nvf.mkConfiguration {
+                          caisson.children.nvf.hjem-editor = lib.caisson.nvf.mkConfiguration {
                             ecosystemSrc = dependencies: dependencies.nvf;
                             configModule.vim.vimAlias = true;
                           };
                         };
                     };
-                    caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                    caisson.children.nvf.editor = lib.caisson.nvf.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.nvf;
                       configModule.vim.viAlias = true;
                     };
@@ -10932,7 +10932,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.terranix.configurations.infra = lib.caisson.terranix.mkConfiguration {
+              caisson.children.terranix.infra = lib.caisson.terranix.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.terranix;
                 configModule = module;
               };
@@ -11016,7 +11016,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.system-manager.configurations.default = lib.caisson.system-manager.mkConfiguration {
+              caisson.children.system-manager.default = lib.caisson.system-manager.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.system-manager;
                 configModule = module;
               };
@@ -11536,14 +11536,14 @@ let
             { lib, ... }:
             {
               perSystem = smoke "top";
-              caisson.structural.configurations.lab = lib.caisson.structural.mkConfiguration {
+              caisson.children.structural.lab = lib.caisson.structural.mkConfiguration {
                 moduleImports = _lib: [ ];
                 configModule =
                   { lib, ... }:
                   {
                     caisson.forChildren.systems = [ "aarch64-linux" ];
                     perSystem = smoke "wide";
-                    caisson.nixos.configurations.arm = checksNixosConfiguration lib {
+                    caisson.children.nixos.arm = checksNixosConfiguration lib {
                       caisson.checks.smoke = {
                         derivation = checkMarker "arm-smoke";
                         category = "eval";
@@ -11551,7 +11551,7 @@ let
                     };
                   };
               };
-              caisson.nixos.configurations.nas-1 = checksNixosConfiguration lib (
+              caisson.children.nixos.nas-1 = checksNixosConfiguration lib (
                 { pkgs, ... }:
                 {
                   caisson.checks.smoke = {
@@ -11712,7 +11712,7 @@ let
         undeclared = checksTopWith (
           { lib, ... }:
           {
-            caisson.nixos.configurations.other = checksNixosConfiguration lib {
+            caisson.children.nixos.other = checksNixosConfiguration lib {
               caisson.checks.smoke = {
                 derivation = checkMarker "other-smoke";
                 category = "undeclared";
@@ -11844,7 +11844,7 @@ let
           checksTopWith (
             { lib, ... }:
             {
-              caisson.nixos.configurations.probe = checksNixosConfiguration lib {
+              caisson.children.nixos.probe = checksNixosConfiguration lib {
                 caisson.checks.reaches = {
                   derivation = derivation lib;
                   category = "hardware";
@@ -11884,7 +11884,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.nas-1 = checksNixosConfiguration lib {
+              caisson.children.nixos.nas-1 = checksNixosConfiguration lib {
                 caisson.checks.toplevel.enable = false;
                 caisson.checks.smoke = {
                   derivation = checkMarker "nas-1-smoke";
@@ -11895,7 +11895,7 @@ let
                   select = _: true;
                 };
               };
-              caisson.nixos.configurations.pi = checksNixosConfiguration lib {
+              caisson.children.nixos.pi = checksNixosConfiguration lib {
                 caisson.checks.toplevel.enable = false;
                 caisson.checks.smoke = {
                   derivation = checkMarker "pi-smoke";
@@ -11929,7 +11929,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.nas-1 = checksNixosConfiguration lib {
+              caisson.children.nixos.nas-1 = checksNixosConfiguration lib {
                 caisson.checks.toplevel.enable = false;
                 caisson.checkCategories.lab.description = "the machine passes the lab tests";
                 caisson.checks.lab = {
@@ -11937,7 +11937,7 @@ let
                   category = "lab";
                 };
               };
-              caisson.nixos.configurations.pi = checksNixosConfiguration lib {
+              caisson.children.nixos.pi = checksNixosConfiguration lib {
                 caisson.checks.toplevel.enable = false;
                 caisson.checkCategories.lab.description = "the board passes the lab tests";
                 caisson.checks.smoke = {
@@ -11945,7 +11945,7 @@ let
                   category = "eval";
                 };
               };
-              caisson.nixos.configurations.box = checksNixosConfiguration lib {
+              caisson.children.nixos.box = checksNixosConfiguration lib {
                 imports = [
                   { caisson.checkCategories.bench.description = "the box passes the benchmarks"; }
                   { caisson.checkCategories.bench.description = "the box is fast"; }
@@ -12343,7 +12343,7 @@ let
         top = checksTopWith (
           { lib, ... }:
           {
-            caisson.nixos.configurations.broken = checksNixosConfiguration lib {
+            caisson.children.nixos.broken = checksNixosConfiguration lib {
               system.systemBuilderCommands = "exit 1";
             };
           }
@@ -12362,7 +12362,7 @@ let
         top = checksTopWith (
           { lib, ... }:
           {
-            caisson.nixos.configurations.quiet = checksNixosConfiguration lib {
+            caisson.children.nixos.quiet = checksNixosConfiguration lib {
               caisson.checks.toplevel.enable = false;
             };
           }
@@ -12455,7 +12455,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
+              caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
                 configModule = probe.baseModule;
               };
             };
@@ -12494,7 +12494,7 @@ let
           configModule =
             { lib, ... }:
             {
-              caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+              caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
                 ecosystemSrc = dependencies: dependencies.nixpkgs;
                 configModule =
                   { lib, ... }:
@@ -12503,7 +12503,7 @@ let
                       minimalNixosBase
                       lib.caisson.modules.nixos.plain
                     ];
-                    caisson.structural.exportNote = "a note of the configuration module";
+                    caisson.exportNote.structural = "a note of the configuration module";
                   };
               };
             };
@@ -12559,7 +12559,7 @@ let
       in
       top.checks.x86_64-linux.registries.message == ""
       && builtins.any (
-        definition: definition.option == "caisson.structural.exportNote" && definition.declared
+        definition: definition.option == "caisson.exportNote.structural" && definition.declared
       ) entries."modules.nixos.copied-core".defines;
 
     # An entry of `caisson.checks` with `enable = false` that annotates
@@ -12658,7 +12658,7 @@ let
             configModule =
               { lib, ... }:
               {
-                caisson.treefmt-nix.configurations.formatter = lib.caisson.treefmt-nix.mkConfiguration (
+                caisson.children.treefmt-nix.formatter = lib.caisson.treefmt-nix.mkConfiguration (
                   {
                     configModule = {
                       projectRootFile = "flake.nix";
@@ -12667,7 +12667,7 @@ let
                   }
                   // formatterArgs
                 );
-                caisson.nixos.configurations.good = lib.caisson.nixos.mkConfiguration {
+                caisson.children.nixos.good = lib.caisson.nixos.mkConfiguration {
                   configModule = minimalNixosBase;
                 };
               };
@@ -12769,7 +12769,7 @@ let
       in
       has "`modules.nixos.undeclared`, file tests/pinned-world/registries/modules/nixos/undeclared,"
       && has "evaluated in children.system.x86_64-linux.children.nixos.nas-1"
-      && has "defines `caisson.structural.exportNote` in tests/pinned-world/registries/modules/nixos/undeclared, declared in modules/generic/caisson"
+      && has "defines `caisson.exportNote.structural` in tests/pinned-world/registries/modules/nixos/undeclared, declared in modules/generic/caisson"
       && builtins.elem "exit 1" (
         builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
       );
@@ -12793,9 +12793,9 @@ let
         has = infix: pkgs.lib.hasInfix infix check.message;
       in
       has "`modules.nixos.undeclared`, file tests/pinned-world/registries/modules/nixos/undeclared, evaluated alone:\n"
-      && has "  defines `caisson.structural.exportNote` in tests/pinned-world/registries/modules/nixos/undeclared, declared in modules/generic/caisson"
+      && has "  defines `caisson.exportNote.structural` in tests/pinned-world/registries/modules/nixos/undeclared, declared in modules/generic/caisson"
       && has "`modules.nixos.conditional`, file tests/pinned-world/registries/modules/nixos/conditional, evaluated alone:\n"
-      && has "  defines `caisson.structural.exportNote` in tests/pinned-world/registries/modules/nixos/conditional, declared in modules/generic/caisson"
+      && has "  defines `caisson.exportNote.structural` in tests/pinned-world/registries/modules/nixos/conditional, declared in modules/generic/caisson"
       && builtins.elem "exit 1" (
         builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
       );

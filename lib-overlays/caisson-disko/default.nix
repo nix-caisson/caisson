@@ -5,7 +5,7 @@
 # module of that class with `disko.devices`, disko's grammar for the
 # disks, typed with disko's type library. It declares the NixOS
 # configurations installed onto the layout the way any configuration
-# declares NixOS configurations, under `caisson.nixos.configurations`,
+# declares NixOS configurations, under `caisson.children.nixos`,
 # and it may declare none: a data array, a removable disk.
 #
 # The evaluation is an `evalModules` call of caisson over that option, the
@@ -382,12 +382,12 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.caisson-disko.configurations.<name>` finalizes it.
+        # `caisson.children.caisson-disko.<name>` finalizes it.
         mkConfiguration =
           {
             # The disko configuration's module: `disko.devices`, and
             # the NixOS configurations installed onto the layout under
-            # `caisson.nixos.configurations`. When absent, the
+            # `caisson.children.nixos`. When absent, the
             # configuration registered under the configuration's name
             # (`lib.caisson.configs.caisson-disko.<name>`), if any.
             # Further modules of the class are selected with

@@ -91,7 +91,7 @@ let
         {
           home.stateVersion = "25.05";
           home.file.".config/probe/version".text = version;
-          caisson.nvf.configurations.home-editor = lib.caisson.nvf.mkConfiguration {
+          caisson.children.nvf.home-editor = lib.caisson.nvf.mkConfiguration {
             configModule = editorOf version;
           };
         };
@@ -105,7 +105,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.system-manager.configurations.box = lib.caisson.system-manager.mkConfiguration {
+          caisson.children.system-manager.box = lib.caisson.system-manager.mkConfiguration {
             configModule =
               { lib, ... }:
               {
@@ -121,23 +121,23 @@ let
                   createHome = true;
                 }) accounts;
                 environment.etc."probe/version".text = version;
-                caisson.nvf.configurations = {
+                caisson.children.nvf = {
                   editor = lib.caisson.nvf.mkConfiguration { configModule = editorOf version; };
                 }
                 // lib.optionalAttrs (version == "v1") {
                   retired = lib.caisson.nvf.mkConfiguration { configModule = editorOf version; };
                 };
-                caisson.hjem.configurations.alice = lib.caisson.hjem.mkConfiguration {
+                caisson.children.hjem.alice = lib.caisson.hjem.mkConfiguration {
                   configModule =
                     { lib, ... }:
                     {
                       files.".config/probe/version".text = version;
-                      caisson.nvf.configurations.hjem-editor = lib.caisson.nvf.mkConfiguration {
+                      caisson.children.nvf.hjem-editor = lib.caisson.nvf.mkConfiguration {
                         configModule = editorOf version;
                       };
                     };
                 };
-                caisson.home-manager.configurations = {
+                caisson.children.home-manager = {
                   carol = homeManagerConfigurationOf version lib;
                 }
                 // lib.optionalAttrs (version == "v2") {

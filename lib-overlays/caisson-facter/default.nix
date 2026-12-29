@@ -8,8 +8,8 @@
 # at its attribute path, so a module corrects one value of the report
 # by defining it. It declares the NixOS configurations that run on
 # that hardware the way any configuration declares NixOS
-# configurations, under `caisson.nixos.configurations`, and the disk
-# layouts on it under `caisson.caisson-disko.configurations`.
+# configurations, under `caisson.children.nixos`, and the disk
+# layouts on it under `caisson.children.caisson-disko`.
 #
 # The evaluation is an `evalModules` call of caisson over the report
 # options, the assertions, the framework modules, the selection and the
@@ -277,12 +277,12 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.caisson-facter.configurations.<name>` finalizes it.
+        # `caisson.children.caisson-facter.<name>` finalizes it.
         mkConfiguration =
           {
             # The facter configuration's module: `facter.report` or
             # `facter.reportPath`, and the NixOS configurations that run
-            # on the hardware under `caisson.nixos.configurations`. When
+            # on the hardware under `caisson.children.nixos`. When
             # absent, the configuration registered under the
             # configuration's name (`lib.caisson.configs.caisson-facter.<name>`),
             # if any. Further modules of the class are selected with

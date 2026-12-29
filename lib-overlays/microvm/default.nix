@@ -12,7 +12,7 @@
 #
 # A configuration this integration makes is a NixOS configuration: the
 # type of its manifest is `nixos`, the NixOS configuration that runs
-# the guest declares it under `caisson.nixos.configurations.<name>`,
+# the guest declares it under `caisson.children.nixos.<name>`,
 # and it is published as `nixosConfigurations.<name>`.
 # caisson's `microvm-host` NixOS module tells a guest from any other
 # NixOS configuration by its output `runner`, which only this
@@ -136,7 +136,7 @@
           };
           # A configuration this alt integration makes is a
           # configuration of the integration that owns the class: it
-          # is declared under `caisson.nixos.configurations`, published
+          # is declared under `caisson.children.nixos`, published
           # where NixOS configurations are, and `nearest.nixos` for the
           # configurations nested in the guest.
           type = "nixos";
@@ -171,7 +171,7 @@
           # What these return is a configuration, an attribute set that
           # holds the integration as `type` and is called as a function of
           # `{ name, parent }` through `__functor`: the configuration that declares it under
-          # `caisson.nixos.configurations.<name>` finalizes it.
+          # `caisson.children.nixos.<name>` finalizes it.
           mkConfiguration =
             {
               # The guest's module, a module of the nixos class that sets

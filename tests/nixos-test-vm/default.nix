@@ -53,7 +53,7 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.nas-1 = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.nas-1 = lib.caisson.nixos.mkConfiguration {
           configModule =
             { lib, ... }:
             {
@@ -64,7 +64,7 @@ let
               };
               system.stateVersion = "25.05";
               networking.hostName = "nas-one";
-              caisson.nixos-test.configurations.smoke = lib.caisson.nixos-test.mkConfiguration { };
+              caisson.children.nixos-test.smoke = lib.caisson.nixos-test.mkConfiguration { };
             };
         };
       };

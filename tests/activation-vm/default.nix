@@ -106,7 +106,7 @@ let
     { lib, ... }:
     {
       files.".config/probe/version".text = version;
-      caisson.nvf.configurations.${name} = lib.caisson.nvf.mkConfiguration {
+      caisson.children.nvf.${name} = lib.caisson.nvf.mkConfiguration {
         configModule = editorOf version;
       };
     };
@@ -162,7 +162,7 @@ let
           imports = [ extra ];
           home.stateVersion = "25.05";
           home.file.".config/probe/version".text = version;
-          caisson.nvf.configurations.home-editor = lib.caisson.nvf.mkConfiguration {
+          caisson.children.nvf.home-editor = lib.caisson.nvf.mkConfiguration {
             configModule = editorOf version;
           };
         };
@@ -183,10 +183,10 @@ let
           home.homeDirectory = "/home/frank";
           home.stateVersion = "25.05";
           home.file.".config/probe/version".text = version;
-          caisson.nvf.configurations.home-editor = lib.caisson.nvf.mkConfiguration {
+          caisson.children.nvf.home-editor = lib.caisson.nvf.mkConfiguration {
             configModule = editorOf version;
           };
-          caisson.nixvim.configurations.vim-editor = lib.caisson.nixvim.mkConfiguration {
+          caisson.children.nixvim.vim-editor = lib.caisson.nixvim.mkConfiguration {
             configModule = {
               viAlias = true;
               vimAlias = version == "v2";
@@ -213,7 +213,7 @@ let
       force = if version == "v1" then (value: value) else lib.mkForce;
     in
     {
-      caisson.nvf.configurations = force (
+      caisson.children.nvf = force (
         {
           editor = lib.caisson.nvf.mkConfiguration { configModule = editorOf version; };
         }
@@ -221,10 +221,10 @@ let
           retired = lib.caisson.nvf.mkConfiguration { configModule = editorOf version; };
         }
       );
-      caisson.hjem.configurations = force {
+      caisson.children.hjem = force {
         alice = lib.caisson.hjem.mkConfiguration { configModule = hjemOf version "hjem-editor"; };
       };
-      caisson.home-manager.configurations = force (
+      caisson.children.home-manager = force (
         {
           carol = homeManagerConfigurationOf version lib { };
           dave = homeManagerConfigurationOf version lib (

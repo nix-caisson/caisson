@@ -30,7 +30,7 @@
 
       # A configuration this alt integration makes is a configuration
       # of the integration that owns the class: it is declared under
-      # `caisson.home-manager.configurations` and published where
+      # `caisson.children.home-manager` and published where
       # home-manager configurations are.
       configuration = over.configuration {
         context = "lib.caisson.home-manager-minimal.mkConfiguration";

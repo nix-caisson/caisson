@@ -107,7 +107,7 @@
           # reads, by the names this configuration publishes them under,
           # relative to this configuration. They are read
           # from the configurations this configuration exports, so its
-          # `caisson.nixos.exported` selector decides which it reads. They
+          # `caisson.exported.nixos` selector decides which it reads. They
           # are read in the full evaluation; the childless evaluation
           # reads none.
           nixosConfigurationsModule = selection.caissonModule {
@@ -241,13 +241,13 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.nix-topology.configurations.<name>` finalizes it, and
+        # `caisson.children.nix-topology.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top.
         mkConfiguration =
           {
             # The configuration's module: the nodes and networks of the
             # diagram, and the NixOS configurations it reads under
-            # `caisson.nixos.configurations`. When absent, the
+            # `caisson.children.nixos`. When absent, the
             # configuration registered under the configuration's name
             # (`lib.caisson.configs.nix-topology.<name>`), if any. Further
             # modules of the class are selected with `moduleImports`,

@@ -157,7 +157,7 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.disko.configurations.<name>` finalizes it.
+        # `caisson.children.disko.<name>` finalizes it.
         mkConfiguration =
           {
             # The disko configuration's module: `disko.devices`, as a

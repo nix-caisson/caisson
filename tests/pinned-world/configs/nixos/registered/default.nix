@@ -16,5 +16,5 @@
     isNormalUser = true;
     home = "/home/registered";
   };
-  caisson.home-manager.configurations.registered = lib.caisson.home-manager.mkConfiguration { };
+  caisson.children.home-manager.registered = lib.caisson.home-manager.mkConfiguration { };
 }

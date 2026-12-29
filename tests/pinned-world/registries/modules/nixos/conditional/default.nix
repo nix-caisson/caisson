@@ -6,11 +6,11 @@
 # `registriesRefusesAnUnselectedEntryWithoutItsDeclaration` of the
 # suite reads that the check `registries` evaluates it alone, without
 # NixOS, and fails, because a NixOS configuration evaluated outside
-# caisson has no module that declares `caisson.structural.exportNote`.
+# caisson has no module that declares `caisson.exportNote.structural`.
 { ... }:
 { config, lib, ... }:
 {
   config = lib.mkIf config.services.openssh.enable {
-    caisson.structural.exportNote = "a note of the conditional module";
+    caisson.exportNote.structural = "a note of the conditional module";
   };
 }

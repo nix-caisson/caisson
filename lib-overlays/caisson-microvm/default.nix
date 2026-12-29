@@ -4,8 +4,8 @@
 # it owns the `caisson-microvm` class. A caisson-microvm configuration
 # holds guests that a NixOS host runs as microvm.nix virtual machines.
 # The NixOS configuration of the host declares it as
-# `caisson.caisson-microvm.configurations.<name>`, and it declares its
-# guests as NixOS configurations, under `caisson.nixos.configurations`.
+# `caisson.children.caisson-microvm.<name>`, and it declares its
+# guests as NixOS configurations, under `caisson.children.nixos`.
 # Each guest sets its `microvm.*` options in the modules of the guest.
 #
 # The evaluation is an `evalModules` call of caisson over the start
@@ -203,11 +203,11 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: the NixOS host that declares it under
-        # `caisson.caisson-microvm.configurations.<name>` finalizes it.
+        # `caisson.children.caisson-microvm.<name>` finalizes it.
         mkConfiguration =
           {
             # The caisson-microvm configuration's module: the start
-            # options and the guests under `caisson.nixos.configurations`.
+            # options and the guests under `caisson.children.nixos`.
             # When absent, the configuration registered under the
             # configuration's name
             # (`lib.caisson.configs.caisson-microvm.<name>`), if any.

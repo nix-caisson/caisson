@@ -10,7 +10,7 @@
 # through a structural group or a disk layout that the resource
 # declares. A NixOS configuration nested in that NixOS configuration
 # does not belong to the resource.
-# The resource's `caisson.<integration>.exported` selectors decide
+# The resource's `caisson.exported.<integration>` selectors decide
 # which configurations it exports.
 #
 # When the resource holds such a NixOS configuration, the adapter makes

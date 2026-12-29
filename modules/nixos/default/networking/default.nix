@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 #
 # The host name of a NixOS configuration defaults to its attribute name
-# in the parent's `caisson.nixos.configurations`. So the NixOS
-# configuration `caisson.nixos.configurations.nas-1` names the computer
+# in the parent's `caisson.children.nixos`. So the NixOS
+# configuration `caisson.children.nixos.nas-1` names the computer
 # it runs on `nas-1`. A NixOS host name has no dots, so a name with
 # dots is split at its first dot: the NixOS configuration
-# `caisson.nixos.configurations."db.example.org"` has the host name
+# `caisson.children.nixos."db.example.org"` has the host name
 # `db` and the domain `example.org`. Both defaults are at
 # `mkDefault` priority, so a definition of `networking.hostName` or
 # `networking.domain` in a module of the NixOS configuration replaces

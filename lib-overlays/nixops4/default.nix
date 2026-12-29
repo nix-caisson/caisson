@@ -203,12 +203,12 @@
               # A composite reads its members' configs, through its full
               # evaluation.
               config.caisson.forDirectChildren.unsafeCrossChildReferences.${upstreamClass} = true;
-              config.caisson.${compositeType}.configurations = builtins.mapAttrs (
+              config.caisson.children.${compositeType} = builtins.mapAttrs (
                 _: module: compositeOf ctx [ module ]
               ) (ofKind compositeType);
-              config.caisson.${resourceType}.configurations = builtins.mapAttrs (
-                _: module: resourceOf ctx [ module ]
-              ) (ofKind resourceType);
+              config.caisson.children.${resourceType} = builtins.mapAttrs (_: module: resourceOf ctx [ module ]) (
+                ofKind resourceType
+              );
             };
         };
 

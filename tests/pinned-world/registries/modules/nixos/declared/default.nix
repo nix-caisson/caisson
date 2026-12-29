@@ -9,5 +9,5 @@
 { ... }:
 {
   imports = [ closure-lib.caisson.modules.nixos."caisson/core" ];
-  caisson.structural.exportNote = "a note of the declared module";
+  caisson.exportNote.structural = "a note of the declared module";
 }

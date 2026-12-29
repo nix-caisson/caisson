@@ -203,7 +203,7 @@
         in
         {
           meta = builtins.removeAttrs hive.meta evaluationMetaKeys;
-          caisson.nixos.configurations = builtins.mapAttrs (
+          caisson.children.nixos = builtins.mapAttrs (
             name: _: lib.caisson.nixos.mkConfigurationWithEcosystemArgs (nodeArgs src hive nodes name [ ])
           ) hive.nodes;
         };
@@ -307,7 +307,7 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.colmena.configurations.<name>` finalizes it.
+        # `caisson.children.colmena.<name>` finalizes it.
         mkConfiguration =
           {
             # The hive, in the format colmena reads: `meta`, `defaults`
