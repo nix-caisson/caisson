@@ -9,7 +9,7 @@
 # any other configuration exports to its parent, and, through
 # `configurationsModuleOfLib` of the composed library, the child
 # configurations a configuration declares
-# (`caisson.<integration>.configurations`). The integrations are those
+# (`caisson.children.<integration>`). The integrations are those
 # of `lib`, so an integration that a project
 # adds to `lib.caisson` from its library overlay gets the option in
 # every configuration whose library composes that overlay, the same as

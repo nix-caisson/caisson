@@ -24,7 +24,7 @@
 # The module activates the home-manager configurations that this
 # NixOS configuration exports. These are the home-manager
 # configurations nested in this NixOS configuration, directly or through a
-# structural configuration, that its `caisson.home-manager.exported`
+# structural configuration, that its `caisson.exported.home-manager`
 # selector selects. When a NixOS, nix-darwin, or system-manager
 # configuration is nested in this NixOS
 # configuration, a home-manager configuration nested in that inner
@@ -512,7 +512,7 @@ in
                     )
                   }"
               ) repeated}
-              Set a different `home.username` in one of them, or leave one out with `caisson.home-manager.exported`.
+              Set a different `home.username` in one of them, or leave one out with `caisson.exported.home-manager`.
             '';
           }
         ];

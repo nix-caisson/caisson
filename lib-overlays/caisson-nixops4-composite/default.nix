@@ -68,8 +68,8 @@
       memberEntriesOf =
         path: config:
         let
-          composites = config.caisson.${compositeType}.configurations;
-          members = config.caisson.${resourceType}.configurations;
+          composites = config.caisson.children.${compositeType};
+          members = config.caisson.children.${resourceType};
           both = builtins.attrNames (builtins.intersectAttrs composites members);
         in
         if both == [ ] then
@@ -415,7 +415,7 @@
         # function of `{ name, parent, args }`. Declared under the name `nixops4`
         # where no composite holds it, it is the root, finalized when
         # NixOps4 calls `rootFunction`. Declared under
-        # `caisson.caisson-nixops4-composite.configurations.<name>` of
+        # `caisson.children.caisson-nixops4-composite.<name>` of
         # a composite, it is a member, finalized by that composite.
         mkConfiguration =
           {

@@ -11,8 +11,8 @@
 {
   systems = [ "x86_64-linux" ];
 
-  caisson.flake-parts.configurations.checks = lib.caisson.flake-parts.mkConfiguration {
+  caisson.children.flake-parts.checks = lib.caisson.flake-parts.mkConfiguration {
     dependencies = throw "checks-evaluation: the dependencies of the checks configuration of the producer were read";
   };
-  caisson.flake-parts.exported = _: { };
+  caisson.exported.flake-parts = _: { };
 }

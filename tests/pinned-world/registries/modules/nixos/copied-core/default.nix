@@ -27,5 +27,5 @@ in
       imports = [ ./copy.nix ];
     }
   ];
-  caisson.structural.exportNote = "a note of the module that imports a copy of the core module";
+  caisson.exportNote.structural = "a note of the module that imports a copy of the core module";
 }

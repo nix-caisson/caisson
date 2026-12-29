@@ -10,7 +10,7 @@
 # repository whose point is what it exports, and `default.nix` returns
 # what `mkTopConfiguration` returns from it. It can also be a layer
 # that another configuration declares under
-# `caisson.structural.configurations`.
+# `caisson.children.structural`.
 {
   mkLibOverlay,
   ...
@@ -164,7 +164,7 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.structural.configurations.<name>` finalizes it, and
+        # `caisson.children.structural.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top. The integration
         # wraps no ecosystem, so there is no `ecosystemSrc` here.
         mkConfiguration =

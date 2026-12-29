@@ -366,7 +366,7 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.flake-parts.configurations.<name>` finalizes it, and
+        # `caisson.children.flake-parts.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top. What the
         # evaluator takes beyond these arguments comes from the
         # manifest: the flake's `inputs` (`self` among them) and its

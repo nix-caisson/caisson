@@ -11,5 +11,5 @@
     "x86_64-linux"
     "aarch64-linux"
   ];
-  caisson.nix-unit.configurations = lib.caisson.nix-unit.mkConfigurations { };
+  caisson.children.nix-unit = lib.caisson.nix-unit.mkConfigurations { };
 }

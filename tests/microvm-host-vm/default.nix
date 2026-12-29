@@ -68,7 +68,7 @@ let
     {
       key = "caisson:tests/microvm-host-vm:host";
 
-      caisson.caisson-microvm.configurations.pool = lib.caisson.caisson-microvm.mkConfiguration { };
+      caisson.children.caisson-microvm.pool = lib.caisson.caisson-microvm.mkConfiguration { };
     };
 
   # The NixOS configuration of the test host, as caisson evaluates it.

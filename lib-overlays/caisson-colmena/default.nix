@@ -6,7 +6,7 @@
 # configuration is a module of that class with
 # `meta`, the metadata colmena's command reads. It declares the NixOS
 # configurations colmena deploys the way any configuration declares
-# NixOS configurations, under `caisson.nixos.configurations.<name>`.
+# NixOS configurations, under `caisson.children.nixos.<name>`.
 #
 # The nodes are the NixOS configurations nested in the colmena
 # configuration that are exported to it, each under the name it is
@@ -380,11 +380,11 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.caisson-colmena.configurations.<name>` finalizes it.
+        # `caisson.children.caisson-colmena.<name>` finalizes it.
         mkConfiguration =
           {
             # The colmena configuration's module: `meta`, and the
-            # NixOS configurations under `caisson.nixos.configurations`. When
+            # NixOS configurations under `caisson.children.nixos`. When
             # absent, the configuration registered under the
             # configuration's name
             # (`lib.caisson.configs.caisson-colmena.<name>`), if any.

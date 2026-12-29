@@ -70,7 +70,7 @@ let
     builtins.map
       (entry: {
         # The attribute name of the hjem configuration in its parent,
-        # such as `alice` in `caisson.hjem.configurations.alice`, for the
+        # such as `alice` in `caisson.children.hjem.alice`, for the
         # messages.
         name = entry.manifest.name or entry.manifest.value.config.user;
         inherit (entry.manifest.value.config) user packages extraDependencies;

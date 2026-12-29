@@ -397,7 +397,7 @@ unitRecord="name: let
     };
     top = composed.caisson.structural.mkTopConfiguration {
       configModule = { lib, ... }: {
-        caisson.nix-unit.configurations = lib.caisson.nix-unit.mkConfigurations { };
+        caisson.children.nix-unit = lib.caisson.nix-unit.mkConfigurations { };
       };
     };
     unit = top.caisson.manifest.children.system.x86_64-linux.children.nix-unit.\${name};

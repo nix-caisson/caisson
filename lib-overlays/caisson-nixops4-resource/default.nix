@@ -410,7 +410,7 @@
         # What these return is a deferred configuration, an attribute set
         # that holds the integration as `type` and, as `configuration`, a
         # function of `{ name, parent, args }`: the composite that declares it under
-        # `caisson.caisson-nixops4-resource.configurations.<name>`
+        # `caisson.children.caisson-nixops4-resource.<name>`
         # finalizes it with its part of the composite's args.
         mkConfiguration =
           {

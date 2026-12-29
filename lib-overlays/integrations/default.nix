@@ -1426,7 +1426,7 @@
       # flake declares the pins only its checks need this way, so the
       # pin file of the caisson top stays free of them:
       #
-      #   caisson.flake-parts.configurations.checks =
+      #   caisson.children.flake-parts.checks =
       #     lib.caisson.flake-parts.mkConfiguration {
       #       dependencies =
       #         lib.caisson.pins.flake-compat
@@ -1590,7 +1590,7 @@
       # list carries `frameworkModules` of its class.
       #
       # The configurations its modules declare under
-      # `caisson.<integration>.configurations`, of any integration,
+      # `caisson.children.<integration>`, of any integration,
       # are its children, and `caisson.exports`, which carries the
       # registry entries its selectors chose and the children it
       # exports, is its `exports` output. An integration whose
@@ -1722,7 +1722,7 @@
       # position where the integration passes `checks`, and the
       # position of the definition in the parent that declares the
       # configuration, the line of
-      # `caisson.nixos.configurations.nas-1 = …` for the NixOS
+      # `caisson.children.nixos.nas-1 = …` for the NixOS
       # configuration `nas-1`. A caisson top has no parent
       # configuration, so its default checks carry the first position
       # alone. Each configuration records in `childrenCode` the
@@ -2637,12 +2637,12 @@
             in
             if (lib.caisson.${declared} or { }) ? configurationsModule then
               ''
-                ${defined} Declare it under `caisson.${declared}.configurations`.
+                ${defined} Declare it under `caisson.children.${declared}`.
               ''
             else
               ''
                 ${defined} No integration of this library declares
-                `caisson.${declared}.configurations`, so a ${declared} configuration
+                `caisson.children.${declared}`, so a ${declared} configuration
                 cannot be nested in another configuration.
               '';
           checked =
@@ -2770,15 +2770,15 @@
 
       # The module of the integration `name` that lets a configuration
       # declare child configurations of that integration. It declares
-      # `caisson.<name>.configurations`, which takes what
+      # `caisson.children.<name>`, which takes what
       # `lib.caisson.<name>.mkConfiguration` returns and holds the
-      # finished manifest, `caisson.<name>.exported`, which selects
-      # those that it exports to its parent, and `caisson.<name>.exportNote`,
+      # finished manifest, `caisson.exported.<name>`, which selects
+      # those that it exports to its parent, and `caisson.exportNote.<name>`,
       # a sentence the caisson top records in the export record for
       # them. A configuration learns its name and
       # its parent from where it is declared, so the option finalizes
       # each entry when it is read, with its attribute name, such as
-      # `laptop` in `caisson.nixos.configurations.laptop`, and the
+      # `laptop` in `caisson.children.nixos.laptop`, and the
       # manifest of the childless evaluation of its parent. The core module of caisson
       # declares these options for every integration of the composed
       # library (`configurationsModuleOfLib`), whichever project added
@@ -2796,18 +2796,25 @@
             { lib, ... }:
             let
               exported = lib.types.functionTo (lib.types.lazyAttrsOf lib.types.raw);
+              byName = genAttrs names (name: configurationsOptionsOf { inherit lib exported; } name);
+              setting = setting: builtins.mapAttrs (_: options: options.${setting}) byName;
             in
             {
-              options.caisson = genAttrs names (name: configurationsOptionsOf { inherit lib exported; } name);
+              options.caisson = {
+                children = setting "children";
+                exported = setting "exported";
+                exportNote = setting "exportNote";
+              };
             }
           )
         ];
       };
 
-      # The options `caisson.<name>.configurations` and
-      # `caisson.<name>.exported` of the integration `name`, in a
-      # configuration evaluated over the given `lib`. Each entry of
-      # `configurations` has the configuration type of the integration
+      # The options `caisson.children.<name>`,
+      # `caisson.exported.<name>`, and `caisson.exportNote.<name>` of the
+      # integration `name`, in a configuration evaluated over the given
+      # `lib`, by setting. Each entry of
+      # `children` has the configuration type of the integration
       # (`configurationTypeOf`), built on that `lib`.
       # A library that composes the integration publishes the same type
       # as `lib.caisson.<name>.types.configuration`. The module system
@@ -2821,7 +2828,7 @@
         name:
         let
           manifest = lib.caisson-core.evalManifest;
-          what = childName: "`caisson.${name}.configurations.${childName}`";
+          what = childName: "`caisson.children.${name}.${childName}`";
           finalize =
             childName: child:
             let
@@ -2870,7 +2877,7 @@
             description = ''
               Function that selects which of the child ${name} configurations
               of this configuration it exports to its parent. Receives
-              `caisson.${name}.configurations` and returns the subset to
+              `caisson.children.${name}` and returns the subset to
               export; `_: { }` exports none. Each value it returns is one
               of the configurations it receives, under the name that
               configuration is exported under, and any other value is
@@ -2885,7 +2892,7 @@
             default = null;
             example = "office NixOS configurations take the site prefix; lab NixOS configurations are not deployed from this flake";
             description = ''
-              A sentence saying what `caisson.${name}.exported` does to the
+              A sentence saying what `caisson.exported.${name}` does to the
               ${name} configurations it exports, for a selector that does
               more than export every configuration unchanged. The caisson top
               records it in the export record (`exportRecord` of the
@@ -2893,7 +2900,7 @@
               configurations, with the notes of the configurations nested in this configuration.
             '';
           };
-          configurations = lib.mkOption {
+          children = lib.mkOption {
             type = lib.types.lazyAttrsOf (configurationTypeOf lib name);
             default = { };
             apply = builtins.mapAttrs finalize;
@@ -2902,7 +2909,7 @@
               configuration, by name: each is what
               `lib.caisson.${name}.mkConfiguration` returns, and reads
               back as its manifest. The manifest is finalized with the attribute
-              name of the entry, such as `laptop` in `caisson.${name}.configurations.laptop`,
+              name of the entry, such as `laptop` in `caisson.children.${name}.laptop`,
               and with this configuration as its parent. A child configuration
               sees this configuration without its child configurations, so a
               definition that reads one of them is guarded
@@ -2943,8 +2950,8 @@
           )
         ) (builtins.attrNames lib.caisson);
 
-      # The module that declares the configurations options of every
-      # integration of this library, which the core module of caisson
+      # The module that declares `caisson.children`, `caisson.exported`,
+      # and `caisson.exportNote` for every integration of this library, which the core module of caisson
       # imports in every configuration evaluated over the library. It is
       # a value of the library, so the integrations are found once for
       # each composed library and not once for each evaluation, and it
@@ -2969,21 +2976,12 @@
 
       # The integrations whose configurations a configuration can
       # declare as child configurations: those whose `configurationsModule` its modules
-      # import, read from its options. The module declares both
-      # `configurations` and `exported`; `caisson.exports` declares
-      # `configurations` alone.
-      integrationsIn =
-        options:
-        builtins.filter (
-          name:
-          let
-            declared = options.caisson.${name};
-          in
-          declared ? configurations && declared ? exported
-        ) (builtins.attrNames (options.caisson or { }));
+      # import, read from its options: the names under
+      # `caisson.children`.
+      integrationsIn = options: builtins.attrNames (options.caisson.children or { });
 
       # Of `integrationsIn options`, the integrations whose
-      # `caisson.<integration>.configurations` a module of the configuration
+      # `caisson.children.<integration>` a module of the configuration
       # defines: those whose highest priority is above the priority of
       # an option default. The others hold no configurations, so neither
       # their configurations nor their `exported` selector is read, which
@@ -2991,20 +2989,20 @@
       # integration the configuration could hold.
       integrationsDeclaringIn =
         options:
-        builtins.filter (name: options.caisson.${name}.configurations.highestPrio < 1500) (
+        builtins.filter (name: options.caisson.children.${name}.highestPrio < 1500) (
           integrationsIn options
         );
 
       # The child configurations of an evaluated configuration,
       # by integration and then name, as the `children` an
       # integration's `evaluate` returns: the values of its
-      # `caisson.<integration>.configurations` options, which finalize
+      # `caisson.children.<integration>` options, which finalize
       # each entry when read. An integration with none declared is left
       # out.
       childrenOf =
         { options, config }:
         filterAttrs (_: declared: declared != { }) (
-          genAttrs (integrationsDeclaringIn options) (name: config.caisson.${name}.configurations)
+          genAttrs (integrationsDeclaringIn options) (name: config.caisson.children.${name})
         );
 
       # True when `manifest` is the manifest of a caisson top, or of an
@@ -3257,9 +3255,9 @@
       # its pattern does not name is one: Nix refuses the call, so there
       # is no configuration to read the integration, the systems or the
       # children from, as in `mkConfiguration { system = "x86_64-linux"; }`.
-      # A `caisson.<integration>.exported` selector that fails is one,
+      # A `caisson.exported.<integration>` selector that fails is one,
       # since what it returns names the exported configurations, as in
-      # `exported = _: throw "no";`.
+      # `caisson.exported.nixos = _: throw "no";`.
       #
       # A refused argument that caisson does not need to find the
       # outputs is confined as a misspelled option is: the
@@ -3449,7 +3447,7 @@
 
       # The file name of the marker of a configuration activated for a
       # user: the integration and the attribute name of the configuration
-      # (`alice` for `caisson.home-manager.configurations.alice`), with the characters the shell would read inside double
+      # (`alice` for `caisson.children.home-manager.alice`), with the characters the shell would read inside double
       # quotes, and the path separator, replaced.
       markerFileName =
         manifest:
@@ -4134,9 +4132,9 @@
       # The positions of the definitions that declare the child
       # configurations of a configuration, from its options: by
       # integration and then attribute name (`laptop` for
-      # `caisson.nixos.configurations.laptop`), the positions
+      # `caisson.children.nixos.laptop`), the positions
       # `definitionCodeOf` gives for that name in
-      # `caisson.<integration>.configurations`. Reading the definitions
+      # `caisson.children.<integration>`. Reading the definitions
       # finalizes no configuration, so the childless evaluation records
       # them too, and the child configurations get them there.
       childrenCodeOf =
@@ -4144,7 +4142,7 @@
         genAttrs (integrationsDeclaringIn options) (
           integration:
           let
-            option = options.caisson.${integration}.configurations;
+            option = options.caisson.children.${integration};
             names = unique (
               builtins.concatMap (
                 definition: if builtins.isAttrs definition.value then builtins.attrNames definition.value else [ ]
@@ -5684,12 +5682,12 @@
       # name caisson publishes is written here.
       displayName = builtins.concatStringsSep "/";
 
-      # What `caisson.<integration>.exported` selects of the
+      # What `caisson.exported.<integration>` selects of the
       # configurations a configuration declares under
-      # `caisson.<integration>.configurations`, by the name each is
-      # exported under. `option` is the option `exported`, `manifest`
+      # `caisson.children.<integration>`, by the name each is
+      # exported under. `option` is the option `caisson.exported.<integration>`, `manifest`
       # the manifest of the configuration that declares it, and
-      # `configurations` the value of `caisson.<integration>.configurations`.
+      # `configurations` the value of `caisson.children.<integration>`.
       # Each definition of the selector is applied to the configurations
       # and must return an attribute set whose values are among them: a
       # manifest, a deferred entry, or the evaluation results by system
@@ -5706,16 +5704,16 @@
           configurations,
         }:
         let
-          selector = "`caisson.${integration}.exported`";
+          selector = "`caisson.exported.${integration}`";
           declaring = "the ${manifest.type} configuration ${
             if manifest ? name then "`${toString manifest.name}`" else "at the caisson top"
           }";
-          declared = "`caisson.${integration}.configurations`";
+          declared = "`caisson.children.${integration}`";
           isEvaluations =
             value:
             builtins.isAttrs value && !(value ? _type) && builtins.all isManifest (builtins.attrValues value);
           # The name a configuration is declared under, read from what
-          # the option `configurations` finalized it into, or null for a
+          # the option `caisson.children.<integration>` finalized it into, or null for a
           # value that is not a configuration. The evaluation results of
           # a configuration with no system in force are empty and carry
           # no name.

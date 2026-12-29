@@ -107,7 +107,7 @@ let
         {
           user = "runner";
           directory = "/Users/runner";
-          caisson.nvf.configurations.standalone-editor = lib.caisson.nvf.mkConfiguration {
+          caisson.children.nvf.standalone-editor = lib.caisson.nvf.mkConfiguration {
             configModule.vim = {
               viAlias = true;
               vimAlias = version == "v2";
@@ -141,7 +141,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.nix-darwin.configurations.runner-darwin = lib.caisson.nix-darwin.mkConfiguration {
+          caisson.children.nix-darwin.runner-darwin = lib.caisson.nix-darwin.mkConfiguration {
             configModule =
               { lib, ... }:
               {
@@ -158,21 +158,21 @@ let
                 # home-manager configuration checks for drift, differs
                 # between the versions.
                 environment.etc."probe/version".text = version;
-                caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                caisson.children.nvf.editor = lib.caisson.nvf.mkConfiguration {
                   configModule = editor;
                 };
-                caisson.home-manager.configurations.runner = lib.caisson.home-manager.mkConfiguration {
+                caisson.children.home-manager.runner = lib.caisson.home-manager.mkConfiguration {
                   configModule = {
                     home.stateVersion = "25.05";
                     home.file.".config/probe/hm-version".text = version;
                   };
                 };
-                caisson.hjem.configurations.runner = lib.caisson.hjem.mkConfiguration {
+                caisson.children.hjem.runner = lib.caisson.hjem.mkConfiguration {
                   configModule =
                     { lib, ... }:
                     {
                       files.".config/probe/version".text = version;
-                      caisson.nvf.configurations.hjem-editor = lib.caisson.nvf.mkConfiguration {
+                      caisson.children.nvf.hjem-editor = lib.caisson.nvf.mkConfiguration {
                         configModule = editor;
                       };
                     };
@@ -187,21 +187,21 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nix-darwin.configurations.probe = lib.caisson.nix-darwin.mkConfiguration {
+        caisson.children.nix-darwin.probe = lib.caisson.nix-darwin.mkConfiguration {
           configModule = baseModule;
         };
         # The same module. The nix-darwin configuration `family` also
         # declares the home-manager configuration and the hjem
         # configuration of `probe`.
-        caisson.nix-darwin.configurations.family = lib.caisson.nix-darwin.mkConfiguration {
+        caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
           configModule =
             { lib, ... }:
             {
               imports = [ baseModule ];
-              caisson.home-manager.configurations.probe = lib.caisson.home-manager.mkConfiguration {
+              caisson.children.home-manager.probe = lib.caisson.home-manager.mkConfiguration {
                 configModule = homeManagerModule;
               };
-              caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+              caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
                 configModule = hjemUser;
               };
             };

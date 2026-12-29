@@ -33,7 +33,7 @@ let
   nixos = lib.caisson.caisson-nixops4-resource.nixosConfigurationOf {
     context = "caisson's `nixos` module of the nixops4Component class";
     resource = manifest.name;
-    declared = config.caisson.nixos.configurations;
+    declared = config.caisson.children.nixos;
   };
   bash = lib.getExe (lib.caisson.caisson-nixops4-resource.pkgsFor manifest resourceProviderSystem)
     .bash;
@@ -41,7 +41,7 @@ in
 {
   _file = "caisson:nixops4Component/nixos";
   config = lib.optionalAttrs usesNixos {
-    caisson.nixos.configurations.${manifest.name} = lib.caisson.nixos.mkConfigurationWithEcosystemArgs {
+    caisson.children.nixos.${manifest.name} = lib.caisson.nixos.mkConfigurationWithEcosystemArgs {
       configModule = config.nixos.module;
       ecosystemArgs.specialArgs = config.nixos.specialArgs;
     };

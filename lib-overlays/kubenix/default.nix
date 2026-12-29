@@ -231,7 +231,7 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.kubenix.configurations.<name>` finalizes it, and
+        # `caisson.children.kubenix.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top.
         mkConfiguration =
           {

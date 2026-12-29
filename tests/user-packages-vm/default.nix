@@ -99,7 +99,7 @@ let
       force = if version == "v1" then (value: value) else lib.mkForce;
     in
     {
-      caisson.home-manager.configurations = force {
+      caisson.children.home-manager = force {
         carol = homeManagerConfigurationOf version lib { caisson.useUserPackages = true; };
         dave = homeManagerConfigurationOf version lib {
           home.homeDirectory = "/home/dave";
@@ -140,7 +140,7 @@ let
   nixosModule = nixosModuleOf "v1";
 
   # A structural caisson top that declares the NixOS configuration of a
-  # version as `caisson.nixos.configurations.probe`. The caisson top publishes the NixOS configuration
+  # version as `caisson.children.nixos.probe`. The caisson top publishes the NixOS configuration
   # and its home-manager configurations,
   # `homeConfigurations."carol@probe"` among them. A module of the
   # NixOS configuration hands out the library caisson evaluates it with,
@@ -152,7 +152,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.nixos.configurations.probe = lib.caisson.nixos.mkConfiguration {
+          caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
             configModule =
               { lib, ... }:
               {

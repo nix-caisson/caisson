@@ -243,7 +243,7 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.nixos.configurations.<name>` finalizes it, and
+        # `caisson.children.nixos.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top. The colmena node
         # constructors take the same arguments, and
         # `lib.caisson.nixos-minimal` these plus `prefix`. The

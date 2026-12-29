@@ -30,17 +30,17 @@ let
     configModule =
       { lib, ... }:
       {
-        caisson.nixos.configurations.probe-nixos = lib.caisson.nixos.mkConfiguration {
+        caisson.children.nixos.probe-nixos = lib.caisson.nixos.mkConfiguration {
           configModule =
             { lib, ... }:
             {
               imports = [ probe.baseModule ];
-              caisson.hjem.configurations.probe = lib.caisson.hjem.mkConfiguration {
+              caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
                 configModule =
                   { lib, ... }:
                   {
                     imports = [ probe.user ];
-                    caisson.nvf.configurations.editor = lib.caisson.nvf.mkConfiguration {
+                    caisson.children.nvf.editor = lib.caisson.nvf.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.nvf;
                       configModule.vim.viAlias = true;
                     };

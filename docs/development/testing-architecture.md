@@ -23,7 +23,7 @@ For commands and test conventions, see [testing.md](./testing.md).
 All checks are declared in the **checks configuration**
 (`configs/flake-parts/checks`), a flake-parts configuration that the caisson top in
 `configs/flake-parts/caisson` declares under
-`caisson.flake-parts.configurations.checks`. The checks configuration:
+`caisson.children.flake-parts.checks`. The checks configuration:
 
 1. Adds the development-time dependencies of
    `eval-data-dirs/flake-pins/dev-dependencies` to the dependencies of the
@@ -55,13 +55,13 @@ The caisson top declares the checks configuration with the dependencies of
 `eval-data-dirs/flake-pins/dev-dependencies`:
 
 ```nix
-caisson.flake-parts.configurations.checks =
+caisson.children.flake-parts.checks =
   lib.caisson.flake-parts.mkConfiguration {
     dependencies =
       lib.caisson.pins.flake-compat
         lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
   };
-caisson.flake-parts.exported = _: { };
+caisson.exported.flake-parts = _: { };
 ```
 
 `pins.flake-compat` resolves the lock of the dependencies flake the way
@@ -83,7 +83,7 @@ the inputs of that file. So the checks evaluate caisson with the pins every
 flake that uses caisson gets.
 
 The caisson top gathers the checks of the checks configuration whatever its
-`caisson.flake-parts.exported` selector exports. The selector `_: { }` exports
+`caisson.exported.flake-parts` selector exports. The selector `_: { }` exports
 nothing of the checks configuration, so a flake that lists caisson in
 `projects` reads the exports of caisson without evaluating the checks
 configuration or reading `eval-data-dirs/flake-pins/dev-dependencies`. The

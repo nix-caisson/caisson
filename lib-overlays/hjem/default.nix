@@ -13,7 +13,7 @@
 # the evaluated options of the NixOS, nix-darwin or system-manager
 # configuration above it, if any, as `osConfig`. The user's name is the
 # attribute name of the configuration (`alice` for
-# `caisson.hjem.configurations.alice`), unless a module of the
+# `caisson.children.hjem.alice`), unless a module of the
 # configuration sets `user`.
 #
 # The outputs are what hjem's tools read: `manifest`, the version 3
@@ -486,7 +486,7 @@
         # What these return is a configuration, an attribute set that holds
         # the integration as `type` and is called as a function of
         # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.hjem.configurations.<name>` finalizes it, and
+        # `caisson.children.hjem.<name>` finalizes it, and
         # `mkTopConfiguration` finalizes it at a caisson top.
         mkConfiguration =
           {

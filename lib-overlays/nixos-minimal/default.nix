@@ -88,7 +88,7 @@
           };
           # A configuration this alt integration makes is a
           # configuration of the integration that owns the class: it
-          # is declared under `caisson.nixos.configurations`, published
+          # is declared under `caisson.children.nixos`, published
           # where NixOS configurations are, and `nearest.nixos` for its
           # child configurations.
           type = "nixos";

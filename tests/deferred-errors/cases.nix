@@ -67,7 +67,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.caisson-nixops4-composite.configurations.nixops4 = composite lib module;
+          caisson.children.caisson-nixops4-composite.nixops4 = composite lib module;
         };
     };
 
@@ -80,7 +80,7 @@ let
       configModule =
         { lib, ... }:
         {
-          caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration {
+          caisson.children.nixops4.nixops4 = lib.caisson.nixops4.mkConfiguration {
             ecosystemSrc = _dependencies: ecosystemSrc;
             configModule.imports = modules;
           };
@@ -104,7 +104,7 @@ let
   readerModule =
     { lib, members, ... }:
     {
-      caisson.caisson-nixops4-resource.configurations = {
+      caisson.children.caisson-nixops4-resource = {
         source = resource lib { };
         reader = resource lib { inputs.value = members.source.outputs.stdout; };
       };
@@ -181,7 +181,7 @@ let
         configModule =
           { lib, ... }:
           {
-            caisson.${integration}.configurations.box = lib.caisson.${integration}.mkConfiguration {
+            caisson.children.${integration}.box = lib.caisson.${integration}.mkConfiguration {
               configModule = { };
             };
           };
@@ -200,13 +200,13 @@ let
         configModule =
           { lib, ... }:
           {
-            caisson.caisson-nixops4-composite.configurations.nixops4 = composite lib (
+            caisson.children.caisson-nixops4-composite.nixops4 = composite lib (
               { lib, ... }:
               {
-                caisson.caisson-nixops4-resource.configurations.machine = resource lib (
+                caisson.children.caisson-nixops4-resource.machine = resource lib (
                   { lib, ... }:
                   {
-                    caisson.nixos.configurations = lib.genAttrs [ "first" "second" ] (
+                    caisson.children.nixos = lib.genAttrs [ "first" "second" ] (
                       _:
                       lib.caisson.nixos.mkConfiguration {
                         ecosystemSrc = _dependencies: ../unit/nixos-stub;
@@ -272,10 +272,10 @@ in
         topWith (
           { lib, ... }:
           {
-            caisson.caisson-nixops4-composite.configurations.a = composite lib (
+            caisson.children.caisson-nixops4-composite.a = composite lib (
               { lib, ... }:
               {
-                caisson.caisson-nixops4-composite.configurations.b = composite lib readerModule;
+                caisson.children.caisson-nixops4-composite.b = composite lib readerModule;
               }
             );
           }
@@ -311,7 +311,7 @@ in
         topWith (
           { lib, members, ... }:
           {
-            caisson.caisson-nixops4-resource.configurations = {
+            caisson.children.caisson-nixops4-resource = {
               source = resource lib { };
             }
             // lib.optionalAttrs (members.source.outputs.stdout == "more") {
@@ -331,10 +331,10 @@ in
         topWith (
           { lib, ... }:
           {
-            caisson.caisson-nixops4-composite.configurations.a = composite lib (
+            caisson.children.caisson-nixops4-composite.a = composite lib (
               { lib, members, ... }:
               {
-                caisson.caisson-nixops4-resource.configurations = lib.optionalAttrs (members ? source) {
+                caisson.children.caisson-nixops4-resource = lib.optionalAttrs (members ? source) {
                   source = resource lib { };
                 };
               }
@@ -374,7 +374,7 @@ in
         topWith (
           { lib, ... }:
           {
-            caisson.caisson-nixops4-resource.configurations.selfish = resource lib (
+            caisson.children.caisson-nixops4-resource.selfish = resource lib (
               { config, ... }:
               {
                 outputsSkeleton = lib.mkForce (
@@ -398,8 +398,8 @@ in
         topWith (
           { lib, ... }:
           {
-            caisson.caisson-nixops4-resource.configurations.x = resource lib { };
-            caisson.caisson-nixops4-composite.configurations.x = composite lib { };
+            caisson.children.caisson-nixops4-resource.x = resource lib { };
+            caisson.children.caisson-nixops4-composite.x = composite lib { };
           }
         )
       )).argsNeeded;
@@ -431,8 +431,8 @@ in
         configModule =
           { lib, ... }:
           {
-            caisson.caisson-nixops4-composite.configurations.nixops4 = composite lib { };
-            caisson.nixops4.configurations.nixops4 = lib.caisson.nixops4.mkConfiguration {
+            caisson.children.caisson-nixops4-composite.nixops4 = composite lib { };
+            caisson.children.nixops4.nixops4 = lib.caisson.nixops4.mkConfiguration {
               ecosystemSrc = _dependencies: ecosystemSrc;
             };
           };
@@ -448,7 +448,7 @@ in
         configModule =
           { lib, ... }:
           {
-            caisson.caisson-nixops4-composite.configurations.deploy = composite lib { };
+            caisson.children.caisson-nixops4-composite.deploy = composite lib { };
           };
       }).nixops4;
     message = "caisson-nixops4-composite deploy";
@@ -466,7 +466,7 @@ in
         configModule =
           { lib, ... }:
           {
-            caisson.flake-parts.configurations.inner = lib.caisson.flake-parts.mkConfiguration {
+            caisson.children.flake-parts.inner = lib.caisson.flake-parts.mkConfiguration {
               ecosystemSrc = _dependencies: nixops4;
               configModule = { };
             };
