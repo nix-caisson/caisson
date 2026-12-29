@@ -181,10 +181,10 @@ in
   # Each check it returns is
   # `{ derivation; category; description; }`: `derivation` is the
   # derivation of the check for that system, `category` is the name
-  # of a category of checks, and `description` says what the check
-  # checks, as a clause that completes "which checks this:",
-  # lowercase and without a final period. The nixos integration
-  # declares the check `toplevel` with
+  # of a category of checks, and `description` is a clause that
+  # completes "which checks this:" and says what the check checks.
+  # The description begins in lowercase and has no final period.
+  # The nixos integration declares the check `toplevel` with
   # `checks = { outputs, ... }: { toplevel = { derivation = outputs.toplevel; … }; }`.
   # A configuration annotates a default check, or turns it off,
   # with the entry of the same name in `caisson.checks`. An
@@ -353,10 +353,11 @@ in
           # The stand-in declares `caisson.checks`, which the checks
           # of every configuration are read from. Where the
           # integration returns `checkDeclarations`, the stand-in
-          # returns them too, read from its `caisson.checks` for each
-          # system the integration's `checkDeclarations` name. So the
-          # default checks of the integration are published under
-          # their names and fail with the refusal.
+          # returns `checkDeclarations` too, read from its
+          # `caisson.checks`, for each system that the integration's
+          # `checkDeclarations` names. So the integration's default
+          # checks are published under their names and fail with the
+          # refusal.
           ofIntegration = evaluate (
             if builtins.functionArgs evaluate ? crossChildFull then
               given

@@ -6449,9 +6449,10 @@ in
 
       # A disko configuration is evaluated once, with no system, and
       # declares its default check `format` for each system through
-      # `checkDeclarations`. One whose disko source caisson refuses,
-      # here the stand-in nixos tree, is read from the stand-in, and
-      # its check keeps the name `format` and fails with the refusal.
+      # `checkDeclarations`. A disko configuration whose disko source
+      # caisson refuses, here the stand-in nixos tree, is read from the
+      # stand-in. Its check keeps the name `format` and fails with the
+      # refusal.
       "test: a disko configuration whose source caisson refuses publishes its check format, which fails" =
         {
           expr =

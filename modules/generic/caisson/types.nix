@@ -217,8 +217,8 @@ in
         default = null;
         example = "the jellyfin data migrates from the last confirmed release to the pinned release";
         description = ''
-          What the check checks, as a clause that completes "which checks
-          this:", lowercase and without a final period.
+          A clause that completes "which checks this:" and says what the
+          check checks. It begins in lowercase and has no final period.
         '';
       };
       enable = lib.mkOption {

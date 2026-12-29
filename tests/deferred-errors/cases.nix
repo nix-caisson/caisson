@@ -558,9 +558,9 @@ in
 
   # A system-manager configuration refuses a special argument caisson
   # supplies and `overlays` in `ecosystemArgs`, with a message that
-  # names the entry point that takes `ecosystemArgs`. The checks of the
-  # configuration fail with the refusal, and the stub sources evaluate
-  # no further than that.
+  # names the entry point that takes `ecosystemArgs`. The
+  # configuration's checks fail with the refusal, and the stub sources
+  # evaluate no further than that.
   systemManagerSpecialArgsRefusal = {
     value =
       (stubManifest "system-manager" { } (

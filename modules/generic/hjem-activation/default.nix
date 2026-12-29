@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
-# A module with which a NixOS configuration activates the hjem
-# configurations nested in that NixOS configuration, and a
-# system-manager configuration those nested in it (see below).
+# A module with which a NixOS configuration or a system-manager
+# configuration activates the hjem configurations nested in it (see
+# below for a system-manager configuration).
 #
 # Activating a hjem configuration means applying its manifest with
 # hjem's CLI: `hjem internal activate` links the user's files and
@@ -45,15 +45,15 @@
 # and in a configuration without systemd options, it defines nothing.
 #
 # The module is registered under the `generic` class alone. caisson's
-# `default` system-manager module imports it too, and a system-manager
-# configuration activates the hjem configurations nested in the
-# system-manager configuration the same way, with the units
-# written for each user rather than as templates (`perUser` below). system-manager has no
+# `default` system-manager module imports it too. A system-manager
+# configuration activates the hjem configurations nested in it the
+# same way, with the units written for each user rather than as
+# templates (`perUser` below). system-manager has no
 # `system.extraDependencies`, so there the module keeps no extra
 # dependencies in the system. The module reads
 # `config.caisson.exports.configurations`, which the core module
-# declares; it imports the core module of the class of the
-# configuration, read from its manifest.
+# declares; it imports the core module of the configuration's class,
+# read from its manifest.
 { closure-lib, ... }:
 {
   config,

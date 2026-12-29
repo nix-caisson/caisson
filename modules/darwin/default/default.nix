@@ -22,12 +22,12 @@
 #   each nvf, nixvim, or nemacs configuration nested in the nix-darwin
 #   configuration, and puts the `bin` directory of each on `PATH`.
 #
-# The registered module `activation-marker` of the `generic` class
-# writes a file under `/etc` that names what the nix-darwin
-# configuration applied. Every configuration with an activation nested
-# in the nix-darwin configuration, a home-manager configuration among
-# them, compares against that file when it is activated by hand, and
-# warns when it was built for a different version of the nix-darwin
+# The registered `generic` module `activation-marker` writes a file
+# under `/etc` that names what the nix-darwin configuration applied.
+# Every configuration with an activation that is nested in the
+# nix-darwin configuration, such as a home-manager configuration,
+# compares against that file when it is activated by hand. It warns
+# when it was built for a different version of the nix-darwin
 # configuration.
 #
 # The parts read options of caisson's core module. The core module
