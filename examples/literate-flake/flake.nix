@@ -73,8 +73,8 @@
           each entry directory becomes `modules.<class>.<name>`, built
           with `caisson.mkModule <class>`. Everything passed to
           mkModule takes the closure attrset ({ closure-lib,
-          mkModule, ... }) as its first arg list; files
-          that don't need it take `{ ... }:`.
+          mkModule, ... }) as its first argument. A file that does not
+          need it takes `{ ... }:`.
         - `configs` is the same registration for `configs/<integration>/<name>`,
           the configurations a caisson top evaluates, keyed by the
           integration that evaluates them rather than by class.
@@ -82,10 +82,9 @@
           caisson-core, with the names under `lib.caisson` that
           `caisson.mkLib` adds. It returns the registered library
           overlays, each an entry such as `lib.caisson.mkLibOverlay`
-          makes; `mkLibOverlays` derives them from
-          `lib-overlays/<name>/default.nix`. Registering
-          by hand stays useful for cherry-picking or renaming an
-          overlay from elsewhere.
+          makes. `mkLibOverlays` derives them from
+          `lib-overlays/<name>/default.nix`. Registering by hand can
+          cherry-pick or rename an overlay from elsewhere.
         - `root` is the identity of the flake and where it is:
           `roots.flake inputs ./.` takes the location from `./.` and
           the revision from `inputs.self`.
