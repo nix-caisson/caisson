@@ -51,8 +51,8 @@ in
   # one of `types`, null when there is none. The manifest records
   # the nearest ancestor of each integration; of those, the nearest
   # is the ancestor with the most ancestors itself. A home-manager
-  # configuration finds its parent NixOS or nix-darwin configuration
-  # this way.
+  # configuration finds its parent NixOS, nix-darwin, or
+  # system-manager configuration this way.
   nearestOf =
     types: manifest:
     builtins.foldl' (
@@ -84,10 +84,13 @@ in
     if found == [ ] then null else last found;
 
   # The `activation` of a NixOS, nix-darwin or system-manager
-  # configuration. Its identity is its system, `toplevel`, null for
-  # a configuration that builds none, as the nixos-minimal
-  # integration can produce. Its marker is a file under `/etc`,
-  # which the module `activation-marker` of its class writes.
+  # configuration. Its identity is its system, `toplevel`. The
+  # identity is null for a configuration whose outputs hold no system.
+  # Its marker is a file under `/etc`, which the module
+  # `activation-marker` of its class writes. The nixos-minimal
+  # integration passes no activation, as it builds no system. A
+  # nixos-minimal configuration therefore activates no home-manager
+  # or hjem configuration nested in it.
   #
   # Such a configuration is activated on the computer it describes.
   # A NixOS configuration nested in another NixOS configuration, such as an image,

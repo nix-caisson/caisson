@@ -75,18 +75,25 @@
         `nearestOf`, `parent` and the other readers of their ancestors
         give. The configurations of other classes do not get it.
         Only the configurations of the classes it names get it from
-        caisson, in their full evaluation. Their childless manifest,
-        which the configurations nested in them read, and the lib in
-        their childless value hold null as `crossChildLevel`. An
-        integration that passes the evaluated value of a configuration
-        to other configurations, as colmena's `nodes` and NixOps4's
-        `members` do, passes what that value holds, so a reader of
-        that value can read its `crossChildLevel`.
-        It passes
+        caisson, in their full evaluation. Among them, only a
+        configuration that an integration's `mkConfiguration` returns,
+        or a deferred configuration, gets the full result. A child
+        declared as a plain function of `{ name, parent }` receives a
+        parent without the full result. So a configuration that the
+        function builds does not get the full result, even when this
+        setting names its class. The childless manifest of a
+        configuration that gets the full result, which the
+        configurations nested in it read, and the lib in its childless
+        value hold null as `crossChildLevel`. An integration that
+        passes the evaluated value of a configuration to other
+        configurations, as colmena's `nodes` and NixOps4's `members`
+        do, passes what that value holds, so a reader of that value can
+        read its `crossChildLevel`. The setting passes
         through configurations of other classes, as the additions above
         do. So it applies to a NixOS configuration nested in a structural
         group or a disk layout that this configuration declares. A
-        configuration it applies to can refer to the settings of any
+        configuration that the setting applies to can refer to the
+        settings of any
         configuration nested in this configuration, and a loop between
         them is a Nix
         infinite recursion, which the childless evaluation otherwise
