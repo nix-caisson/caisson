@@ -31,11 +31,13 @@
   publishes ? [ ],
   # the sentences that end the message, saying where a source the key
   # takes is selected; by default the three declarations a
-  # configuration's key is resolved from
+  # configuration's key is resolved from, in the order they are taken
   remedies ? ''
     Select such a source with `ecosystemSrc = dependencies: dependencies.<name>;` on the
-    configuration, return it as `${key}` from the `defaultEcosystemSrc` function of the mkLib
-    call, or pin it under the name `${key}` in the `dependencies` passed to mkLib.'',
+    configuration. Where the configuration sets no `ecosystemSrc`, returning the source as
+    `${key}` from the `defaultEcosystemSrc` function of the mkLib call selects it too, and
+    where that function returns no `${key}`, so does pinning it under the name `${key}` in
+    the `dependencies` passed to mkLib.'',
 }:
 src:
 let

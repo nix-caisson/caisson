@@ -80,10 +80,12 @@
         source = "the source the composition supplies";
         # The composition supplies the source from the arguments of the
         # mkLib call, so the `ecosystemSrc` of a configuration does
-        # not select it.
+        # not select it. The `nixpkgs-lib` that `defaultEcosystemSrc`
+        # returns is taken before the dependency of that name.
         remedies = ''
           Return such a source as `nixpkgs-lib` from the `defaultEcosystemSrc` function of the
-          mkLib call, or pin it under the name `nixpkgs-lib` in the `dependencies` passed to mkLib.'';
+          mkLib call. Where that function returns no `nixpkgs-lib`, pinning the source under the
+          name `nixpkgs-lib` in the `dependencies` passed to mkLib selects it too.'';
         # A source tree holding the `lib` directory, or that
         # directory.
         holds = [
