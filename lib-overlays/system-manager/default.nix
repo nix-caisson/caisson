@@ -565,7 +565,7 @@
           # `_module.args`, so `pkgs` and `userborn` here are the values
           # every module receives, and the default of the read-only
           # `nixpkgs.pkgs`.
-          special = selection.ecosystemSpecialArgsOf { inherit context; } {
+          special = selection.ecosystemSpecialArgsOf { context = "${context}WithEcosystemArgs"; } {
             inherit
               lib
               pkgs
@@ -580,7 +580,7 @@
           overlaysRefusal =
             if (ecosystemArgs.overlays or [ ]) != [ ] then
               [
-                (selection.refusalModule "${context}: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`.")
+                (selection.refusalModule "${context}WithEcosystemArgs: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`.")
               ]
             else
               [ ];
@@ -626,7 +626,7 @@
               inherit manifest;
             };
           };
-          # What `makeSystemConfig` received: system-manager's module
+          # What `systemConfigOf` received: system-manager's module
           # list, then the modules of the composition.
           modules = [
             (final.caisson.integrations.ecosystemUnit {

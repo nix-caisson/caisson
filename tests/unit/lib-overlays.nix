@@ -6098,7 +6098,9 @@ in
       };
 
       # caisson supplies the special argument `lib`, the composed
-      # library, so a `lib` in `ecosystemArgs.specialArgs` is refused.
+      # library, so a `lib` in `ecosystemArgs.specialArgs` is refused,
+      # and the refusal names the entry point that takes
+      # `ecosystemArgs`.
       "test: the caller's specialArgs may not name lib" = {
         expr =
           (myLib.caisson-core.finalizeTop (
@@ -6111,7 +6113,7 @@ in
           )).x86_64-linux.value.config.seenLib.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "`ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+          msg = "lib\\.caisson\\.nixos\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.specialArgs` names `lib`, which caisson supplies";
         };
       };
     };
@@ -6444,6 +6446,45 @@ in
           smoke = "arm-smoke";
         };
       };
+
+      # A disko configuration is evaluated once, with no system, and
+      # declares its default check `format` for each system through
+      # `checkDeclarations`. A disko configuration whose disko source
+      # caisson refuses, here the stand-in nixos tree, is read from the
+      # stand-in. Its check keeps the name `format` and fails with the
+      # refusal.
+      "test: a disko configuration whose source caisson refuses publishes its check format, which fails" =
+        {
+          expr =
+            let
+              diskoLib = caisson.mkLib {
+                dependencies = mockDependencies // {
+                  inherit nixosStub;
+                };
+                systems = [ "x86_64-linux" ];
+                pkgSets = stubPkgSets { default = { }; };
+                libOverlays = _lib: {
+                  disko = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/disko");
+                };
+              };
+              top = diskoLib.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.children.disko.refused = lib.caisson.disko.mkConfiguration {
+                      configModule = { };
+                      ecosystemSrc = dependencies: dependencies.nixosStub;
+                    };
+                  };
+              };
+            in
+            builtins.mapAttrs (_: check: !(builtins.tryEval check.drvPath).success) top.checks.x86_64-linux;
+          expected = {
+            format = true;
+            registries = false;
+          };
+        };
 
       # The paths of the checks `toplevel` of the NixOS configuration
       # `laptop` and of the NixOS configuration `installer` nested in it
@@ -9599,6 +9640,24 @@ in
             }
           )).config.seenLib.marker;
         expected = "from-ecosystemArgs";
+      };
+
+      # caisson supplies the special argument `osConfig`, so an
+      # `osConfig` in `ecosystemArgs.extraSpecialArgs` is refused, and
+      # the refusal names the entry point that takes `ecosystemArgs`.
+      "test: the caller's extraSpecialArgs may not name osConfig" = {
+        expr =
+          (topOf myLib (
+            myLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+              configModule = probeModule;
+              check = false;
+              ecosystemArgs.extraSpecialArgs.osConfig = { };
+            }
+          )).config.seenLib.marker;
+        expectedError = {
+          type = "ThrownError";
+          msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `osConfig`, which caisson supplies";
+        };
       };
 
       # An `ecosystemSrc` naming the declared source names the source
@@ -13123,6 +13182,199 @@ in
             nixosConfigurations.laptop = "laptop value";
             packages.x86_64-linux.hello = "hello value";
           };
+        };
+      };
+
+      # A module with `_class` states the class of its `_class`, even
+      # where it also carries a key of the registry that names another
+      # class.
+      "test: classOfModule prefers _class over the class of a key" = {
+        expr = {
+          registered = integrations.classOfModule {
+            _class = "nixos";
+            key = "modules.homeManager.shell@project";
+          };
+          wrapped = integrations.classOfModule {
+            _class = "nixos";
+            key = "registered.modules.darwin.base@project";
+          };
+        };
+        expected = {
+          registered = "nixos";
+          wrapped = "nixos";
+        };
+      };
+
+      # The paths of the nodes start from the caisson top, also where
+      # the checks are gathered in a nested configuration, so the
+      # first node is written as its address and not as the caisson
+      # top.
+      "test: checkNodesOf gives paths from the caisson top for a nested configuration" = {
+        expr = builtins.map (node: integrations.showNamePath node.namePath) (
+          integrations.checkNodesOf (
+            manifestOf "nixos" {
+              home-manager.alice = manifestOf "home-manager" { };
+            }
+            // {
+              name = "laptop";
+              ancestors = [
+                { type = "lib"; }
+                (manifestOf "structural" { })
+              ];
+            }
+          )
+        );
+        expected = [
+          "children.nixos.laptop"
+          "children.nixos.laptop.children.home-manager.alice"
+        ];
+      };
+
+      # The checks a nested configuration gathers keep the names they
+      # would have in a caisson top: the segments of the path above
+      # that configuration are dropped.
+      "test: checksOf names the checks of a nested configuration as in a caisson top" = {
+        expr =
+          let
+            check = derivation: {
+              enable = true;
+              category = "build";
+              inherit derivation;
+              code = [ ];
+            };
+          in
+          integrations.checksOf (
+            manifestOf "nixos" {
+              nixos.installer = manifestOf "nixos" { } // {
+                checks.x86_64-linux.toplevel = check "installer derivation";
+              };
+            }
+            // {
+              name = "laptop";
+              ancestors = [
+                { type = "lib"; }
+                (manifestOf "structural" { })
+              ];
+              checkCategories.build = {
+                description = "Builds.";
+                volatile = false;
+              };
+              checks.x86_64-linux.toplevel = check "laptop derivation";
+            }
+          );
+        expected = {
+          x86_64-linux = {
+            toplevel = "laptop derivation";
+            "installer/toplevel" = "installer derivation";
+          };
+        };
+      };
+
+      # The entry of a deferred configuration is not a manifest, and
+      # nothing in it is evaluated before its args are given, so the
+      # nodes leave it out.
+      "test: checkNodesOf leaves out a deferred entry" = {
+        expr = builtins.map (node: integrations.showNamePath node.namePath) (
+          integrations.checkNodesOf (
+            manifestOf "structural" {
+              nixos.later = {
+                _type = "caisson-deferred";
+                type = "nixos";
+              };
+              nixos.server = manifestOf "nixos" { };
+            }
+          )
+        );
+        expected = [
+          "the caisson top"
+          "children.nixos.server"
+        ];
+      };
+
+      # A member that appears with the same path more than once gets
+      # the same name each time.
+      "test: namedByPath gives a repeated path the same name" = {
+        expr = builtins.map (item: item.name) (
+          integrations.namedByPath [
+            {
+              path = [
+                (segment "structural" "office")
+                (segment "nixos" "server")
+              ];
+            }
+            {
+              path = [
+                (segment "structural" "lab")
+                (segment "nixos" "server")
+              ];
+            }
+            {
+              path = [
+                (segment "structural" "office")
+                (segment "nixos" "server")
+              ];
+            }
+          ]
+        );
+        expected = [
+          "office/server"
+          "lab/server"
+          "office/server"
+        ];
+      };
+
+      # An output whose entry says `single` holds the value of that
+      # entry with no name key, under each system for an output keyed
+      # by system.
+      "test: publicationOf holds the one value of a single output" = {
+        expr = integrations.publicationOf (entry: entry.value) [
+          {
+            attrset = "lib";
+            single = true;
+            path = [ (segment "flake-parts" "lib") ];
+            value = "lib value";
+          }
+          {
+            attrset = "formatter";
+            single = true;
+            bySystem = true;
+            system = "x86_64-linux";
+            path = [
+              (segment "system" "x86_64-linux")
+              (segment "nixpkgs" "formatter")
+            ];
+            value = "formatter value";
+          }
+        ];
+        expected = {
+          lib = "lib value";
+          formatter.x86_64-linux = "formatter value";
+        };
+      };
+
+      # An output keyed by system refuses an entry that has no system.
+      "test: publicationOf refuses an entry without a system in an output keyed by system" = {
+        expr =
+          (integrations.publicationOf (entry: entry.value) [
+            {
+              attrset = "packages";
+              bySystem = true;
+              system = "x86_64-linux";
+              path = [
+                (segment "system" "x86_64-linux")
+                (segment "nixpkgs" "hello")
+              ];
+              value = "hello value";
+            }
+            {
+              attrset = "packages";
+              path = [ (segment "nixpkgs" "cowsay") ];
+              value = "cowsay value";
+            }
+          ]).packages;
+        expectedError = {
+          type = "ThrownError";
+          msg = "packages: this output is keyed by system, and these configurations";
         };
       };
     };

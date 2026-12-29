@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
-# A NixOS module with which a NixOS configuration activates the
-# home-manager configurations nested in that NixOS configuration.
+# A module with which a NixOS configuration or a system-manager
+# configuration activates the home-manager configurations nested in it
+# (see below for a system-manager configuration).
 #
 # Activating a home-manager configuration means running the `activate`
 # script of its activation package as the user of the home-manager
@@ -99,15 +100,15 @@
 # of that kind cannot run units, so there the module also defines
 # nothing.
 #
-# The same module is registered for the `systemManager` class, under
-# the same name, and a system-manager configuration activates the
-# home-manager configurations nested in the system-manager configuration
-# the same way:
-# system-manager declares `users.users` and runs the units, and starts
-# those wanted by `multi-user.target` with `system-manager.target`. The
-# module reads `config.caisson.exports.configurations`, which the core
-# module declares; it imports the core module of the class of the
-# configuration, read from its manifest.
+# The module is registered under the `generic` class alone. caisson's
+# `default` system-manager module imports it too. A system-manager
+# configuration activates the home-manager configurations nested in it
+# the same way: system-manager declares `users.users` and runs the
+# units, and starts those wanted by `multi-user.target` with
+# `system-manager.target`. The module reads
+# `config.caisson.exports.configurations`, which the core module
+# declares; it imports the core module of the configuration's class,
+# read from its manifest.
 { closure-lib, ... }:
 {
   config,

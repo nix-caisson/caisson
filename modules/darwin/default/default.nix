@@ -5,9 +5,9 @@
 # `moduleImports`, so this is what a nix-darwin configuration gets from
 # caisson when it does not select its modules itself.
 #
-# It holds what a nix-darwin configuration does for the home-manager
-# configurations and the hjem configurations nested in that nix-darwin
-# configuration:
+# It holds what a nix-darwin configuration does for the home-manager,
+# hjem, nvf, nixvim, and nemacs configurations nested in that
+# nix-darwin configuration:
 #
 # - `./caisson/forChildren.nix` gives each home-manager configuration
 #   the home-manager module `darwin-parent`, and each hjem
@@ -18,6 +18,17 @@
 #   activated.
 # - The registered module `hjem-activation` writes the launchd agents
 #   that apply the hjem configurations.
+# - The registered module `profile-activation` activates the profile of
+#   each nvf, nixvim, or nemacs configuration nested in the nix-darwin
+#   configuration, and puts the `bin` directory of each on `PATH`.
+#
+# The registered `generic` module `activation-marker` writes a file
+# under `/etc` that names what the nix-darwin configuration applied.
+# Every configuration with an activation that is nested in the
+# nix-darwin configuration, such as a home-manager configuration,
+# compares against that file when it is activated by hand. It warns
+# when it was built for a different version of the nix-darwin
+# configuration.
 #
 # The parts read options of caisson's core module. The core module
 # leaves its options out when the library of the configuration is not a

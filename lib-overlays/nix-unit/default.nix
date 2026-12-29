@@ -730,7 +730,7 @@
               unit = {
                 derivation = outputs.run;
                 category = "unit";
-                description = "nix-unit runs the test cases of the file in `tests`, and every case passes.";
+                description = "nix-unit runs the test cases of the file in `tests`, and every case passes";
               };
             };
           evaluate = evaluate args;

@@ -216,7 +216,10 @@ in
         type = lib.types.nullOr lib.types.str;
         default = null;
         example = "the jellyfin data migrates from the last confirmed release to the pinned release";
-        description = "A sentence saying what the check checks.";
+        description = ''
+          A clause that completes "which checks this:" and says what the
+          check checks. It begins in lowercase and has no final period.
+        '';
       };
       enable = lib.mkOption {
         type = lib.types.bool;
