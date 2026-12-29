@@ -77,9 +77,10 @@
         - `configs` is the same registration for `configs/<integration>/<name>`,
           the configurations a caisson top evaluates, keyed by the
           integration that evaluates them rather than by class.
-        - `libOverlays` is a function from the `mkLibOverlay`
-          helper returning the registered library overlays; `mkLibOverlays`
-          derives it from `lib-overlays/<name>/default.nix`. Registering
+        - `libOverlays` receives the core library, whose
+          `caisson-core.mkLibOverlay` makes an entry, and returns the
+          registered library overlays; `mkLibOverlays` derives them
+          from `lib-overlays/<name>/default.nix`. Registering
           by hand stays useful for cherry-picking or renaming an
           overlay from elsewhere.
         - `root` is the identity of the flake and where it is:
