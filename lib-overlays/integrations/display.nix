@@ -129,7 +129,9 @@ in
 
   # A path by the attribute names of configurations, as an
   # address under the `children` of the manifests from where it
-  # starts.
+  # starts. The empty path is written as "the caisson top", so a
+  # caller passes a path from the caisson top, such as
+  # `caisson-core.namePathOf` gives and `checkNodesOf` holds.
   showNamePath =
     namePath:
     if namePath == [ ] then
