@@ -88,8 +88,8 @@ in
   # for a configuration whose outputs hold none. Its marker is a file
   # under `/etc`, which the module `activation-marker` of its class
   # writes. The nixos-minimal integration passes no activation, as it
-  # builds no system, so a home-manager or hjem configuration nested
-  # in a nixos-minimal configuration activates on its own.
+  # builds no system, so a nixos-minimal configuration activates no
+  # home-manager or hjem configuration nested in it.
   #
   # Such a configuration is activated on the computer it describes.
   # A NixOS configuration nested in another NixOS configuration, such as an image,
