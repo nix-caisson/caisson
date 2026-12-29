@@ -12479,7 +12479,8 @@ let
       && declared.checks.x86_64-linux.registries.message == ""
       && record.category == "eval"
       &&
-        builtins.map (position: position.file) record.code == [ "lib-overlays/integrations/default.nix" ];
+        builtins.map (position: position.file) record.code
+        == [ "lib-overlays/integrations/registries-check.nix" ];
 
     # The module system gives a module with no file the file of the
     # module that imports it. The registry wraps each entry in such
