@@ -873,4 +873,23 @@ in
         }
       )
     ) (gatheredChecksOf manifest);
+
+  # The check category record of a caisson top, by category name. It
+  # is the union (`categoriesUnion`) of the categories that the caisson
+  # top and the configurations nested in it record (`checkNodesOf`),
+  # including those that the test caisson tops of their
+  # `caisson.checks` declare. These are the categories declared for
+  # every check the caisson top gathers (`gatheredChecksOf`). Each
+  # holds `description` and `volatile`, the shape of `checkCategories`
+  # in a manifest. A category declared with different properties is
+  # refused when its entry is read, and the other entries can still be
+  # read.
+  checkCategoryRecordOf =
+    manifest:
+    let
+      declared = builtins.map (node: node.manifest.checkCategories or { }) (checkNodesOf manifest);
+    in
+    builtins.mapAttrs (_: category: {
+      inherit (category) description volatile;
+    }) (categoriesUnion declared);
 }

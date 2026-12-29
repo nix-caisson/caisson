@@ -470,6 +470,65 @@ in
     message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`.";
   };
 
+  # The `ecosystemSrc` of a configuration is taken before
+  # `defaultEcosystemSrc` and the dependency named by the key, so the
+  # refusal offers those two where the configuration sets no
+  # `ecosystemSrc`.
+  ecosystemSrcOfTheWrongKindRemedies = {
+    value =
+      (lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.flake-parts.inner = lib.caisson.flake-parts.mkConfiguration {
+              ecosystemSrc = _dependencies: nixops4;
+              configModule = { };
+            };
+          };
+      }).caisson.manifest.children.flake-parts.inner.value;
+    message = "configuration. Where the configuration sets no `ecosystemSrc`, returning the source as";
+  };
+
+  # The `nixpkgs-lib` entry reads the source the mkLib call supplies,
+  # from `defaultEcosystemSrc` or the `nixpkgs-lib` dependency. A
+  # source that holds no library is refused with those two
+  # declarations, and not with the `ecosystemSrc` of a configuration,
+  # which does not select it. The stub hjem source holds no library.
+  nixpkgsLibSourceOfTheWrongKind = {
+    value =
+      (lib.caisson-core.mkLib {
+        dependencies.nixpkgs-lib = ./sources/hjem;
+        extraLibOverlayImports = _lib: [ lib.caisson-core.libManifest.libOverlays.nixpkgs-lib ];
+      }).mkOption;
+    message = "Return such a source as `nixpkgs-lib` from the `defaultEcosystemSrc` function of the";
+  };
+
+  # The `nixpkgs-lib` that `defaultEcosystemSrc` returns is taken
+  # before the dependency of that name. So the refusal of a source
+  # that `defaultEcosystemSrc` returns offers the dependency for where
+  # the function returns no `nixpkgs-lib`.
+  nixpkgsLibSourceOfTheWrongKindFromDefaultEcosystemSrc = {
+    value =
+      (lib.caisson-core.mkLib {
+        dependencies.hjem = ./sources/hjem;
+        defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.hjem; };
+        extraLibOverlayImports = _lib: [ lib.caisson-core.libManifest.libOverlays.nixpkgs-lib ];
+      }).mkOption;
+    message = "mkLib call. Where that function returns no `nixpkgs-lib`, pinning the source under the";
+  };
+
+  # With no source, the `nixpkgs-lib` entry is refused with both
+  # declarations that supply one, `defaultEcosystemSrc` among them.
+  nixpkgsLibWithoutSource = {
+    value =
+      (lib.caisson-core.mkLib {
+        dependencies = { };
+        extraLibOverlayImports = _lib: [ lib.caisson-core.libManifest.libOverlays.nixpkgs-lib ];
+      }).mkOption;
+    message = "Or return a source as `nixpkgs-lib` from the `defaultEcosystemSrc` function";
+  };
+
   # A resource deploys a single NixOS configuration. The NixOS adapter
   # refuses a resource holding two, and names the path of each.
   twoNixosFirst = {

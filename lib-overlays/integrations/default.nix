@@ -185,6 +185,7 @@
       caisson = (prev.caisson or { }) // {
         integrations = ((prev.caisson or { }).integrations or { }) // {
           inherit (h)
+            checkCategoryRecordOf
             checkDeclarationsOf
             checkNodesOf
             checkRecordOf
