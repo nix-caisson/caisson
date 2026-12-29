@@ -1751,7 +1751,7 @@ in
     };
   };
 
-  mkExtendedLib = {
+  libOverlaysComposedThroughMkLib = {
     "test: empty overlay list returns base lib unchanged" = {
       expr =
         let
