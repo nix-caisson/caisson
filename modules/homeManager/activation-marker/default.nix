@@ -3,8 +3,8 @@
 # A home-manager module with which a home-manager configuration records
 # what it applied, so that the configurations nested in the home-manager
 # configuration can detect drift. It is the counterpart, for a home-manager
-# configuration, of the NixOS module `activation-marker`: see there
-# for why.
+# configuration, of the module `activation-marker` of the `generic`
+# class: see there for why.
 #
 # A step of the activation of the home-manager configuration writes the
 # identity of the childless evaluation of the home-manager

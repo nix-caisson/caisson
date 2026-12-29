@@ -35,7 +35,7 @@
 # configuration could add.
 #
 # A NixOS configuration activates its child hjem configurations
-# with caisson's `hjem-activation` NixOS module, and gives
+# with caisson's `hjem-activation` module of the `generic` class, and gives
 # them the home directory of the user's account with the hjem module
 # `nixos-parent`.
 {

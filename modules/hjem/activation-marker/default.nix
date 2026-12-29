@@ -3,7 +3,7 @@
 # A hjem module with which a hjem configuration records what it
 # applied, so that the configurations nested in the hjem configuration
 # can detect drift. It is the counterpart, for a hjem configuration, of the
-# NixOS module `activation-marker`: see there for why.
+# module `activation-marker` of the `generic` class: see there for why.
 #
 # The module adds a file to the files of the configuration,
 # `.local/state/caisson/markers/hjem-<name>.json` in the directory of

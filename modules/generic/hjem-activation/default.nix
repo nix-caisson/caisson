@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
-# A NixOS module with which a NixOS configuration activates the hjem
-# configurations nested in that NixOS configuration.
+# A module with which a NixOS configuration activates the hjem
+# configurations nested in that NixOS configuration, and a
+# system-manager configuration those nested in it (see below).
 #
 # Activating a hjem configuration means applying its manifest with
 # hjem's CLI: `hjem internal activate` links the user's files and

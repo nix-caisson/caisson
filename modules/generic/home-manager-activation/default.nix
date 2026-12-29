@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
-# A NixOS module with which a NixOS configuration activates the
-# home-manager configurations nested in that NixOS configuration.
+# A module with which a NixOS configuration activates the home-manager
+# configurations nested in that NixOS configuration, and a
+# system-manager configuration those nested in it (see below).
 #
 # Activating a home-manager configuration means running the `activate`
 # script of its activation package as the user of the home-manager
