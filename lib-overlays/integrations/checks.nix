@@ -810,7 +810,7 @@ in
   # derivation (`lib.caisson.mkVolatileCheck`), and one whose
   # derivation has `drvAttrs` that declare no `outputHash` is
   # refused. The tools that act on volatility, such as `topside
-  # check`, read it here, in the check record. The `checks` output
+  # check build`, read it here, in the check record. The `checks` output
   # reads the category of a check (`gatheredChecksOf`) and not this
   # field, so it does not refuse such a check.
   volatileOf =
