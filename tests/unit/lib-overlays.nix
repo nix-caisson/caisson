@@ -1925,10 +1925,14 @@ in
       # Every entry named `core`, the local entry and the `<project>/core`
       # of a consumed project, is the framework module of the class;
       # every entry named `default` is the default default, what
-      # moduleImports selects when omitted.
+      # moduleImports selects when omitted. The library lists `dep`.
       expr =
         let
-          selection = lib.caisson.integrations;
+          selection =
+            (caisson.mkLib {
+              dependencies = mockDependencies;
+              projects = _dependencies: { dep.modules = { }; };
+            }).caisson.integrations;
           registry = {
             core = "c";
             default = "d";
@@ -7137,6 +7141,125 @@ in
             "unit"
             "vm"
           ];
+        };
+      };
+
+      # The category `lab`, which the NixOS configuration `nas-1`
+      # declares, is declared for every check the caisson top gathers.
+      # The caisson top's manifest publishes it in `checkCategoryRecord`,
+      # with its description and its volatility. The `checkCategories`
+      # of that manifest hold the categories the caisson top declares,
+      # without `lab`. A category declared with different properties,
+      # here `rack`, is refused where its entry is read, and the other
+      # entries can still be read.
+      "test: the check category record of a caisson top holds the categories of nested configurations" = {
+        expr =
+          let
+            top = topWith (
+              { lib, ... }:
+              {
+                caisson.checkCategories.rack.description = "the rack powers on";
+                caisson.children.nixos.nas-1 = nixosConfiguration lib {
+                  caisson.checkCategories.lab = {
+                    description = "the machine passes the lab tests";
+                    volatile = false;
+                  };
+                  caisson.checkCategories.rack.description = "the rack is cabled";
+                };
+              }
+            );
+            record = top.caisson.manifest.checkCategoryRecord;
+          in
+          {
+            names = builtins.attrNames record;
+            inherit (record) lab build;
+            rackRefused = !(builtins.tryEval record.rack.description).success;
+            inTopRecord = top.caisson.manifest.checkCategories ? lab;
+          };
+        expected = {
+          names = [
+            "build"
+            "eval"
+            "format"
+            "lab"
+            "qemu"
+            "rack"
+            "unit"
+            "vm"
+          ];
+          lab = {
+            description = "the machine passes the lab tests";
+            volatile = false;
+          };
+          build = {
+            description = "The artifact itself builds: a system closure, an activation package, a package.";
+            volatile = false;
+          };
+          rackRefused = true;
+          inTopRecord = false;
+        };
+      };
+
+      # A flake-parts caisson top publishes the same record in the
+      # flake's manifest.
+      "test: a flake publishes the check category record of the categories its nested configurations declare" =
+        {
+          expr =
+            let
+              flake = checksLib.caisson.flake-parts.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    systems = [ "x86_64-linux" ];
+                    caisson.children.nixos.nas-1 = nixosConfiguration lib {
+                      caisson.checkCategories.lab.description = "the machine passes the lab tests";
+                    };
+                  };
+              };
+            in
+            flake.caisson.manifest.checkCategoryRecord.lab;
+          expected = {
+            description = "the machine passes the lab tests";
+            volatile = false;
+          };
+        };
+
+      # The test caisson top of a check of the NixOS configuration
+      # `nas-1` declares the category `lab`, and the caisson top's check
+      # category record holds it. The categories that the test caisson
+      # top of a check in `perSystem` of a flake-parts caisson top
+      # declares are in the `checkCategories` of the caisson top's
+      # manifest.
+      "test: the check category record holds the categories of test caisson tops" = {
+        expr =
+          let
+            nested = topWith (
+              { lib, ... }:
+              {
+                caisson.children.nixos.nas-1 = nixosConfiguration lib {
+                  caisson.checks.suite.top = suiteTop;
+                };
+              }
+            );
+            atTop = checksLib.caisson.flake-parts.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                systems = [ "x86_64-linux" ];
+                perSystem.caisson.checks.suite.top = suiteTop;
+              };
+            };
+          in
+          {
+            record = nested.caisson.manifest.checkCategoryRecord.lab;
+            inTopRecord = atTop.caisson.manifest.checkCategories ? lab;
+          };
+        expected = {
+          record = {
+            description = "the suite passes the lab tests";
+            volatile = true;
+          };
+          inTopRecord = true;
         };
       };
 
@@ -13801,21 +13924,79 @@ in
         _type = "caisson-manifest";
         inherit type children;
       };
+      # A library that lists the projects `caisson`, `a`, and `listed`,
+      # which export no modules.
+      listingLib = caisson.mkLib {
+        dependencies = mockDependencies;
+        projects = _dependencies: {
+          caisson.modules = { };
+          a.modules = { };
+          listed.modules = { };
+        };
+      };
+      # A library that lists the project `p`. `p` exports a structural
+      # module and a package overlay as `default`. It also exports, as
+      # `u/default`, the `default` of a project `u` that `p` lists.
+      # Each records its key in `picked`. The library holds them as
+      # `p/default` and `p/u/default`. Its package config `probe` is
+      # built from the stub nixpkgs source.
+      reExportingLib =
+        let
+          picks = label: { config.picked = [ label ]; };
+          overlay = label: {
+            overlay = _final: prev: { picked = (prev.picked or [ ]) ++ [ label ]; };
+          };
+        in
+        caisson.mkLib {
+          dependencies = mockDependencies // {
+            nixpkgs = ./nixpkgs-stub;
+          };
+          systems = [ "x86_64-linux" ];
+          projects = _dependencies: {
+            p = {
+              modules.structural = {
+                default =
+                  { lib, ... }:
+                  {
+                    options.picked = lib.mkOption {
+                      type = lib.types.listOf lib.types.str;
+                      default = [ ];
+                    };
+                    config.picked = [ "p/default" ];
+                  };
+                "u/default" = picks "p/u/default";
+              };
+              pkgOverlays = {
+                default = overlay "p/default";
+                "u/default" = overlay "p/u/default";
+              };
+            };
+          };
+          libOverlays = _lib: {
+            nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+          };
+          pkgSets = lib: { probe = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; }; };
+        };
     in
     {
-      # A registry name names an entry by its last segment.
-      "test: named matches a registry name by its last segment" = {
-        expr = builtins.map (integrations.named "core") [
+      # A registry name names an entry when it is the entry's name, or
+      # that name under a project the library lists. In a library that
+      # lists `caisson` and `a`, `a/b/core` does not name `core`: it is
+      # an entry that `a` re-exports from a project it lists.
+      "test: named matches the entry and a listed project's entry" = {
+        expr = builtins.map (listingLib.caisson.integrations.named "core") [
           "core"
           "caisson/core"
           "a/b/core"
           "hardcore"
           "core/extra"
+          "unlisted/core"
         ];
         expected = [
           true
           true
-          true
+          false
+          false
           false
           false
         ];
@@ -13826,9 +14007,11 @@ in
       "test: select returns the entries a leaf names" = {
         expr =
           let
+            inherit (listingLib.caisson) integrations;
             registry = {
               core = "local core";
               "listed/core" = "listed core";
+              "listed/other/core" = "re-exported core";
               hardcore = "another entry";
               default = "local default";
             };
@@ -13850,6 +14033,37 @@ in
           ];
         };
       };
+
+      # The default selection of a configuration holds the `default`
+      # module of a listed project `p`, and not the module that `p`
+      # re-exports from a project it lists, `p/u/default`. The default
+      # selection of lib overlays likewise holds `p/default` alone.
+      "test: the default module selection leaves out a default that a listed project re-exports" = {
+        expr =
+          let
+            top = reExportingLib.caisson-core.finalizeTop (
+              reExportingLib.caisson.structural.mkConfiguration { configModule = { }; }
+            );
+          in
+          {
+            picked = top.value.config.picked;
+            default = builtins.map (entry: entry.key) top.value.config.caisson.manifest.moduleImports.default;
+          };
+        expected = {
+          picked = [ "p/default" ];
+          default = [ "modules.structural.p/default" ];
+        };
+      };
+
+      # By default, the package sets of a package config apply the
+      # `default` package overlay of a listed project `p`, and not the
+      # package overlay that `p` re-exports from a project it lists,
+      # `p/u/default`.
+      "test: the default package overlay selection leaves out a default that a listed project re-exports" =
+        {
+          expr = reExportingLib.caisson-core.libManifest.pkgSets.probe.pkgOverlays;
+          expected = [ "p/default" ];
+        };
 
       # A module states its class by `_class` or by the key of the
       # registry it was read from. A module of the class generic, a

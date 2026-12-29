@@ -29,8 +29,9 @@
 # this entry adds come from the source, so the source cannot be read
 # out of the fixpoint those names are part of.
 #
-# With no source the entry fails where it is composed, naming the
-# declaration.
+# With no source, or a source that holds no library, the entry fails
+# where it is composed, naming the two declarations that supply the
+# source: `defaultEcosystemSrc` and the `nixpkgs-lib` dependency.
 #
 # nixpkgs' lib/default.nix builds its fixpoint with a bootstrap
 # makeExtensible that exposes `extend` only, no `__unfix__`, so the
@@ -64,6 +65,9 @@
             nixpkgs.lib mirror (`inputs.nixpkgs-lib.url =
             "github:nix-community/nixpkgs.lib";`), or the nixpkgs checkout of
             the flake (`inputs.nixpkgs-lib.follows = "nixpkgs";`).
+            Or return a source as `nixpkgs-lib` from the `defaultEcosystemSrc` function
+            of the mkLib call (`defaultEcosystemSrc = dependencies: { nixpkgs-lib =
+            dependencies.nixpkgs; };`).
           ''
         else if refusal != null then
           builtins.throw refusal
@@ -74,6 +78,14 @@
         key = "nixpkgs-lib";
         what = "the library";
         source = "the source the composition supplies";
+        # The composition supplies the source from the arguments of the
+        # mkLib call, so the `ecosystemSrc` of a configuration does
+        # not select it. The `nixpkgs-lib` that `defaultEcosystemSrc`
+        # returns is taken before the dependency of that name.
+        remedies = ''
+          Return such a source as `nixpkgs-lib` from the `defaultEcosystemSrc` function of the
+          mkLib call. Where that function returns no `nixpkgs-lib`, pinning the source under the
+          name `nixpkgs-lib` in the `dependencies` passed to mkLib selects it too.'';
         # A source tree holding the `lib` directory, or that
         # directory.
         holds = [

@@ -90,13 +90,15 @@ in
   config = {
     flake = builtins.removeAttrs published [ "checks" ] // {
       # The manifest of the flake, for the tools that read a caisson top
-      # (`topside --flake`), with the export record of what the flake
-      # publishes, keyed as the outputs are, and the check record of
-      # the checks it gathers, keyed as `outputs.checks` of the
-      # manifest is.
+      # (`topside --flake`). It holds the export record of what the
+      # flake publishes, keyed as the outputs are. It holds the check
+      # record of the checks the flake gathers, keyed as the manifest's
+      # `outputs.checks` is. It also holds the check category record of
+      # the categories declared for those checks, by name.
       caisson.manifest = lib.caisson-core.evalManifest // {
         exportRecord = lib.caisson.integrations.recordOf exports.configurations;
         checkRecord = lib.caisson.integrations.checkRecordOf lib.caisson-core.evalManifest;
+        checkCategoryRecord = lib.caisson.integrations.checkCategoryRecordOf lib.caisson-core.evalManifest;
       };
       checks =
         if partitioned then

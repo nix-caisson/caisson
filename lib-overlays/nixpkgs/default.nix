@@ -56,9 +56,10 @@
         ];
       };
 
-      # The default package overlay selection: every entry named
-      # `default`, the entry this composition registers and those the
-      # consumed projects contribute (`<project>/default`), as for
+      # The default package overlay selection of the lib manifest
+      # `parent`: every entry named `default`, the entry this
+      # composition registers and those the projects it lists
+      # contribute (`<project>/default`), as for lib overlays and
       # modules.
       defaultPkgOverlays = namedPkgOverlays "default";
 
@@ -67,10 +68,18 @@
       # `core`, as for lib overlays and modules.
       corePkgOverlays = namedPkgOverlays "core";
 
+      # The entries named `name` in the package overlay registry of the
+      # lib manifest `parent`, in the order of their keys. Their keys
+      # are those that caisson-core's `namedKeys` gives, so an entry that
+      # a listed project re-exports from a project it lists, such as
+      # `<project>/<other>/default`, is not among them.
       namedPkgOverlays =
-        name: registry:
+        name: parent:
+        let
+          keys = final.caisson-core.namedKeys parent name;
+        in
         builtins.attrValues (
-          final.filterAttrs (key: _: key == name || final.hasSuffix "/${name}" key) registry
+          final.filterAttrs (key: _: builtins.elem key keys) (parent.pkgOverlays or { })
         );
 
       # nixpkgs' library holds two kinds of library. The general
@@ -285,7 +294,7 @@
       # option, and it suggests a declared option when one has a close
       # name.
       caissonConfigModule =
-        { parent, pkgOverlayRegistry }:
+        { parent }:
         { lib, ... }:
         {
           _file = "lib.caisson.nixpkgs.mkConfiguration";
@@ -293,7 +302,7 @@
             description = "The options of caisson in a nixpkgs package config.";
             default = { };
             type = lib.types.submodule {
-              options.nixpkgs = caissonNixpkgsOptions { inherit lib parent pkgOverlayRegistry; };
+              options.nixpkgs = caissonNixpkgsOptions { inherit lib parent; };
             };
           };
         };
@@ -303,7 +312,6 @@
         {
           lib,
           parent,
-          pkgOverlayRegistry,
         }:
         {
           systems = lib.mkOption {
@@ -324,7 +332,7 @@
           overlays = lib.mkOption {
             description = "The package overlay registry entries the sets of this package config apply, each after the entries it imports and each key once. The entries named `core` or `<project>/core` apply before them whatever this selects.";
             type = lib.types.listOf lib.types.raw;
-            default = defaultPkgOverlays pkgOverlayRegistry;
+            default = defaultPkgOverlays parent;
             defaultText = lib.literalMD "every registry entry named `default` or `<project>/default`";
           };
           extraOverlays = lib.mkOption {
@@ -361,7 +369,6 @@
             };
           });
           registry = lib.caisson.modules.nixpkgsConfig or { };
-          pkgOverlayRegistry = parent.pkgOverlays or { };
           # The selection over the registry: `moduleImports` and
           # `extraModuleImports` are functions of the lib the config is
           # declared under, and the default is every entry named
@@ -390,7 +397,7 @@
             specialArgs.lib = lib;
             modules = [
               "${src}/pkgs/top-level/config.nix"
-              (caissonConfigModule { inherit parent pkgOverlayRegistry; })
+              (caissonConfigModule { inherit parent; })
             ]
             ++ selection.coreModules registry
             ++ moduleImports
@@ -422,7 +429,7 @@
             (if projectName == null then [ ] else [ scopeOverlay ])
             ++ lib.caisson-core.pkgOverlaysFor appliedPkgOverlays;
           appliedPkgOverlays =
-            corePkgOverlays pkgOverlayRegistry ++ caissonConfig.overlays ++ caissonConfig.extraOverlays;
+            corePkgOverlays parent ++ caissonConfig.overlays ++ caissonConfig.extraOverlays;
           ecosystemArgs = args.ecosystemArgs or { };
 
           # The set of this package config for `system`, as a manifest.

@@ -29,6 +29,16 @@
   holds,
   # the attributes the source publishes, each a list of names
   publishes ? [ ],
+  # the sentences that end the message, saying where a source the key
+  # takes is selected; by default they name the three declarations
+  # that a configuration's key is resolved from, in the order they are
+  # taken
+  remedies ? ''
+    Select such a source with `ecosystemSrc = dependencies: dependencies.<name>;` on the
+    configuration. Where the configuration sets no `ecosystemSrc`, returning the source as
+    `${key}` from the `defaultEcosystemSrc` function of the mkLib call also selects it.
+    Where that function returns no `${key}`, pinning the source under the name `${key}` in
+    the `dependencies` passed to mkLib selects it.'',
 }:
 src:
 let
@@ -115,7 +125,5 @@ else
     ${context}: the `${key}` ecosystem source of ${what} ${joined lacks}.
     The source is ${source}${location}.
     The `${key}` key takes a source that ${joined takes}.
-    Select such a source with `ecosystemSrc = dependencies: dependencies.<name>;` on the
-    configuration, return it as `${key}` from the `defaultEcosystemSrc` function of the mkLib
-    call, or pin it under the name `${key}` in the `dependencies` passed to mkLib.
+    ${remedies}
   ''
