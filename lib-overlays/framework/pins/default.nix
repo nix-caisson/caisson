@@ -24,6 +24,11 @@
 #                                path in NPINS_OVERRIDE_<name> as that
 #                                default.nix replaces it
 #
+# `pins.flake-compat` and `pins.npins` take the directory as a path
+# value or as an absolute path in a string. Each reader refuses an
+# argument of another type, and a relative path in a string, with its
+# name.
+#
 # A source is the tree as its pin system hands it over (a flake input
 # keeps its outputs, a fetched tree is { outPath; ... }), so it stands
 # wherever an input stood, plus `pin`, the record of how it is pinned:
@@ -211,7 +216,39 @@ let
     in
     resolve [ name ] name;
 
+  # A reader of the directory `dir`, `read`, whose argument is checked
+  # first: a path value, or an absolute path as a string, such as the
+  # string `"${src}"` of a fetched tree. Any other value is refused with
+  # the name of the reader, what the directory holds, and `example`.
+  readsDirectory =
+    reader: holds: example: read: dir:
+    if builtins.isPath dir || (builtins.isString dir && builtins.substring 0 1 dir == "/") then
+      read dir
+    else
+      builtins.throw ''
+        lib.caisson.${reader} takes the directory that holds ${holds} as a path value,
+        such as `${example}`, or as an absolute path in a string, but got ${
+          if builtins.isString dir then
+            "the relative path `${dir}` in a string"
+          else
+            "a ${builtins.typeOf dir}"
+        }.
+      '';
+
+  # `pins.flake`, refusing a value that is not a set before it reads
+  # any input.
   flake =
+    inputs:
+    if builtins.isAttrs inputs then
+      flakeInputs inputs
+    else
+      builtins.throw ''
+        lib.caisson.pins.flake takes the inputs a flake's `outputs` receives, as an
+        attribute set, but got a ${builtins.typeOf inputs}. Pass the `inputs` of
+        `outputs = inputs@{ ... }: ...`.
+      '';
+
+  flakeInputs =
     inputs:
     let
       self =
@@ -439,6 +476,7 @@ let
 
 in
 {
-  inherit flake flake-compat;
-  npins = npinsReader;
+  inherit flake;
+  flake-compat = readsDirectory "pins.flake-compat" "flake.nix and flake.lock" "./." flake-compat;
+  npins = readsDirectory "pins.npins" "npins' sources.json" "./npins" npinsReader;
 }

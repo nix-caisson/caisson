@@ -93,14 +93,19 @@
 { closure-lib, mkLibOverlay, ... }:
 {
 
-  # These functions use `builtins` and the list, attribute set, string
-  # and function helpers of caisson-core (`caisson-core.lists` and its
-  # neighbours), so this overlay composes in a library that holds no
-  # library of nixpkgs. An integration that evaluates modules imports
-  # that library itself. The import is the names of the framework
-  # under `lib.caisson`, so a library that holds an integration holds
-  # those names.
-  imports = [ ((mkLibOverlay ../framework) // { key = "framework"; }) ];
+  # These functions use `builtins`, the list, attribute set, string and
+  # function helpers of caisson-core (`caisson-core.lists` and its
+  # neighbours), and functions of the library of nixpkgs that they
+  # read from the composed library, such as `splitString`, `hasPrefix`,
+  # and `escapeShellArg`. So this overlay imports the library of
+  # nixpkgs by the key `nixpkgs-lib`, and a library that holds it needs
+  # a source for that library, the `nixpkgs-lib` of its dependencies.
+  # It also imports the names of the framework under `lib.caisson`, so
+  # a library that holds an integration holds those names.
+  imports = [
+    ((mkLibOverlay ../nixpkgs-lib) // { key = "nixpkgs-lib"; })
+    ((mkLibOverlay ../framework) // { key = "framework"; })
+  ];
 
   overlay =
     final: prev:
@@ -538,15 +543,21 @@
 
       # A file as the record writes it: a file inside a source in the
       # Nix store relative to that source, the way a project's files are
-      # named in the project, and any other file as it is.
+      # named in the project, and any other file as it is. The source is
+      # the first component of the path under `builtins.storeDir`,
+      # whatever the depth of the store directory.
       inSource =
         file:
         let
           string = toString file;
-          parts = final.splitString "/" string;
+          prefix = builtins.storeDir + "/";
+          length = builtins.stringLength prefix;
+          inside = builtins.match "[^/]*/(.*)" (
+            builtins.substring length (builtins.stringLength string) string
+          );
         in
-        if final.hasPrefix "${builtins.storeDir}/" string && builtins.length parts > 4 then
-          builtins.concatStringsSep "/" (final.drop 4 parts)
+        if builtins.substring 0 length string == prefix && inside != null then
+          builtins.head inside
         else
           string;
 

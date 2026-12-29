@@ -3349,9 +3349,9 @@ let
       &&
         composed.meta.order == coreNames
         ++ [
+          "caisson/nixpkgs-lib"
           "caisson/framework"
           "caisson/integrations"
-          "caisson/nixpkgs-lib"
           "caisson/flake-parts"
           "caisson/tooling"
           "caisson/nixpkgs"

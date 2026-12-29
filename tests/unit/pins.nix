@@ -582,6 +582,30 @@ let
       && (roots.mkRoot { outPath = ./fixtures/pins-flake; } null).dirty == false
       && throws (atPath "./fixtures/pins-flake").path;
 
+    # A flake that passes its `self` in place of its `inputs`, whose
+    # output names come from the root's path: the path is read, and
+    # the fields read from `inputs.self` are refused.
+    rootsFlakeReadsThePathOfSelfInPlaceOfInputs =
+      let
+        self = outputs // {
+          outPath = ./fixtures/pins-flake;
+        };
+        root = roots.flake self ./fixtures/pins-flake;
+        outputs = {
+          ${baseNameOf (toString root.path)} = true;
+        };
+      in
+      self.pins-flake && throws root.outPath && throws root.dirty && throws root.rev;
+
+    # The directory readers take an absolute path in a string as they
+    # take the path value.
+    pinsReadersTakeAnAbsoluteString =
+      builtins.attrNames (pins.flake-compat (toString ./fixtures/pins-flake-compat))
+      == builtins.attrNames (pins.flake-compat ./fixtures/pins-flake-compat)
+      &&
+        builtins.attrNames (pins.npins (toString ./fixtures/pins-npins))
+        == builtins.attrNames (pins.npins ./fixtures/pins-npins);
+
     pinsFlakeRefusesMissingSelfAndOldLock =
       throws (pins.flake { nixpkgs = { }; })
       &&
@@ -869,19 +893,21 @@ let
             repo = "c/d";
             ref = "e/f";
           }
+          {
+            type = "hg";
+            url = "https://example.org/hg";
+            ref = "default";
+            inherit rev narHash;
+            revCount = 3;
+            dir = "d";
+          }
+          {
+            type = "hg";
+            url = "https://example.org/hg?x=1";
+          }
         ];
       in
-      builtins.map flakeLock.renderRef refs == builtins.map builtins.flakeRefToString refs
-      # The evaluator that runs the suite fetches no mercurial input and
-      # cannot render one.
-      &&
-        flakeLock.renderRef {
-          type = "mercurial";
-          url = "https://example.org/hg";
-          ref = "default";
-          inherit rev;
-          dir = "d";
-        } == "hg+https://example.org/hg?dir=d&ref=default&rev=${rev}";
+      builtins.map flakeLock.renderRef refs == builtins.map builtins.flakeRefToString refs;
 
     pinsNpinsDescriptors =
       let
@@ -1143,20 +1169,83 @@ let
   # that declares the path.
   followsErrors = pins.flake-compat ./fixtures/pins-follows-errors;
   errors = {
-    # A set without `self`, such as a flake's `self`, is refused when
-    # the root's path is read.
+    # A set without `self` is refused when a field read from
+    # `inputs.self` is read.
     "test: roots.flake refuses a set without self and names inputs.self" = {
-      expr = (roots.flake pinsFlakeInputs.self ./fixtures/pins-flake).path;
+      expr = (roots.flake pinsFlakeInputs.self ./fixtures/pins-flake).outPath;
       expectedError = {
         type = "ThrownError";
         msg = "lib\\.caisson\\.roots\\.flake takes the inputs that a flake's `outputs` function\\s+receives, and reads the revision from `inputs\\.self`, but got\\s+a set without `self`";
       };
     };
     "test: roots.flake refuses a value that is not a set" = {
-      expr = (roots.flake "inputs" ./fixtures/pins-flake).path;
+      expr = (roots.flake "inputs" ./fixtures/pins-flake).outPath;
       expectedError = {
         type = "ThrownError";
         msg = "reads the revision from `inputs\\.self`, but got\\s+a string";
+      };
+    };
+    "test: roots.flake refuses a revision field of a set without self" = {
+      expr = (roots.flake pinsFlakeInputs.self ./fixtures/pins-flake).rev;
+      expectedError = {
+        type = "ThrownError";
+        msg = "reads the revision from `inputs\\.self`, but got\\s+a set without `self`";
+      };
+    };
+    "test: roots.flake refuses a location that is not a path and names itself" = {
+      expr = (roots.flake pinsFlakeInputs "./.").path;
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.roots\\.flake takes the location of the tree as a path value, such\\s+as `\\./\\.`, or null, but got a string";
+      };
+    };
+    "test: roots.mkRoot refuses a location that is not a path and names itself" = {
+      expr = (roots.mkRoot { outPath = ./fixtures/pins-flake; } "./.").path;
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.roots\\.mkRoot takes the location of the tree as a path value, such\\s+as `\\./\\.`, or null, but got a string";
+      };
+    };
+    "test: roots.git refuses a location that is not a path" = {
+      expr = (roots.git "./.").path;
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.roots\\.git takes the location of the tree as a path value, such\\s+as `\\./\\.`, but got a string";
+      };
+    };
+    "test: pins.flake refuses a value that is not a set" = {
+      expr = builtins.attrNames (pins.flake "inputs");
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.pins\\.flake takes the inputs a flake's `outputs` receives, as an\\s+attribute set, but got a string";
+      };
+    };
+    "test: pins.npins refuses a relative path in a string" = {
+      expr = builtins.attrNames (pins.npins "./npins");
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.pins\\.npins takes the directory that holds npins' sources\\.json as a path value,\\s+such as `\\./npins`, or as an absolute path in a string, but got the relative path `\\./npins` in a string";
+      };
+    };
+    "test: pins.npins refuses a value that is neither a path nor a string" = {
+      expr = builtins.attrNames (pins.npins { });
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.pins\\.npins takes the directory that holds npins' sources\\.json as a path value,\\s+such as `\\./npins`, or as an absolute path in a string, but got a set";
+      };
+    };
+    "test: pins.flake-compat refuses a relative path in a string" = {
+      expr = builtins.attrNames (pins.flake-compat "./.");
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.pins\\.flake-compat takes the directory that holds flake\\.nix and flake\\.lock as a path value,\\s+such as `\\./\\.`, or as an absolute path in a string, but got the relative path `\\./\\.` in a string";
+      };
+    };
+    "test: pins.flake-compat refuses a value that is neither a path nor a string" = {
+      expr = builtins.attrNames (pins.flake-compat true);
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.pins\\.flake-compat takes the directory that holds flake\\.nix and flake\\.lock as a path value,\\s+such as `\\./\\.`, or as an absolute path in a string, but got a bool";
       };
     };
     "test: a follows path into an input that does not exist is refused with the input" = {

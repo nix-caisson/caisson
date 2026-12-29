@@ -9,7 +9,10 @@
 # set for the current system, called by an expression with `system` or
 # `localSystem` and by a command that evaluates a file; and the
 # source-info names of the `self` of a flake-parts caisson top against
-# those Nix gives a git flake, clean and dirty, and a path flake. nix-unit evaluates purely and cannot
+# those Nix gives a git flake, clean and dirty, and a path flake; the
+# root of a flake that passes its `self` to `roots.flake`; the refusal
+# of the default.nix of caisson for a lock it cannot resolve; and
+# `positionAt` on a store directory of another depth. nix-unit evaluates purely and cannot
 # make a git repository, so this makes the repositories and runs the
 # real evaluator on each case.
 #
@@ -139,6 +142,54 @@ printf '# dirty\n' >> "$flakeRepo/flake.nix"
 NIX_CONFIG="extra-experimental-features = flakes" holds \
   "roots.flake of the inputs of a dirty git flake is dirty" \
   "($rootOfInputs) (root: root.dirty && root.dirtyRev != null && root.rev == null)"
+
+# A flake-parts caisson top that passes its `self` to `roots.flake` in
+# place of its `inputs`, so its outputs come from a `mkLib` call whose
+# root is `roots.flake self ./.`. Its library evaluates, since `mkLib`
+# reads the root's `path` alone while it computes the outputs, and
+# reading the root's `outPath` gives the refusal that names
+# `inputs.self`. FLAKE_PARTS in the environment is the source of
+# flake-parts.
+selfAsInputs="$work/self-as-inputs"
+mkdir -p "$selfAsInputs/configs/flake-parts/probe"
+printf '{ ... }: { }\n' > "$selfAsInputs/configs/flake-parts/probe/default.nix"
+cat > "$selfAsInputs/flake.nix" <<EOF
+{
+  outputs =
+    { self }:
+    let
+      base = ($lib_expr);
+      lib = base.caisson.mkLib {
+        dependencies = {
+          inherit (base.caisson-core.libManifest.dependencies) nixpkgs-lib;
+          flake-parts = /. + "$FLAKE_PARTS";
+        };
+        root = base.caisson.roots.flake self ./.;
+        name = "probe";
+        systems = [ "x86_64-linux" ];
+        modules = _: base.caisson-core.libManifest.modules;
+        libOverlays =
+          _:
+          builtins.removeAttrs base.caisson-core.libManifest.libOverlays (
+            builtins.filter (name: builtins.substring 0 13 name == "caisson-core/") (
+              builtins.attrNames base.caisson-core.libManifest.libOverlays
+            )
+          );
+      };
+    in
+    lib.caisson.flake-parts.mkTopConfiguration { };
+}
+EOF
+selfAsInputsLib="(builtins.getFlake \"path:$selfAsInputs\").lib"
+
+NIX_CONFIG="extra-experimental-features = flakes" holds \
+  "the library of a flake that passes its self to roots.flake evaluates" \
+  "$selfAsInputsLib.caisson-core.libManifest.name == \"probe\""
+
+NIX_CONFIG="extra-experimental-features = flakes" refuses \
+  "the root of a flake that passes its self to roots.flake refuses its outPath and names inputs.self" \
+  "$selfAsInputsLib.caisson.root.outPath" \
+  "reads the revision from \`inputs.self\`, but got"
 
 # npins pins of a file, a PyPI package, a tarball and the git
 # repository, as npins writes them.
@@ -555,6 +606,37 @@ git -C "$selfFlake" add other
 NIX_CONFIG="extra-experimental-features = flakes" holds \
   "the self of a flake-parts caisson top has the source-info names Nix gives a dirty git flake" \
   "($selfNamesMatch) \"git+file://$selfFlake\""
+
+# A copy of the default.nix of caisson beside a lock whose input
+# `caisson-core` follows an input the lock does not have. default.nix
+# reads the node of caisson-core as `pins.flake-compat` reads a lock,
+# and its refusal names that reader.
+source="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+defaultNix="$work/default-nix"
+mkdir -p "$defaultNix/lib-overlays"
+cp "$source/default.nix" "$source/systems.nix" "$defaultNix/"
+cp -r "$source/lib-overlays/framework" "$defaultNix/lib-overlays/"
+chmod -R u+w "$defaultNix"
+printf '%s\n' '{"nodes":{"root":{"inputs":{"caisson-core":["nothing"]}}},"root":"root","version":7}' \
+  > "$defaultNix/flake.lock"
+
+NIX_CONFIG="extra-experimental-features = flakes" refuses \
+  "the default.nix of caisson refuses a lock it cannot resolve as pins.flake-compat" \
+  "(import (/. + \"$defaultNix\")).caisson" \
+  "lib.caisson.pins.flake-compat: in \`$defaultNix/flake.lock\`, the input \`caisson-core\` follows"
+
+# A file in a source in the store, as the record names it, on a store
+# whose directory is not two levels deep: the path under the source,
+# whatever the depth of `builtins.storeDir`.
+positionInSource='(lib.caisson.integrations.positionAt "${builtins.storeDir}/0000-source/sub/a.nix" 1).file == "sub/a.nix"'
+holds "positionAt names a file in a source relative to the source on the default store" \
+  "$positionInSource"
+
+storeFlags=("${flags[@]}")
+flags+=(--store "dummy://?store=/opt/nix/store&read-only=false")
+holds "positionAt names a file in a source relative to the source on a store in /opt/nix/store" \
+  "builtins.storeDir == \"/opt/nix/store\" && $positionInSource"
+flags=("${storeFlags[@]}")
 
 if [ "$failures" -ne 0 ]; then
   printf '%d case(s) failed\n' "$failures"
