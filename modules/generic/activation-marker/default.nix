@@ -48,10 +48,10 @@
 # is activated itself checks nothing, since it activates the nested
 # configuration in the version it was built with.
 #
-# The module is registered for the `nixos`, `darwin` and
-# `systemManager` classes, under the same name, and the `default`
-# module of each imports it. The file is written only when a
-# configuration nested in this configuration checks the file
+# The module is registered under the `generic` class alone, and the
+# `nixos`, `darwin`, and `systemManager` modules `default` import it.
+# The file is written only when a configuration nested in this
+# configuration checks the file
 # (`lib.caisson.integrations.checksMarkerOf`), because computing the
 # identity runs the childless evaluation. A nested configuration checks
 # it when the caisson top publishes that configuration, with its

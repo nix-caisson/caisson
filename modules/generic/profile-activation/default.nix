@@ -42,8 +42,8 @@
 # and in a file of `/etc/fonts/conf.d` of a system-manager
 # configuration.
 #
-# The module is registered for the `nixos` and `systemManager` classes,
-# under the same name, and the `default` module of each imports it.
+# The module is registered under the `generic` class alone, and the
+# `nixos` and `systemManager` modules `default` import it.
 # system-manager starts the units wanted by `multi-user.target` with
 # `system-manager.target`. It defines nothing in the childless
 # evaluation, or in a configuration without systemd options.
