@@ -74,6 +74,10 @@
         result of the childless evaluation, which `osConfig`,
         `nearestOf`, `parent` and the other readers of their ancestors
         give. The configurations of other classes do not get it.
+        A configuration it applies to gets it in its full evaluation
+        and null in its childless evaluation, which the
+        configurations nested in it read, so they do not get it
+        through that configuration either.
         It passes
         through configurations of other classes, as the additions above
         do. So it applies to a NixOS configuration nested in a structural
