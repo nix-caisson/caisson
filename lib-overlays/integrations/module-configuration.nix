@@ -350,8 +350,10 @@ in
           # configurations of another may be read from the source,
           # so the configuration is the unit the refusal confines.
           # The stand-in declares `caisson.checks`, which the checks
-          # of every configuration are read from where the
-          # integration returns no `checkDeclarations`, so the
+          # of every configuration are read from. Where the
+          # integration returns `checkDeclarations`, the stand-in
+          # returns them too, read from its `caisson.checks` for each
+          # system the integration's `checkDeclarations` name. So the
           # default checks of the integration are published under
           # their names and fail with the refusal.
           ofIntegration = evaluate (
@@ -394,7 +396,23 @@ in
                 in
                 final.genAttrs (if names.success then names.value else [ ]) (_: null);
               ecosystems = evaluatedEcosystems;
-            };
+            }
+            // (
+              if ofIntegration ? checkDeclarations then
+                {
+                  checkDeclarations =
+                    let
+                      systems = builtins.tryEval (builtins.attrNames ofIntegration.checkDeclarations);
+                      declared = checkDeclarationsOf {
+                        option = evaluation.options.caisson.checks;
+                        value = evaluation.config.caisson.checks;
+                      };
+                    in
+                    final.genAttrs (if systems.success then systems.value else [ ]) (_: declared);
+                }
+              else
+                { }
+            );
           evaluated = if refused then standIn else ofIntegration;
           config = evaluated.config or evaluated.value.config;
           options =
