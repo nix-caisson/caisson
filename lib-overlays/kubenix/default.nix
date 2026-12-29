@@ -16,8 +16,10 @@
 # The output is `result`, the resources as a JSON file, which
 # `kubectl apply -f` reads; it is the `kubernetes.result` of kubenix's
 # `k8s` module, so a configuration that imports that module has it. A
-# configuration is published as `kubenixConfigurations.<system>.<name>`,
-# the evaluation result, whose `config.kubernetes.result` is the result.
+# configuration is published as `configurations.kubenix.<name>`, the
+# evaluation result, whose `config.kubernetes.result` is the result.
+# kubenix defines no flake output, so caisson publishes the
+# configuration under no other output attribute set.
 {
   mkLibOverlay,
   ...
@@ -181,15 +183,11 @@
         };
 
       # A kubenix configuration is published as
-      # `kubenixConfigurations.<system>.<name>`, the evaluation result
-      # kubenix's `evalModules` returns, whose `config.kubernetes.result` is its
+      # `configurations.kubenix.<name>`, the evaluation result kubenix's
+      # `evalModules` returns, whose `config.kubernetes.result` is its
       # result.
       exportsTo = {
         value = manifest: manifest.value;
-        upstream = {
-          attrset = "kubenixConfigurations";
-          bySystem = true;
-        };
       };
 
       configuration =

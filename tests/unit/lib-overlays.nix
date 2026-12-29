@@ -9195,7 +9195,7 @@ in
       "test: a nemacs configuration with no core module leaves those beside it" = {
         expr = {
           package = children.stand-in.outputs.package;
-          published = builtins.attrNames top.nemacsConfigurations.x86_64-linux;
+          published = builtins.attrNames top.configurations.nemacs;
         };
         expected = {
           package = "the editor";
