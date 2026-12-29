@@ -55,7 +55,7 @@
 # marker already in the store, or in a cache, counts as a pass without
 # the program running. A tool that runs the check again builds the
 # marker with substitution off and `--rebuild`, as
-# `topside check --rerun-volatile` does.
+# `topside check build --rerun-volatile` does.
 #
 # Arguments:
 #
