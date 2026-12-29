@@ -15,6 +15,8 @@ let
     childrenOptionsOf
     classOfModule
     configurationTypeOf
+    configurationsOf
+    findsModuleByName
     integrationsDeclaringIn
     integrationsIn
     integrationsOfLib
@@ -45,6 +47,36 @@ in
     setFunctionArgs (args: top (final.caisson-core.finalizeTop (mkConfiguration args))) (
       functionArgs mkConfiguration
     );
+
+  # Whether an integration's `mkConfiguration` takes `configModule` as
+  # optional, which is the mark that it finds the module registered
+  # under the configuration's name. Such an integration, made with
+  # `mkIntegration` or `mkAltIntegration`, has a `mkConfigurations`
+  # (`configurationsOf`).
+  findsModuleByName = mkConfiguration: (functionArgs mkConfiguration).configModule or false;
+
+  # The `mkConfigurations` of the integration `name`: a configuration
+  # for every configuration registered for the integration
+  # (`configs/<integration>/<name>`), by its name, each as
+  # `mkConfiguration` builds it without `configModule`. The arguments
+  # apply to all of them; a flake that wants only some, or a
+  # configuration that differs, declares them with `mkConfiguration`.
+  # It has the argument pattern of `mkConfiguration` without
+  # `configModule`.
+  configurationsOf =
+    name: mkConfiguration:
+    setFunctionArgs (
+      args:
+      if args ? configModule then
+        throw ''
+          lib.caisson.${name}.mkConfigurations gives every configuration the
+          module registered under its name; pass `configModule` to
+          lib.caisson.${name}.mkConfiguration for a configuration that takes
+          another.
+        ''
+      else
+        builtins.mapAttrs (_: _: mkConfiguration args) (final.caisson.configs.${name} or { })
+    ) (builtins.removeAttrs (functionArgs mkConfiguration) [ "configModule" ]);
 
   # The class a module states it belongs to, or null where it
   # states none. A module states its class in one of two ways. A
@@ -270,29 +302,6 @@ in
       mkModule = final.caisson-core.mkModule class;
 
       mkTopConfiguration = topConfiguration top mkConfiguration;
-
-      # A configuration for every configuration registered for the
-      # integration (`configs/<integration>/<name>`), by its name, each as
-      # `mkConfiguration` builds it without `configModule`. The
-      # arguments apply to all of them; a flake that wants only some,
-      # or a configuration that differs, declares them with
-      # `mkConfiguration`.
-      # It exists for an integration whose `mkConfiguration` takes
-      # `configModule` as optional, which is the mark that it finds
-      # the module registered under the configuration's name.
-      findsModuleByName = (functionArgs mkConfiguration).configModule or false;
-      mkConfigurations = setFunctionArgs (
-        args:
-        if args ? configModule then
-          throw ''
-            lib.caisson.${name}.mkConfigurations gives every configuration the
-            module registered under its name; pass `configModule` to
-            lib.caisson.${name}.mkConfiguration for a configuration that takes
-            another.
-          ''
-        else
-          builtins.mapAttrs (_: _: mkConfiguration args) (final.caisson.configs.${name} or { })
-      ) (builtins.removeAttrs (functionArgs mkConfiguration) [ "configModule" ]);
     in
     {
       namespace = {
@@ -308,7 +317,12 @@ in
         types = typesOf final { inherit name class; };
         childrenModule = childrenModuleOf name;
       }
-      // (if findsModuleByName then { inherit mkConfigurations; } else { })
+      // (
+        if findsModuleByName mkConfiguration then
+          { mkConfigurations = configurationsOf name mkConfiguration; }
+        else
+          { }
+      )
       // (if top == null then { } else { inherit mkTopConfiguration; })
       // extra;
     };
@@ -527,16 +541,24 @@ in
 
   # Of `integrationsIn options`, the integrations whose
   # `caisson.children.<integration>` a module of the configuration
-  # defines: those whose highest priority is above the priority of
-  # an option default. The others hold no configurations, so neither
-  # their configurations nor their `exported` selector is read, which
-  # spares merging those options in every configuration for every
-  # integration the configuration could hold.
+  # defines: those whose option holds a definition beside its declared
+  # default `{ }`. Such an option has a highest priority below 1500,
+  # the priority of an option default, or, where a module defines it
+  # with that priority as `lib.mkOptionDefault` gives it, more than one
+  # definition, the declared default among them. The others hold no
+  # configurations, so neither their configurations nor their
+  # `exported` selector is read, which spares merging those options in
+  # every configuration for every integration the configuration could
+  # hold. Reading the priority and the definitions merges no value.
   integrationsDeclaringIn =
     options:
-    builtins.filter (name: options.caisson.children.${name}.highestPrio < 1500) (
-      integrationsIn options
-    );
+    builtins.filter (
+      name:
+      let
+        option = options.caisson.children.${name};
+      in
+      option.highestPrio < 1500 || builtins.length option.definitionsWithLocations > 1
+    ) (integrationsIn options);
 
   # The child configurations of an evaluated configuration,
   # by integration and then name, as the `children` an
@@ -558,11 +580,18 @@ in
   # evaluators cannot express different configurations from the
   # same arguments. The result is the value of `lib.caisson.<name>`:
   # the entry points, the `class` and the `types` of the owner,
+  # `mkConfigurations` where the `mkConfiguration` given here finds
+  # its module under the configuration's name, as for `mkIntegration`
+  # but keyed by `name` (`configs/<name>/<configuration>`),
   # `mkTopConfiguration` where `top` is given, built from `top` and
   # the `mkConfiguration` given here, and `extra`. It holds no
   # `mkModule` and no class declaration.
   mkAltIntegration =
     {
+      # The name of this integration, its key under `lib.caisson`
+      # (`nixos-minimal`), under which the registry of configurations
+      # holds its configurations.
+      name,
       over,
       mkConfiguration,
       mkConfigurationWithEcosystemArgs,
@@ -577,6 +606,12 @@ in
       # configurations are configurations of the owner.
       inherit (over) class types;
     }
+    // (
+      if findsModuleByName mkConfiguration then
+        { mkConfigurations = configurationsOf name mkConfiguration; }
+      else
+        { }
+    )
     // (if top == null then { } else { mkTopConfiguration = topConfiguration top mkConfiguration; })
     // extra;
 }

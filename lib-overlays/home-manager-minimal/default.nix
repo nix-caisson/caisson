@@ -41,6 +41,7 @@
     {
       caisson = (prev.caisson or { }) // {
         home-manager-minimal = final.caisson.integrations.mkAltIntegration {
+          name = "home-manager-minimal";
           inherit over;
           # The arguments of `lib.caisson.home-manager.mkConfiguration`,
           # documented there, and the same result: a configuration,
