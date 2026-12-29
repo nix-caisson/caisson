@@ -24,7 +24,7 @@ let
       lock
     else
       builtins.throw ''
-        caisson:${what} reads a flake.lock of version ${builtins.toString lock.version},
+        lib.caisson.${what} reads a flake.lock of version ${builtins.toString lock.version},
         and only versions 5 to 7 are supported. Relock it with a current Nix
         (`nix flake lock`).
       '';
@@ -82,13 +82,13 @@ let
               in
               if !(inputs ? ${step}) then
                 builtins.throw ''
-                  caisson:${reader}: in `${file}`, ${followsOf inner spec}, and ${
+                  lib.caisson.${reader}: in `${file}`, ${followsOf inner spec}, and ${
                     if at.path == [ ] then "the flake" else "the input ${showPath at.path}"
                   } has no input `${step}`.
                 ''
               else if builtins.elem next seen then
                 builtins.throw ''
-                  caisson:${reader}: in `${file}`, ${followsOf inner spec}, and the
+                  lib.caisson.${reader}: in `${file}`, ${followsOf inner spec}, and the
                   follows paths of ${builtins.concatStringsSep ", " (builtins.map labelOf (seen ++ [ next ]))}
                   form a cycle.
                 ''
@@ -413,7 +413,7 @@ let
         ] ref
       )
     else
-      builtins.throw "caisson:cannot render a flake reference of type `${builtins.toString type}`";
+      builtins.throw "lib.caisson.pins cannot render a flake reference of type `${builtins.toString type}`";
 
 in
 {
