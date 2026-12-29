@@ -61,7 +61,7 @@ let
     info: path:
     if !(builtins.isAttrs info && info ? outPath) then
       builtins.throw ''
-        caisson:roots.mkRoot takes the info of the tree as an attribute set that
+        lib.caisson.roots.mkRoot takes the info of the tree as an attribute set that
         holds `outPath`, the location of the tree, but got ${
           if builtins.isAttrs info then "a set without `outPath`" else "a ${builtins.typeOf info}"
         }.
@@ -79,7 +79,7 @@ let
         outPath =
           if info.outPath == null then
             builtins.throw ''
-              caisson:roots.mkRoot takes the info of the tree with `outPath`, the
+              lib.caisson.roots.mkRoot takes the info of the tree with `outPath`, the
               location of the tree, as a path or a string, but its `outPath` is null.
             ''
           else
