@@ -119,9 +119,9 @@
 #
 # Each file in `files` below is a function of
 # `{ final, closure-lib, h }` that returns an attribute set of
-# functions. check-ecosystem-src.nix is not among them: it is a
-# function of the source and what to check, it uses builtins alone,
-# and ecosystem-sources.nix and the nixpkgs-lib entry import it
+# functions. check-ecosystem-src.nix is not among them. It is a
+# function of the source and what to check, and it uses builtins
+# alone. ecosystem-sources.nix and the nixpkgs-lib entry import it
 # directly, so the nixpkgs-lib entry can apply it before a library
 # exists. `h` is the attribute set of the functions
 # of every file, and a file reads every function it uses from `h`,

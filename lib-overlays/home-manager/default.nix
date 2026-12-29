@@ -735,9 +735,9 @@
       # system-manager configuration is named `<name>@<configuration>`,
       # the name the home-manager configuration is declared under and
       # the name that NixOS, nix-darwin, or system-manager configuration
-      # is declared under. The CLI
-      # looks for `$USER@$(hostname)`, so a home-manager configuration
-      # named after its user is found there. A home-manager
+      # is declared under. The CLI looks for `$USER@$(hostname)`, so a
+      # home-manager configuration named after its user is found there.
+      # A home-manager
       # configuration with no such configuration above it keeps its
       # name.
       exportsTo = {

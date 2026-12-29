@@ -51,26 +51,28 @@ in
   # `findsModuleByName : (pattern -> configuration) -> bool`
   #
   # Whether an integration's `mkConfiguration` takes `configModule` as
-  # optional, which is the mark that it finds the module registered
-  # under the configuration's name: true for such a constructor, and
-  # false for one that requires `configModule` or does not take it.
-  # It reads the argument pattern alone and calls nothing.
-  # `mkIntegration` and `mkAltIntegration` give an integration a
-  # `mkConfigurations` (`configurationsOf`) where it holds.
+  # optional. A constructor that takes it as optional finds the module
+  # registered under the configuration's name. The result is true for
+  # such a constructor, and false for one that requires `configModule`
+  # or does not take it. It reads the argument pattern alone and calls
+  # nothing. Where it holds, `mkIntegration` and `mkAltIntegration`
+  # give the integration a `mkConfigurations`, built by
+  # `configurationsOf`.
   findsModuleByName = mkConfiguration: (functionArgs mkConfiguration).configModule or false;
 
   # `configurationsOf : str -> (pattern -> configuration) -> (pattern -> attrsOf configuration)`
   #
   # The `mkConfigurations` of the integration `name`, built from its
-  # `mkConfiguration`: a function that returns a configuration for
-  # every configuration registered for the integration
-  # (`lib.caisson.configs.<name>`, `configs/<name>/<configuration>` in
-  # the conventional layout), by its name, each as `mkConfiguration`
-  # builds it without `configModule`. The arguments apply to all of
-  # them; a flake that wants only some, or a configuration that
-  # differs, declares them with `mkConfiguration`. It has the argument
-  # pattern of `mkConfiguration` without `configModule`, and refuses a
-  # call that passes `configModule`. `mkIntegration` and
+  # `mkConfiguration`. It is a function that returns, by name, a
+  # configuration for every configuration registered for the
+  # integration (`lib.caisson.configs.<name>`, which is
+  # `configs/<name>/<configuration>` in the conventional layout). It
+  # builds each as `mkConfiguration` builds it without `configModule`.
+  # The arguments apply to all of them. A flake that wants only some
+  # of them, or a configuration that differs, declares those with
+  # `mkConfiguration`. The function has `mkConfiguration`'s argument
+  # pattern without `configModule`, and it refuses a call that passes
+  # `configModule`. `mkIntegration` and
   # `mkAltIntegration` use it, keyed by the integration's name, for an
   # integration whose `mkConfiguration` passes `findsModuleByName`.
   configurationsOf =
@@ -551,10 +553,11 @@ in
 
   # Of `integrationsIn options`, the integrations whose
   # `caisson.children.<integration>` a module of the configuration
-  # defines: those whose option holds a definition beside its declared
-  # default `{ }`. Such an option has a highest priority below 1500,
-  # the priority of an option default, or, where a module defines it
-  # with that priority as `lib.mkOptionDefault` gives it, more than one
+  # defines. Those are the integrations whose option holds a
+  # definition beside its declared default `{ }`. Such an option has a
+  # highest priority below 1500, the priority of an option default.
+  # Where a module defines the option with that priority, as
+  # `lib.mkOptionDefault` does, the option instead has more than one
   # definition, the declared default among them. The others hold no
   # configurations, so neither their configurations nor their
   # `exported` selector is read, which spares merging those options in
@@ -598,9 +601,9 @@ in
   # `mkModule` and no class declaration.
   mkAltIntegration =
     {
-      # The name of this integration, its key under `lib.caisson`
-      # (`nixos-minimal`), under which the registry of configurations
-      # holds its configurations.
+      # This integration's name, such as `nixos-minimal`. It is the
+      # integration's key under `lib.caisson`, and the registry of
+      # configurations holds its configurations under it.
       name,
       over,
       mkConfiguration,

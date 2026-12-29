@@ -121,14 +121,15 @@
         `nearestOf`, `parent` and the other readers of their ancestors
         give. The configurations of other classes do not get it.
         Only a configuration that an integration's `mkConfiguration`
-        returns, or a deferred configuration, gets it: a child declared as a plain function of
-        `{ name, parent }` receives a parent without it, so a
-        configuration that the function builds does not get it, even
-        when its class is one this setting names.
-        A configuration it applies to can refer to the settings of any
+        returns, or a deferred configuration, gets the full result. A
+        child declared as a plain function of `{ name, parent }`
+        receives a parent without the full result. So a configuration
+        that the function builds does not get the full result, even
+        when this setting names its class. A configuration that the
+        setting applies to can refer to the settings of any
         configuration nested in this configuration, and a loop between
-        them is a Nix infinite recursion, which the
-        childless evaluation otherwise rules out.
+        them is a Nix infinite recursion, which the childless
+        evaluation otherwise rules out.
 
         A setting through `caisson.forDirectChildren` beats a setting
         through `caisson.forNearestChildren`, which beats a setting

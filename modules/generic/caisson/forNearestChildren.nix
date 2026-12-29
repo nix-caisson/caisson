@@ -75,15 +75,16 @@
         `nearestOf`, `parent` and the other readers of their ancestors
         give. The configurations of other classes do not get it.
         Only a configuration that an integration's `mkConfiguration`
-        returns, or a deferred configuration, gets it: a child declared as a plain function of
-        `{ name, parent }` receives a parent without it, so a
-        configuration that the function builds does not get it, even
-        when its class is one this setting names.
-        It passes
+        returns, or a deferred configuration, gets the full result. A
+        child declared as a plain function of `{ name, parent }`
+        receives a parent without the full result. So a configuration
+        that the function builds does not get the full result, even
+        when this setting names its class. The setting passes
         through configurations of other classes, as the additions above
         do. So it applies to a NixOS configuration nested in a structural
         group or a disk layout that this configuration declares. A
-        configuration it applies to can refer to the settings of any
+        configuration that the setting applies to can refer to the
+        settings of any
         configuration nested in this configuration, and a loop between
         them is a Nix
         infinite recursion, which the childless evaluation otherwise

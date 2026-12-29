@@ -84,12 +84,13 @@ in
     if found == [ ] then null else last found;
 
   # The `activation` of a NixOS, nix-darwin or system-manager
-  # configuration. Its identity is its system, `toplevel`, and null
-  # for a configuration whose outputs hold none. Its marker is a file
-  # under `/etc`, which the module `activation-marker` of its class
-  # writes. The nixos-minimal integration passes no activation, as it
-  # builds no system, so a nixos-minimal configuration activates no
-  # home-manager or hjem configuration nested in it.
+  # configuration. Its identity is its system, `toplevel`. The
+  # identity is null for a configuration whose outputs hold no system.
+  # Its marker is a file under `/etc`, which the module
+  # `activation-marker` of its class writes. The nixos-minimal
+  # integration passes no activation, as it builds no system. A
+  # nixos-minimal configuration therefore activates no home-manager
+  # or hjem configuration nested in it.
   #
   # Such a configuration is activated on the computer it describes.
   # A NixOS configuration nested in another NixOS configuration, such as an image,
