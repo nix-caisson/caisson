@@ -6844,6 +6844,44 @@ in
           };
         };
 
+      # The category `lab` that the test caisson top of a check of the
+      # NixOS configuration `nas-1` declares is in the check category
+      # record of the caisson top. The categories that the test caisson
+      # top of a check in `perSystem` of a flake-parts caisson top
+      # declares are in the `checkCategories` of the caisson top's
+      # manifest.
+      "test: the check category record holds the categories of test caisson tops" = {
+        expr =
+          let
+            nested = topWith (
+              { lib, ... }:
+              {
+                caisson.children.nixos.nas-1 = nixosConfiguration lib {
+                  caisson.checks.suite.top = suiteTop;
+                };
+              }
+            );
+            atTop = checksLib.caisson.flake-parts.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                systems = [ "x86_64-linux" ];
+                perSystem.caisson.checks.suite.top = suiteTop;
+              };
+            };
+          in
+          {
+            record = nested.caisson.manifest.checkCategoryRecord.lab;
+            inTopRecord = atTop.caisson.manifest.checkCategories ? lab;
+          };
+        expected = {
+          record = {
+            description = "the suite passes the lab tests";
+            volatile = true;
+          };
+          inTopRecord = true;
+        };
+      };
+
       "test: a check whose category nothing declares is refused with the check and its file" = {
         expr =
           let

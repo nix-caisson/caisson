@@ -876,7 +876,9 @@ in
 
   # The check category record of a caisson top, by category name: the
   # categories that the caisson top and the configurations nested in
-  # it declare (`checkNodesOf`), together (`categoriesUnion`), which
+  # it record (`checkNodesOf`), those that the test caisson tops of
+  # their `caisson.checks` declare included, together
+  # (`categoriesUnion`), which
   # are the categories declared for every check the caisson top
   # gathers (`gatheredChecksOf`). Each holds `description` and
   # `volatile`, the shape of `checkCategories` in a manifest. A
