@@ -230,9 +230,11 @@
       # A nixidy configuration is published as
       # `nixidyEnvs.<system>.<name>`, which the nixidy CLI reads.
       exportsTo = {
-        attrset = "nixidyEnvs";
-        bySystem = true;
         value = manifest: manifest.value;
+        upstream = {
+          attrset = "nixidyEnvs";
+          bySystem = true;
+        };
       };
 
       configuration =

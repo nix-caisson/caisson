@@ -359,8 +359,8 @@
       # `diskoConfigurations.<name>`, which the disko command evaluates
       # itself: `disko.devices`, the device tree as data.
       exportsTo = {
-        attrset = "diskoConfigurations";
         value = manifest: { disko.devices = manifest.outputs.serializableLayout; };
+        upstream.attrset = "diskoConfigurations";
       };
 
       configuration =

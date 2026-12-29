@@ -723,14 +723,15 @@ let
 
   # A deferred configuration of a tool that is not NixOps4, declared
   # beside a NixOps4 root: it takes the cacheable arg `who` and
-  # greets it. Its entry is published as `greetings.<name>`, a function
-  # of `who`, and its discovery program is named `greeter-discover`.
+  # greets it. The tool reads no output of a flake, so its integration
+  # gives no upstream mapping, and its entry is published as
+  # `configurations.greeter.<name>` alone, a function of `who`. Its
+  # discovery program is named `greeter-discover`.
   greeterConfiguration =
     lib:
     lib.caisson-core.mkDeferredConfiguration {
       type = "greeter";
       record.exportsTo = {
-        attrset = "greetings";
         value =
           entry: who:
           (entry.finalize {
@@ -3719,14 +3720,17 @@ let
     # after the NixOS configuration it is inside, and the entry holds
     # the sentence the integration wrote for that, and the position in
     # the file of the integration where it gives its `exportsTo`, in
-    # the project `caisson`.
+    # the project `caisson`. An entry of a compatibility output holds
+    # the same name path and the path in `configurations` that its
+    # value is derived from.
     exportRecordLeadsToWhatIsPublished =
       let
-        top = nixosConfigurationWithHomeManagerConfigurations.caisson.manifest;
+        flake = nixosConfigurationWithHomeManagerConfigurations;
+        top = flake.caisson.manifest;
         record = top.exportRecord;
         follow = builtins.foldl' (manifest: segment: manifest.children.${segment.type}.${segment.name}) top;
-        declared = record.homeConfigurations."declared@probe";
-        probe = record.nixosConfigurations.probe;
+        declared = record.configurations.home-manager."declared@probe";
+        probe = record.configurations.nixos.probe;
         inIntegration =
           integration: position:
           position.project == "caisson"
@@ -3734,14 +3738,35 @@ let
           && builtins.isInt position.line;
       in
       builtins.attrNames record == [
+        "configurations"
         "homeConfigurations"
         "nixosConfigurations"
       ]
+      &&
+        builtins.attrNames record.configurations.home-manager == [
+          "declared@probe"
+          "undeclared@probe"
+        ]
       &&
         builtins.attrNames record.homeConfigurations == [
           "declared@probe"
           "undeclared@probe"
         ]
+      &&
+        record.homeConfigurations."declared@probe" == {
+          inherit (declared) from;
+          derivedFrom = [
+            "configurations"
+            "home-manager"
+            "declared@probe"
+          ];
+        }
+      &&
+        flake.configurations.home-manager."declared@probe".activationPackage.drvPath
+        == flake.homeConfigurations."declared@probe".activationPackage.drvPath
+      &&
+        flake.configurations.nixos.probe.config.system.build.toplevel.drvPath
+        == flake.nixosConfigurations.probe.config.system.build.toplevel.drvPath
       &&
         (follow declared.from.namePath).outputs.standaloneActivationPackage.drvPath
         == nixosConfigurationWithHomeManagerConfigurations.homeConfigurations."declared@probe".activationPackage.drvPath
@@ -4471,10 +4496,20 @@ let
               };
             };
         };
-        entry = top.caisson.manifest.exportRecord.nixosConfigurations.office-nas-1;
+        entry = top.caisson.manifest.exportRecord.configurations.nixos.office-nas-1;
       in
       builtins.attrNames top.nixosConfigurations == [ "office-nas-1" ]
+      && builtins.attrNames top.configurations.nixos == [ "office-nas-1" ]
       && builtins.attrNames top.caisson.manifest.exportRecord.nixosConfigurations == [ "office-nas-1" ]
+      &&
+        top.caisson.manifest.exportRecord.nixosConfigurations.office-nas-1 == {
+          inherit (entry) from;
+          derivedFrom = [
+            "configurations"
+            "nixos"
+            "office-nas-1"
+          ];
+        }
       &&
         entry.from.namePath == [
           {
@@ -6929,7 +6964,22 @@ let
       in
       core.isDeferred greeter
       && greeter.type == "greeter"
-      && top.greetings.hello "world" == "hello world"
+      && top.configurations.greeter.hello "world" == "hello world"
+      &&
+        builtins.attrNames top.configurations == [
+          "caisson-nixops4-composite"
+          "greeter"
+        ]
+      && !(top ? greetings)
+      &&
+        (nixops4Export top.configurations.caisson-nixops4-composite.nixops4).members.address.resource.type
+        == "exec"
+      &&
+        top.caisson.manifest.exportRecord.nixops4.derivedFrom == [
+          "configurations"
+          "caisson-nixops4-composite"
+          "nixops4"
+        ]
       && greeted.outputs.greeting == "hello caisson"
       && greeted.argsNeeded.who.cacheable
       && (greeted.discoverArgs { system = "x86_64-linux"; }).name == "greeter-discover"
@@ -7397,8 +7447,9 @@ let
         )).argsNeeded;
 
     # A flake publishes one root as `nixops4`: two roots, declared side
-    # by side or in two groups, are refused, and so is a root declared
-    # under another name. tests/deferred-errors reads the text.
+    # by side or in two groups, are refused. The root `deploy` is
+    # published as `configurations.caisson-nixops4-composite.deploy`
+    # and fills `nixops4`. tests/deferred-errors reads the text.
     nixops4OneRootPerFlake =
       let
         topWith =
@@ -7431,14 +7482,19 @@ let
               caisson.children.structural.two = rootIn lib;
             }
           )).nixops4._type
-      &&
-        nixops4Fails
-          (topWith (
+      && (
+        let
+          top = topWith (
             { lib, ... }:
             {
               caisson.children.caisson-nixops4-composite.deploy = nixops4Composite lib nixops4AddressRoot;
             }
-          )).nixops4._type;
+          );
+        in
+        top.nixops4._type == "nixops4Component"
+        && builtins.attrNames top.configurations.caisson-nixops4-composite == [ "deploy" ]
+        && top.configurations.caisson-nixops4-composite.deploy._type == "nixops4Component"
+      );
 
     # A root composite nested in a NixOS configuration, which is evaluated
     # per system, is published as `nixops4` when the NixOS configuration
@@ -7515,6 +7571,7 @@ let
         builtins.attrNames top == [
           "caisson"
           "checks"
+          "configurations"
           "evalDataDirs"
           "lib"
           "libOverlays"
@@ -7649,21 +7706,34 @@ let
       hive.toplevel.alpha.drvPath == upstream.toplevel.alpha.drvPath
       && hive.toplevel.beta.drvPath == upstream.toplevel.beta.drvPath;
 
-    # `colmenaHive` holds a single value, so only a colmena
-    # configuration declared under the name of that output,
-    # `colmenaHive`, is published there.
-    colmenaHiveIsTheConfigurationNamedForIt =
-      !(builtins.tryEval
-        (hiveLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _lib: [ ];
-          configModule =
-            { lib, ... }:
-            {
-              caisson.children.caisson-colmena.other = lib.caisson.caisson-colmena.mkConfiguration {
-                configModule = { };
+    # `colmenaHive` holds a single value: the hive of the one colmena
+    # configuration a caisson top publishes, here `other`, which is
+    # also `configurations.caisson-colmena.other`. A second colmena
+    # configuration is refused there.
+    colmenaHiveIsTheOneColmenaConfiguration =
+      let
+        topWith =
+          names:
+          hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.caisson-colmena = lib.genAttrs names (
+                  _: lib.caisson.caisson-colmena.mkConfiguration { configModule = { }; }
+                );
               };
-            };
-        }).colmenaHive
+          };
+        one = topWith [ "other" ];
+      in
+      builtins.attrNames one.configurations.caisson-colmena == [ "other" ]
+      && one.colmenaHive.nodes == { }
+      && one.configurations.caisson-colmena.other.nodes == { }
+      && !(builtins.tryEval
+        (topWith [
+          "one"
+          "two"
+        ]).colmenaHive
       ).success;
 
     # A NixOS configuration installed onto a caisson-disko layout gets
@@ -12135,7 +12205,7 @@ let
             key = "nodes.machine/0";
           }
         ]
-      && builtins.attrNames nixosTestTop.caisson.manifest.exportRecord == [ ];
+      && nixosTestTop.caisson.manifest.exportRecord == { configurations = { }; };
 
     # A test declared with no module takes the module registered under
     # its name, `configs/nixos-test/<name>`, and the event of its node

@@ -123,12 +123,9 @@
                   else
                     (selection.publish (
                       builtins.filter (
-                        entry:
-                        entry.attrset == "nixosConfigurations"
-                        && entry.system == system
-                        && selection.belongsHere "nixos" entry
+                        entry: entry.integration == "nixos" && entry.system == system && selection.belongsHere "nixos" entry
                       ) config.caisson.exports.configurations
-                    )).nixosConfigurations or { };
+                    )).configurations.nixos or { };
               };
           };
 
@@ -194,13 +191,16 @@
         };
 
       # Only the configuration named `topology`, for the output it fills,
-      # is published: as `topology.<system>`, the evaluation result.
+      # is published: as `configurations.nix-topology.<name>`, the
+      # evaluation result, and from there as `topology.<system>`.
       exportsTo = {
-        attrset = "topology";
-        single = true;
-        bySystem = true;
         only = manifest: (manifest.name or null) == "topology";
         value = manifest: manifest.value;
+        upstream = {
+          attrset = "topology";
+          single = true;
+          bySystem = true;
+        };
       };
 
       configuration =

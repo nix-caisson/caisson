@@ -139,8 +139,10 @@
       # and is not published.
       published = {
         exportsTo = {
-          attrset = "nixops4";
-          single = true;
+          upstream = {
+            attrset = "nixops4";
+            single = true;
+          };
           only =
             entry:
             !(builtins.elem (entry.parent.type or null) [

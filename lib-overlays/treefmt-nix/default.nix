@@ -182,11 +182,13 @@
       # fills, is published: as `formatter.<system>`, its wrapper,
       # which `nix fmt` reads.
       exportsTo = {
-        attrset = "formatter";
-        single = true;
-        bySystem = true;
         only = manifest: (manifest.name or null) == "formatter";
         value = manifest: manifest.outputs.wrapper;
+        upstream = {
+          attrset = "formatter";
+          single = true;
+          bySystem = true;
+        };
       };
 
       configuration =

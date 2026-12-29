@@ -54,7 +54,7 @@ let
       [ ]
     else
       builtins.filter (
-        entry: entry.attrset == "nixosConfigurations" && integrations.belongsHere "nixos" entry
+        entry: entry.integration == "nixos" && integrations.belongsHere "nixos" entry
       ) config.caisson.exports.configurations;
   holdsNixos = entries != [ ];
   # The NixOS configuration the resource deploys.

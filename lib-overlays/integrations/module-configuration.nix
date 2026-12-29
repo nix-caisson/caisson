@@ -93,24 +93,26 @@ in
   # set, and so do the configurations nested in it unless they or a
   # configuration between them select another.
   #
-  # `exportsTo` says how the configuration is published: `attrset`,
-  # the output attribute set (`nixosConfigurations`), and `value`,
-  # the function from the manifest of the configuration to what is
-  # published. It may carry `name`, for an integration whose
+  # `exportsTo` says how the configuration is published: `value`,
+  # the function from the manifest of the configuration to what a
+  # caisson top publishes in `configurations.<integration>.<name>`.
+  # It may carry `name`, for an integration whose
   # configurations are known by a name other than the name they are
   # declared under: a function of `{ name, manifest }`, the name
   # the configuration is exported under and its manifest,
   # returning `value`, the name to publish it under, and
-  # optionally `description`, a sentence saying what it did. It may
-  # carry `single`, for an output that holds the configuration
-  # named for that output, and `bySystem`, for an output keyed by the
-  # system of each evaluation result first (`packages.<system>.<name>`). It
+  # optionally `description`, a sentence saying what it did. It
   # may carry `only`, a function of the manifest that says whether
-  # the configuration is published there at all; a configuration it
-  # leaves out is still exported to its parent.
-  # `exportsTo` may also be a list of such exports, for an
-  # integration whose configurations are published in more than
-  # one output. It is recorded on the manifest, with
+  # the configuration is published at all; a configuration it
+  # leaves out is still exported to its parent. It may carry
+  # `upstream`, the integration's upstream mapping: the
+  # compatibility output a caisson top derives from
+  # `configurations.<integration>` for the tools of the ecosystem,
+  # as `attrset`, the output attribute set (`nixosConfigurations`),
+  # with `single`, for an output that holds a single value
+  # (`colmenaHive`), and `bySystem`, for an output keyed by the
+  # system of each evaluation result first
+  # (`packages.<system>.<name>`). It is recorded on the manifest, with
   # `exportsToPosition`, the file and line number where the integration
   # wrote it, and applied where the configuration is exported
   # (`entriesOf`). Null for a configuration that is not published

@@ -395,7 +395,7 @@
       # is serialized as that string, so the activation stays out of
       # what the CLI reads and builds.
       exportsTo = {
-        attrset = "hjemConfigurations";
+        upstream.attrset = "hjemConfigurations";
         value = manifest: {
           inherit (manifest.outputs) manifest packages;
           caisson = {

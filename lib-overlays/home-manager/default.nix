@@ -740,7 +740,7 @@
       # configuration with no such configuration above it keeps its
       # name.
       exportsTo = {
-        attrset = "homeConfigurations";
+        upstream.attrset = "homeConfigurations";
         value =
           manifest:
           manifest.value

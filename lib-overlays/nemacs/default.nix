@@ -173,8 +173,10 @@
       # A nemacs configuration is published as
       # `nemacsConfigurations.<system>.<name>`.
       exportsTo = {
-        attrset = "nemacsConfigurations";
-        bySystem = true;
+        upstream = {
+          attrset = "nemacsConfigurations";
+          bySystem = true;
+        };
         value = manifest: {
           inherit (manifest.outputs) package profile;
           activationPackage = manifest.outputs.standaloneActivationPackage;
