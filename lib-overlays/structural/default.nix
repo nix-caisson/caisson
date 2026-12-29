@@ -135,9 +135,10 @@
         # integration declares and named from its path
         # (`nixosConfigurations.<name>`), with the manifest beside them
         # for `manifestOf` and `topside --file`, carrying the export
-        # record of what the caisson top publishes and the check record
-        # of the checks it gathers. A caisson top has no parent to
-        # declare it under an attribute, so its name is the name the
+        # record of what the caisson top publishes, the check record
+        # of the checks it gathers, and the check category record of
+        # the categories declared for those checks. A caisson top has
+        # no parent to declare it under an attribute, so its name is the name the
         # composition declares on mkLib. Beside them is `lib`, the
         # composed library the configuration is evaluated with, as the
         # flake-parts integration publishes it in the `lib` output of a
@@ -159,6 +160,7 @@
             caisson.manifest = manifest // {
               exportRecord = final.caisson.integrations.recordOf exports.configurations;
               checkRecord = final.caisson.integrations.checkRecordOf manifest;
+              checkCategoryRecord = final.caisson.integrations.checkCategoryRecordOf manifest;
             };
           };
         # What these return is a configuration, an attribute set that holds
