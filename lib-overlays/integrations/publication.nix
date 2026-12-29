@@ -458,6 +458,12 @@ in
   # outputs: by the output attribute set of each entry, then by system
   # where the entries say `bySystem`, then by the name the entry is
   # published under (`namedByPath`), with the refusals of `publish`.
+  # An output whose entry says `single` holds what `of` gives for its
+  # one entry, under each system for an output keyed by system, with
+  # no name key, and that entry's path ends in the name of the output. It refuses an output keyed by system where an
+  # entry lacks `bySystem` or a system, an output with `single` that
+  # holds more than one entry or a misnamed one, and entries that
+  # share a name in one output (`refuseShared`).
   # `publish` is `publicationOf (entry: entry.value)`, and `recordOf`
   # applies it to the record of each entry.
   publicationOf =

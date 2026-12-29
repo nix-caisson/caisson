@@ -97,11 +97,14 @@ in
   # has the class of its integration as its `_class` (`keyedConfigs`
   # in lib-overlays/framework). A module read from the registry
   # (`lib.caisson.modules.<class>.<name>`) carries the class in its
-  # key, `modules.<class>.<name>@<project>` (`keyedModules` in
-  # lib-overlays/framework). A module registered in the class
-  # generic states no class, since a module of any class may import
-  # it. A function or a path states no class, because reading one
-  # would call the function or import the file.
+  # key, `modules.<class>.<name>@<project>`, and the module that
+  # entry wraps carries it in the key
+  # `registered.modules.<class>.<name>@<project>` (`keyedModules` in
+  # lib-overlays/framework). A module with both `_class` and such a
+  # key states the class of its `_class`. A module registered in the
+  # class generic states no class, since a module of any class may
+  # import it. A function or a path states no class, because reading
+  # one would call the function or import the file.
   classOfModule =
     module:
     let
