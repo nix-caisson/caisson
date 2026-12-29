@@ -6312,6 +6312,55 @@ in
           };
         };
 
+      # Two single outputs whose mappings give a check over the root of
+      # the same name are refused where the names are read, with the
+      # check and both outputs.
+      "test: two outputs that give a check over the root of the same name are refused, naming the check and both outputs" =
+        let
+          entryFor = integration: attrset: {
+            inherit integration;
+            upstream = {
+              inherit attrset;
+              single = true;
+              rootChecks =
+                { value, ... }:
+                {
+                  treefmt = {
+                    derivation = value;
+                    category = "format";
+                    description = "formatted";
+                  };
+                };
+            };
+            value = "${attrset} value";
+            manifest = { };
+            system = "x86_64-linux";
+            code = [ ];
+            path = [
+              {
+                type = integration;
+                name = "default";
+              }
+            ];
+          };
+        in
+        {
+          expr = builtins.attrNames (
+            myLib.caisson.integrations.rootChecksOf {
+              entries = [
+                (entryFor "treefmt-nix" "formatter")
+                (entryFor "linter" "lint")
+              ];
+              root = "/src";
+              system = "x86_64-linux";
+            }
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = "checks\\.x86_64-linux: the check `treefmt` over the root is given by the upstream\\s+mappings of both `formatter` and `lint`";
+          };
+        };
+
       "test: two exported treefmt-nix configurations are both in configurations, and formatter refuses them, naming both and the selector" =
         let
           entryFor = name: {

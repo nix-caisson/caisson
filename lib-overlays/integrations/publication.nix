@@ -467,7 +467,9 @@ in
   # fails with that refusal. A caisson top with no root, or with no
   # configuration for such an output, has none of these checks. The
   # names are read from the first configuration for the output, so
-  # they do not depend on the refusal.
+  # they do not depend on the refusal. A name that two outputs give
+  # is refused where the names are read, with the check and both
+  # outputs.
   rootChecksOf =
     {
       entries,
@@ -509,13 +511,35 @@ in
               code = (if position == null then [ ] else [ position ]) ++ first.code;
             }
           ) declared;
+      # The checks of each output added to those of the outputs
+      # before it, with the output that gives each check (`from`).
+      # A name that two outputs give is refused.
+      add =
+        merged: attrset:
+        let
+          checks = checksFor attrset;
+          shared = builtins.filter (name: merged.checks ? ${name}) (builtins.attrNames checks);
+          name = builtins.head shared;
+        in
+        if shared != [ ] then
+          throw ''
+            checks.${system}: the check `${name}` over the root is given by the upstream
+            mappings of both `${merged.from.${name}}` and `${attrset}`. Rename the check in
+            the `rootChecks` of one of them.
+          ''
+        else
+          {
+            checks = merged.checks // checks;
+            from = merged.from // builtins.mapAttrs (_: _: attrset) checks;
+          };
     in
     if root == null then
       { }
     else
-      builtins.foldl' (checks: attrset: checks // checksFor attrset) { } (
-        unique (builtins.map (entry: entry.upstream.attrset) holding)
-      );
+      (builtins.foldl' add {
+        checks = { };
+        from = { };
+      } (unique (builtins.map (entry: entry.upstream.attrset) holding))).checks;
 
   # The export record of a caisson top, keyed as `publish` keys the
   # outputs. For each name in `configurations`: `from.namePath`, the
