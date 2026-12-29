@@ -29,7 +29,7 @@
 #
 #   lib = caisson.lib.caisson.mkLib {
 #     dependencies = caisson.lib.caisson.pins.flake inputs;
-#     root = caisson.lib.caisson.roots.flake self ./.;
+#     root = caisson.lib.caisson.roots.flake inputs ./.;
 #     projects = dependencies: { inherit (dependencies) caisson; };
 #     modules = lib: lib.caisson.mkModules ./modules;
 #     libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
@@ -38,8 +38,10 @@
 # `conventions` (conventions.nix) gives those functions for the
 # directories under the path of a root, whatever pins it, and a
 # `pkgSets` that declares a package config for each configuration
-# under configs/nixpkgs. A caisson top passes it to `mkLib`, which
-# calls it with `root.path`: `conventions = caisson.lib.caisson.conventions;`.
+# under configs/nixpkgs. `lib.caisson.mkLib` takes it as `conventions`
+# where a call gives a root with a path and leaves `conventions` out,
+# and calls it with `root.path`. A call turns that off with
+# `conventions = null`, and a call with no root gets no `conventions`.
 # `lib.caisson.mkLib` hands the functions it returns their library as
 # it hands those of the call, and gives the package config `default`
 # where neither declares one. `lib.caisson.root` is the root of the
@@ -549,7 +551,19 @@ let
       else
         let
           presented = presentedArguments args;
-          given = args.conventions or null;
+          root = args.root or null;
+          # `conventions` as the call gives it. A call that leaves it
+          # out and gives a root with a path gets
+          # `lib.caisson.conventions`. A call with no root, or with a
+          # root whose path is null, has no directory to read, and gets
+          # no `conventions`. `conventions = null` gives none.
+          given =
+            if args ? conventions then
+              args.conventions
+            else if builtins.isAttrs root && (root.path or null) != null then
+              lib.caisson.conventions
+            else
+              null;
           # `conventions` as caisson-core calls it: the functions it
           # returns are handed their library as those of the call are,
           # and its `pkgSets`, or no `pkgSets` where it gives none,

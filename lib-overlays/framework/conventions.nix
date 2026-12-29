@@ -21,9 +21,10 @@
 # where the library can build one. Every name is present whatever
 # `path` holds.
 #
-# A caisson top passes it to `mkLib` as `conventions`, and `mkLib`
-# calls it with the `path` of the root; each registry argument the call
-# leaves out takes the field of the same name.
+# `lib.caisson.mkLib` takes it as `conventions` where a call gives a
+# root with a path and leaves `conventions` out. `mkLib` calls it with
+# the `path` of the root, and each registry argument the call leaves
+# out takes the field of the same name.
 #
 # A caisson top names its projects in the `mkLib` call. Whether a
 # dependency is a caisson project is a fact of the dependency, which

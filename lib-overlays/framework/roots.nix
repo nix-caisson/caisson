@@ -6,9 +6,10 @@
 # a reader applied to everything before the path is a function of the
 # path.
 #
-#   roots.flake self ./.    the root of a flake: `path` is the path
+#   roots.flake inputs ./.  the root of a flake: `path` is the path
 #                           given, and `outPath` and the revision
-#                           fields are those of `self`
+#                           fields are those of `inputs.self`, from
+#                           the inputs the flake's `outputs` receives
 #   roots.git ./.           the root of a flakeless caisson top in a
 #                           git working tree: its revision when clean,
 #                           marked dirty otherwise
@@ -94,23 +95,36 @@ let
       );
 
   # The root of a flake: `path` as given, and `outPath`, `dirty` and the
-  # revision fields from `self`, each read when it is read. The info is
-  # built with fixed names, so building the root does not ask which
-  # attributes `self` has.
+  # revision fields from `inputs.self`, each read when it is read. The
+  # info is built with fixed names, so building the root does not ask
+  # which attributes `self` has. Asking whether `inputs` holds `self`
+  # reads the names of the inputs and not `self`, so a set without
+  # `self` is refused when any field of the root is read.
   flake =
-    self: path:
-    mkRoot (
-      {
-        outPath = self.outPath;
-        dirty = self ? dirtyRev;
-      }
-      // builtins.listToAttrs (
-        builtins.map (name: {
-          inherit name;
-          value = self.${name} or null;
-        }) rootFields
-      )
-    ) path;
+    inputs: path:
+    let
+      inherit (inputs) self;
+    in
+    if !(builtins.isAttrs inputs && inputs ? self) then
+      builtins.throw ''
+        lib.caisson.roots.flake takes the inputs that a flake's `outputs` function
+        receives, and reads the revision from `inputs.self`, but got
+        ${if builtins.isAttrs inputs then "a set without `self`" else "a ${builtins.typeOf inputs}"}.
+        Pass the `inputs` of `outputs = inputs@{ ... }: ...`.
+      ''
+    else
+      mkRoot (
+        {
+          outPath = self.outPath;
+          dirty = self ? dirtyRev;
+        }
+        // builtins.listToAttrs (
+          builtins.map (name: {
+            inherit name;
+            value = self.${name} or null;
+          }) rootFields
+        )
+      ) path;
 
   # The git working tree that holds `dir`: the nearest of `dir` and the
   # directories above it with a `.git` (a directory, or the file of a

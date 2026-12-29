@@ -12,19 +12,18 @@
   };
 
   outputs =
-    inputs@{ self, parent, ... }:
+    inputs@{ parent, ... }:
     let
       core = parent.lib.caisson;
       lib = core.mkLib {
         dependencies = core.pins.flake inputs;
-        root = core.roots.flake self ./.;
+        root = core.roots.flake inputs ./.;
         name = "nixpkgs-pkg-sets";
         systems = [ "x86_64-linux" ];
         projects = dependencies: {
           caisson = dependencies.parent;
         };
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
-        conventions = core.conventions;
         # The package configs: `default` takes the default selections,
         # `unfree` selects the registered nixpkgsConfig module as well.
         pkgSets = lib: {

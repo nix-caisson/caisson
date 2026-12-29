@@ -12,12 +12,12 @@
   };
 
   outputs =
-    inputs@{ self, parent, ... }:
+    inputs@{ parent, ... }:
     let
       core = parent.lib.caisson;
       lib = core.mkLib {
         dependencies = core.pins.flake inputs;
-        root = core.roots.flake self ./.;
+        root = core.roots.flake inputs ./.;
         name = "nixpkgs-lib-only";
         systems = [ "x86_64-linux" ];
         projects = dependencies: {
@@ -32,7 +32,6 @@
             name = "nixpkgs-lib-only";
           };
         };
-        conventions = core.conventions;
         pkgSets = lib: { default = lib.caisson.nixpkgs.mkConfiguration { }; };
       };
     in

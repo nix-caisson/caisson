@@ -17,11 +17,11 @@
   };
 
   outputs =
-    inputs@{ self, parent, ... }:
+    inputs@{ parent, ... }:
     let
       lib = parent.lib.caisson.mkLib {
         dependencies = parent.lib.caisson.pins.flake inputs;
-        root = parent.lib.caisson.roots.flake self ./.;
+        root = parent.lib.caisson.roots.flake inputs ./.;
         # The name this flake holds: its package scope lands at
         # `pkgs.nixpkgs-consumer` because of this declaration.
         name = "nixpkgs-consumer";
@@ -30,7 +30,6 @@
         projects = dependencies: {
           caisson = dependencies.parent;
         };
-        conventions = parent.lib.caisson.conventions;
         # `default` finds its module by name, configs/nixpkgs/default;
         # `slim` is given no module and applies the default selection
         # alone; `explicit` names the `default` configuration as its

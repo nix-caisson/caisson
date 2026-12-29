@@ -12,11 +12,11 @@
   };
 
   outputs =
-    inputs@{ self, parent, ... }:
+    inputs@{ parent, ... }:
     let
       lib = parent.lib.caisson.mkLib {
         dependencies = parent.lib.caisson.pins.flake inputs;
-        root = parent.lib.caisson.roots.flake self ./.;
+        root = parent.lib.caisson.roots.flake inputs ./.;
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
 
         # The name this flake holds, deliberately not the directory

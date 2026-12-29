@@ -58,9 +58,13 @@ of caisson-core, the pin readers, the root readers (`roots`), and
 call that the layout settles for the tree at `path`: the
 registrations read from `modules`, `configs`, `lib-overlays`,
 `pkg-overlays`, `eval-data-dirs`, and `source-dirs`, and a package
-config for each configuration under `configs/nixpkgs`. A caisson top
-passes it to `mkLib` as `conventions`, which calls it with the
-`path` of the root. A caisson top names its projects in the `mkLib`
+config for each configuration under `configs/nixpkgs`.
+`lib.caisson.mkLib` takes it as `conventions` where a call gives a
+root with a path and leaves `conventions` out, and calls it with the
+`path` of the root. A call turns that off with `conventions = null`.
+The `mkLib` of caisson-core takes `conventions` only where a call
+gives it, so caisson's flake.nix and default.nix, which call it
+before any library exists, give it. A caisson top names its projects in the `mkLib`
 call, because whether a dependency is a caisson project is known only
 by evaluating it.
 

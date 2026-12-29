@@ -38,7 +38,6 @@
 
   outputs =
     inputs@{
-      self,
       nixpkgs,
       flake-parts,
       nix-unit,
@@ -53,7 +52,7 @@
       roots = import (parent.outPath + "/lib-overlays/framework/roots.nix");
       lib = core.mkLib {
         dependencies = pins.flake inputs;
-        root = roots.flake self ./.;
+        root = roots.flake inputs ./.;
         # Registered from the parent's source path: a flake cannot
         # reference files outside its tree, and reading the
         # source forces none of the parent's outputs. The overlays

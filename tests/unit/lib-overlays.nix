@@ -8834,7 +8834,7 @@ in
             self:
             (caisson.mkLib {
               dependencies = mockDependencies;
-              root = caisson.roots.flake self null;
+              root = caisson.roots.flake { inherit self; } null;
               systems = [ "x86_64-linux" ];
             }).caisson.flake-parts.mkTopConfiguration
               {

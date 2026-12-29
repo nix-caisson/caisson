@@ -12,19 +12,18 @@
   };
 
   outputs =
-    inputs@{ self, parent, ... }:
+    inputs@{ parent, ... }:
     let
       core = parent.lib.caisson;
       lib = core.mkLib {
         dependencies = core.pins.flake inputs;
-        root = core.roots.flake self ./.;
+        root = core.roots.flake inputs ./.;
         name = "producer";
         systems = [ "x86_64-linux" ];
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
         projects = dependencies: {
           caisson = dependencies.parent;
         };
-        conventions = core.conventions;
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration {

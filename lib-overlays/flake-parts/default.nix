@@ -261,7 +261,7 @@
                   throw ''
                     caisson.flake-parts.mkConfiguration: `self.outPath` was read, but the
                     composition names no root. Pass `root` to mkLib
-                    (`root = caisson.lib.caisson.roots.flake self ./.;` in a flake).
+                    (`root = caisson.lib.caisson.roots.flake inputs ./.;` in a flake).
                   ''
                 else
                   root.outPath;

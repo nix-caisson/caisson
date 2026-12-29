@@ -183,7 +183,7 @@ let
         "unlocked"
       ]
       &&
-        roots.flake pinsFlakeInputs.self ./fixtures/pins-flake == {
+        roots.flake pinsFlakeInputs ./fixtures/pins-flake == {
           path = ./fixtures/pins-flake;
           outPath = ./fixtures/pins-flake;
           dirty = false;
@@ -302,7 +302,7 @@ let
         recorded =
           (lib.caisson.mkLib {
             dependencies = pins.flake pinsFlakeInputs;
-            root = roots.flake pinsFlakeInputs.self ./fixtures/pins-flake;
+            root = roots.flake pinsFlakeInputs ./fixtures/pins-flake;
             upgrades.nixpkgs = {
               updater = "tag";
               args.pattern = "^[0-9]{2}\\.[0-9]{2}$";
@@ -336,7 +336,7 @@ let
               self = throw "self forced";
               nixpkgs = pinsFlakeInputs.nixpkgs;
             };
-            root = roots.flake (throw "self forced") ./fixtures/pins-flake;
+            root = roots.flake { self = throw "self forced"; } ./fixtures/pins-flake;
             upgrades.nixpkgs.updater = "release";
           }).caisson-core.libManifest;
       in
@@ -356,7 +356,7 @@ let
         recorded =
           (lib.caisson.mkLib {
             dependencies = pins.flake pinsFlakeInputs;
-            root = roots.flake pinsFlakeInputs.self ./fixtures/pins-flake;
+            root = roots.flake pinsFlakeInputs ./fixtures/pins-flake;
             upgrades = {
               nixpkgs.updater = "release";
               follower.updater = "tag";
@@ -481,10 +481,12 @@ let
 
     rootsFlakeDirtyRoot =
       roots.flake {
-        outPath = ./fixtures/pins-flake;
-        dirtyRev = "0000000000000000000000000000000000000abc-dirty";
-        lastModified = 2;
-        submodules = false;
+        self = {
+          outPath = ./fixtures/pins-flake;
+          dirtyRev = "0000000000000000000000000000000000000abc-dirty";
+          lastModified = 2;
+          submodules = false;
+        };
       } ./fixtures/pins-flake == {
         path = ./fixtures/pins-flake;
         outPath = ./fixtures/pins-flake;
@@ -505,10 +507,12 @@ let
     rootsFlakeRevCountAndSubmodules =
       let
         root = roots.flake {
-          outPath = ./fixtures/pins-flake;
-          rev = "0000000000000000000000000000000000000abc";
-          revCount = 7;
-          submodules = false;
+          self = {
+            outPath = ./fixtures/pins-flake;
+            rev = "0000000000000000000000000000000000000abc";
+            revCount = 7;
+            submodules = false;
+          };
         } ./fixtures/pins-flake;
       in
       root.revCount == 7 && root.submodules == false;
@@ -523,11 +527,12 @@ let
 
     # Inside a flake's `outputs`, asking which attributes `self` has
     # forces the outputs being computed. The root's names are fixed and
-    # its `path` is the path given, so a root read from a `self` that
-    # must not be forced is a set whose names and `path` can be read.
+    # its `path` is the path given, so a root read from inputs whose
+    # `self` must not be forced is a set whose names and `path` can be
+    # read.
     rootsFlakeNamesAndPathDoNotForceSelf =
       let
-        root = roots.flake (throw "self forced") ./fixtures/pins-flake;
+        root = roots.flake { self = throw "self forced"; } ./fixtures/pins-flake;
       in
       builtins.attrNames root == [
         "dirty"
@@ -557,19 +562,19 @@ let
           outPath = ./fixtures/pins-flake;
           rev = "0000000000000000000000000000000000000abc";
         };
-        root = roots.flake self ./fixtures/pins-flake;
+        root = roots.flake { inherit self; } ./fixtures/pins-flake;
         outputs = {
           ${baseNameOf (toString root.path)} = root.rev;
         };
       in
       self.pins-flake == "0000000000000000000000000000000000000abc";
 
-    # `roots.flake self` and `roots.git` are functions of the path, and
-    # a path that is neither a path value nor null is refused when it is
-    # read.
+    # `roots.flake inputs` and `roots.git` are functions of the path,
+    # and a path that is neither a path value nor null is refused when
+    # it is read.
     rootsTakeThePathLast =
       let
-        atPath = roots.flake { outPath = ./fixtures/pins-flake; };
+        atPath = roots.flake { self.outPath = ./fixtures/pins-flake; };
       in
       (atPath ./fixtures/pins-flake).path == ./fixtures/pins-flake
       && builtins.isFunction roots.git
@@ -1138,6 +1143,22 @@ let
   # that declares the path.
   followsErrors = pins.flake-compat ./fixtures/pins-follows-errors;
   errors = {
+    # A set without `self`, such as a flake's `self`, is refused when
+    # the root's path is read.
+    "test: roots.flake refuses a set without self and names inputs.self" = {
+      expr = (roots.flake pinsFlakeInputs.self ./fixtures/pins-flake).path;
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.roots\\.flake takes the inputs that a flake's `outputs` function\\s+receives, and reads the revision from `inputs\\.self`, but got\\s+a set without `self`";
+      };
+    };
+    "test: roots.flake refuses a value that is not a set" = {
+      expr = (roots.flake "inputs" ./fixtures/pins-flake).path;
+      expectedError = {
+        type = "ThrownError";
+        msg = "reads the revision from `inputs\\.self`, but got\\s+a string";
+      };
+    };
     "test: a follows path into an input that does not exist is refused with the input" = {
       expr = followsErrors.missing.outPath;
       expectedError = {

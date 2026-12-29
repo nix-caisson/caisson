@@ -145,15 +145,16 @@ let
     inherit (inputs.caisson) outPath;
     narHash = "sha256-ROOT";
   };
-  pinned = inputs.caisson.lib.caisson.pins.flake {
+  pinnedInputs = {
     self = pinnedSelf;
     inherit (inputs) nixpkgs flake-parts;
   };
+  pinned = inputs.caisson.lib.caisson.pins.flake pinnedInputs;
 
   sandboxRecordsLib = core.mkLib {
     name = "sandbox-records";
     dependencies = pinned;
-    root = inputs.caisson.lib.caisson.roots.flake pinnedSelf ./sandbox-records;
+    root = inputs.caisson.lib.caisson.roots.flake pinnedInputs ./sandbox-records;
     upgrades.nixpkgs.updater = "release";
     systems = [ "x86_64-linux" ];
     projects = _dependencies: { caisson = inputs.caisson; };
