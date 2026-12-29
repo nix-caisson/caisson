@@ -484,6 +484,31 @@ in
     message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`.";
   };
 
+  # The `nixpkgs-lib` entry reads the source the mkLib call supplies,
+  # from `defaultEcosystemSrc` or the `nixpkgs-lib` dependency. A
+  # source that holds no library is refused with those two
+  # declarations, and not with the `ecosystemSrc` of a configuration,
+  # which does not select it. The stub hjem source holds no library.
+  nixpkgsLibSourceOfTheWrongKind = {
+    value =
+      (lib.caisson-core.mkLib {
+        dependencies.nixpkgs-lib = ./sources/hjem;
+        extraLibOverlayImports = _lib: [ lib.caisson-core.libManifest.libOverlays.nixpkgs-lib ];
+      }).mkOption;
+    message = "Return such a source as `nixpkgs-lib` from the `defaultEcosystemSrc` function of the";
+  };
+
+  # With no source, the `nixpkgs-lib` entry is refused with both
+  # declarations that supply one, `defaultEcosystemSrc` among them.
+  nixpkgsLibWithoutSource = {
+    value =
+      (lib.caisson-core.mkLib {
+        dependencies = { };
+        extraLibOverlayImports = _lib: [ lib.caisson-core.libManifest.libOverlays.nixpkgs-lib ];
+      }).mkOption;
+    message = "Or return a source as `nixpkgs-lib` from the `defaultEcosystemSrc` function";
+  };
+
   # A resource deploys a single NixOS configuration. The NixOS adapter
   # refuses a resource holding two, and names the path of each.
   twoNixosFirst = {
