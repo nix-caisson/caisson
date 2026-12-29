@@ -12898,4 +12898,232 @@ in
           };
         };
     };
+
+  # The helpers of `lib.caisson.integrations` that read registries,
+  # modules, manifests, and exported entries.
+  integrationHelpers =
+    let
+      inherit (lib.caisson) integrations;
+      segment = type: name: { inherit type name; };
+      manifestOf = type: children: {
+        _type = "caisson-manifest";
+        inherit type children;
+      };
+    in
+    {
+      # A registry name names an entry by its last segment.
+      "test: named matches a registry name by its last segment" = {
+        expr = builtins.map (integrations.named "core") [
+          "core"
+          "caisson/core"
+          "a/b/core"
+          "hardcore"
+          "core/extra"
+        ];
+        expected = [
+          true
+          true
+          true
+          false
+          false
+        ];
+      };
+
+      # `select` returns the entries whose names name the leaf, in the
+      # order of their names, as `coreModules` does for `core`.
+      "test: select returns the entries a leaf names" = {
+        expr =
+          let
+            registry = {
+              core = "local core";
+              "listed/core" = "listed core";
+              hardcore = "another entry";
+              default = "local default";
+            };
+          in
+          {
+            core = integrations.select "core" registry;
+            default = integrations.select "default" registry;
+            coreModules = integrations.coreModules registry;
+          };
+        expected = {
+          core = [
+            "local core"
+            "listed core"
+          ];
+          default = [ "local default" ];
+          coreModules = [
+            "local core"
+            "listed core"
+          ];
+        };
+      };
+
+      # A module states its class by `_class` or by the key of the
+      # registry it was read from. A module of the class generic, a
+      # function, and a module with no key state none.
+      "test: classOfModule reads the class a module states" = {
+        expr = {
+          declared = integrations.classOfModule { _class = "nixos"; };
+          registered = integrations.classOfModule { key = "modules.homeManager.shell@project"; };
+          wrapped = integrations.classOfModule { key = "registered.modules.darwin.base@project"; };
+          generic = integrations.classOfModule { key = "modules.generic.shared@project"; };
+          function = integrations.classOfModule ({ ... }: { });
+          plain = integrations.classOfModule { };
+        };
+        expected = {
+          declared = "nixos";
+          registered = "homeManager";
+          wrapped = "darwin";
+          generic = null;
+          function = null;
+          plain = null;
+        };
+      };
+
+      # A name path reads as the address under `children` of the
+      # manifests, and the empty path as the caisson top.
+      "test: showNamePath writes a name path as an address under children" = {
+        expr = {
+          top = integrations.showNamePath [ ];
+          nested = integrations.showNamePath [
+            (segment "structural" "rack")
+            (segment "nixos" "nas-1")
+          ];
+        };
+        expected = {
+          top = "the caisson top";
+          nested = "children.structural.rack.children.nixos.nas-1";
+        };
+      };
+
+      # The exports of a manifest are a list, and an export with `only`
+      # applies to the manifests it holds true for.
+      "test: exportsOf lists the exports that apply to a manifest" = {
+        expr =
+          let
+            plain = {
+              attrset = "nixosConfigurations";
+            };
+            onlyNixos = {
+              attrset = "onlyNixos";
+              only = manifest: manifest.type == "nixos";
+            };
+          in
+          {
+            none = integrations.exportsOf { type = "structural"; };
+            one = builtins.map (export: export.attrset) (
+              integrations.exportsOf {
+                type = "nixos";
+                exportsTo = plain;
+              }
+            );
+            filtered = builtins.map (export: export.attrset) (
+              integrations.exportsOf {
+                type = "home-manager";
+                exportsTo = [
+                  plain
+                  onlyNixos
+                ];
+              }
+            );
+          };
+        expected = {
+          none = [ ];
+          one = [ "nixosConfigurations" ];
+          filtered = [ "nixosConfigurations" ];
+        };
+      };
+
+      # The nodes whose checks a configuration gathers: the
+      # configuration, its children, those inside a system, and their
+      # children in turn. A package config is left out.
+      "test: checkNodesOf walks the nested configurations" = {
+        expr = builtins.map (node: integrations.showNamePath node.namePath) (
+          integrations.checkNodesOf (
+            manifestOf "structural" {
+              nixos.laptop = manifestOf "nixos" {
+                home-manager.alice = manifestOf "home-manager" { };
+              };
+              nixpkgs.default = manifestOf "nixpkgs" { };
+              system.x86_64-linux.children.nixos.server = manifestOf "nixos" { };
+            }
+          )
+        );
+        expected = [
+          "the caisson top"
+          "children.nixos.laptop"
+          "children.nixos.laptop.children.home-manager.alice"
+          "children.system.x86_64-linux.children.nixos.server"
+        ];
+      };
+
+      # A member whose last segment is alone keeps it as its name, and
+      # members whose last segments collide gain the segments that tell
+      # them apart.
+      "test: namedByPath names members by their paths" = {
+        expr = builtins.map (item: item.name) (
+          integrations.namedByPath [
+            { path = [ (segment "nixos" "laptop") ]; }
+            {
+              path = [
+                (segment "structural" "office")
+                (segment "nixos" "server")
+              ];
+            }
+            {
+              path = [
+                (segment "structural" "lab")
+                (segment "nixos" "server")
+              ];
+            }
+          ]
+        );
+        expected = [
+          "laptop"
+          "office/server"
+          "lab/server"
+        ];
+      };
+
+      # `publicationOf` keys what `of` gives for each entry as
+      # `publish` keys the values: by output, then by system for an
+      # output keyed by system, then by name.
+      "test: publicationOf keys a value of each entry as publish keys the outputs" = {
+        expr =
+          let
+            entries = [
+              {
+                attrset = "nixosConfigurations";
+                path = [ (segment "nixos" "laptop") ];
+                value = "laptop value";
+              }
+              {
+                attrset = "packages";
+                bySystem = true;
+                system = "x86_64-linux";
+                path = [
+                  (segment "system" "x86_64-linux")
+                  (segment "nixpkgs" "hello")
+                ];
+                value = "hello value";
+              }
+            ];
+          in
+          {
+            names = integrations.publicationOf (entry: (builtins.elemAt entry.path 0).name) entries;
+            values = integrations.publish entries;
+          };
+        expected = {
+          names = {
+            nixosConfigurations.laptop = "laptop";
+            packages.x86_64-linux.hello = "hello";
+          };
+          values = {
+            nixosConfigurations.laptop = "laptop value";
+            packages.x86_64-linux.hello = "hello value";
+          };
+        };
+      };
+    };
 }

@@ -454,7 +454,12 @@ in
       inherit (entry) notes code;
     }) entries;
 
-  # What `publish` and `recordOf` key by name, `of` of each entry.
+  # `of` applied to each of `entries`, keyed as `publish` keys the
+  # outputs: by the output attribute set of each entry, then by system
+  # where the entries say `bySystem`, then by the name the entry is
+  # published under (`namedByPath`), with the refusals of `publish`.
+  # `publish` is `publicationOf (entry: entry.value)`, and `recordOf`
+  # applies it to the record of each entry.
   publicationOf =
     of: entries:
     let

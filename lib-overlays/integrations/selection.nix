@@ -34,6 +34,11 @@ let
     ;
 in
 {
+  # Whether the registry name `name` names the entry `leaf`: `name` is
+  # `leaf`, an entry the library registers itself, or ends in
+  # `/<leaf>`, as the entry `<project>/<leaf>` of a project the library
+  # lists does. `named "core" "caisson/core"` is true, and
+  # `named "core" "hardcore"` is false.
   named =
     leaf: name:
     let
@@ -42,6 +47,11 @@ in
     in
     name == leaf || (n > l && builtins.substring (n - l - 1) (l + 1) name == "/${leaf}");
 
+  # The entries of `registry` whose names name `leaf` (`named`), in the
+  # order of their names. `registry` is an attribute set of entries by
+  # name, such as the class registry `lib.caisson.modules.<class>`.
+  # `coreModules` is `select "core"`, and `defaultModuleImports` is
+  # `select "default"`.
   select =
     leaf: registry:
     builtins.map (name: registry.${name}) (builtins.filter (named leaf) (builtins.attrNames registry));

@@ -180,10 +180,12 @@
         integrations = ((prev.caisson or { }).integrations or { }) // {
           inherit (h)
             checkDeclarationsOf
+            checkNodesOf
             checkRecordOf
             checksOf
             checksOutputOf
             childrenOf
+            classOfModule
             deferOptionCheck
             deferOptionCheckFollowing
             deferOptionCheckOf
@@ -208,6 +210,7 @@
             ecosystemUnit
             inEcosystem
             exportedSelectionOf
+            exportsOf
             entriesOf
             positionAt
             positionOf
@@ -243,6 +246,8 @@
             ecosystemSpecialArgsOf
             ecosystemArgsBeside
             publish
+            publicationOf
+            namedByPath
             topValue
             resolveEcosystemSrc
             ecosystemSrcRefusalOf
@@ -262,8 +267,11 @@
             caissonModule
             mkModuleConfiguration
             moduleImportsOf
+            named
+            select
             selectionAccountOf
             showPath
+            showNamePath
             pkgSetOf
             pkgSetsForSystem
             ;
