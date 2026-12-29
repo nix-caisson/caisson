@@ -7035,6 +7035,17 @@ let
       && !probe.crossChildLevel.childless
       && probe.crossChildLevel.name == "nixops4";
 
+    # The childless evaluation of an upstream composite holds its members
+    # too: it reads them from the full manifest that caisson-core hands
+    # the composite's evaluator as `crossChildFull`.
+    nixops4UpstreamChildlessCompositeReadsItsMembers =
+      let
+        root = nixops4RootManifest (nixops4UpstreamTopWith { } [ nixops4UpstreamRoot ]);
+        childlessMembers = root.childlessManifest.value.config.members;
+      in
+      builtins.attrNames childlessMembers == builtins.attrNames root.value.config.members
+      && childlessMembers.address.resourceType == root.value.config.members.address.resourceType;
+
     # Upstream code reads a member through `members` and through
     # `config.members`: its outputs, and the member itself as the
     # resource that holds the state of another, which NixOps4's `state`
