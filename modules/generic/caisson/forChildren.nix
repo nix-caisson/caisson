@@ -120,6 +120,11 @@
         result of the childless evaluation, which `osConfig`,
         `nearestOf`, `parent` and the other readers of their ancestors
         give. The configurations of other classes do not get it.
+        Only a configuration that an integration's `mkConfiguration`
+        returns gets it: a child declared as a plain function of
+        `{ name, parent }` receives a parent without it, so a
+        configuration that the function builds does not get it, even
+        when its class is one this setting names.
         A configuration it applies to can refer to the settings of any
         configuration nested in this configuration, and a loop between
         them is a Nix infinite recursion, which the
