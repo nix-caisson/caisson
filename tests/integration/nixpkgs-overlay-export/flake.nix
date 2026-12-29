@@ -17,11 +17,11 @@
   };
 
   outputs =
-    inputs@{ self, parent, ... }:
+    inputs@{ parent, ... }:
     let
       lib = parent.lib.caisson.mkLib {
         dependencies = parent.lib.caisson.pins.flake inputs;
-        root = parent.lib.caisson.roots.flake self ./.;
+        root = parent.lib.caisson.roots.flake inputs ./.;
         name = "nixpkgs-overlay-export";
         systems = [ "x86_64-linux" ];
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };

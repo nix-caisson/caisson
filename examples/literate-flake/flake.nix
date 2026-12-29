@@ -42,7 +42,6 @@
 
   outputs =
     inputs@{
-      self,
       nixpkgs,
       flake-parts,
       caisson,
@@ -84,8 +83,8 @@
           by hand stays useful for cherry-picking or renaming an
           overlay from elsewhere.
         - `root` is the identity of the flake and where it is:
-          `roots.flake self ./.` takes the location from `./.` and the
-          revision from `self`.
+          `roots.flake inputs ./.` takes the location from `./.` and
+          the revision from `inputs.self`.
         - With a `root`, `mkLib` gives these functions for the
           arguments the call leaves out, each reading the directory of
           its name under the root's path, with `pkgOverlays` for
@@ -100,7 +99,7 @@
         # The flake pin reader: the inputs as the pinned dependencies of
         # the composition.
         dependencies = caisson.lib.caisson.pins.flake inputs;
-        root = caisson.lib.caisson.roots.flake self ./.;
+        root = caisson.lib.caisson.roots.flake inputs ./.;
 
         # The project's name, which this flake holds and which is the
         # namespace it contributes to the composed library: the `lib`

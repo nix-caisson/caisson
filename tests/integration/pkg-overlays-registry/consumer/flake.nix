@@ -13,17 +13,12 @@
   };
 
   outputs =
-    inputs@{
-      self,
-      parent,
-      producer,
-      ...
-    }:
+    inputs@{ parent, producer, ... }:
     let
       core = parent.lib.caisson;
       lib = core.mkLib {
         dependencies = core.pins.flake inputs;
-        root = core.roots.flake self ./.;
+        root = core.roots.flake inputs ./.;
         name = "consumer";
         systems = [ "x86_64-linux" ];
         defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };

@@ -175,7 +175,7 @@ pins = import (parent.outPath + "/lib-overlays/framework/pins");
 roots = import (parent.outPath + "/lib-overlays/framework/roots.nix");
 lib = core.mkLib {
   dependencies = pins.flake inputs;
-  root = roots.flake self ./.;
+  root = roots.flake inputs ./.;
   modules = lib: lib.caisson-core.mkModules (parent.outPath + "/modules");
   libOverlays = lib: lib.caisson-core.mkLibOverlays (parent.outPath + "/lib-overlays");
 };
@@ -253,7 +253,7 @@ module composition behave as expected from a consumer's perspective.
 Each integration test is a standalone flake under `tests/integration/<name>/` that:
 
 1. Takes `parent` (caisson's evaluated outputs, from the pool) as an input
-2. Calls `parent.lib.caisson.mkLib { dependencies = parent.lib.caisson.pins.flake inputs; root = parent.lib.caisson.roots.flake self ./.; ... }` to bootstrap
+2. Calls `parent.lib.caisson.mkLib { dependencies = parent.lib.caisson.pins.flake inputs; root = parent.lib.caisson.roots.flake inputs ./.; ... }` to bootstrap
 3. Uses `lib.caisson.flake-parts.mkTopConfiguration` to compose a flake
 4. Defines a `checks.<system>.<name>` derivation that succeeds if composition
    worked

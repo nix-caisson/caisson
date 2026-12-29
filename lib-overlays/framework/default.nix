@@ -29,7 +29,7 @@
 #
 #   lib = caisson.lib.caisson.mkLib {
 #     dependencies = caisson.lib.caisson.pins.flake inputs;
-#     root = caisson.lib.caisson.roots.flake self ./.;
+#     root = caisson.lib.caisson.roots.flake inputs ./.;
 #     projects = dependencies: { inherit (dependencies) caisson; };
 #     modules = lib: lib.caisson.mkModules ./modules;
 #     libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;

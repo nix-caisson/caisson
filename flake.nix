@@ -26,7 +26,7 @@
   };
 
   outputs =
-    inputs@{ self, caisson-core, ... }:
+    inputs@{ caisson-core, ... }:
     let
 
       core = caisson-core.lib.caisson-core;
@@ -40,8 +40,9 @@
       lib = core.mkLib {
         # The flake pin reader: the inputs as the pinned dependencies.
         dependencies = pins.flake inputs;
-        # The root at this directory, with its revision from `self`.
-        root = roots.flake self ./.;
+        # The root at this directory, with its revision from
+        # `inputs.self`.
+        root = roots.flake inputs ./.;
         name = "caisson";
         systems = import ./systems.nix;
         # The registrations read from modules, configs, lib-overlays and

@@ -110,6 +110,36 @@ refuses "roots.git of a directory git does not track is refused" \
   "($gitRoot (/. + \"$repo/untracked\")).outPath" \
   "which is in the git"
 
+# A flake in a git working tree whose output `received` is the set its
+# `outputs` receives, `self` included. `roots.flake` of that set is the
+# root that `roots.mkRoot` builds from the fields of `self`, with
+# `dirty` true where `self` has a `dirtyRev`: clean, with the revision
+# of the commit, and dirty, with a `dirtyRev`.
+flakeRepo="$work/flake-repo"
+mkdir "$flakeRepo"
+printf '{ outputs = inputs: { received = inputs; }; }\n' > "$flakeRepo/flake.nix"
+git -C "$flakeRepo" init -q
+git -C "$flakeRepo" add flake.nix
+git -C "$flakeRepo" commit -q -m init
+flakeRev="$(git -C "$flakeRepo" rev-parse HEAD)"
+rootOfInputs="check: let
+    inputs = (builtins.getFlake \"git+file://$flakeRepo\").received;
+    inherit (inputs) self;
+    path = /. + \"$flakeRepo\";
+    root = lib.caisson.roots.flake inputs path;
+  in
+    root == lib.caisson.roots.mkRoot (self // { dirty = self ? dirtyRev; }) path
+    && check root"
+
+NIX_CONFIG="extra-experimental-features = flakes" holds \
+  "roots.flake of the inputs of a clean git flake reads its revision from inputs.self" \
+  "($rootOfInputs) (root: root.rev == \"$flakeRev\" && !root.dirty)"
+
+printf '# dirty\n' >> "$flakeRepo/flake.nix"
+NIX_CONFIG="extra-experimental-features = flakes" holds \
+  "roots.flake of the inputs of a dirty git flake is dirty" \
+  "($rootOfInputs) (root: root.dirty && root.dirtyRev != null && root.rev == null)"
+
 # npins pins of a file, a PyPI package, a tarball and the git
 # repository, as npins writes them.
 printf 'hello\n' > "$work/hello-1.0.txt"
@@ -478,7 +508,8 @@ else
 fi
 
 # The `self` of a flake-parts caisson top whose root is `roots.flake`
-# of the `self` Nix gives a flake: its source information has the
+# of inputs that hold the `self` Nix gives a flake: its source
+# information has the
 # names of the source information Nix gives that flake, for a clean
 # git flake, a dirty one, and a path flake. FLAKE_PARTS in the
 # environment is the source of flake-parts.
@@ -497,7 +528,7 @@ selfNamesMatch="flakeRef: let
         inherit (base.dependencies) nixpkgs-lib;
         flake-parts = /. + \"$FLAKE_PARTS\";
       };
-      root = lib.caisson.roots.flake nixSelf null;
+      root = lib.caisson.roots.flake { self = nixSelf; } null;
       modules = _: base.modules;
       libOverlays = _: lib.filterAttrs (name: _: !(lib.hasPrefix \"caisson-core/\" name)) base.libOverlays;
     };
