@@ -37,12 +37,13 @@ in
   # Whether the registry name `name` names the entry `leaf` in this
   # library: `name` is `leaf`, the entry the library registers, or
   # `<project>/<leaf>`, the entry of a project the library lists in
-  # `projects`. The keys are caisson-core's `namedKeys` over the
-  # library's manifest, the rule the lib overlay selection follows. In
-  # a library that lists `caisson`, `named "core" "caisson/core"` is
-  # true, and `named "core" "hardcore"` and `named "core" "a/b/core"`
-  # are false: `a/b/core` is an entry that the listed project `a`
-  # re-exports from a project it lists.
+  # `projects`. These are the keys that caisson-core's `namedKeys`
+  # gives over the library's manifest, by the rule the lib overlay
+  # selection follows. In a library that lists `caisson` and `a`,
+  # `named "core" "caisson/core"` is true, and
+  # `named "core" "hardcore"` and `named "core" "a/b/core"` are false.
+  # `a/b/core` is an entry that the listed project `a` re-exports from
+  # a project it lists.
   named =
     leaf:
     let

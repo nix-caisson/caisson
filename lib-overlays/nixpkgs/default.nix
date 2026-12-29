@@ -68,11 +68,11 @@
       # `core`, as for lib overlays and modules.
       corePkgOverlays = namedPkgOverlays "core";
 
-      # The entries of the package overlay registry of the lib manifest
-      # `parent` named `name`, in the order of their keys. The keys are
-      # caisson-core's `namedKeys`, so an entry that a listed project
-      # re-exports from a project it lists (`<project>/<other>/default`)
-      # is not among them.
+      # The entries named `name` in the package overlay registry of the
+      # lib manifest `parent`, in the order of their keys. Their keys
+      # are those that caisson-core's `namedKeys` gives, so an entry that
+      # a listed project re-exports from a project it lists, such as
+      # `<project>/<other>/default`, is not among them.
       namedPkgOverlays =
         name: parent:
         let

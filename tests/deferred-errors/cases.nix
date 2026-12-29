@@ -505,8 +505,9 @@ in
   };
 
   # The `nixpkgs-lib` that `defaultEcosystemSrc` returns is taken
-  # before the dependency of that name, so the refusal of a source
-  # it returns offers the dependency where it returns none.
+  # before the dependency of that name. So the refusal of a source
+  # that `defaultEcosystemSrc` returns offers the dependency for where
+  # the function returns no `nixpkgs-lib`.
   nixpkgsLibSourceOfTheWrongKindFromDefaultEcosystemSrc = {
     value =
       (lib.caisson-core.mkLib {

@@ -7145,14 +7145,13 @@ in
       };
 
       # The category `lab`, which the NixOS configuration `nas-1`
-      # declares, is declared for every check the caisson top gathers,
-      # and the caisson top's manifest publishes it in
-      # `checkCategoryRecord`, with its description and its
-      # volatility. The `checkCategories` of
-      # that manifest hold the categories the caisson top declares,
+      # declares, is declared for every check the caisson top gathers.
+      # The caisson top's manifest publishes it in `checkCategoryRecord`,
+      # with its description and its volatility. The `checkCategories`
+      # of that manifest hold the categories the caisson top declares,
       # without `lab`. A category declared with different properties,
       # here `rack`, is refused where its entry is read, and the other
-      # entries read.
+      # entries can still be read.
       "test: the check category record of a caisson top holds the categories of nested configurations" = {
         expr =
           let
@@ -7202,7 +7201,7 @@ in
       };
 
       # A flake-parts caisson top publishes the same record in the
-      # manifest of the flake.
+      # flake's manifest.
       "test: a flake publishes the check category record of the categories its nested configurations declare" =
         {
           expr =
@@ -7226,9 +7225,9 @@ in
           };
         };
 
-      # The category `lab` that the test caisson top of a check of the
-      # NixOS configuration `nas-1` declares is in the check category
-      # record of the caisson top. The categories that the test caisson
+      # The test caisson top of a check of the NixOS configuration
+      # `nas-1` declares the category `lab`, and the caisson top's check
+      # category record holds it. The categories that the test caisson
       # top of a check in `perSystem` of a flake-parts caisson top
       # declares are in the `checkCategories` of the caisson top's
       # manifest.
@@ -13936,11 +13935,11 @@ in
         };
       };
       # A library that lists the project `p`. `p` exports a structural
-      # module and a package overlay as `default`, and as `u/default`
-      # the `default` of a project `u` that `p` lists and re-exports.
+      # module and a package overlay as `default`. It also exports, as
+      # `u/default`, the `default` of a project `u` that `p` lists.
       # Each records its key in `picked`. The library holds them as
-      # `p/default` and `p/u/default`, and its package config `probe`
-      # is built from the stub nixpkgs source.
+      # `p/default` and `p/u/default`. Its package config `probe` is
+      # built from the stub nixpkgs source.
       reExportingLib =
         let
           picks = label: { config.picked = [ label ]; };
@@ -13980,11 +13979,11 @@ in
         };
     in
     {
-      # A registry name names an entry when it is the entry or the
-      # entry of a project the library lists. In a library that lists
-      # `caisson` and `a`, `a/b/core`, an entry that `a` re-exports
-      # from a project it lists, does not name `core`.
-      "test: named matches the entry and the entry of a listed project" = {
+      # A registry name names an entry when it is the entry's name, or
+      # that name under a project the library lists. In a library that
+      # lists `caisson` and `a`, `a/b/core` does not name `core`: it is
+      # an entry that `a` re-exports from a project it lists.
+      "test: named matches the entry and a listed project's entry" = {
         expr = builtins.map (listingLib.caisson.integrations.named "core") [
           "core"
           "caisson/core"
@@ -14036,9 +14035,9 @@ in
       };
 
       # The default selection of a configuration holds the `default`
-      # module of a listed project `p`, and not the module `p`
-      # re-exports from a project it lists, `p/u/default`, as the
-      # default selection of lib overlays holds `p/default` alone.
+      # module of a listed project `p`, and not the module that `p`
+      # re-exports from a project it lists, `p/u/default`. The default
+      # selection of lib overlays likewise holds `p/default` alone.
       "test: the default module selection leaves out a default that a listed project re-exports" = {
         expr =
           let
@@ -14056,9 +14055,9 @@ in
         };
       };
 
-      # The package sets of a package config apply the `default`
-      # package overlay of a listed project `p` by default, and not
-      # the package overlay `p` re-exports from a project it lists,
+      # By default, the package sets of a package config apply the
+      # `default` package overlay of a listed project `p`, and not the
+      # package overlay that `p` re-exports from a project it lists,
       # `p/u/default`.
       "test: the default package overlay selection leaves out a default that a listed project re-exports" =
         {

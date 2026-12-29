@@ -30,14 +30,15 @@
   # the attributes the source publishes, each a list of names
   publishes ? [ ],
   # the sentences that end the message, saying where a source the key
-  # takes is selected; by default the three declarations a
-  # configuration's key is resolved from, in the order they are taken
+  # takes is selected; by default they name the three declarations
+  # that a configuration's key is resolved from, in the order they are
+  # taken
   remedies ? ''
     Select such a source with `ecosystemSrc = dependencies: dependencies.<name>;` on the
     configuration. Where the configuration sets no `ecosystemSrc`, returning the source as
-    `${key}` from the `defaultEcosystemSrc` function of the mkLib call selects it too, and
-    where that function returns no `${key}`, so does pinning it under the name `${key}` in
-    the `dependencies` passed to mkLib.'',
+    `${key}` from the `defaultEcosystemSrc` function of the mkLib call also selects it.
+    Where that function returns no `${key}`, pinning the source under the name `${key}` in
+    the `dependencies` passed to mkLib selects it.'',
 }:
 src:
 let
