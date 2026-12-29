@@ -12447,7 +12447,7 @@ in
       # it. That output has a single value: the hive, with the `meta` of
       # the colmena configuration. The hive has no nodes when the colmena
       # configuration declares no NixOS configuration.
-      "test: a colmena configuration named default fills colmenaHive" = {
+      "test: a colmena configuration declared as colmenaHive fills colmenaHive with its hive" = {
         expr =
           let
             hive =
@@ -12471,6 +12471,43 @@ in
           __schema = "v0.5";
           nodes = { };
           description = "probe";
+        };
+      };
+
+      # A colmena configuration declared as `homelab` is published as
+      # `configurations.caisson-colmena.homelab`, and `colmenaHive`
+      # holds its hive too. The export record entry for `colmenaHive`
+      # names the path it is derived from.
+      "test: a colmena configuration declared as homelab fills colmenaHive" = {
+        expr =
+          let
+            top = lib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.caisson-colmena.homelab = lib.caisson.caisson-colmena.mkConfiguration {
+                    ecosystemSrc = _dependencies: colmenaStub;
+                    configModule.meta.description = "homelab";
+                  };
+                };
+            };
+          in
+          {
+            names = builtins.attrNames top.configurations.caisson-colmena;
+            inherit (top.colmenaHive.metaConfig) description;
+            published = top.configurations.caisson-colmena.homelab.metaConfig.description;
+            inherit (top.caisson.manifest.exportRecord.colmenaHive) derivedFrom;
+          };
+        expected = {
+          names = [ "homelab" ];
+          description = "homelab";
+          published = "homelab";
+          derivedFrom = [
+            "configurations"
+            "caisson-colmena"
+            "homelab"
+          ];
         };
       };
 
