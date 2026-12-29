@@ -35,12 +35,14 @@ in
       The checks of this evaluation result, by name, for its system. An
       entry with a `derivation` declares a check, and it names its
       `category`. An entry without a `derivation` annotates the default
-      check of the same name that the integration of the configuration
+      check of the same name that the configuration's integration
       declares: it can turn the check off with `enable = false`, give it
-      another `description` or put it in another `category`. A check is
-      gathered under `checks.<system>` of the outputs of the caisson
-      top, under its name where no other check gathered for any system
-      has that name, and otherwise under the names of the
+      another `description`, or put it in another `category`. A
+      `description` is a clause that completes "which checks this:", as
+      in the example. It begins in lowercase and has no final period. A
+      check is gathered under `checks.<system>` of the caisson top's
+      outputs, under its name where no other check gathered for any
+      system has that name, and otherwise under the names of the
       configurations at which the paths of those checks fork and its
       name, separated by `/`, as configurations are named in an output
       keyed by system: the check `toplevel` of the NixOS configurations

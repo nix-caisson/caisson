@@ -342,7 +342,7 @@
           special =
             integrations.ecosystemSpecialArgsOf
               {
-                inherit context;
+                context = "${context}WithEcosystemArgs";
                 attr = "extraSpecialArgs";
               }
               (

@@ -1751,8 +1751,8 @@ in
     };
   };
 
-  mkExtendedLib = {
-    "test: empty overlay list returns base lib unchanged" = {
+  libOverlaysComposedThroughMkLib = {
+    "test: a library with no registered lib overlays holds the caisson namespace" = {
       expr =
         let
           myLib = mkTestLib { };
@@ -6251,7 +6251,9 @@ in
       };
 
       # caisson supplies the special argument `lib`, the composed
-      # library, so a `lib` in `ecosystemArgs.specialArgs` is refused.
+      # library, so a `lib` in `ecosystemArgs.specialArgs` is refused,
+      # and the refusal names the entry point that takes
+      # `ecosystemArgs`.
       "test: the caller's specialArgs may not name lib" = {
         expr =
           (myLib.caisson-core.finalizeTop (
@@ -6264,7 +6266,7 @@ in
           )).x86_64-linux.value.config.seenLib.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "`ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+          msg = "lib\\.caisson\\.nixos\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.specialArgs` names `lib`, which caisson supplies";
         };
       };
     };
@@ -6597,6 +6599,45 @@ in
           smoke = "arm-smoke";
         };
       };
+
+      # A disko configuration is evaluated once, with no system, and
+      # declares its default check `format` for each system through
+      # `checkDeclarations`. A disko configuration whose disko source
+      # caisson refuses, here the stand-in nixos tree, is read from the
+      # stand-in. Its check keeps the name `format` and fails with the
+      # refusal.
+      "test: a disko configuration whose source caisson refuses publishes its check format, which fails" =
+        {
+          expr =
+            let
+              diskoLib = caisson.mkLib {
+                dependencies = mockDependencies // {
+                  inherit nixosStub;
+                };
+                systems = [ "x86_64-linux" ];
+                pkgSets = stubPkgSets { default = { }; };
+                libOverlays = _lib: {
+                  disko = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/disko");
+                };
+              };
+              top = diskoLib.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.children.disko.refused = lib.caisson.disko.mkConfiguration {
+                      configModule = { };
+                      ecosystemSrc = dependencies: dependencies.nixosStub;
+                    };
+                  };
+              };
+            in
+            builtins.mapAttrs (_: check: !(builtins.tryEval check.drvPath).success) top.checks.x86_64-linux;
+          expected = {
+            format = true;
+            registries = false;
+          };
+        };
 
       # The paths of the checks `toplevel` of the NixOS configuration
       # `laptop` and of the NixOS configuration `installer` nested in it
@@ -9752,6 +9793,24 @@ in
             }
           )).config.seenLib.marker;
         expected = "from-ecosystemArgs";
+      };
+
+      # caisson supplies the special argument `osConfig`, so an
+      # `osConfig` in `ecosystemArgs.extraSpecialArgs` is refused, and
+      # the refusal names the entry point that takes `ecosystemArgs`.
+      "test: the caller's extraSpecialArgs may not name osConfig" = {
+        expr =
+          (topOf myLib (
+            myLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+              configModule = probeModule;
+              check = false;
+              ecosystemArgs.extraSpecialArgs.osConfig = { };
+            }
+          )).config.seenLib.marker;
+        expectedError = {
+          type = "ThrownError";
+          msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `osConfig`, which caisson supplies";
+        };
       };
 
       # An `ecosystemSrc` naming the declared source names the source

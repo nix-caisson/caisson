@@ -181,9 +181,10 @@ in
   # Each check it returns is
   # `{ derivation; category; description; }`: `derivation` is the
   # derivation of the check for that system, `category` is the name
-  # of a category of checks, and `description` is a sentence saying
-  # what the check checks. The nixos integration declares the check
-  # `toplevel` with
+  # of a category of checks, and `description` is a clause that
+  # completes "which checks this:" and says what the check checks.
+  # The description begins in lowercase and has no final period.
+  # The nixos integration declares the check `toplevel` with
   # `checks = { outputs, ... }: { toplevel = { derivation = outputs.toplevel; … }; }`.
   # A configuration annotates a default check, or turns it off,
   # with the entry of the same name in `caisson.checks`. An
@@ -350,10 +351,13 @@ in
           # configurations of another may be read from the source,
           # so the configuration is the unit the refusal confines.
           # The stand-in declares `caisson.checks`, which the checks
-          # of every configuration are read from where the
-          # integration returns no `checkDeclarations`, so the
-          # default checks of the integration are published under
-          # their names and fail with the refusal.
+          # of every configuration are read from. Where the
+          # integration returns `checkDeclarations`, the stand-in
+          # returns `checkDeclarations` too, read from its
+          # `caisson.checks`, for each system that the integration's
+          # `checkDeclarations` names. So the integration's default
+          # checks are published under their names and fail with the
+          # refusal.
           ofIntegration = evaluate (
             if builtins.functionArgs evaluate ? crossChildFull then
               given
@@ -394,7 +398,23 @@ in
                 in
                 final.genAttrs (if names.success then names.value else [ ]) (_: null);
               ecosystems = evaluatedEcosystems;
-            };
+            }
+            // (
+              if ofIntegration ? checkDeclarations then
+                {
+                  checkDeclarations =
+                    let
+                      systems = builtins.tryEval (builtins.attrNames ofIntegration.checkDeclarations);
+                      declared = checkDeclarationsOf {
+                        option = evaluation.options.caisson.checks;
+                        value = evaluation.config.caisson.checks;
+                      };
+                    in
+                    final.genAttrs (if systems.success then systems.value else [ ]) (_: declared);
+                }
+              else
+                { }
+            );
           evaluated = if refused then standIn else ofIntegration;
           config = evaluated.config or evaluated.value.config;
           options =

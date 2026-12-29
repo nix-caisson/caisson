@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
 # A darwin module with which a nix-darwin configuration activates the
-# profiles nested in that nix-darwin configuration, as the NixOS module
-# `profile-activation`
-# does for a NixOS configuration: see there.
+# profiles nested in that nix-darwin configuration, as the `generic`
+# module `profile-activation` does for a NixOS configuration: see
+# there.
 #
 # A step of the `postActivation` script of the nix-darwin configuration
 # runs `activate` of each profile of the system as root, and of each
