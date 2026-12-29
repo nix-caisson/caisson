@@ -6914,7 +6914,7 @@ let
           configModule =
             { lib, ... }:
             {
-              imports = [ (lib.caisson.integrations.configurationsModuleFor [ "greeter" ]) ];
+              imports = [ (lib.caisson.integrations.childrenModuleFor [ "greeter" ]) ];
               caisson.children.greeter.hello = greeterConfiguration lib;
               caisson.children.caisson-nixops4-composite.nixops4 =
                 lib.caisson.caisson-nixops4-composite.mkConfiguration

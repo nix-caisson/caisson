@@ -212,9 +212,9 @@
             positionAt
             positionOf
             projectOfFile
-            configurationsModuleFor
+            childrenModuleFor
             integrationsOfLib
-            configurationsModuleOfLib
+            childrenModuleOfLib
             configurationClasses
             integrationsIn
             integrationsDeclaringIn

@@ -1023,7 +1023,7 @@ in
     # configuration imports: the names under `caisson.children`.
     "test: an integration has the module that declares its configurations" = {
       expr = {
-        key = lib.caisson.nixos.configurationsModule.key;
+        key = lib.caisson.nixos.childrenModule.key;
         declared = lib.caisson.integrations.integrationsIn {
           caisson = {
             children.nixos = { };
@@ -1034,7 +1034,7 @@ in
         };
       };
       expected = {
-        key = "caisson-configurations:nixos";
+        key = "caisson-children:nixos";
         declared = [ "nixos" ];
       };
     };
@@ -11855,15 +11855,15 @@ in
       };
     in
     {
-      "test: an owner has mkModule and the module of its configurations" = {
+      "test: an owner has mkModule and the module of its children" = {
         expr = {
           hasMkModule = builtins.isFunction declaringLib.caisson.probe.mkModule;
-          configurationsModule = declaringLib.caisson.probe.configurationsModule.key;
+          childrenModule = declaringLib.caisson.probe.childrenModule.key;
           marker = declaringLib.caisson.probe.marker;
         };
         expected = {
           hasMkModule = true;
-          configurationsModule = "caisson-configurations:probe";
+          childrenModule = "caisson-children:probe";
           marker = true;
         };
       };
@@ -12598,7 +12598,7 @@ in
   # that lists the project composes the overlay, and every configuration
   # evaluated over that library has the option
   # `caisson.children.greeter` from the core module of caisson,
-  # with no module of the project that imports `configurationsModule`.
+  # with no module of the project that imports `childrenModule`.
   # A configuration of the integration holds the options of caisson
   # from `frameworkModules`, though caisson registers no `core` for its
   # class.

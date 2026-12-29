@@ -10,11 +10,11 @@
 }:
 let
   inherit (h)
+    childrenModuleFor
+    childrenModuleOf
+    childrenOptionsOf
     classOfModule
     configurationTypeOf
-    configurationsModuleFor
-    configurationsModuleOf
-    configurationsOptionsOf
     integrationsDeclaringIn
     integrationsIn
     integrationsOfLib
@@ -180,7 +180,7 @@ in
             is defined with a ${declared} configuration, and the option takes a
             ${integration} configuration.'';
         in
-        if (lib.caisson.${declared} or { }) ? configurationsModule then
+        if (lib.caisson.${declared} or { }) ? childrenModule then
           ''
             ${defined} Declare it under `caisson.children.${declared}`.
           ''
@@ -241,7 +241,7 @@ in
   # result holds `namespace`, the value of `lib.caisson.<name>`: the
   # entry points, the class, the registration form `mkModule` bound to the
   # class, the option types `types` (`typesOf`) built from the
-  # name and the class, `configurationsModule`, and whatever
+  # name and the class, `childrenModule`, and whatever
   # `extra` adds beside them (variants, and the composition an alt
   # over the class reads). The overlay file writes the namespace under its key,
   # since the output attribute names of an overlay must not depend
@@ -306,7 +306,7 @@ in
           class
           ;
         types = typesOf final { inherit name class; };
-        configurationsModule = configurationsModuleOf name;
+        childrenModule = childrenModuleOf name;
       }
       // (if findsModuleByName then { inherit mkConfigurations; } else { })
       // (if top == null then { } else { inherit mkTopConfiguration; })
@@ -326,22 +326,22 @@ in
   # `laptop` in `caisson.children.nixos.laptop`, and the
   # manifest of the childless evaluation of its parent. The core module of caisson
   # declares these options for every integration of the composed
-  # library (`configurationsModuleOfLib`), whichever project added
+  # library (`childrenModuleOfLib`), whichever project added
   # it to `lib.caisson`, so a configuration evaluated over that
   # library imports this module beside it only to declare the
   # options twice.
-  configurationsModuleOf = name: configurationsModuleFor [ name ];
+  childrenModuleOf = name: childrenModuleFor [ name ];
 
-  # The module that declares the options `configurationsModuleOf`
+  # The module that declares the options `childrenModuleOf`
   # declares, for several integrations at once.
-  configurationsModuleFor = names: {
-    key = "caisson-configurations:${builtins.concatStringsSep "," names}";
+  childrenModuleFor = names: {
+    key = "caisson-children:${builtins.concatStringsSep "," names}";
     imports = [
       (
         { lib, ... }:
         let
           exported = lib.types.functionTo (lib.types.lazyAttrsOf lib.types.raw);
-          byName = genAttrs names (name: configurationsOptionsOf { inherit lib exported; } name);
+          byName = genAttrs names (name: childrenOptionsOf { inherit lib exported; } name);
           setting = setting: builtins.mapAttrs (_: options: options.${setting}) byName;
         in
         {
@@ -368,7 +368,7 @@ in
   # integration only where a module defines them
   # (`integrationsDeclaringIn`). `exported` is the type of
   # `exported`, the same for every integration.
-  configurationsOptionsOf =
+  childrenOptionsOf =
     { lib, exported }:
     name:
     let
@@ -465,7 +465,7 @@ in
 
   # The integrations of a composed library that own their
   # configurations: the names under `lib.caisson` whose value has the
-  # `configurationsModule` that `mkIntegration` publishes. An alt
+  # `childrenModule` that `mkIntegration` publishes. An alt
   # integration has none, since its configurations are declared
   # under the integration it evaluates the class of. The registries
   # are left out, since reading `lib.caisson.configs` checks the
@@ -491,7 +491,7 @@ in
         let
           value = lib.caisson.${name};
         in
-        builtins.isAttrs value && value ? configurationsModule
+        builtins.isAttrs value && value ? childrenModule
       )
     ) (builtins.attrNames lib.caisson);
 
@@ -502,7 +502,7 @@ in
   # each composed library and not once for each evaluation, and it
   # is one module for all of them, as one module costs the module
   # system less than a module for each.
-  configurationsModuleOfLib = configurationsModuleFor (integrationsOfLib final);
+  childrenModuleOfLib = childrenModuleFor (integrationsOfLib final);
 
   # The classes of the configurations of the integrations of this
   # library, each once: the `class` of each integration that
@@ -520,7 +520,7 @@ in
   );
 
   # The integrations whose configurations a configuration can
-  # declare as child configurations: those whose `configurationsModule` its modules
+  # declare as child configurations: those whose `childrenModule` its modules
   # import, read from its options: the names under
   # `caisson.children`.
   integrationsIn = options: builtins.attrNames (options.caisson.children or { });
