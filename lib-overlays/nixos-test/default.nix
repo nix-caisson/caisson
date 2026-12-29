@@ -274,7 +274,7 @@
               test = {
                 derivation = outputs.test;
                 category = "vm";
-                description = "The test driver starts the nodes of the test and the test script passes.";
+                description = "the test driver starts the nodes of the test and the test script passes";
               };
             };
           evaluate = evaluate args;

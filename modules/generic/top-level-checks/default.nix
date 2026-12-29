@@ -37,7 +37,9 @@ in
       `category`. An entry without a `derivation` annotates the default
       check of the same name that the integration of the configuration
       declares: it can turn the check off with `enable = false`, give it
-      another `description` or put it in another `category`. A check is
+      another `description` or put it in another `category`. A
+      `description` is a clause that completes "which checks this:",
+      lowercase and without a final period, as in the example. A check is
       gathered under `checks.<system>` of the outputs of the caisson
       top, under its name where no other check gathered for any system
       has that name, and otherwise under the names of the

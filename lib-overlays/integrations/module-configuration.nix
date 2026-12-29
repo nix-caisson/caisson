@@ -181,9 +181,10 @@ in
   # Each check it returns is
   # `{ derivation; category; description; }`: `derivation` is the
   # derivation of the check for that system, `category` is the name
-  # of a category of checks, and `description` is a sentence saying
-  # what the check checks. The nixos integration declares the check
-  # `toplevel` with
+  # of a category of checks, and `description` says what the check
+  # checks, as a clause that completes "which checks this:",
+  # lowercase and without a final period. The nixos integration
+  # declares the check `toplevel` with
   # `checks = { outputs, ... }: { toplevel = { derivation = outputs.toplevel; … }; }`.
   # A configuration annotates a default check, or turns it off,
   # with the entry of the same name in `caisson.checks`. An
