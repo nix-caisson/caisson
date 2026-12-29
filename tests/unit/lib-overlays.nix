@@ -1752,7 +1752,7 @@ in
   };
 
   libOverlaysComposedThroughMkLib = {
-    "test: empty overlay list returns base lib unchanged" = {
+    "test: a library with no registered lib overlays holds the caisson namespace" = {
       expr =
         let
           myLib = mkTestLib { };
