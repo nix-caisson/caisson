@@ -153,7 +153,9 @@
 
       # A composite configuration of the module class `class`, evaluated
       # with the modules `baseModules` returns for the NixOps4 source,
-      # the member path and the finalized members, and the `members`
+      # the member path, the finalized members and `crossChildFull`, the
+      # full manifest of the composite where it sets
+      # `unsafeCrossChildReferences` (null elsewhere), and the `members`
       # module argument `membersArg` returns. The native integration
       # evaluates its class with NixOps4's provider declarations and
       # `nativeMembersArg`; the upstream-compatible integration builds on
@@ -176,7 +178,11 @@
           # `ecosystemArgs` is merged over the call last.
           evaluate =
             args:
-            { lib, manifest }:
+            {
+              lib,
+              manifest,
+              crossChildFull ? null,
+            }:
             let
               selection = lib.caisson.integrations;
               path = resources.absoluteMemberPathOf manifest;
@@ -220,10 +226,17 @@
               # The modules of a module evaluation in which the
               # `members` module argument is what `members` returns for
               # its evaluated options, and the base modules receive
-              # `finalized`.
+              # `finalized` and `crossChildFull`.
               modulesWith =
                 { members, finalized }:
-                baseModules { inherit src path finalized; }
+                baseModules {
+                  inherit
+                    src
+                    path
+                    finalized
+                    crossChildFull
+                    ;
+                }
                 ++ [
                   (selection.caissonModule {
                     key = "caisson.${type}.members";

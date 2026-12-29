@@ -6455,26 +6455,53 @@ let
       (hiveWith { system = "x86_64-linux"; }).introspect readProbe == "the set the composition declares"
       && !(builtins.tryEval ((hiveWith { }).introspect readProbe)).success;
 
-    # `nodes` is the nodes themselves: the NixOS configurations nested
-    # in the colmena configuration, read from the evaluation result
-    # of the colmena configuration with its children, through
-    # `unsafeCrossChildReferences`. Each node records the colmena configuration as the
-    # level whose full evaluation it gets.
-    colmenaUpstreamNodesAreTheNodes =
+    # `nodes` holds every node of the hive, so two nodes read each other
+    # through it, as in colmena. The colmena configuration builds it in
+    # its full evaluation and hands it to each node as a special
+    # argument, so no node gets the full evaluation of the colmena
+    # configuration as `crossChildLevel`.
+    colmenaUpstreamNodesReadEachOther =
       let
-        colmena = upstreamHiveTop.caisson.manifest.children.colmena.colmenaHive;
-        alpha = colmena.children.system.x86_64-linux.children.nixos.alpha;
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.colmena.configurations.colmenaHive = lib.caisson.colmena.mkConfiguration {
+                system = "x86_64-linux";
+                hive = {
+                  defaults =
+                    { name, ... }:
+                    {
+                      imports = [ minimalNixosBase ];
+                      networking.hostName = name;
+                    };
+                  alpha =
+                    { nodes, ... }:
+                    {
+                      environment.etc.peer.text = nodes.beta.config.networking.hostName;
+                      environment.etc.peer-names.text = builtins.concatStringsSep "," (builtins.attrNames nodes);
+                    };
+                  beta =
+                    { nodes, ... }:
+                    {
+                      environment.etc.peer.text = nodes.alpha.config.networking.hostName;
+                    };
+                };
+              };
+            };
+        };
+        etc = node: top.colmenaHive.nodes.${node}.config.environment.etc;
+        colmena = top.caisson.manifest.children.colmena.colmenaHive;
+        nodeManifests = builtins.attrValues colmena.children.system.x86_64-linux.children.nixos;
       in
-      alpha.crossChildLevel != null
-      && !alpha.crossChildLevel.childless
-      && alpha.crossChildLevel.name == "colmenaHive"
-      &&
-        alpha.crossChildLevelPath == [
-          {
-            type = "colmena";
-            name = "colmenaHive";
-          }
-        ];
+      (etc "alpha").peer.text == "beta"
+      && (etc "alpha").peer-names.text == "alpha,beta"
+      && (etc "beta").peer.text == "alpha"
+      && builtins.length nodeManifests == 2
+      && builtins.all (
+        node: node.crossChildLevel == null && node.crossChildLevelPath == null
+      ) nodeManifests;
 
     # `unsafeCrossChildReferences.nixos = false` turns off a true that
     # it beats. A structural configuration that sets it to false through
@@ -7007,6 +7034,17 @@ let
       probe.crossChildLevel != null
       && !probe.crossChildLevel.childless
       && probe.crossChildLevel.name == "nixops4";
+
+    # The childless evaluation of an upstream composite holds its members
+    # too: it reads them from the full manifest that caisson-core hands
+    # the composite's evaluator as `crossChildFull`.
+    nixops4UpstreamChildlessCompositeReadsItsMembers =
+      let
+        root = nixops4RootManifest (nixops4UpstreamTopWith { } [ nixops4UpstreamRoot ]);
+        childlessMembers = root.childlessManifest.value.config.members;
+      in
+      builtins.attrNames childlessMembers == builtins.attrNames root.value.config.members
+      && childlessMembers.address.resourceType == root.value.config.members.address.resourceType;
 
     # Upstream code reads a member through `members` and through
     # `config.members`: its outputs, and the member itself as the

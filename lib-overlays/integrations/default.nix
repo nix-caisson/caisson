@@ -1846,8 +1846,15 @@
                     if (selection.args.configModule or null) == null then selection.integration or type else null;
                 }
             );
+          # caisson-core hands `crossChildFull` to an `evaluate` that
+          # names it, so this one names it and passes it on to the
+          # integration's `evaluate` where that names it too.
           evaluate =
-            given:
+            {
+              lib,
+              manifest,
+              crossChildFull ? null,
+            }@given:
             let
               # What the integration evaluates. A source the
               # configuration reads that caisson refuses
@@ -1867,7 +1874,12 @@
               # integration returns no `checkDeclarations`, so the
               # default checks of the integration are published under
               # their names and fail with the refusal.
-              ofIntegration = evaluate given;
+              ofIntegration = evaluate (
+                if builtins.functionArgs evaluate ? crossChildFull then
+                  given
+                else
+                  builtins.removeAttrs given [ "crossChildFull" ]
+              );
               evaluatedEcosystems = ofIntegration.ecosystems or { };
               refusals = builtins.concatMap (
                 account:
@@ -2438,7 +2450,12 @@
                     );
               }
               # How the configuration selected its modules.
-              // (if selection == null then { } else { moduleImports = selectionAccountOf selection given; })
+              // (
+                if selection == null then
+                  { }
+                else
+                  { moduleImports = selectionAccountOf selection { inherit lib manifest; }; }
+              )
               # The dependencies the configuration and its child
               # configurations at any depth are evaluated with.
               // (

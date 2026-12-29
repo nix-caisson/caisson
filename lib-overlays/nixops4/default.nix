@@ -138,8 +138,9 @@
       # from the definitions of `members`, since its value is the
       # members' configs: in the full evaluation those of the members
       # the composite finalized (`finalized`), and in the childless
-      # evaluation those in the result of the full evaluation, which the
-      # composite reads through
+      # evaluation those in the result of the full evaluation
+      # (`crossChildFull`), which caisson-core hands the evaluator of
+      # the composite because the composite sets
       # `unsafeCrossChildReferences`. The root is a composite: a root
       # whose `resourceType` is defined is refused where its members are
       # read, as NixOps4 refuses a root that is a resource. A member is
@@ -150,6 +151,7 @@
           src,
           path,
           finalized,
+          crossChildFull,
         }:
         final.caisson.integrations.caissonModule {
           key = "caisson.nixops4.memberComponents";
@@ -182,10 +184,8 @@
                   lib.filterAttrs (name: _: kinds.${name} == kind) declared;
               members =
                 if manifest.childless then
-                  let
-                    full = manifest.crossChildFull;
-                  in
-                  (full.children.${compositeType} or { }) // (full.children.${resourceType} or { })
+                  (crossChildFull.children.${compositeType} or { })
+                  // (crossChildFull.children.${resourceType} or { })
                 else
                   finalized;
             in
@@ -273,10 +273,18 @@
               src,
               path,
               finalized,
+              crossChildFull,
             }:
             componentBase src
             ++ [
-              (membersModule ctx { inherit src path finalized; })
+              (membersModule ctx {
+                inherit
+                  src
+                  path
+                  finalized
+                  crossChildFull
+                  ;
+              })
             ];
           membersArg = { config, ... }: config.members;
         } (componentArgs ctx modules // settings);

@@ -16,10 +16,10 @@
 # any configuration: the framework modules and the default selection.
 #
 # `nodes` is what colmena hands its nodes: every node, so that a node
-# can use the settings of another. The colmena configuration sets
-# `unsafeCrossChildReferences` for its nearest NixOS configurations, so
-# each node gets the full evaluation of the colmena configuration and
-# `nodes` is the nodes themselves. A loop among nodes that refer to
+# can use the settings of another. The colmena configuration builds it
+# in its full evaluation, from the NixOS configurations its manifest
+# holds as children (`lib.caisson-core.evalManifest`), and hands it to
+# each node as a special argument. A loop among nodes that refer to
 # each other is a Nix infinite recursion, as it is in colmena.
 #
 # The colmena configuration builds the hive from the NixOS
@@ -183,14 +183,13 @@
         src: hive:
         { lib, ... }:
         let
-          # The nodes as the `nodes` special argument: the NixOS
-          # configurations nested in this colmena configuration,
-          # each evaluated, from the result of the full evaluation of
-          # this configuration. A node gets that evaluation result through
-          # `unsafeCrossChildReferences`, set below, which records this
-          # on each node. That evaluation result is the configuration
-          # this module runs in, so its manifest here holds the same
-          # children.
+          # The nodes as the `nodes` special argument: the values of
+          # the NixOS configurations nested in this colmena
+          # configuration. This module runs in the full evaluation of
+          # the colmena configuration, whose manifest
+          # (`lib.caisson-core.evalManifest`) holds those
+          # configurations as its children, and each node receives
+          # them through its special arguments.
           full = lib.caisson-core.evalManifest;
           nodes =
             builtins.foldl'
@@ -204,9 +203,6 @@
         in
         {
           meta = builtins.removeAttrs hive.meta evaluationMetaKeys;
-          # Colmena hands every node the other nodes, so the nodes get
-          # the full evaluation of this configuration.
-          caisson.forNearestChildren.unsafeCrossChildReferences.nixos = true;
           caisson.nixos.configurations = builtins.mapAttrs (
             name: _: lib.caisson.nixos.mkConfigurationWithEcosystemArgs (nodeArgs src hive nodes name [ ])
           ) hive.nodes;
