@@ -6914,7 +6914,7 @@ let
           configModule =
             { lib, ... }:
             {
-              imports = [ (lib.caisson.integrations.configurationsModuleFor [ "greeter" ]) ];
+              imports = [ (lib.caisson.integrations.childrenModuleFor [ "greeter" ]) ];
               caisson.children.greeter.hello = greeterConfiguration lib;
               caisson.children.caisson-nixops4-composite.nixops4 =
                 lib.caisson.caisson-nixops4-composite.mkConfiguration
@@ -12514,7 +12514,8 @@ let
       && declared.checks.x86_64-linux.registries.message == ""
       && record.category == "eval"
       &&
-        builtins.map (position: position.file) record.code == [ "lib-overlays/integrations/default.nix" ];
+        builtins.map (position: position.file) record.code
+        == [ "lib-overlays/integrations/registries-check.nix" ];
 
     # The module system gives a module with no file the file of the
     # module that imports it. The registry wraps each entry in such

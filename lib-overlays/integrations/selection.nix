@@ -1,0 +1,651 @@
+# SPDX-License-Identifier: MIT
+#
+# The selection of registered modules: entries by name, the framework
+# module of a class, the config module of a configuration, the keys of
+# registered modules, and the selections that `moduleImports` and the
+# configurations above make.
+{
+  final,
+  closure-lib,
+  h,
+}:
+let
+  inherit (h)
+    appliedSelection
+    classOfModule
+    defaultSelectionOf
+    inSource
+    inlineModuleFile
+    innerKeyOf
+    isRefusalModule
+    moduleImportsOf
+    named
+    positionOf
+    raiseRefusal
+    readerKeyOf
+    refusalModule
+    refusalModuleRaising
+    registryKeyOf
+    registryPartsOf
+    select
+    showDefinitionFile
+    showNamePath
+    showPath
+    ;
+in
+{
+  # Whether the registry name `name` names the entry `leaf`: `name` is
+  # `leaf`, an entry the library registers itself, or ends in
+  # `/<leaf>`, as the entry `<project>/<leaf>` of a project the library
+  # lists does. `named "core" "caisson/core"` is true, and
+  # `named "core" "hardcore"` is false.
+  named =
+    leaf: name:
+    let
+      n = builtins.stringLength name;
+      l = builtins.stringLength leaf;
+    in
+    name == leaf || (n > l && builtins.substring (n - l - 1) (l + 1) name == "/${leaf}");
+
+  # The entries of `registry` whose names name `leaf` (`named`), in the
+  # order of their names. `registry` is an attribute set of entries by
+  # name, such as the class registry `lib.caisson.modules.<class>`.
+  # `coreModules` is `select "core"`, and `defaultModuleImports` is
+  # `select "default"`.
+  select =
+    leaf: registry:
+    builtins.map (name: registry.${name}) (builtins.filter (named leaf) (builtins.attrNames registry));
+
+  # The framework module of `class`, over the registry of the
+  # class in the composition an evaluation runs in. The core of
+  # caisson itself is read from the closure, so it is there
+  # however the integration was registered. A class that caisson
+  # registers no `core` for, such as the class of an integration
+  # that a project adds to `lib.caisson`, gets the options of
+  # caisson and the checks at the top level of its options, as the
+  # `core` of the `nixos` class imports them.
+  frameworkModules =
+    class: registry:
+    [
+      {
+        key = "caisson.${class}";
+        imports = [
+          (closure-lib.caisson.modules.${class}.core or {
+            imports = [
+              closure-lib.caisson.modules.generic.caisson
+              closure-lib.caisson.modules.generic.top-level-checks
+            ];
+          }
+          )
+        ];
+      }
+    ]
+    ++ select "core" registry;
+
+  # The module of a configuration of the integration `integration`
+  # named `name`, in the evaluation whose lib is `lib`:
+  # `configModule` when the configuration was given one, else the
+  # configuration registered under its name for that integration
+  # (`lib.caisson.configs.<integration>.<name>`). A nixos-minimal
+  # configuration named `small` takes `configs/nixos-minimal/small`
+  # and never `configs/nixos/small`. A configuration with no name is
+  # a caisson top whose mkLib call passes no `name`. It has no config
+  # module, and returns null, when nothing is registered for its
+  # integration, as in a project that only registers modules. With
+  # configurations registered for its integration, it is refused,
+  # with their names: the `name` left out of mkLib would otherwise
+  # evaluate an empty caisson top. A named configuration
+  # with nothing registered under its name is refused, with the
+  # names that are registered, so a misspelled name fails here
+  # rather than evaluating an empty configuration. A configuration
+  # takes no file by its name that it or a configuration it is
+  # nested in took by its name: the file of a configuration is not
+  # available to the configurations nested inside it. A file that
+  # declares a configuration of its integration under its own name,
+  # or two files that declare each other's configurations, would
+  # otherwise nest without end. The configurations above are read
+  # from `ancestors` of the manifest of the evaluation
+  # (`lib.caisson-core.evalManifest`), each with the `configGroup`
+  # it took its file from by its name (`mkModuleConfiguration`). Such
+  # a configuration is refused, with the configuration above that
+  # took the file, whether or not it is `optional`. A configuration
+  # given `configModule` is not checked, and the file stays
+  # registered for everything else that reads the registry. With `optional`,
+  # it has no config module and returns null: the structural
+  # integration passes it for a nested configuration and for a
+  # caisson top with nothing registered for the integration, and
+  # the nixpkgs config `default` passes it. A
+  # configuration declared with no config module passes
+  # `configModule = { };`. A module given is returned as it was
+  # given, except an inline module, which is returned with a
+  # `_file` that names it as the inline module of the
+  # configuration, with its path (`inlineModuleFile`), so the
+  # errors of the module system about its definitions name it.
+  # Every entry of the registry is keyed
+  # `configs.<integration>.<name>@<project>` (`lib.caisson.configs`),
+  # so the `declaration` event of a module from the registry names
+  # its entry, whether it was taken here or given
+  # (`declarationEventsOf`).
+  configModuleOf =
+    {
+      lib,
+      integration,
+      name,
+      configModule ? null,
+      optional ? false,
+    }:
+    let
+      configs = lib.caisson.configs or { };
+      registered = configs.${integration} or { };
+      names = builtins.attrNames registered;
+      # The configuration above this one that took the file
+      # registered under `name` by its name, null for none.
+      manifest = lib.caisson-core.evalManifest or null;
+      takenAbove =
+        if manifest == null then
+          null
+        else
+          final.findFirst (
+            above: (above.name or null) == name && (above.configGroup or null) == integration
+          ) null (manifest.ancestors or [ ]);
+      # The groups of the registry that name no integration and hold
+      # an entry under the name of the configuration. Reading such
+      # an entry raises the error that says where it belongs.
+      misplaced = builtins.filter (
+        group:
+        let
+          value = (lib.caisson or { }).${group} or null;
+        in
+        !(builtins.isAttrs value && value ? class && value ? mkConfiguration) && configs.${group} ? ${name}
+      ) (builtins.attrNames configs);
+      # Whether a module given is inline: a function, or an attribute
+      # set with no `_file` and no `key`. A file, and a module from
+      # the registry, which carries its key, keep the file they
+      # have.
+      isInline =
+        module:
+        !(builtins.isPath module || builtins.isString module)
+        && !(builtins.isAttrs module && (module ? _file || module ? key));
+      # An inline module with the `_file` `file`, where the module
+      # has none. The module stays where it was given, so its
+      # definitions merge in the order of the modules beside it: an
+      # attribute set gains the attribute, and a function returns
+      # its module with it where it returns an attribute set. A
+      # function that returns anything else returns it unchanged,
+      # so the module system refuses it as it refuses any module
+      # that does not look like a module.
+      withFileOnSet =
+        file: module:
+        if builtins.isAttrs module && !(module ? _file) then module // { _file = file; } else module;
+      withFile =
+        file: module:
+        if final.isFunction module then
+          final.setFunctionArgs (args: withFileOnSet file (module args)) (final.functionArgs module)
+        else
+          withFileOnSet file module;
+    in
+    if configModule != null then
+      if manifest != null && isInline configModule then
+        withFile (inlineModuleFile manifest) configModule
+      else
+        configModule
+    else if name == null then
+      if optional || names == [ ] then
+        null
+      else
+        refusalModule ''
+          caisson: the ${integration} configuration at the caisson top has no name, since the mkLib call
+          passes no `name`, and it is given no `configModule`. The configurations
+          registered for ${integration} are ${builtins.concatStringsSep ", " names}.
+          Set `name` in the mkLib call to the name of the configuration registered
+          as the caisson top, pass the module as `configModule`, or pass
+          `configModule = { };` to declare the caisson top with no config module.
+        ''
+    else if registered ? ${name} then
+      if takenAbove == null then
+        registered.${name}
+      else
+        refusalModule ''
+          caisson: the ${integration} configuration `${name}` at ${showNamePath (final.caisson-core.namePathOf manifest)}
+          is given no `configModule`, and the configuration registered under its name,
+          at configs/${integration}/${name}, is the file of the ${takenAbove.type} configuration `${name}`
+          it is nested in, at ${showNamePath (final.caisson-core.namePathOf takenAbove)}. The file of a configuration is not
+          available to the configurations nested inside it, so that a configuration
+          does not nest itself without end.
+          Declare the nested configuration under another name, or pass its module as `configModule`.
+        ''
+    else if optional then
+      null
+    else if misplaced != [ ] then
+      refusalModuleRaising configs.${builtins.head misplaced}.${name}
+    else
+      refusalModule ''
+        caisson: the ${integration} configuration `${name}` is given no `configModule`, and
+        no configuration is registered under its name, at configs/${integration}/${name}.
+        The configurations registered for ${integration} are ${
+          if names == [ ] then "none" else builtins.concatStringsSep ", " names
+        }.
+        Register the configuration under its name, pass the module as `configModule`, or
+        pass `configModule = { };` to declare the configuration with no config module.
+      '';
+
+  # A module an integration adds to the modules of a configuration, keyed
+  # `key` (`caisson.<class>.<purpose>`) and named by the file `file`
+  # (`caisson-<class>:<purpose>`). The wrapper carries the file, so
+  # its `declaration` event names it even where `module` is a
+  # function, and the key names the module in the history of the
+  # evaluation.
+  caissonModule =
+    {
+      key,
+      file,
+      module,
+    }:
+    {
+      inherit key;
+      _file = file;
+      imports = [ module ];
+    };
+
+  # The parts of the key of a module of the registry,
+  # `modules.<class>.<name>@<project>`: the registry key and the
+  # project that registered the module, null where the library
+  # names no project. The project is what follows the last `@`, so
+  # a registry name may hold an `@` of its own.
+  registryPartsOf =
+    key:
+    let
+      parts = final.splitString "@" key;
+      registered = final.last parts;
+      split = builtins.length parts >= 2;
+    in
+    {
+      key = if split then builtins.concatStringsSep "@" (final.init parts) else key;
+      project = if !split || registered == "" then null else registered;
+    };
+
+  # The registry key of a module of the registry, null for any
+  # other module.
+  registryKeyOf =
+    module:
+    if builtins.isAttrs module && final.hasPrefix "modules." (module.key or "") then
+      (registryPartsOf module.key).key
+    else
+      null;
+
+  # The key of the module that a registered module wraps,
+  # `registered.modules.<class>.<name>@<project>` (`keyedModules`),
+  # null where it wraps none. `module` is a module of the registry
+  # or a node of an import graph, which holds the modules it
+  # imports in the same place.
+  innerKeyOf =
+    module:
+    let
+      imported = if builtins.isAttrs module then module.imports or [ ] else [ ];
+      first = if imported == [ ] then null else builtins.head imported;
+      key = if builtins.isAttrs first then first.key or null else null;
+    in
+    if builtins.isString key && final.hasPrefix "registered.modules." key then key else null;
+
+  # The key of a registered module in the registry of the library
+  # `lib`, the library of the configuration whose record names the
+  # module, null for a module that is not from a registry. `module`
+  # is a module of a registry or a node of an import graph. The key
+  # it carries, `modules.<class>.<name>@<project>`, names it as the
+  # registry it was read from names it. The key of the module it
+  # wraps names it as the registry of the project that registered
+  # it names it, whichever registry it was read from
+  # (`innerKeyOf`).
+  #
+  # A module read from another registry carries the key of that
+  # registry: the NixOS module `default` of caisson adds
+  # `nixos-parent` from the library of caisson, where it has no
+  # prefix. The result is the key of the entry of `lib` that wraps
+  # the same module, `modules.homeManager.caisson/nixos-parent` in a
+  # library that lists caisson as `caisson`. So a key with no prefix
+  # names an entry that the library registers itself.
+  #
+  # A module that no entry of `lib` wraps is keyed by the key of the
+  # module it wraps, `registered.modules.<class>.<name>@<project>`,
+  # with its name in the registry of the project that registered it,
+  # as `registered.modules.homeManager.extra@elsewhere`. A key of an
+  # entry of `lib` starts with `modules.`, whatever the name of the
+  # entry holds, so this key names no entry of `lib`. A project name
+  # holds no `@`, so the project is what follows the last `@`.
+  #
+  # Applied to `lib` alone, it indexes the registry of `lib` once
+  # for every module it is then applied to.
+  readerKeyOf =
+    lib:
+    let
+      registries = lib.caisson.modules or { };
+      # The number of `/` in a registry name: 0 for an entry `lib`
+      # registers itself, 1 for an entry of a project it lists, and
+      # more for an entry that such a project re-exports.
+      depthOf = name: builtins.length (builtins.filter builtins.isList (builtins.split "/" name));
+      # By class, the name of each entry of `lib` by the inner key
+      # of the module it wraps. Entries that wrap the same module
+      # share an inner key: an entry of a listed project and the
+      # same entry re-exported by another listed project. The name
+      # with the fewest `/` names the module, and of names with as
+      # many, the first in order.
+      namesByInnerKey = builtins.mapAttrs (
+        _class: registry:
+        builtins.listToAttrs (
+          builtins.sort (a: b: depthOf a.value < depthOf b.value) (
+            builtins.concatMap (
+              name:
+              let
+                inner = innerKeyOf registry.${name};
+              in
+              if inner == null then
+                [ ]
+              else
+                [
+                  {
+                    name = inner;
+                    value = name;
+                  }
+                ]
+            ) (builtins.attrNames registry)
+          )
+        )
+      ) registries;
+    in
+    module:
+    let
+      key = builtins.unsafeDiscardStringContext (toString module.key);
+      parts = registryPartsOf key;
+      matched = builtins.match "modules\\.([^.]+)\\.(.*)" parts.key;
+      class = builtins.head matched;
+      name = builtins.elemAt matched 1;
+      inner = innerKeyOf module;
+      names = namesByInnerKey.${class} or { };
+    in
+    if registryKeyOf module == null then
+      null
+    else if matched == null then
+      parts.key
+    else if ((registries.${class} or { }).${name}.key or null) == key then
+      parts.key
+    else if inner == null then
+      parts.key
+    else if names ? ${inner} then
+      "modules.${class}.${names.${inner}}"
+    else
+      inner;
+
+  # A selection of modules of `class` applied to `lib`, the lib of
+  # the configuration it selects for. A selection is a function of
+  # that lib that returns a list of registered modules. `name` is
+  # the argument or the option that gives the selection, and
+  # `context` names where it is given, for the message of a
+  # selection that is not a function or returns no list, or that
+  # holds a module of the registry of another class. A selection
+  # that is not a function or returns no list selects a
+  # `refusalModule` alone, so the configuration is evaluated
+  # without it and its outputs alone fail.
+  #
+  # Guard: a module of the registry whose class
+  # (`classOfModule`) is not `class` is refused with its registry
+  # key and its class. The selection holds a `refusalModule` in its
+  # place, so the configuration is evaluated without it and the
+  # outputs of the configuration alone fail. A module of the class
+  # generic states no class, so any selection takes it. A module
+  # that is not from the registry is taken as it is.
+  appliedSelection =
+    {
+      context,
+      name,
+      class,
+    }:
+    lib: selection:
+    let
+      shape = "`${name} = lib: [ lib.caisson.modules.${class}.<name> ];`";
+      checked =
+        module:
+        let
+          key = registryKeyOf module;
+          stated = if key == null then null else classOfModule module;
+        in
+        if stated == null || stated == class then
+          module
+        else
+          refusalModule ''
+            ${context}: `${name}` selects the registered module `${key}`,
+            a module of the class `${stated}`, and the selection takes modules of the class `${class}`.
+          '';
+      selected = selection lib;
+    in
+    if !final.isFunction selection then
+      [
+        (refusalModule ''
+          ${context}: `${name}` is a function that receives the lib of the
+          configuration and returns a list of registered modules, ${shape},
+          but got a ${builtins.typeOf selection}.
+        '')
+      ]
+    else if !builtins.isList selected then
+      [
+        (refusalModule ''
+          ${context}: `${name}` is a function that receives the lib of the
+          configuration and returns a list of registered modules, ${shape},
+          but it returned a ${builtins.typeOf selected}.
+        '')
+      ]
+    else
+      builtins.map checked selected;
+
+  # The default selection of `class` for a configuration, by the
+  # rule of `moduleImportsOf`, as `{ module; entry; }` pairs: each
+  # entry of `registry` named `default`, with a null `entry`, then
+  # each module the levels above added, with the addition that
+  # added it (`{ select; level; file; }`, marked `nearest` or
+  # `direct` where it came from `caisson.forNearestChildren` or
+  # `caisson.forDirectChildren`).
+  #
+  # Guard: a default holds registry entries alone, so every module
+  # in it has a key and an origin. A module with no registry key, an
+  # inline module, is refused with the level and the file that added
+  # it: a `refusalModule` stands in its place, so the configuration
+  # is evaluated without it and its outputs alone fail.
+  defaultSelectionOf =
+    class:
+    { lib, manifest }:
+    registry:
+    let
+      containerOf =
+        entry:
+        if entry.nearest or false then
+          "caisson.forNearestChildren"
+        else if entry.direct or false then
+          "caisson.forDirectChildren"
+        else
+          "caisson.forChildren";
+      levelOf =
+        entry:
+        if (entry.level or [ ]) == [ ] then
+          "the caisson top"
+        else
+          "the configuration `${showPath entry.level}`";
+      fileOf =
+        entry:
+        if (entry.file or null) == null then
+          "a file caisson does not know"
+        else
+          showDefinitionFile entry.file;
+      checked =
+        what: pair:
+        if isRefusalModule pair.module then
+          pair
+        else if registryKeyOf pair.module == null then
+          pair
+          // {
+            module = refusalModule ''
+              The default selection of the ${class} class holds a module with no registry key,
+              ${what}. A default selection holds registry entries alone, so that every
+              module in it has a key and an origin. Register the module, in the
+              `modules` field of the mkLib call or in a project the mkLib call lists,
+              and add it by reference, as `lib.caisson.modules.${class}.<name>`.
+            '';
+          }
+        else
+          pair;
+    in
+    builtins.map (
+      name:
+      checked "the registry entry `${name}`" {
+        module = registry.${name};
+        entry = null;
+      }
+    ) (builtins.filter (named "default") (builtins.attrNames registry))
+    ++ builtins.concatMap (
+      entry:
+      builtins.map
+        (
+          module:
+          checked
+            "added by ${levelOf entry} through `${containerOf entry}.extraDefaultModuleImports.${class}` in ${fileOf entry}"
+            {
+              inherit module entry;
+            }
+        )
+        (
+          appliedSelection {
+            context = "${levelOf entry}, in ${fileOf entry}";
+            name = "${containerOf entry}.extraDefaultModuleImports.${class}";
+            inherit class;
+          } lib entry.select
+        )
+    ) (manifest.defaultModuleImports.${class} or [ ]);
+
+  # How a configuration of the class `class`, constructed with `args`,
+  # selected its modules, as its manifest records it in
+  # `moduleImports`:
+  #
+  # - `act`: `default` when the configuration took the default of
+  #   the class, `appended` when it gave `extraModuleImports`
+  #   alone, and `reset` when it gave `moduleImports`, which
+  #   replaces the default;
+  # - `position`: where the configuration gave `moduleImports` or
+  #   `extraModuleImports`, the file and line number, null for
+  #   `default`;
+  # - `default`: the default selection of the class for this
+  #   configuration, whatever the act, as
+  #   `{ key; level; file; }` entries: first the entries of the
+  #   registry named `default`, with a null `level` and `file`,
+  #   then what each level above added
+  #   (`caisson.forChildren.extraDefaultModuleImports`), with the
+  #   name path of the level and the file that defines it, then
+  #   what each level above added for the nearest configurations of
+  #   the class where this configuration is one of them
+  #   (`caisson.forNearestChildren.extraDefaultModuleImports`), with
+  #   its level and file and `nearest = true`, then what the parent
+  #   added for its direct children
+  #   (`caisson.forDirectChildren.extraDefaultModuleImports`), with
+  #   its level and file and `direct = true`;
+  # - `selected`: the registry keys of the modules selected, null
+  #   for a module that is not from the registry.
+  #
+  # Each key is the key of the module in the registry of `lib`, the
+  # library of this configuration (`readerKeyOf`), whichever
+  # library the module was read from.
+  selectionAccountOf =
+    { class, args, ... }:
+    { lib, manifest }:
+    let
+      registry = lib.caisson.modules.${class} or { };
+      # A refused module (`appliedSelection`) has no key; its
+      # entry fails with the refusal where it is read.
+      keyOf = module: if isRefusalModule module then raiseRefusal module else readerKeyOf lib module;
+      given = args.moduleImports or null;
+      extra = args.extraModuleImports or null;
+      given' =
+        if given != null then
+          "moduleImports"
+        else if extra != null then
+          "extraModuleImports"
+        else
+          null;
+    in
+    {
+      act =
+        if given != null then
+          "reset"
+        else if extra != null then
+          "appended"
+        else
+          "default";
+      position = if given' == null then null else positionOf (builtins.unsafeGetAttrPos given' args);
+      default = builtins.map (
+        pair:
+        if pair.entry == null then
+          {
+            key = keyOf pair.module;
+            level = null;
+            file = null;
+          }
+        else
+          {
+            key = keyOf pair.module;
+            inherit (pair.entry) level file;
+          }
+          // (if pair.entry.nearest or false then { nearest = true; } else { })
+          // (if pair.entry.direct or false then { direct = true; } else { })
+      ) (defaultSelectionOf class { inherit lib manifest; } registry);
+      selected = builtins.map keyOf (moduleImportsOf class { inherit lib manifest; } args registry);
+    };
+
+  # The selection of a configuration over the registry of its class,
+  # from the arguments of the configuration, as a function of that
+  # registry: what `moduleImports` selects, and with none
+  # given the default of the class, every entry named `default`
+  # followed by what the configurations above it added for the
+  # class (`caisson.forChildren.extraDefaultModuleImports`), then
+  # what they added for the nearest configurations of the class
+  # where this configuration is one of them
+  # (`caisson.forNearestChildren.extraDefaultModuleImports`), then
+  # what its parent added for its direct children
+  # (`caisson.forDirectChildren.extraDefaultModuleImports`), each
+  # applied to the lib of the configuration.
+  #
+  # `extraModuleImports` of the configuration is appended to
+  # either: it adds to the selection where `moduleImports`
+  # replaces it, so a configuration that adds a module keeps the
+  # default of its class.
+  #
+  # `moduleImports` and `extraModuleImports` are functions of the
+  # lib of the configuration, as every selection is, and name
+  # registry entries through it:
+  # `lib: [ lib.caisson.modules.nixos.<name> ]`. `registry` is the
+  # registry of the class in that lib, whose entries named
+  # `default` start the default.
+  moduleImportsOf =
+    class:
+    { lib, manifest }:
+    args: registry:
+    let
+      given = args.moduleImports or null;
+      extra = args.extraModuleImports or null;
+      applied =
+        name:
+        let
+          position = builtins.unsafeGetAttrPos name args;
+        in
+        appliedSelection {
+          context =
+            if position == null then
+              "a ${class} configuration"
+            else
+              "a ${class} configuration, in `${inSource position.file}` at line number ${toString position.line}";
+          inherit name class;
+        } lib;
+    in
+    (
+      if given != null then
+        applied "moduleImports" given
+      else
+        builtins.map (pair: pair.module) (defaultSelectionOf class { inherit lib manifest; } registry)
+    )
+    ++ (if extra == null then [ ] else applied "extraModuleImports" extra);
+}

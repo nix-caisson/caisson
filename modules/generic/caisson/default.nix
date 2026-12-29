@@ -7,7 +7,7 @@
 # `caisson.sourceDirs`),
 # `caisson.exports`, what the selectors chose, which a caisson top returns and
 # any other configuration exports to its parent, and, through
-# `configurationsModuleOfLib` of the composed library, the child
+# `childrenModuleOfLib` of the composed library, the child
 # configurations a configuration declares
 # (`caisson.children.<integration>`). The integrations are those
 # of `lib`, so an integration that a project
@@ -35,7 +35,7 @@
         ./checkCategories.nix
         ./checkStages.nix
         (import ./classKeys.nix { inherit closure-lib; })
-        ./configurations.nix
+        ./children.nix
         ./evalDataDirs.nix
         ./exportedChecks.nix
         ./exports.nix
@@ -47,9 +47,7 @@
         ./pkgOverlays.nix
         ./sourceDirs.nix
       ]
-      ++ (
-        if lib.caisson ? integrations then [ lib.caisson.integrations.configurationsModuleOfLib ] else [ ]
-      )
+      ++ (if lib.caisson ? integrations then [ lib.caisson.integrations.childrenModuleOfLib ] else [ ])
     else
       [ ];
 }
