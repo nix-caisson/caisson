@@ -5596,7 +5596,8 @@ in
             structural = builtins.attrNames structuralTop.nixosConfigurations;
             flake = builtins.attrNames flakeTop.nixosConfigurations;
             evaluated = structuralTop.nixosConfigurations."a/host-1".config.stub.system;
-            keepsTheRegistries = structuralTop ? libOverlays && !(structuralTop ? configurations);
+            keepsTheRegistries =
+              structuralTop ? libOverlays && builtins.attrNames structuralTop.configurations == [ "nixos" ];
           };
         expected = {
           structural = [
@@ -5615,6 +5616,138 @@ in
           keepsTheRegistries = true;
         };
       };
+
+      # Both kinds of caisson top publish the output `configurations`:
+      # each exported configuration under
+      # `configurations.<integration>.<name>`, with the names the paths
+      # give. `nixosConfigurations` is derived from it and holds the same
+      # values, and the export record names the path in
+      # `configurations` that each name of `nixosConfigurations` is
+      # derived from. A configuration that `caisson.exported.nixos`
+      # leaves out is in neither output.
+      "test: a caisson top publishes its configurations by integration and derives nixosConfigurations from them" =
+        {
+          expr =
+            let
+              nixosConfigurationNamed =
+                lib: name:
+                lib.caisson.nixos.mkConfiguration {
+                  configModule = {
+                    imports = [ probeModule ];
+                    seenLib.name = name;
+                  };
+                };
+              declarations =
+                { lib, ... }:
+                {
+                  caisson.children.nixos = {
+                    direct = nixosConfigurationNamed lib "direct";
+                    left-out = nixosConfigurationNamed lib "left-out";
+                  };
+                  caisson.exported.nixos = configurations: { inherit (configurations) direct; };
+                  caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
+                    moduleImports = _lib: [ ];
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.children.nixos.host = nixosConfigurationNamed lib "host";
+                      };
+                  };
+                };
+              structuralTop = publishingLib.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = declarations;
+              };
+              flakeTop = publishingLib.caisson.flake-parts.mkTopConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = {
+                  imports = [ declarations ];
+                };
+              };
+              shapeOf = top: {
+                integrations = builtins.attrNames top.configurations;
+                names = builtins.attrNames top.configurations.nixos;
+                same = builtins.all (name: top.configurations.nixos.${name} == top.nixosConfigurations.${name}) (
+                  builtins.attrNames top.nixosConfigurations
+                );
+                compatibilityNames = builtins.attrNames top.nixosConfigurations;
+                derivedFrom = top.caisson.manifest.exportRecord.nixosConfigurations.host.derivedFrom;
+                recorded = builtins.attrNames top.caisson.manifest.exportRecord.configurations.nixos;
+              };
+            in
+            {
+              structural = shapeOf structuralTop;
+              flake = shapeOf flakeTop;
+            };
+          expected =
+            let
+              shape = {
+                integrations = [ "nixos" ];
+                names = [
+                  "direct"
+                  "host"
+                ];
+                same = true;
+                compatibilityNames = [
+                  "direct"
+                  "host"
+                ];
+                derivedFrom = [
+                  "configurations"
+                  "nixos"
+                  "host"
+                ];
+                recorded = [
+                  "direct"
+                  "host"
+                ];
+              };
+            in
+            {
+              structural = shape;
+              flake = shape;
+            };
+        };
+
+      # An integration may give no upstream mapping. Its configurations
+      # are published in `configurations` alone, and no compatibility
+      # output holds them.
+      "test: a configuration whose integration gives no upstream mapping is published in configurations alone" =
+        {
+          expr = myLib.caisson.integrations.publish [
+            {
+              integration = "greeter";
+              upstream = null;
+              value = "hello";
+              manifest = { };
+              path = [
+                {
+                  type = "greeter";
+                  name = "hello";
+                }
+              ];
+            }
+            {
+              integration = "nixos";
+              upstream.attrset = "nixosConfigurations";
+              value = "laptop";
+              manifest = { };
+              path = [
+                {
+                  type = "nixos";
+                  name = "laptop";
+                }
+              ];
+            }
+          ];
+          expected = {
+            configurations = {
+              greeter.hello = "hello";
+              nixos.laptop = "laptop";
+            };
+            nixosConfigurations.laptop = "laptop";
+          };
+        };
 
       # Where the composition declares several systems, a name is
       # published for each evaluation result, told apart by the system.
@@ -5651,14 +5784,23 @@ in
           in
           {
             all = builtins.attrNames (top (configurations: configurations)).nixosConfigurations;
+            allInConfigurations =
+              builtins.attrNames
+                (top (configurations: configurations)).configurations.nixos;
             none = (top (_configurations: { })) ? nixosConfigurations;
+            noneInConfigurations = (top (_configurations: { })).configurations;
           };
         expected = {
           all = [
             "aarch64-linux/probe"
             "x86_64-linux/probe"
           ];
+          allInConfigurations = [
+            "aarch64-linux/probe"
+            "x86_64-linux/probe"
+          ];
           none = false;
+          noneInConfigurations = { };
         };
       };
 
@@ -5952,7 +6094,8 @@ in
         expr =
           let
             entry = {
-              attrset = "nixosConfigurations";
+              integration = "nixos";
+              upstream.attrset = "nixosConfigurations";
               value = "a NixOS configuration";
               manifest = { };
               path = [
@@ -5981,19 +6124,25 @@ in
 
       # An output whose entries are keyed by system is published under
       # the system of each entry first, and named within it from the
-      # path without its systems; with `single`, it holds the entry named
-      # `default` for each system. An entry with no system is refused
-      # there.
+      # path without its systems; with `single`, it holds the one entry
+      # for each system, whatever its name. An entry with no system is
+      # refused there. `configurations` holds each evaluation result
+      # under a separate name, with the system in the name where names
+      # collide.
       "test: an output keyed by system publishes each entry under its system" = {
         expr =
           let
             entryFor =
               system: name: extra:
               {
-                attrset = "packages";
+                integration = "treefmt-nix";
+                upstream = {
+                  attrset = "packages";
+                  bySystem = true;
+                }
+                // (extra.upstream or { });
                 value = "${name} for ${system}";
                 manifest = { };
-                bySystem = true;
                 inherit system;
                 path = [
                   {
@@ -6006,9 +6155,13 @@ in
                   }
                 ];
               }
-              // extra;
+              // builtins.removeAttrs extra [ "upstream" ];
             publish = myLib.caisson.integrations.publish;
             refused = entries: !(builtins.tryEval (builtins.deepSeq (publish entries) true)).success;
+            asFormatter.upstream = {
+              attrset = "formatter";
+              single = true;
+            };
           in
           {
             named = publish [
@@ -6017,14 +6170,8 @@ in
               (entryFor "aarch64-linux" "a" { })
             ];
             single = publish [
-              (entryFor "x86_64-linux" "formatter" {
-                attrset = "formatter";
-                single = true;
-              })
-              (entryFor "aarch64-linux" "formatter" {
-                attrset = "formatter";
-                single = true;
-              })
+              (entryFor "x86_64-linux" "default" asFormatter)
+              (entryFor "aarch64-linux" "default" asFormatter)
             ];
             withoutSystem = refused [
               (entryFor "x86_64-linux" "a" { })
@@ -6032,6 +6179,15 @@ in
             ];
           };
         expected = {
+          named.configurations.treefmt-nix = {
+            "x86_64-linux/a" = "a for x86_64-linux";
+            b = "b for x86_64-linux";
+            "aarch64-linux/a" = "a for aarch64-linux";
+          };
+          single.configurations.treefmt-nix = {
+            "x86_64-linux/default" = "default for x86_64-linux";
+            "aarch64-linux/default" = "default for aarch64-linux";
+          };
           named.packages = {
             x86_64-linux = {
               a = "a for x86_64-linux";
@@ -6040,8 +6196,8 @@ in
             aarch64-linux.a = "a for aarch64-linux";
           };
           single.formatter = {
-            x86_64-linux = "formatter for x86_64-linux";
-            aarch64-linux = "formatter for aarch64-linux";
+            x86_64-linux = "default for x86_64-linux";
+            aarch64-linux = "default for aarch64-linux";
           };
           withoutSystem = true;
         };
@@ -6057,12 +6213,15 @@ in
         expr =
           let
             entryFor = system: segments: {
-              attrset = "packages";
+              integration = "treefmt-nix";
+              upstream = {
+                attrset = "packages";
+                bySystem = true;
+              };
               value = "${
                 builtins.concatStringsSep "." (builtins.map (segment: segment.name) segments)
               } for ${system}";
               manifest = { };
-              bySystem = true;
               inherit system;
               path = [
                 {
@@ -6081,7 +6240,7 @@ in
               name = "a";
             };
           in
-          myLib.caisson.integrations.publish [
+          (myLib.caisson.integrations.publish [
             (entryFor "x86_64-linux" [ a ])
             (entryFor "x86_64-linux" [
               lab
@@ -6091,8 +6250,8 @@ in
               lab
               a
             ])
-          ];
-        expected.packages = {
+          ]).packages;
+        expected = {
           x86_64-linux = {
             a = "a for x86_64-linux";
             "lab/a" = "lab.a for x86_64-linux";
@@ -6109,10 +6268,13 @@ in
       "test: an output keyed by system refuses entries that differ in a system, with their systems" =
         let
           entryFor = hostSystem: {
-            attrset = "packages";
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "packages";
+              bySystem = true;
+            };
             value = "a from ${hostSystem}";
             manifest = { };
-            bySystem = true;
             system = "x86_64-linux";
             path = [
               {
@@ -6150,11 +6312,14 @@ in
       "test: an output keyed by system with a single value refuses entries that differ in a system, with their systems" =
         let
           entryFor = hostSystem: {
-            attrset = "formatter";
-            single = true;
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "formatter";
+              single = true;
+              bySystem = true;
+            };
             value = "formatter from ${hostSystem}";
             manifest = { };
-            bySystem = true;
             system = "x86_64-linux";
             path = [
               {
@@ -6184,7 +6349,216 @@ in
             ]).formatter.x86_64-linux;
           expectedError = {
             type = "ThrownError";
-            msg = "formatter\\.x86_64-linux: this output holds a single value, the configuration\\s+declared under the name `formatter`, but these configurations would\\s+be published there:\\s+system x86_64-linux / nixos host / system x86_64-linux / treefmt-nix formatter\\s+system aarch64-linux / nixos host / system x86_64-linux / treefmt-nix formatter";
+            msg = "formatter\\.x86_64-linux: this output holds a single value, but these configurations\\s+would be published there:\\s+system x86_64-linux / nixos host / system x86_64-linux / treefmt-nix formatter\\s+system aarch64-linux / nixos host / system x86_64-linux / treefmt-nix formatter";
+          };
+        };
+
+      "test: the checks over the root come from the configuration a single output takes, whatever its name" =
+        let
+          entryFor = name: {
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "formatter";
+              single = true;
+              bySystem = true;
+              rootChecks =
+                { value, root, ... }:
+                {
+                  treefmt = {
+                    derivation = "${value} over ${root}";
+                    category = "format";
+                    description = "formatted";
+                  };
+                };
+            };
+            value = "formatter ${name}";
+            manifest = { };
+            system = "x86_64-linux";
+            code = [ ];
+            path = [
+              {
+                type = "system";
+                name = "x86_64-linux";
+              }
+              {
+                type = "treefmt-nix";
+                inherit name;
+              }
+            ];
+          };
+          checksFor =
+            entries: root:
+            myLib.caisson.integrations.rootChecksOf {
+              inherit entries root;
+              system = "x86_64-linux";
+            };
+        in
+        {
+          expr = {
+            one = (checksFor [ (entryFor "docs") ] "/src").treefmt.derivation;
+            none = checksFor [ ] "/src";
+            otherSystem = myLib.caisson.integrations.rootChecksOf {
+              entries = [ (entryFor "docs") ];
+              root = "/src";
+              system = "aarch64-linux";
+            };
+            noRoot = checksFor [ (entryFor "docs") ] null;
+            names = builtins.attrNames (
+              checksFor [
+                (entryFor "formatter")
+                (entryFor "docs")
+              ] "/src"
+            );
+          };
+          expected = {
+            one = "formatter docs over /src";
+            none = { };
+            otherSystem = { };
+            noRoot = { };
+            names = [ "treefmt" ];
+          };
+        };
+
+      "test: the check over the root fails with the refusal of a single output that takes two configurations" =
+        let
+          entryFor = name: {
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "formatter";
+              single = true;
+              bySystem = true;
+              rootChecks =
+                { value, ... }:
+                {
+                  treefmt = {
+                    derivation = value;
+                    category = "format";
+                    description = "formatted";
+                  };
+                };
+            };
+            value = "formatter ${name}";
+            manifest = { };
+            system = "x86_64-linux";
+            code = [ ];
+            path = [
+              {
+                type = "system";
+                name = "x86_64-linux";
+              }
+              {
+                type = "treefmt-nix";
+                inherit name;
+              }
+            ];
+          };
+        in
+        {
+          expr =
+            (myLib.caisson.integrations.rootChecksOf {
+              entries = [
+                (entryFor "formatter")
+                (entryFor "docs")
+              ];
+              root = "/src";
+              system = "x86_64-linux";
+            }).treefmt.derivation;
+          expectedError = {
+            type = "ThrownError";
+            msg = "formatter\\.x86_64-linux: this output holds a single value, but these configurations\\s+would be published there:\\s+system x86_64-linux / treefmt-nix formatter\\s+system x86_64-linux / treefmt-nix docs\\s+Export one of them, with `caisson\\.exported\\.treefmt-nix`\\.";
+          };
+        };
+
+      # Two single outputs whose mappings give a check over the root of
+      # the same name are refused where the names are read, with the
+      # check and both outputs.
+      "test: two outputs that give a check over the root of the same name are refused, naming the check and both outputs" =
+        let
+          entryFor = integration: attrset: {
+            inherit integration;
+            upstream = {
+              inherit attrset;
+              single = true;
+              rootChecks =
+                { value, ... }:
+                {
+                  treefmt = {
+                    derivation = value;
+                    category = "format";
+                    description = "formatted";
+                  };
+                };
+            };
+            value = "${attrset} value";
+            manifest = { };
+            system = "x86_64-linux";
+            code = [ ];
+            path = [
+              {
+                type = integration;
+                name = "default";
+              }
+            ];
+          };
+        in
+        {
+          expr = builtins.attrNames (
+            myLib.caisson.integrations.rootChecksOf {
+              entries = [
+                (entryFor "treefmt-nix" "formatter")
+                (entryFor "linter" "lint")
+              ];
+              root = "/src";
+              system = "x86_64-linux";
+            }
+          );
+          expectedError = {
+            type = "ThrownError";
+            msg = "checks\\.x86_64-linux: the check `treefmt` over the root is given by the upstream\\s+mappings of both `formatter` and `lint`";
+          };
+        };
+
+      "test: two exported treefmt-nix configurations are both in configurations, and formatter refuses them, naming both and the selector" =
+        let
+          entryFor = name: {
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "formatter";
+              single = true;
+              bySystem = true;
+            };
+            value = "formatter ${name}";
+            manifest = { };
+            system = "x86_64-linux";
+            path = [
+              {
+                type = "system";
+                name = "x86_64-linux";
+              }
+              {
+                type = "treefmt-nix";
+                inherit name;
+              }
+            ];
+          };
+          published = myLib.caisson.integrations.publish [
+            (entryFor "formatter")
+            (entryFor "docs")
+          ];
+        in
+        {
+          expr =
+            assert
+              published.configurations == {
+                treefmt-nix = {
+                  docs = "formatter docs";
+                  formatter = "formatter formatter";
+                };
+              };
+            published.formatter.x86_64-linux;
+          expectedError = {
+            type = "ThrownError";
+            msg = "formatter\\.x86_64-linux: this output holds a single value, but these configurations\\s+would be published there:\\s+system x86_64-linux / treefmt-nix formatter\\s+system x86_64-linux / treefmt-nix docs\\s+Export one of them, with `caisson\\.exported\\.treefmt-nix`\\.";
           };
         };
 
@@ -6200,7 +6574,8 @@ in
           let
             segment = type: name: { inherit type name; };
             entryFor = segments: {
-              attrset = "nixosConfigurations";
+              integration = "nixos";
+              upstream.attrset = "nixosConfigurations";
               value = builtins.concatStringsSep "." (builtins.map (s: "${s.type}:${s.name}") segments);
               manifest = { };
               path = segments;
@@ -6230,13 +6605,20 @@ in
               (segment "nixos" "h")
             ])
           ];
-        expected.nixosConfigurations = {
-          "nixos/a/h" = "nixos:a.nixos:h";
-          "structural/a/h" = "structural:a.nixos:h";
-          "structural/nixos/a/h" = "structural:nixos.structural:a.nixos:h";
-          "structural/nixos/b/h" = "structural:nixos.structural:b.nixos:h";
-          "c/h" = "structural:c.nixos:h";
-        };
+        expected =
+          let
+            named = {
+              "nixos/a/h" = "nixos:a.nixos:h";
+              "structural/a/h" = "structural:a.nixos:h";
+              "structural/nixos/a/h" = "structural:nixos.structural:a.nixos:h";
+              "structural/nixos/b/h" = "structural:nixos.structural:b.nixos:h";
+              "c/h" = "structural:c.nixos:h";
+            };
+          in
+          {
+            configurations.nixos = named;
+            nixosConfigurations = named;
+          };
       };
 
       # `mkIntegration` generates `mkTopConfiguration` from the `top`
@@ -10886,8 +11268,8 @@ in
 
       # How a configuration is published is recorded on its manifest
       # when it is constructed, and applied where it is exported, so
-      # an entry holds the output attribute set, the name and the
-      # value. A library that composes neither the nixos nor the
+      # an entry holds the integration, the upstream mapping, the name
+      # and the value. A library that composes neither the nixos nor the
       # home-manager integration publishes such entries: it reads
       # nothing but the entries.
       "test: an entry holds what a caisson top needs to publish it" = {
@@ -10906,18 +11288,28 @@ in
           in
           {
             composesNeither = !(elsewhere.caisson ? nixos) && !(elsewhere.caisson ? home-manager);
-            recorded = top.children.system.x86_64-linux.children.home-manager.alice.exportsTo.attrset;
+            recorded = top.children.system.x86_64-linux.children.home-manager.alice.exportsTo.upstream.attrset;
             attrsets = builtins.attrNames published;
             homeManagerConfigurations = builtins.attrNames published.homeConfigurations;
+            # The nested configurations are in `configurations` under
+            # the names their integration gives them, and the
+            # compatibility output holds the same values.
+            inConfigurations = builtins.attrNames published.configurations.home-manager;
+            same = builtins.all (
+              name:
+              published.configurations.home-manager.${name}.config.home.username
+              == published.homeConfigurations.${name}.config.home.username
+            ) (builtins.attrNames published.homeConfigurations);
             user = published.homeConfigurations."alice@laptop".config.home.username;
             described = builtins.map (entry: entry.description or null) (
-              builtins.filter (entry: entry.attrset == "homeConfigurations") entries
+              builtins.filter (entry: entry.integration == "home-manager") entries
             );
           };
         expected = {
           composesNeither = true;
           recorded = "homeConfigurations";
           attrsets = [
+            "configurations"
             "homeConfigurations"
             "nixosConfigurations"
           ];
@@ -10926,6 +11318,12 @@ in
             "alice@laptop"
             "dana@laptop"
           ];
+          inConfigurations = [
+            "alice"
+            "alice@laptop"
+            "dana@laptop"
+          ];
+          same = true;
           user = "alice";
           described = [
             null
@@ -11460,6 +11858,7 @@ in
           expected = [
             "caisson"
             "checks"
+            "configurations"
             "evalDataDirs"
             "lib"
             "libOverlays"
@@ -12438,7 +12837,7 @@ in
       # it. That output has a single value: the hive, with the `meta` of
       # the colmena configuration. The hive has no nodes when the colmena
       # configuration declares no NixOS configuration.
-      "test: a colmena configuration named default fills colmenaHive" = {
+      "test: a colmena configuration declared as colmenaHive fills colmenaHive with its hive" = {
         expr =
           let
             hive =
@@ -12462,6 +12861,43 @@ in
           __schema = "v0.5";
           nodes = { };
           description = "probe";
+        };
+      };
+
+      # A colmena configuration declared as `homelab` is published as
+      # `configurations.caisson-colmena.homelab`, and `colmenaHive`
+      # holds its hive too. The export record entry for `colmenaHive`
+      # names the path it is derived from.
+      "test: a colmena configuration declared as homelab fills colmenaHive" = {
+        expr =
+          let
+            top = lib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.caisson-colmena.homelab = lib.caisson.caisson-colmena.mkConfiguration {
+                    ecosystemSrc = _dependencies: colmenaStub;
+                    configModule.meta.description = "homelab";
+                  };
+                };
+            };
+          in
+          {
+            names = builtins.attrNames top.configurations.caisson-colmena;
+            inherit (top.colmenaHive.metaConfig) description;
+            published = top.configurations.caisson-colmena.homelab.metaConfig.description;
+            inherit (top.caisson.manifest.exportRecord.colmenaHive) derivedFrom;
+          };
+        expected = {
+          names = [ "homelab" ];
+          description = "homelab";
+          published = "homelab";
+          derivedFrom = [
+            "configurations"
+            "caisson-colmena"
+            "homelab"
+          ];
         };
       };
 
@@ -12597,7 +13033,10 @@ in
       # The alt finds its module under `configs/home-manager-minimal/<name>`,
       # so its `mkConfigurations` declares a configuration for each
       # configuration registered there, evaluated by the alt with the
-      # module registered under its name.
+      # module registered under its name. Declared in a caisson top,
+      # each is a home-manager configuration, published in
+      # `configurations.home-manager` and in `homeConfigurations`,
+      # which is derived from it.
       "test: mkConfigurations of the alt declares the configurations registered for the alt" = {
         expr =
           let
@@ -12628,18 +13067,44 @@ in
             };
             declared = registeringLib.caisson.home-manager-minimal.mkConfigurations { check = false; };
             alice = (registeringLib.caisson-core.finalizeTop declared.alice).x86_64-linux;
+            top = registeringLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.home-manager = lib.caisson.home-manager-minimal.mkConfigurations {
+                    check = false;
+                  };
+                };
+            };
           in
           {
             names = builtins.attrNames declared;
             type = alice.type;
             inherit (alice.value.config) registeredAs;
             inherit (alice.value.config.stub) minimal;
+            published = {
+              configurations = builtins.attrNames top.configurations.home-manager;
+              homeConfigurations = builtins.attrNames top.homeConfigurations;
+              inherit (top.homeConfigurations.alice.config) registeredAs;
+              inherit (top.caisson.manifest.exportRecord.homeConfigurations.alice) derivedFrom;
+            };
           };
         expected = {
           names = [ "alice" ];
           type = "home-manager";
           registeredAs = "home-manager-minimal";
           minimal = true;
+          published = {
+            configurations = [ "alice" ];
+            homeConfigurations = [ "alice" ];
+            registeredAs = "home-manager-minimal";
+            derivedFrom = [
+              "configurations"
+              "home-manager"
+              "alice"
+            ];
+          };
         };
       };
 
@@ -13290,6 +13755,166 @@ in
         };
     };
 
+  # The checks over the root of a caisson top share the names of its
+  # default checks. The integration `rooted` declares the default check
+  # `probe`, and its upstream mapping gives a check over the root under
+  # the name its configuration sets as `rootCheckName`. Its `top`
+  # returns the manifests by system, so a test reads the checks of the
+  # caisson top from its manifest.
+  rootCheckNames =
+    let
+      pass =
+        name:
+        builtins.derivation {
+          inherit name;
+          system = "x86_64-linux";
+          builder = "/bin/sh";
+          args = [
+            "-c"
+            "echo pass > $out"
+          ];
+        };
+      rootedOverlay = mkLibOverlay (
+        { ... }:
+        {
+          overlay =
+            final: prev:
+            let
+              configuration =
+                args:
+                final.caisson.integrations.mkModuleConfiguration {
+                  type = "rooted";
+                  perSystem = true;
+                  exportsTo = {
+                    value = _manifest: "rooted";
+                    upstream = {
+                      attrset = "rooted";
+                      single = true;
+                      rootChecks =
+                        { manifest, ... }:
+                        {
+                          ${manifest.value.config.rootCheckName} = {
+                            derivation = pass "root";
+                            category = "eval";
+                            description = "the root passes";
+                          };
+                        };
+                    };
+                  };
+                  checks = _: {
+                    probe = {
+                      derivation = pass "probe";
+                      category = "eval";
+                      description = "the probe passes";
+                    };
+                  };
+                  evaluate =
+                    { lib, manifest }:
+                    let
+                      modules =
+                        lib.caisson.integrations.frameworkModules "rooted" (lib.caisson.modules.rooted or { })
+                        ++ [
+                          {
+                            options.rootCheckName = lib.mkOption {
+                              type = lib.types.str;
+                              default = "root";
+                            };
+                          }
+                          args.configModule
+                        ];
+                      deferred = lib.caisson.integrations.deferOptionCheck manifest (
+                        lib.evalModules {
+                          specialArgs = { inherit lib; };
+                          inherit modules;
+                        }
+                      );
+                    in
+                    {
+                      inherit (deferred)
+                        value
+                        config
+                        options
+                        graph
+                        ;
+                      inherit modules;
+                    };
+                };
+              integration = final.caisson.integrations.mkIntegration {
+                name = "rooted";
+                class = "rooted";
+                top = evaluations: evaluations;
+                mkConfiguration = { configModule }@args: configuration args;
+                mkConfigurationWithEcosystemArgs =
+                  {
+                    configModule,
+                    ecosystemArgs ? null,
+                  }@args:
+                  configuration args;
+              };
+            in
+            {
+              caisson = (prev.caisson or { }) // {
+                rooted = integration.namespace;
+              };
+            };
+        }
+      );
+      rootedLib = caisson.mkLib {
+        dependencies = mockDependencies;
+        root = {
+          outPath = ./.;
+        };
+        systems = [ "x86_64-linux" ];
+        projects = _dependencies: {
+          rooted-project = {
+            libOverlays.default = rootedOverlay;
+          };
+        };
+      };
+      # The names of the checks of a rooted caisson top that holds a
+      # rooted configuration whose check over the root is named
+      # `rootCheckName`.
+      checkNamesWith =
+        rootCheckName:
+        builtins.attrNames
+          (rootedLib.caisson.rooted.mkTopConfiguration {
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.rooted.child = lib.caisson.rooted.mkConfiguration {
+                  configModule = { inherit rootCheckName; };
+                };
+              };
+          }).x86_64-linux.checks.x86_64-linux;
+    in
+    {
+      "test: a check over the root beside the default checks of the caisson top keeps its name" = {
+        expr = checkNamesWith "root";
+        expected = [
+          "probe"
+          "registries"
+          "root"
+        ];
+      };
+
+      "test: a check over the root named registries is refused, naming both sources" = {
+        expr = checkNamesWith "registries";
+        expectedError = {
+          type = "ThrownError";
+          msg = "the check `registries` of .* for x86_64-linux is declared[[:space:]]+twice: as the check that every caisson top carries, declared at .*[[:space:]]+and as a check over the root of the caisson top \\(`rootChecksOf`\\), declared at";
+        };
+      };
+
+      "test: a check over the root named as a default check of the caisson top is refused, naming both sources" =
+        {
+          expr = checkNamesWith "probe";
+          expectedError = {
+            type = "ThrownError";
+            msg = "the check `probe` of .* for x86_64-linux is declared[[:space:]]+twice: as a check over the root of the caisson top \\(`rootChecksOf`\\), declared at .*[[:space:]]+and as a default check of the rooted integration, declared at";
+          };
+        };
+    };
+
   # The helpers of `lib.caisson.integrations` that read registries,
   # modules, manifests, and exported entries.
   integrationHelpers =
@@ -13479,41 +14104,42 @@ in
         };
       };
 
-      # The exports of a manifest are a list, and an export with `only`
-      # applies to the manifests it holds true for.
-      "test: exportsOf lists the exports that apply to a manifest" = {
+      # The exports of a manifest are a list of the one export it
+      # records, and an export with `only` applies to the manifests it
+      # holds true for. A list recorded as `exportsTo` is refused.
+      "test: exportsOf lists the export that applies to a manifest" = {
         expr =
           let
-            plain = {
-              attrset = "nixosConfigurations";
-            };
             onlyNixos = {
-              attrset = "onlyNixos";
+              upstream.attrset = "onlyNixos";
               only = manifest: manifest.type == "nixos";
             };
+            exportsOf =
+              manifest: builtins.map (export: export.upstream.attrset) (integrations.exportsOf manifest);
           in
           {
             none = integrations.exportsOf { type = "structural"; };
-            one = builtins.map (export: export.attrset) (
-              integrations.exportsOf {
-                type = "nixos";
-                exportsTo = plain;
-              }
-            );
-            filtered = builtins.map (export: export.attrset) (
-              integrations.exportsOf {
-                type = "home-manager";
-                exportsTo = [
-                  plain
-                  onlyNixos
-                ];
-              }
-            );
+            one = exportsOf {
+              type = "nixos";
+              exportsTo = onlyNixos;
+            };
+            filtered = exportsOf {
+              type = "home-manager";
+              exportsTo = onlyNixos;
+            };
+            list =
+              (builtins.tryEval (
+                integrations.exportsOf {
+                  type = "nixos";
+                  exportsTo = [ onlyNixos ];
+                }
+              )).success;
           };
         expected = {
           none = [ ];
-          one = [ "nixosConfigurations" ];
-          filtered = [ "nixosConfigurations" ];
+          one = [ "onlyNixos" ];
+          filtered = [ ];
+          list = false;
         };
       };
 
@@ -13569,20 +14195,27 @@ in
       };
 
       # `publicationOf` keys what `of` gives for each entry as
-      # `publish` keys the values: by output, then by system for an
-      # output keyed by system, then by name.
+      # `publish` keys the values: in `configurations` by integration
+      # and then name, and in the compatibility outputs by output, then
+      # by system for an output keyed by system, then by name, where
+      # `derive` receives the path in `configurations` and the value
+      # there.
       "test: publicationOf keys a value of each entry as publish keys the outputs" = {
         expr =
           let
             entries = [
               {
-                attrset = "nixosConfigurations";
+                integration = "nixos";
+                upstream.attrset = "nixosConfigurations";
                 path = [ (segment "nixos" "laptop") ];
                 value = "laptop value";
               }
               {
-                attrset = "packages";
-                bySystem = true;
+                integration = "nixpkgs";
+                upstream = {
+                  attrset = "packages";
+                  bySystem = true;
+                };
                 system = "x86_64-linux";
                 path = [
                   (segment "system" "x86_64-linux")
@@ -13593,15 +14226,25 @@ in
             ];
           in
           {
-            names = integrations.publicationOf (entry: (builtins.elemAt entry.path 0).name) entries;
+            names = integrations.publicationOf (entry: (builtins.elemAt entry.path 0).name) (
+              path: name: "${name} from ${builtins.concatStringsSep "." path}"
+            ) entries;
             values = integrations.publish entries;
           };
         expected = {
           names = {
-            nixosConfigurations.laptop = "laptop";
-            packages.x86_64-linux.hello = "hello";
+            configurations = {
+              nixos.laptop = "laptop";
+              nixpkgs.hello = "x86_64-linux";
+            };
+            nixosConfigurations.laptop = "laptop from configurations.nixos.laptop";
+            packages.x86_64-linux.hello = "x86_64-linux from configurations.nixpkgs.hello";
           };
           values = {
+            configurations = {
+              nixos.laptop = "laptop value";
+              nixpkgs.hello = "hello value";
+            };
             nixosConfigurations.laptop = "laptop value";
             packages.x86_64-linux.hello = "hello value";
           };
@@ -13746,30 +14389,40 @@ in
         ];
       };
 
-      # An output whose entry says `single` holds the value of that
-      # entry with no name key, under each system for an output keyed
-      # by system.
+      # An output whose upstream mapping says `single` holds the value
+      # of its one entry with no name key, under each system for an
+      # output keyed by system.
       "test: publicationOf holds the one value of a single output" = {
-        expr = integrations.publicationOf (entry: entry.value) [
+        expr = integrations.publicationOf (entry: entry.value) (_path: value: value) [
           {
-            attrset = "lib";
-            single = true;
+            integration = "flake-parts";
+            upstream = {
+              attrset = "lib";
+              single = true;
+            };
             path = [ (segment "flake-parts" "lib") ];
             value = "lib value";
           }
           {
-            attrset = "formatter";
-            single = true;
-            bySystem = true;
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "formatter";
+              single = true;
+              bySystem = true;
+            };
             system = "x86_64-linux";
             path = [
               (segment "system" "x86_64-linux")
-              (segment "nixpkgs" "formatter")
+              (segment "treefmt-nix" "formatter")
             ];
             value = "formatter value";
           }
         ];
         expected = {
+          configurations = {
+            flake-parts.lib = "lib value";
+            treefmt-nix.formatter = "formatter value";
+          };
           lib = "lib value";
           formatter.x86_64-linux = "formatter value";
         };
@@ -13778,10 +14431,13 @@ in
       # An output keyed by system refuses an entry that has no system.
       "test: publicationOf refuses an entry without a system in an output keyed by system" = {
         expr =
-          (integrations.publicationOf (entry: entry.value) [
+          (integrations.publicationOf (entry: entry.value) (_path: value: value) [
             {
-              attrset = "packages";
-              bySystem = true;
+              integration = "nixpkgs";
+              upstream = {
+                attrset = "packages";
+                bySystem = true;
+              };
               system = "x86_64-linux";
               path = [
                 (segment "system" "x86_64-linux")
@@ -13790,7 +14446,8 @@ in
               value = "hello value";
             }
             {
-              attrset = "packages";
+              integration = "nixpkgs";
+              upstream.attrset = "packages";
               path = [ (segment "nixpkgs" "cowsay") ];
               value = "cowsay value";
             }

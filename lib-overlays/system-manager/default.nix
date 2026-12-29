@@ -644,8 +644,8 @@
       # `systemConfigs.<name>`, which `system-manager switch --flake`
       # reads, with `default` as the name it reads when none is given.
       exportsTo = {
-        attrset = "systemConfigs";
         value = manifest: manifest.value;
+        upstream.attrset = "systemConfigs";
       };
 
       configuration =

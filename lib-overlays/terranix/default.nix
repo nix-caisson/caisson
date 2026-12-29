@@ -231,8 +231,8 @@
       # A terranix configuration is published as
       # `terranixConfigurations.<name>`, its `config.tf.json` file.
       exportsTo = {
-        attrset = "terranixConfigurations";
         value = manifest: manifest.value;
+        upstream.attrset = "terranixConfigurations";
       };
 
       configuration =

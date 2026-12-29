@@ -131,8 +131,9 @@
         # exports, the checks it gathers as `caisson.exportedChecks`
         # selects them (`checks.<system>.<name>`, which
         # `nix-build -A checks.<system>` builds), and the configurations
-        # nested in it, each published under the output attribute set its
-        # integration declares and named from its path
+        # nested in it, each published in
+        # `configurations.<integration>.<name>`, named from its path,
+        # and in the compatibility output its integration maps it to
         # (`nixosConfigurations.<name>`), with the manifest beside them
         # for `manifestOf` and `topside --file`, carrying the export
         # record of what the caisson top publishes, the check record

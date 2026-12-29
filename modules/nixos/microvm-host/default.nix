@@ -80,7 +80,7 @@ let
   # publishes a `runner`.
   isGuest =
     entry:
-    entry.attrset == "nixosConfigurations"
+    entry.integration == "nixos"
     && (entry.manifest.type or null) == "nixos"
     && (entry.system or null) == (manifest.system or null)
     && integrations.belongsHere "nixos" entry

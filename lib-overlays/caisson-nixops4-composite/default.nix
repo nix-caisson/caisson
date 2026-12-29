@@ -2,8 +2,8 @@
 #
 # The caisson-nixops4-composite integration: a NixOps4 composite, a
 # component that holds further components as its members. The root,
-# the component NixOps4 starts from, is the outermost composite,
-# declared under the name `nixops4`, for the output it fills.
+# the component NixOps4 starts from, is the outermost composite, the
+# one that no composite holds.
 #
 # A composite is a deferred configuration (caisson-core's
 # `mkDeferredConfiguration`): it is evaluated when NixOps4 deploys,
@@ -139,8 +139,10 @@
       # and is not published.
       published = {
         exportsTo = {
-          attrset = "nixops4";
-          single = true;
+          upstream = {
+            attrset = "nixops4";
+            single = true;
+          };
           only =
             entry:
             !(builtins.elem (entry.parent.type or null) [
@@ -412,8 +414,8 @@
         class = compositeType;
         # What these return is a deferred configuration, an attribute set
         # that holds the integration as `type` and, as `configuration`, a
-        # function of `{ name, parent, args }`. Declared under the name `nixops4`
-        # where no composite holds it, it is the root, finalized when
+        # function of `{ name, parent, args }`. Declared where no
+        # composite holds it, it is the root, finalized when
         # NixOps4 calls `rootFunction`. Declared under
         # `caisson.children.caisson-nixops4-composite.<name>` of
         # a composite, it is a member, finalized by that composite.

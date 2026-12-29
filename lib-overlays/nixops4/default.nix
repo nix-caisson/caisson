@@ -12,8 +12,8 @@
 # `configModule`, or the configuration registered under its name
 # (`configs/nixops4/nixops4`), and the modules selected from the
 # registry of the `nixops4Component` class, as for a configuration of
-# any integration. Declared under the name `nixops4`, for the output it
-# fills, it is published as the native root is. Every component is
+# any integration. Declared where no composite holds it, it is
+# published as the native root is. Every component is
 # evaluated with NixOps4's class name, so a module that sets
 # `_class = "nixops4Component"` loads, and with NixOps4's resource, type
 # and providers options.
@@ -340,8 +340,9 @@
         class = upstreamClass;
         # What these return is a deferred configuration, an attribute set
         # that holds the integration as `type` and, as `configuration`, a
-        # function of `{ name, parent, args }`: declared under the name `nixops4`,
-        # it is the root, finalized when NixOps4 calls `rootFunction`.
+        # function of `{ name, parent, args }`: declared where no
+        # composite holds it, it is the root, finalized when NixOps4
+        # calls `rootFunction`.
         mkConfiguration =
           {
             # The module of the root component, a root module as

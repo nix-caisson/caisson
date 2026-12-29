@@ -193,8 +193,10 @@
       # configuration, with the standalone activation of its profile as
       # `activationPackage` and the profile as `profile`.
       exportsTo = {
-        attrset = "nixvimConfigurations";
-        bySystem = true;
+        upstream = {
+          attrset = "nixvimConfigurations";
+          bySystem = true;
+        };
         value =
           manifest:
           manifest.value

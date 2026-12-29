@@ -185,9 +185,11 @@
       # kubenix's `evalModules` returns, whose `config.kubernetes.result` is its
       # result.
       exportsTo = {
-        attrset = "kubenixConfigurations";
-        bySystem = true;
         value = manifest: manifest.value;
+        upstream = {
+          attrset = "kubenixConfigurations";
+          bySystem = true;
+        };
       };
 
       configuration =
