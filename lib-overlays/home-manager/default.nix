@@ -771,7 +771,7 @@
       # holds, and what sets each, as data read from the evaluated
       # home-manager configuration of `manifest`. The activation
       # module of a NixOS or nix-darwin configuration reads it to install the packages it sets,
-      # and topside reads it to show the profiles.
+      # and `topside profile list` reads it to show the profiles.
       #
       # `activate` is the program that activates the home-manager
       # configuration, the `activate` script of its activation

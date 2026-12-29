@@ -49,21 +49,16 @@ pinned with npins or read from a `flake.lock` with flake-compat.
 [topside](https://github.com/nix-caisson/topside) is the command-line
 tool for a caisson project. For the project in the
 [NixOS, home-manager, and colmena](https://nix-caisson.github.io/docs/guides/nixos-home-manager-colmena.html)
-guide, `topside tree` prints the configurations and the output each is
-published under:
+guide, `topside configuration tree` prints the configurations and the
+output each is published under:
 
 ```console
-$ topside tree
-...  (flake-parts)   homelab
-
-package configs
-  default   x86_64-linux
-
-configurations
-  caisson-colmena    colmenaHive                  colmenaHive
-    nixos            laptop        x86_64-linux   nixosConfigurations.laptop
-      home-manager   alice         x86_64-linux   homeConfigurations."alice@laptop"
-    nixos            server-1      x86_64-linux   nixosConfigurations.server-1
+$ topside configuration tree
+homelab (flake-parts)   ...
+└── colmenaHive (caisson-colmena)                colmenaHive
+    ├── laptop (nixos, x86_64-linux)             nixosConfigurations.laptop
+    │   └── alice (home-manager, x86_64-linux)   homeConfigurations."alice@laptop"
+    └── server-1 (nixos, x86_64-linux)           nixosConfigurations.server-1
 ```
 
 ## Quick start
