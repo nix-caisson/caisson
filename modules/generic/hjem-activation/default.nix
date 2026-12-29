@@ -43,10 +43,10 @@
 # evaluation of the NixOS configuration; in the childless evaluation,
 # and in a configuration without systemd options, it defines nothing.
 #
-# The same module is registered for the `systemManager` class, under
-# the same name, and a system-manager configuration activates the hjem
-# configurations nested in the system-manager configuration the same
-# way, with the units
+# The module is registered under the `generic` class alone. caisson's
+# `default` system-manager module imports it too, and a system-manager
+# configuration activates the hjem configurations nested in the
+# system-manager configuration the same way, with the units
 # written for each user rather than as templates (`perUser` below). system-manager has no
 # `system.extraDependencies`, so there the module keeps no extra
 # dependencies in the system. The module reads

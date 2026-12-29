@@ -626,7 +626,7 @@
               inherit manifest;
             };
           };
-          # What `makeSystemConfig` received: system-manager's module
+          # What `systemConfigOf` received: system-manager's module
           # list, then the modules of the composition.
           modules = [
             (final.caisson.integrations.ecosystemUnit {

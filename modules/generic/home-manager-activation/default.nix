@@ -99,10 +99,10 @@
 # of that kind cannot run units, so there the module also defines
 # nothing.
 #
-# The same module is registered for the `systemManager` class, under
-# the same name, and a system-manager configuration activates the
-# home-manager configurations nested in the system-manager configuration
-# the same way:
+# The module is registered under the `generic` class alone. caisson's
+# `default` system-manager module imports it too, and a system-manager
+# configuration activates the home-manager configurations nested in the
+# system-manager configuration the same way:
 # system-manager declares `users.users` and runs the units, and starts
 # those wanted by `multi-user.target` with `system-manager.target`. The
 # module reads `config.caisson.exports.configurations`, which the core
