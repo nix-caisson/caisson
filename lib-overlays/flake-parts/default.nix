@@ -235,13 +235,19 @@
           # `self` carries only the fields its source tree has, so a reader of
           # `self.rev or …` sees a dirty source tree as Nix hands it over.
           # The source information is the fields of the root, less
-          # `path`, the location of the tree, which a flake's `self`
-          # does not carry.
+          # `path`, the location of the tree, and `dirty`, which a
+          # flake's `self` does not carry: a dirty flake's `self` has
+          # `dirtyRev` in place of `rev`.
           sourceInfo =
             if root == null then
               { }
             else
-              lib.filterAttrs (_: value: value != null) (builtins.removeAttrs root [ "path" ]);
+              lib.filterAttrs (_: value: value != null) (
+                builtins.removeAttrs root [
+                  "path"
+                  "dirty"
+                ]
+              );
           inputs = if given ? self then given else given // { inherit self; };
           self =
             outputs

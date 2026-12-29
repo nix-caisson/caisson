@@ -101,9 +101,11 @@ let
     mkLib = mkLibIn lib;
     # the arguments of a mkLib call that the layout settles
     conventions = conventions lib.caisson-core.defaultDirs;
-    # the pinned source trees the library was built from
-    dependencies = lib.caisson-core.libManifest.dependencies;
-    # the root of the library, null in a library with no root
+    # the pinned source trees the library was built from, null in a
+    # library that no mkLib built
+    dependencies = (lib.caisson-core.libManifest or { }).dependencies or null;
+    # the root of the library, null in a library with no root or that
+    # no mkLib built
     root = (lib.caisson-core.libManifest or { }).root or null;
     # the registries
     modules = keyedModules lib (registryIn lib "modules");

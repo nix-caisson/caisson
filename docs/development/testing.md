@@ -109,7 +109,10 @@ plumbing works.
   the local path in `NPINS_OVERRIDE_<name>` as that default.nix does,
   and
   `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
-  set for the current system, called with `system` or `localSystem`.
+  set for the current system, called with `system` or `localSystem`,
+  and the source-info names of the `self` of a flake-parts caisson top
+  against those Nix gives a git flake, clean and dirty, and a path
+  flake.
 - **Location:** `tests/impure-evaluation/check.sh`
 - **Mechanism:** nix-unit evaluates purely and cannot make a git
   repository, so the script makes the repositories and runs `nix eval

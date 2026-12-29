@@ -128,7 +128,6 @@
         "lastModified"
         "lastModifiedDate"
         "narHash"
-        "dirty"
         "dirtyRev"
         "dirtyShortRev"
         "revCount"

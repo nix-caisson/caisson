@@ -16,11 +16,12 @@
 #                           attribute set that holds `outPath`,
 #                           `dirty`, and the revision fields it has
 #
-# A root is { path; outPath; dirty; rev; shortRev; dirtyRev;
-# dirtyShortRev; lastModified; lastModifiedDate; narHash; }. `path` is
-# the location of the tree, a path value or null. `outPath` and the
-# revision fields are the source-info fields a flake's `self` carries,
-# each null where the reader has none. The names are fixed and the
+# A root is { path; outPath; dirty; rev; shortRev; revCount; dirtyRev;
+# dirtyShortRev; lastModified; lastModifiedDate; narHash; submodules; }.
+# `path` is the location of the tree, a path value or null. `outPath`
+# and the revision fields are the source-info fields a flake's `self`
+# carries. `outPath` is never null, and each revision field is null
+# where the reader has none. The names are fixed and the
 # values lazy, and `path` is the path the reader was given, so reading
 # it reads nothing else. Inside a flake's `outputs`, `self` is the
 # outputs with the source information beside them, and Nix attribute
@@ -40,37 +41,57 @@ let
   rootFields = [
     "rev"
     "shortRev"
+    "revCount"
     "dirtyRev"
     "dirtyShortRev"
     "lastModified"
     "lastModifiedDate"
     "narHash"
+    "submodules"
   ];
 
   # A root from `info` at `path`: `outPath` and every field of
   # `rootFields` read lazily from `info`, null where `info` has none,
   # `dirty` false where `info` has none, and `path`, refused when it is
-  # neither a path value nor null.
+  # neither a path value nor null. `info` without `outPath` is refused,
+  # and an `outPath` that is null is refused when it is read, so the
+  # root of a flake does not read `self.outPath` while the flake's
+  # outputs are computed.
   mkRoot =
     info: path:
-    {
-      path =
-        if path == null || builtins.isPath path then
-          path
-        else
-          builtins.throw ''
-            caisson:roots takes the location of the tree as a path value, such as
-            `./.`, or null, but got a ${builtins.typeOf path}.
-          '';
-      outPath = info.outPath or null;
-      dirty = info.dirty or false;
-    }
-    // builtins.listToAttrs (
-      builtins.map (name: {
-        inherit name;
-        value = info.${name} or null;
-      }) rootFields
-    );
+    if !(builtins.isAttrs info && info ? outPath) then
+      builtins.throw ''
+        lib.caisson.roots.mkRoot takes the info of the tree as an attribute set that
+        holds `outPath`, the location of the tree, but got ${
+          if builtins.isAttrs info then "a set without `outPath`" else "a ${builtins.typeOf info}"
+        }.
+      ''
+    else
+      {
+        path =
+          if path == null || builtins.isPath path then
+            path
+          else
+            builtins.throw ''
+              caisson:roots takes the location of the tree as a path value, such as
+              `./.`, or null, but got a ${builtins.typeOf path}.
+            '';
+        outPath =
+          if info.outPath == null then
+            builtins.throw ''
+              lib.caisson.roots.mkRoot takes the info of the tree with `outPath`, the
+              location of the tree, as a path or a string, but its `outPath` is null.
+            ''
+          else
+            info.outPath;
+        dirty = info.dirty or false;
+      }
+      // builtins.listToAttrs (
+        builtins.map (name: {
+          inherit name;
+          value = info.${name} or null;
+        }) rootFields
+      );
 
   # The root of a flake: `path` as given, and `outPath`, `dirty` and the
   # revision fields from `self`, each read when it is read. The info is
@@ -120,7 +141,9 @@ let
   # tracks it, and the revision and the other fields are those of the
   # working tree, as the `self` of a flake in a subdirectory carries
   # them; `outPath` is the directory in the fetched tree, and `path`
-  # the directory in the working tree. A directory that is in no git
+  # the directory in the working tree. A dirty working tree has no
+  # `rev`, `shortRev`, or `revCount`, as the `self` Nix gives a dirty
+  # git flake has none. A directory that is in no git
   # working tree has no revision to name, and its root is the
   # directory, as both `path` and `outPath`.
   git =
@@ -151,6 +174,7 @@ let
             builtins.removeAttrs fetched [
               "rev"
               "shortRev"
+              "revCount"
             ]
         )
         // {

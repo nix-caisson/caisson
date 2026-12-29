@@ -1128,6 +1128,31 @@ in
   };
 
   mkLib = {
+    # A library that no mkLib built carries no lib manifest:
+    # `lib.caisson.dependencies` and `lib.caisson.root` are null there.
+    "test: lib.caisson.dependencies and lib.caisson.root are null in a library that no mkLib built" = {
+      expr =
+        let
+          framework = (import (inputs.parent.outPath + "/lib-overlays/framework") { }).overlay;
+          bare = lib.fix (
+            final:
+            {
+              caisson-core = lib.caisson-core // {
+                libManifest = null;
+              };
+            }
+            // framework final { }
+          );
+        in
+        {
+          inherit (bare.caisson) dependencies root;
+        };
+      expected = {
+        dependencies = null;
+        root = null;
+      };
+    };
+
     "test: bootstraps correctly" = {
       expr =
         let
@@ -8762,6 +8787,76 @@ in
             self = builtins.attrNames mockDependencies;
             modules = builtins.attrNames (mockDependencies // { self = null; });
           };
+        };
+
+      # The `self` of a flake-parts caisson top has the source-info
+      # names of the `self` Nix gives the flake, for a clean git flake,
+      # a dirty one, a path flake, and a github flake: the root's
+      # `dirty` and its null fields are left out.
+      "test: the self of a flake-parts caisson top has the source-info names Nix gives each kind of flake" =
+        let
+          given = {
+            git = {
+              outPath = "/src";
+              lastModified = 1;
+              lastModifiedDate = "19700101000001";
+              narHash = "sha256-SRC";
+              rev = "0000000000000000000000000000000000000abc";
+              shortRev = "0000000";
+              revCount = 3;
+              submodules = false;
+            };
+            dirtyGit = {
+              outPath = "/src";
+              lastModified = 1;
+              lastModifiedDate = "19700101000001";
+              narHash = "sha256-SRC";
+              dirtyRev = "0000000000000000000000000000000000000abc-dirty";
+              dirtyShortRev = "0000000-dirty";
+              submodules = false;
+            };
+            path = {
+              outPath = "/src";
+              lastModified = 1;
+              lastModifiedDate = "19700101000001";
+              narHash = "sha256-SRC";
+            };
+            github = {
+              outPath = "/src";
+              lastModified = 1;
+              lastModifiedDate = "19700101000001";
+              narHash = "sha256-SRC";
+              rev = "0000000000000000000000000000000000000abc";
+              shortRev = "0000000";
+            };
+          };
+          namesOf =
+            self:
+            (caisson.mkLib {
+              dependencies = mockDependencies;
+              root = caisson.roots.flake self null;
+              systems = [ "x86_64-linux" ];
+            }).caisson.flake-parts.mkTopConfiguration
+              {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { self, ... }:
+                  {
+                    flake.names = {
+                      sourceInfo = builtins.attrNames self.sourceInfo;
+                      self = builtins.filter (name: builtins.hasAttr name self.sourceInfo || name == "dirty") (
+                        builtins.attrNames self
+                      );
+                    };
+                  };
+              };
+        in
+        {
+          expr = builtins.mapAttrs (_: self: (namesOf self).names) given;
+          expected = builtins.mapAttrs (_: self: {
+            sourceInfo = builtins.attrNames self;
+            self = builtins.attrNames self;
+          }) given;
         };
 
       "test: an added dependency the caisson top already pins is recorded as shadowed" = {
