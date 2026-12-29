@@ -13,6 +13,7 @@ let
     categoriesUnion
     checkChildrenOf
     checkNodesOf
+    checkNodesUnder
     definitionCodeOf
     gatheredChecksOf
     integrationsDeclaringIn
@@ -580,26 +581,32 @@ in
     );
 
   # The configurations whose checks a configuration gathers: the
-  # configuration of `manifest` and the configurations nested in
-  # that configuration, at any depth, whatever the `exported` selectors
-  # export. Each comes with `namePath`, its path from `manifest` by
-  # attribute names, a list of `{ type, name }` segments
-  # whose `type` is the integration, with the system of an
-  # evaluation result above its name.
-  checkNodesOf =
-    manifest:
+  # configuration of `manifest`, then the configurations nested in
+  # that configuration that `checkChildrenOf` lists, and in turn the
+  # configurations nested in those, whatever the `exported` selectors
+  # export. A deferred configuration and a package config are left
+  # out, with the configurations nested in them. Each comes with
+  # `namePath`, its path from the caisson top by attribute names, a
+  # list of `{ type, name }` segments whose `type` is the integration,
+  # with the system of an evaluation result above its name. The path
+  # of the configuration of `manifest` is `caisson-core.namePathOf
+  # manifest`, empty for a caisson top, and the path of each nested
+  # configuration extends it (`checkNodesUnder`).
+  checkNodesOf = manifest: checkNodesUnder (final.caisson-core.namePathOf manifest) manifest;
+
+  # The configurations whose checks the configuration of `manifest`
+  # gathers (`checkNodesOf`), with `namePath` as the path of that
+  # configuration.
+  checkNodesUnder =
+    namePath: manifest:
     [
       {
-        inherit manifest;
-        namePath = [ ];
+        inherit manifest namePath;
       }
     ]
-    ++ builtins.concatMap (
-      child:
-      builtins.map (node: node // { namePath = child.namePath ++ node.namePath; }) (
-        checkNodesOf child.manifest
-      )
-    ) (checkChildrenOf manifest);
+    ++ builtins.concatMap (child: checkNodesUnder (namePath ++ child.namePath) child.manifest) (
+      checkChildrenOf manifest
+    );
 
   # The checks gathered at the configuration of `manifest`, by
   # system and then published name: the checks with `enable` that
@@ -611,7 +618,10 @@ in
   # `{ type = "check"; name; }` for the check, and the names are
   # `caisson-core.elide` over the paths of the checks gathered for
   # every system, so a check has the same name under each system it
-  # is gathered for. A check whose name
+  # is gathered for. The paths start from the caisson top, and
+  # `elide` drops the segments they share, so the names of the checks
+  # a configuration gathers do not depend on where it is nested.
+  # A check whose name
   # is alone keeps it: the check `toplevel` of the only NixOS
   # configuration is `toplevel`. Checks of the same name gain the
   # segments that tell them apart: the check `toplevel` of the
@@ -642,6 +652,9 @@ in
     manifest:
     let
       nodes = checkNodesOf manifest;
+      # The path of the configuration of `manifest`, which every
+      # path of `nodes` starts with.
+      gatheringPath = final.caisson-core.namePathOf manifest;
       categories = categoriesUnion (builtins.map (node: node.manifest.checkCategories or { }) nodes);
       systems = unique (
         builtins.concatMap (node: builtins.attrNames (node.manifest.checks or { })) nodes
@@ -653,7 +666,9 @@ in
           # Whether the configuration, nested in the configuration
           # the checks are gathered at, declares stages, which are
           # declared where the checks are gathered.
-          staged = node.namePath != [ ] && (node.manifest.checkStages or { }) != { };
+          staged =
+            builtins.length node.namePath > builtins.length gatheringPath
+            && (node.manifest.checkStages or { }) != { };
         in
         builtins.concatMap (
           system:
