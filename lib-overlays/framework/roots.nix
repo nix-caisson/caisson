@@ -73,7 +73,7 @@ let
             path
           else
             builtins.throw ''
-              caisson:roots takes the location of the tree as a path value, such as
+              lib.caisson.roots takes the location of the tree as a path value, such as
               `./.`, or null, but got a ${builtins.typeOf path}.
             '';
         outPath =
@@ -161,7 +161,7 @@ let
       } dir
     else if !builtins.pathExists outPath then
       builtins.throw ''
-        caisson:roots.git reads `${builtins.toString dir}`, which is in the git
+        lib.caisson.roots.git reads `${builtins.toString dir}`, which is in the git
         working tree `${builtins.toString tree.top}` and holds no file git tracks
         there. Add its files to git (`git add`).
       ''

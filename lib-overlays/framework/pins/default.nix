@@ -216,7 +216,7 @@ let
     let
       self =
         inputs.self or (builtins.throw ''
-          caisson:pins.flake takes the inputs a flake's `outputs` receives,
+          lib.caisson.pins.flake takes the inputs a flake's `outputs` receives,
           `self` included; it reads the lock from `self`. For a flake.nix and
           flake.lock pair Nix does not evaluate, use pins.flake-compat.
         '');
@@ -305,7 +305,7 @@ let
         in
         if raw == null then
           builtins.throw ''
-            caisson:pins.flake-compat reads `${builtins.toString dir}/flake.lock`, which does
+            lib.caisson.pins.flake-compat reads `${builtins.toString dir}/flake.lock`, which does
             not exist. Lock the flake (`nix flake lock` in that directory).
           ''
         else
@@ -402,7 +402,7 @@ let
         if builtins.pathExists file then
           builtins.fromJSON (builtins.readFile file)
         else
-          builtins.throw "caisson:pins.npins reads `${builtins.toString file}`, which does not exist.";
+          builtins.throw "lib.caisson.pins.npins reads `${builtins.toString file}`, which does not exist.";
       # A pin that NPINS_OVERRIDE_<name> replaces is the local tree,
       # unfetched, and its `pin` keeps the ref and the hash that
       # sources.json records but not the identity of a tree it no

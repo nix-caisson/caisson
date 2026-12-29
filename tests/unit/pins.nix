@@ -1142,14 +1142,14 @@ let
       expr = followsErrors.missing.outPath;
       expectedError = {
         type = "ThrownError";
-        msg = "caisson:pins\\.flake-compat: in `[^`]*/flake\\.lock`, the input `missing` follows `dependency/nothing`, and the input `dependency` has no input `nothing`";
+        msg = "lib\\.caisson\\.pins\\.flake-compat: in `[^`]*/flake\\.lock`, the input `missing` follows `dependency/nothing`, and the input `dependency` has no input `nothing`";
       };
     };
     "test: follows paths that form a cycle are refused with the inputs" = {
       expr = followsErrors.cycleA.outPath;
       expectedError = {
         type = "ThrownError";
-        msg = "caisson:pins\\.flake-compat: in `[^`]*/flake\\.lock`, the input `cycleA` follows `cycleB`, through the input `cycleB`, which follows `cycleA`, and the\\s+follows paths of the input `cycleA`, the input `cycleB`, the input `cycleA`\\s+form a cycle";
+        msg = "lib\\.caisson\\.pins\\.flake-compat: in `[^`]*/flake\\.lock`, the input `cycleA` follows `cycleB`, through the input `cycleB`, which follows `cycleA`, and the\\s+follows paths of the input `cycleA`, the input `cycleB`, the input `cycleA`\\s+form a cycle";
       };
     };
     "test: a follows path of an input of an input that leads back to it is refused with the input" = {

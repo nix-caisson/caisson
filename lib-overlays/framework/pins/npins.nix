@@ -38,7 +38,7 @@ let
     else if repository.type == "Forgejo" then
       "${repository.server}/${repository.owner}/${repository.repo}.git"
     else
-      builtins.throw "caisson:pins.npins: pin `${name}` names a repository of type `${repository.type}`, which is not supported";
+      builtins.throw "lib.caisson.pins.npins: pin `${name}` names a repository of type `${repository.type}`, which is not supported";
 
   # The store name npins' generated default.nix gives a git fetch: the
   # last path segment of the repository URL, and the first seven
@@ -70,7 +70,7 @@ let
   describePin =
     name: spec:
     let
-      type = spec.type or (builtins.throw "caisson:pins.npins: pin `${name}` has no type");
+      type = spec.type or (builtins.throw "lib.caisson.pins.npins: pin `${name}` has no type");
       tree = fetch: {
         narHash = toSri spec.hash;
         inherit fetch;
@@ -147,7 +147,7 @@ let
         // file spec.url
       else
         builtins.throw ''
-          caisson:pins.npins: pin `${name}` is of type `${type}`, which the
+          lib.caisson.pins.npins: pin `${name}` is of type `${type}`, which the
           builtin fetchers cannot produce (the supported types are Git,
           GitRelease, Channel, Url, MutableUrl and PyPi).
         ''
@@ -159,7 +159,7 @@ let
       builtins.mapAttrs describePin (data.pins or { })
     else
       builtins.throw ''
-        caisson:${what} reads an npins sources.json of format version
+        lib.caisson.${what} reads an npins sources.json of format version
         ${
           builtins.toString (data.version or "none")
         }, and only version ${builtins.toString supportedVersion} is supported.
