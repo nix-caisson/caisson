@@ -326,9 +326,9 @@ in
     if builtins.all check option.definitionsWithLocations then option.value configurations else { };
 
   # The entries a configuration exports to its parent for the
-  # configurations nested in it: for each, its
-  # manifest, the output attribute set it is published under, the
-  # value published, and its path from here, a list of
+  # configurations nested in it: for each, its manifest, the
+  # integration it is declared under, the upstream mapping of that
+  # integration, the value published, and its path from here, a list of
   # `{ type, name }` segments. An evaluation result of a configuration
   # evaluated per system has its system above its name on the
   # path. `selected`

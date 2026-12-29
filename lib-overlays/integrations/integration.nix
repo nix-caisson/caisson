@@ -441,8 +441,8 @@ in
           ${name} configurations it exports, for a selector that does
           more than export every configuration unchanged. The caisson top
           records it in the export record (`exportRecord` of the
-          manifest it publishes) for each name published from those
-          configurations, with the notes of the configurations nested in this configuration.
+          manifest it publishes) for each name in `configurations`
+          published from those configurations, with the notes of the configurations nested in this configuration.
         '';
       };
       children = lib.mkOption {
