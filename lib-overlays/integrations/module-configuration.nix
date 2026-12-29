@@ -29,6 +29,7 @@ let
     positionOf
     registriesCheckOf
     registryEntriesOf
+    rootChecksOf
     select
     selectionAccountOf
     showCode
@@ -112,7 +113,10 @@ in
   # with `single`, for an output that holds a single value
   # (`colmenaHive`), and `bySystem`, for an output keyed by the
   # system of each evaluation result first
-  # (`packages.<system>.<name>`). It is recorded on the manifest, with
+  # (`packages.<system>.<name>`). A mapping with `single` may give
+  # `rootChecks`, the checks over the root of a caisson top that the
+  # configuration the output takes gives (`rootChecksOf`), as the
+  # treefmt-nix integration gives the check `treefmt`. It is recorded on the manifest, with
   # `exportsToPosition`, the file and line number where the integration
   # wrote it, and applied where the configuration is exported
   # (`entriesOf`). Null for a configuration that is not published
@@ -216,7 +220,9 @@ in
   # A caisson top also carries the check `registries`
   # (`registriesCheckOf`), which reads `registryEntries`, the
   # record of the registry entries each evaluation result
-  # evaluated (`registryEntriesOf`).
+  # evaluated (`registryEntriesOf`), and, where it has a root, the
+  # checks over the root that the upstream mappings of its
+  # single outputs give (`rootChecksOf`).
   # `checkCategories` are the categories of checks the integration
   # declares, by name, each `{ description; volatile ? false; }`,
   # for the categories its default checks name beyond those caisson
@@ -541,14 +547,20 @@ in
             in
             listChecks system (ofTopFor system // ofIntegration);
 
-          # The check `registries` for a system at a caisson top, by
-          # name, and nothing in a configuration nested in it.
+          # The check `registries` and the checks over the root
+          # (`rootChecksOf`) for a system at a caisson top, by name,
+          # and nothing in a configuration nested in it.
           ofTopFor =
             system:
             if declaring == null then
               registriesCheckOf {
                 inherit system;
                 inherit (given) manifest;
+              }
+              // rootChecksOf {
+                entries = outputs.exports.configurations or [ ];
+                inherit system;
+                root = given.manifest.root or null;
               }
             else
               { };

@@ -6196,6 +6196,122 @@ in
           };
         };
 
+      "test: the checks over the root come from the configuration a single output takes, whatever its name" =
+        let
+          entryFor = name: {
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "formatter";
+              single = true;
+              bySystem = true;
+              rootChecks =
+                { value, root, ... }:
+                {
+                  treefmt = {
+                    derivation = "${value} over ${root}";
+                    category = "format";
+                    description = "formatted";
+                  };
+                };
+            };
+            value = "formatter ${name}";
+            manifest = { };
+            system = "x86_64-linux";
+            code = [ ];
+            path = [
+              {
+                type = "system";
+                name = "x86_64-linux";
+              }
+              {
+                type = "treefmt-nix";
+                inherit name;
+              }
+            ];
+          };
+          checksFor =
+            entries: root:
+            myLib.caisson.integrations.rootChecksOf {
+              inherit entries root;
+              system = "x86_64-linux";
+            };
+        in
+        {
+          expr = {
+            one = (checksFor [ (entryFor "docs") ] "/src").treefmt.derivation;
+            none = checksFor [ ] "/src";
+            otherSystem = myLib.caisson.integrations.rootChecksOf {
+              entries = [ (entryFor "docs") ];
+              root = "/src";
+              system = "aarch64-linux";
+            };
+            noRoot = checksFor [ (entryFor "docs") ] null;
+            names = builtins.attrNames (
+              checksFor [
+                (entryFor "formatter")
+                (entryFor "docs")
+              ] "/src"
+            );
+          };
+          expected = {
+            one = "formatter docs over /src";
+            none = { };
+            otherSystem = { };
+            noRoot = { };
+            names = [ "treefmt" ];
+          };
+        };
+
+      "test: the check over the root fails with the refusal of a single output that takes two configurations" =
+        let
+          entryFor = name: {
+            integration = "treefmt-nix";
+            upstream = {
+              attrset = "formatter";
+              single = true;
+              bySystem = true;
+              rootChecks =
+                { value, ... }:
+                {
+                  treefmt = {
+                    derivation = value;
+                    category = "format";
+                    description = "formatted";
+                  };
+                };
+            };
+            value = "formatter ${name}";
+            manifest = { };
+            system = "x86_64-linux";
+            code = [ ];
+            path = [
+              {
+                type = "system";
+                name = "x86_64-linux";
+              }
+              {
+                type = "treefmt-nix";
+                inherit name;
+              }
+            ];
+          };
+        in
+        {
+          expr =
+            (myLib.caisson.integrations.rootChecksOf {
+              entries = [
+                (entryFor "formatter")
+                (entryFor "docs")
+              ];
+              root = "/src";
+              system = "x86_64-linux";
+            }).treefmt.derivation;
+          expectedError = {
+            type = "ThrownError";
+            msg = "formatter\\.x86_64-linux: this output holds a single value, but these configurations\\s+would be published there:\\s+system x86_64-linux / treefmt-nix formatter\\s+system x86_64-linux / treefmt-nix docs\\s+Export one of them, with `caisson\\.exported\\.treefmt-nix`\\.";
+          };
+        };
+
       "test: two exported treefmt-nix configurations are both in configurations, and formatter refuses them, naming both and the selector" =
         let
           entryFor = name: {

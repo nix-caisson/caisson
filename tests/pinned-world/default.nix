@@ -9527,13 +9527,15 @@ let
     # `formatter.<system>`, and its wrapper is the
     # derivation the `mkWrapper` of treefmt-nix builds from the same
     # module on the same package set. Its outputs include the
-    # configuration file and the check over a source tree. In a
-    # composition that knows its root, its check over the root is its
-    # default check `treefmt`, of the category `format`, which the
-    # caisson top gathers into `checks.<system>.treefmt` and records. A
-    # flake may declare treefmt-nix configurations under other names beside
-    # `formatter`, and those have no default check, so they declare the
-    # check `evaluation`.
+    # configuration file and the check over a source tree. A caisson
+    # top that knows its root has the check `treefmt`, of the category
+    # `format`: the check over the root of the configuration that
+    # `formatter` takes, whatever its name. It gathers that check into
+    # `checks.<system>.treefmt` and records it. A caisson top that
+    # exports no treefmt-nix configuration has no such check, and one
+    # that exports two has a check `treefmt` that fails as `formatter`
+    # refuses them. A treefmt-nix configuration has no default check,
+    # so it declares the check `evaluation`.
     treefmtIsTheFormatterTreefmtNixBuilds =
       let
         module = {
@@ -9585,19 +9587,29 @@ let
             defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
           }
         );
-        rooted = rootedLib.caisson.structural.mkTopConfiguration {
-          moduleImports = _lib: [ ];
-          configModule = {
-            imports = [
-              declares
-              exportsFormatter
-            ];
+        # A caisson top that knows its root and exports what `exported`
+        # selects of its treefmt-nix configurations.
+        rootedWith =
+          exported:
+          rootedLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule = {
+              imports = [ declares ];
+              caisson.exported.treefmt-nix = exported;
+            };
           };
-        };
+        rooted = rootedWith (configurations: {
+          inherit (configurations) formatter;
+        });
+        rootedDocs = rootedWith (configurations: {
+          inherit (configurations) docs;
+        });
+        rootedNone = rootedWith (_: { });
+        rootedBoth = rootedWith (configurations: configurations);
         children = top.caisson.manifest.children.system.x86_64-linux.children.treefmt-nix;
         evaluation = children.formatter;
-        rootedEvaluation =
-          rooted.caisson.manifest.children.system.x86_64-linux.children.treefmt-nix.formatter;
+        rootedChildren = rooted.caisson.manifest.children.system.x86_64-linux.children.treefmt-nix;
+        rootedEvaluation = rootedChildren.formatter;
         upstream = inputs.treefmt-nix.lib.mkWrapper pkgs module;
       in
       builtins.attrNames top.formatter == [ "x86_64-linux" ]
@@ -9612,12 +9624,11 @@ let
       && evaluation.outputs.programs ? nixfmt
       && builtins.isString evaluation.outputs.configFile.drvPath
       && builtins.isString (evaluation.outputs.check ./.).drvPath
-      # The check is gathered in the composition that has a root, as the
-      # check of `formatter` over it, beside the check `registries` that
-      # every caisson top carries, and the check record lists it with its
-      # category. A configuration without a default check declares the
-      # check `evaluation`: both configurations in the composition
-      # without a root, and `docs` in the composition that has one.
+      # The caisson top that has a root checks it with the exported
+      # configuration, beside the check `registries` that every caisson
+      # top carries, and the check record lists the check with its
+      # category. Each treefmt-nix configuration declares the check
+      # `evaluation`.
       &&
         builtins.mapAttrs (_: builtins.attrNames) top.checks == {
           x86_64-linux = [
@@ -9629,7 +9640,8 @@ let
       && builtins.attrNames rooted.checks == [ "x86_64-linux" ]
       &&
         builtins.attrNames rooted.checks.x86_64-linux == [
-          "evaluation"
+          "docs/evaluation"
+          "formatter/evaluation"
           "registries"
           "treefmt"
         ]
@@ -9639,9 +9651,18 @@ let
         builtins.head (
           builtins.map (position: position.file) rooted.caisson.manifest.checkRecord.x86_64-linux.treefmt.code
         ) == "lib-overlays/treefmt-nix/default.nix"
-      && rootedEvaluation.outputs.rootCheck.drvPath == (rootedEvaluation.outputs.check root).drvPath
-      && children.docs.outputs.rootCheck == null
       && rooted.formatter.x86_64-linux.drvPath == upstream.drvPath
+      # The configuration `docs`, exported alone, is the one the check
+      # `treefmt` runs.
+      &&
+        rootedDocs.checks.x86_64-linux.treefmt.drvPath == (rootedChildren.docs.outputs.check root).drvPath
+      # With no treefmt-nix configuration exported there is no check
+      # `treefmt`.
+      && !(rootedNone.checks.x86_64-linux ? treefmt)
+      # With two exported, the check `treefmt` is listed and fails as
+      # `formatter` does.
+      && rootedBoth.checks.x86_64-linux ? treefmt
+      && !(builtins.tryEval rootedBoth.checks.x86_64-linux.treefmt.drvPath).success
       # The configuration `docs` is evaluated.
       && builtins.isString children.docs.outputs.wrapper.drvPath
       # Each configuration records the treefmt-nix it selects.
@@ -12740,13 +12761,15 @@ let
       && fails checks.environment.drvPath
       && builtins.isString checks.registries.drvPath;
 
-    # The treefmt-nix configuration `formatter` of a composition that
-    # knows its root has the check `treefmt` whether or not its
-    # package set and its source evaluate. A `formatter` whose package
-    # set selection fails, or whose treefmt-nix source caisson refuses,
-    # fails that check and its `formatter` output alone. The NixOS
-    # configuration beside it and its check evaluate, and the
-    # `checks` output lists every check.
+    # A caisson top that knows its root and exports a treefmt-nix
+    # configuration has the check `treefmt` whether or not the package
+    # set and the source of that configuration evaluate. A treefmt-nix
+    # configuration whose package set selection fails, or whose
+    # treefmt-nix source caisson refuses, fails that check and the
+    # `formatter` output. The NixOS configuration beside it and its
+    # check evaluate, and the `checks` output lists every check,
+    # among them the check `evaluation` of the treefmt-nix
+    # configuration.
     aFailingFormatterFailsItsCheckAlone =
       let
         rootedLib = core.mkLib (hiveLibArgs // { root.outPath = ./.; });
@@ -12775,6 +12798,7 @@ let
         confined =
           top:
           builtins.attrNames top.checks.x86_64-linux == [
+            "evaluation"
             "registries"
             "toplevel"
             "treefmt"

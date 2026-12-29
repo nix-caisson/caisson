@@ -21,11 +21,10 @@
 # is not formatted. An exported configuration is published as its
 # wrapper in `configurations.treefmt-nix.<name>`, and from there in
 # `formatter.<system>`, which `nix fmt` reads. That output takes the
-# one exported configuration and refuses a second. In a caisson top
-# that knows its root (`mkLib`'s `root`), the configuration declared
-# under the name `formatter` also has the output `rootCheck`, its
-# check over that root, which is
-# its default check `treefmt`, of the category `format`. The caisson
+# one exported configuration and refuses a second. A caisson top that
+# knows its root (`mkLib`'s `root`) has the check `treefmt`, of the
+# category `format`: the `check` of that configuration over the root,
+# which fails with the refusal where `formatter` refuses. The caisson
 # top gathers that check into its `checks`, which `nix flake check`
 # builds.
 {
@@ -173,23 +172,30 @@
               programs
               check
               ;
-            # The check over the source tree of the caisson top, for the
-            # configuration named `formatter` in a caisson top that
-            # knows its root; null for any other configuration.
-            rootCheck =
-              if name == "formatter" && (manifest.root or null) != null then build.check manifest.root else null;
           };
         };
 
       # A configuration is published as its wrapper, which `nix fmt`
       # reads from `formatter.<system>`. That output holds one
-      # configuration per system.
+      # configuration per system. A caisson top that knows its root
+      # checks the root with the configuration that output takes, as
+      # the check `treefmt`, so `nix flake check` fails when the tree
+      # is not formatted.
       exportsTo = {
         value = manifest: manifest.outputs.wrapper;
         upstream = {
           attrset = "formatter";
           single = true;
           bySystem = true;
+          rootChecks =
+            { manifest, root, ... }:
+            {
+              treefmt = {
+                derivation = manifest.outputs.check root;
+                category = "format";
+                description = "the source tree of the caisson top is formatted as the treefmt-nix configuration in `formatter` formats it";
+              };
+            };
         };
       };
 
@@ -207,29 +213,6 @@
           perSystem = true;
           defaultPkgs = args.defaultPkgs or null;
           inherit exportsTo;
-          # The configuration that has a check over the source tree of
-          # the caisson top checks that the tree is formatted, so
-          # `nix flake check` fails when it is not. Whether it has the
-          # check is read from its name and the root, as `rootCheck` is,
-          # so a configuration `formatter` whose package set or source
-          # fails fails the derivation of its check `treefmt` alone.
-          checks =
-            {
-              outputs,
-              name,
-              root,
-              ...
-            }:
-            if name != "formatter" || root == null then
-              { }
-            else
-              {
-                treefmt = {
-                  derivation = outputs.rootCheck;
-                  category = "format";
-                  description = "the source tree of the caisson top is formatted as the treefmt-nix configuration `formatter` formats it";
-                };
-              };
           evaluate = evaluate args;
         };
 

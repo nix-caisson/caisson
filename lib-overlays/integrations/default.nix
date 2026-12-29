@@ -224,6 +224,7 @@
             nearestOf
             belongsHere
             recordOf
+            rootChecksOf
             activatingAncestorOf
             profilesSetBySystemConfiguration
             systemConfigurationActivation

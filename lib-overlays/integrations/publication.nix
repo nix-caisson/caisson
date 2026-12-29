@@ -455,6 +455,68 @@ in
   # the same name under each system.
   publish = entries: publicationOf (entry: entry.value) (_path: value: value) entries;
 
+  # The checks over the root of a caisson top for `system`, by name,
+  # which the caisson top declares beside `registries`. `entries`
+  # are the configurations the caisson top publishes, and `root` is
+  # its root (`mkLib`'s `root`). A single output whose upstream
+  # mapping gives `rootChecks` (`formatter`) has the checks that
+  # function returns for the configuration the output takes. The
+  # function receives `{ manifest, value, root, system }` and returns
+  # checks by name, each `{ derivation; category; description; }`.
+  # Where the output refuses its configurations, each of these checks
+  # fails with that refusal. A caisson top with no root, or with no
+  # configuration for such an output, has none of these checks. The
+  # names are read from the first configuration for the output, so
+  # they do not depend on the refusal.
+  rootChecksOf =
+    {
+      entries,
+      system,
+      root,
+    }:
+    let
+      published = h.publish entries;
+      bySystem = entry: entry.upstream.bySystem or false;
+      holding = builtins.filter (
+        entry:
+        entry.upstream != null
+        && (entry.upstream.rootChecks or null) != null
+        && (!bySystem entry || entry.system == system)
+      ) entries;
+      checksFor =
+        attrset:
+        let
+          members = builtins.filter (entry: entry.upstream.attrset == attrset) holding;
+          first = builtins.head members;
+          output = if bySystem first then published.${attrset}.${system} else published.${attrset};
+          position = h.positionOf (builtins.unsafeGetAttrPos "rootChecks" first.upstream);
+          declared = first.upstream.rootChecks {
+            inherit (first) manifest value;
+            inherit root system;
+          };
+        in
+        if !(first.upstream.single or false) then
+          throw ''
+            ${attrset}: the upstream mapping gives `rootChecks`, which only an output
+            that holds a single value gives. Give `single = true`, or leave out `rootChecks`.
+          ''
+        else
+          builtins.mapAttrs (
+            _: check:
+            check
+            // {
+              derivation = builtins.seq output check.derivation;
+              code = (if position == null then [ ] else [ position ]) ++ first.code;
+            }
+          ) declared;
+    in
+    if root == null then
+      { }
+    else
+      builtins.foldl' (checks: attrset: checks // checksFor attrset) { } (
+        unique (builtins.map (entry: entry.upstream.attrset) holding)
+      );
+
   # The export record of a caisson top, keyed as `publish` keys the
   # outputs. For each name in `configurations`: `from.namePath`, the
   # path from the caisson top to the manifest of the configuration by
