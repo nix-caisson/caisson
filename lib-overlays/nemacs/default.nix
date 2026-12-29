@@ -19,12 +19,14 @@
 #
 # The output is `package`, the editor, the `config.build.package` of
 # the evaluation. A configuration is published as
-# `nemacsConfigurations.<system>.<name>`: `package`, `activationPackage`,
+# `configurations.nemacs.<name>`: `package`, `activationPackage`,
 # `profile`, `config` and `options`, where `activationPackage` holds the
 # `activate` of the profile described next on its own, which checks for
 # drift against the configurations above, and `profile` says where that
-# profile is. A caisson top is the evaluated configuration with the same
-# `activationPackage` and `profile`.
+# profile is. nemacs defines no flake output, so caisson publishes the
+# configuration under no other output attribute set. A caisson top is
+# the evaluated configuration with the same `activationPackage` and
+# `profile`.
 #
 # A nemacs configuration is kept in a separate Nix profile, the way a
 # home-manager configuration keeps its generations
@@ -171,12 +173,8 @@
         };
 
       # A nemacs configuration is published as
-      # `nemacsConfigurations.<system>.<name>`.
+      # `configurations.nemacs.<name>`.
       exportsTo = {
-        upstream = {
-          attrset = "nemacsConfigurations";
-          bySystem = true;
-        };
         value = manifest: {
           inherit (manifest.outputs) package profile;
           activationPackage = manifest.outputs.standaloneActivationPackage;

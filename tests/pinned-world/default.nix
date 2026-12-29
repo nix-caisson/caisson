@@ -5023,9 +5023,9 @@ let
           && builtins.isString alone.activationPackage.drvPath
           && !(pkgs.lib.hasInfix "_caissonMarker" alone.activationPackage.text);
       in
-      nestedIsPublished "nvf" top.nvfConfigurations.x86_64-linux.editor
+      nestedIsPublished "nvf" top.configurations.nvf.editor
       && nestedIsPublished "nixvim" top.nixvimConfigurations.x86_64-linux.editor
-      && nestedIsPublished "nemacs" top.nemacsConfigurations.x86_64-linux.editor
+      && nestedIsPublished "nemacs" top.configurations.nemacs.editor
       && top.nixosConfigurations.workstation.config.environment.etc ? "caisson/marker.json"
       && topIsPublished (hiveLib.caisson.nvf.mkTopConfiguration nvfArgs)
       && topIsPublished (hiveLib.caisson.nixvim.mkTopConfiguration nixvimArgs)
@@ -9707,9 +9707,10 @@ let
           source = "treefmt-nix";
         };
 
-    # An nvf configuration is published as
-    # `nvfConfigurations.<system>.<name>`, and its Neovim is the Neovim
-    # the `neovimConfiguration` of nvf builds from the same module on the same package set. An nvf configuration
+    # An nvf configuration is published as `configurations.nvf.<name>`,
+    # and under no other output, since nvf defines no flake output. Its
+    # Neovim is the Neovim the `neovimConfiguration` of nvf builds from
+    # the same module on the same package set. An nvf configuration
     # nested in a NixOS configuration or a home-manager configuration is
     # published with the others.
     nvfIsTheNeovimNvfBuilds =
@@ -9764,7 +9765,7 @@ let
         homeManagerConfig = top.homeConfigurations.alice.config;
         unit = nixosConfig.systemd.services.caisson-profile-nvf-system-editor;
         topProfile = top.caisson.manifest.children.system.x86_64-linux.children.nvf.editor.outputs.profile;
-        published = top.nvfConfigurations.x86_64-linux.editor;
+        published = top.configurations.nvf.editor;
       in
       # The configuration is published in the shape `neovimConfiguration`
       # returns.
@@ -9772,11 +9773,12 @@ let
       && published.config.vim.viAlias
       && published.options ? vim
       &&
-        builtins.attrNames top.nvfConfigurations.x86_64-linux == [
+        builtins.attrNames top.configurations.nvf == [
           "editor"
           "home-editor"
           "system-editor"
         ]
+      && !(top ? nvfConfigurations)
       # The NixOS configuration activates the profile of the system as root, at boot
       # and at a switch, and puts its `bin` directory on the `PATH` of every shell.
       && unit.wantedBy == [ "multi-user.target" ]
@@ -9891,7 +9893,8 @@ let
       && !fromTree.options.flake.isDefined;
 
     # A nemacs configuration is published as
-    # `nemacsConfigurations.<system>.<name>`, and its editor is the one
+    # `configurations.nemacs.<name>`, and under no other output, since
+    # nemacs defines no flake output. Its editor is the one
     # `evalNemacs` of nemacs builds from the same module on the same
     # package set. The core module comes from the flake of nemacs, which
     # registers it for the class. A nemacs configuration nested in a
@@ -9940,7 +9943,7 @@ let
         unit = workstation.systemd.services.caisson-profile-nemacs-workstation-editor;
         topProfile =
           top.caisson.manifest.children.system.x86_64-linux.children.nemacs.editor.outputs.profile;
-        published = top.nemacsConfigurations.x86_64-linux.editor;
+        published = top.configurations.nemacs.editor;
       in
       published.package.drvPath == upstream.config.build.package.drvPath
       && published.config.bundles.hello.enable
@@ -9948,10 +9951,11 @@ let
       && builtins.isString published.activationPackage.drvPath
       && published.profile.path == "$HOME/.local/state/caisson/profiles/nemacs/editor"
       &&
-        builtins.attrNames top.nemacsConfigurations.x86_64-linux == [
+        builtins.attrNames top.configurations.nemacs == [
           "editor"
           "workstation-editor"
         ]
+      && !(top ? nemacsConfigurations)
       && unit.wantedBy == [ "multi-user.target" ]
       && !(unit.serviceConfig ? User)
       && builtins.elem "/nix/var/nix/profiles/caisson/nemacs/workstation-editor" workstation.environment.profiles
@@ -10267,9 +10271,10 @@ let
         };
 
     # A kubenix configuration is published as
-    # `kubenixConfigurations.<system>.<name>`, its evaluation result,
-    # which is the result the `evalModules` of kubenix gives the same
-    # module on the same package set.
+    # `configurations.kubenix.<name>`, its evaluation result, which is
+    # the result the `evalModules` of kubenix gives the same module on
+    # the same package set. It is published under no other output, since
+    # kubenix defines no flake output.
     kubenixIsTheResultKubenixBuilds =
       let
         module =
@@ -10291,8 +10296,10 @@ let
         };
         upstream = import "${inputs.kubenix}/lib/eval-modules.nix" { inherit pkgs; } { inherit module; };
       in
-      top.kubenixConfigurations.x86_64-linux.cluster.config.kubernetes.result.drvPath
+      top.configurations.kubenix.cluster.config.kubernetes.result.drvPath
       == upstream.config.kubernetes.result.drvPath
+      && builtins.attrNames top.configurations.kubenix == [ "cluster" ]
+      && !(top ? kubenixConfigurations)
       # The configuration records the kubenix it selects.
       &&
         top.caisson.manifest.children.system.x86_64-linux.children.kubenix.cluster.ecosystems.kubenix == {
@@ -10592,8 +10599,8 @@ let
           ]
         && builtins.attrNames top.systemConfigs == [ "misspelled-system-manager" ]
         && builtins.attrNames top.terranixConfigurations == [ "misspelled-terranix" ]
-        && bySystem "kubenixConfigurations" == [ "misspelled-kubenix" ]
-        && bySystem "nemacsConfigurations" == [ "misspelled-nemacs" ]
+        && builtins.attrNames top.configurations.kubenix == [ "misspelled-kubenix" ]
+        && builtins.attrNames top.configurations.nemacs == [ "misspelled-nemacs" ]
         &&
           bySystem "nixidyEnvs" == [
             "misspelled-nixidy"
@@ -10604,7 +10611,7 @@ let
             "misspelled-nixvim"
             "refusing-nixvim"
           ]
-        && bySystem "nvfConfigurations" == [ "misspelled-nvf" ]
+        && builtins.attrNames top.configurations.nvf == [ "misspelled-nvf" ]
         && top ? colmenaHive
         && top.formatter ? x86_64-linux
         && top.topology ? x86_64-linux
@@ -10938,11 +10945,11 @@ let
         && fails top.diskoConfigurations.misspelled-disko.disko
         && fails top.systemConfigs.misspelled-system-manager.drvPath
         && fails top.terranixConfigurations.misspelled-terranix.drvPath
-        && fails (systems "kubenixConfigurations").misspelled-kubenix.config
-        && fails (systems "nemacsConfigurations").misspelled-nemacs.activationPackage.drvPath
+        && fails top.configurations.kubenix.misspelled-kubenix.config
+        && fails top.configurations.nemacs.misspelled-nemacs.activationPackage.drvPath
         && fails (systems "nixidyEnvs").misspelled-nixidy.environmentPackage.drvPath
         && fails (systems "nixidyEnvs").refusing-nixidy.environmentPackage.drvPath
-        && fails (systems "nvfConfigurations").misspelled-nvf.activationPackage.drvPath
+        && fails top.configurations.nvf.misspelled-nvf.activationPackage.drvPath
         && fails top.formatter.x86_64-linux.drvPath
         && fails top.topology.x86_64-linux.config
       )

@@ -23,7 +23,7 @@
 # switch, which needs a Nix daemon, fails after the warning.
 { probe }:
 let
-  inherit (probe) pkgs system;
+  inherit (probe) pkgs;
 
   top = probe.lib.caisson.structural.mkTopConfiguration {
     moduleImports = _lib: [ ];
@@ -51,7 +51,7 @@ let
       };
   };
 
-  editor = top.nvfConfigurations.${system}.editor.activationPackage;
+  editor = top.configurations.nvf.editor.activationPackage;
 
   hjem = probe.top.hjemConfigurations.probe.caisson.activationPackage;
 

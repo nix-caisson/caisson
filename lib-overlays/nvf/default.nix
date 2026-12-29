@@ -15,9 +15,11 @@
 #
 # The output is `neovim`, the wrapped Neovim, the `neovim` that
 # `neovimConfiguration` returns. A configuration is published as
-# `nvfConfigurations.<system>.<name>`, in the shape `neovimConfiguration`
+# `configurations.nvf.<name>`, in the shape `neovimConfiguration`
 # returns, `neovim`, `config` and `options`, with `activationPackage` and
-# `profile` beside them, as a caisson top is.
+# `profile` beside them, as a caisson top is. nvf defines no flake
+# output, so caisson publishes the configuration under no other output
+# attribute set.
 #
 # An nvf configuration is kept in a separate Nix profile, the way a
 # home-manager configuration keeps its generations
@@ -204,14 +206,10 @@
         };
 
       # An nvf configuration is published as
-      # `nvfConfigurations.<system>.<name>`, in the shape
+      # `configurations.nvf.<name>`, in the shape
       # `neovimConfiguration` returns, with the standalone activation of
       # its profile as `activationPackage` and the profile as `profile`.
       exportsTo = {
-        upstream = {
-          attrset = "nvfConfigurations";
-          bySystem = true;
-        };
         value = manifest: {
           inherit (manifest.outputs) neovim profile;
           inherit (manifest.value) config options;
