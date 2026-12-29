@@ -34,22 +34,27 @@ let
     ;
 in
 {
-  # Whether the registry name `name` names the entry `leaf`: `name` is
-  # `leaf`, an entry the library registers itself, or ends in
-  # `/<leaf>`, as the entry `<project>/<leaf>` of a project the library
-  # lists does. `named "core" "caisson/core"` is true, and
-  # `named "core" "hardcore"` is false.
+  # Whether the registry name `name` names the entry `leaf` in this
+  # library: `name` is `leaf`, the entry the library registers, or
+  # `<project>/<leaf>`, the entry of a project the library lists in
+  # `projects`. The keys are caisson-core's `namedKeys` over the
+  # library's manifest, the rule the lib overlay selection follows. In
+  # a library that lists `caisson`, `named "core" "caisson/core"` is
+  # true, and `named "core" "hardcore"` and `named "core" "a/b/core"`
+  # are false: `a/b/core` is an entry that the listed project `a`
+  # re-exports from a project it lists.
   named =
-    leaf: name:
+    leaf:
     let
-      n = builtins.stringLength name;
-      l = builtins.stringLength leaf;
+      manifest = final.caisson-core.libManifest or null;
+      keys = final.caisson-core.namedKeys (if manifest == null then { } else manifest) leaf;
     in
-    name == leaf || (n > l && builtins.substring (n - l - 1) (l + 1) name == "/${leaf}");
+    name: builtins.elem name keys;
 
   # The entries of `registry` whose names name `leaf` (`named`), in the
   # order of their names. `registry` is an attribute set of entries by
-  # name, such as the class registry `lib.caisson.modules.<class>`.
+  # name, such as the class registry `lib.caisson.modules.<class>` of
+  # this library, whose listed projects `named` reads.
   # `coreModules` is `select "core"`, and `defaultModuleImports` is
   # `select "default"`.
   select =
