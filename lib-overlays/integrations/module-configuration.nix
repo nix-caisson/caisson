@@ -222,7 +222,10 @@ in
   # record of the registry entries each evaluation result
   # evaluated (`registryEntriesOf`), and, where it has a root, the
   # checks over the root that the upstream mappings of its
-  # single outputs give (`rootChecksOf`).
+  # single outputs give (`rootChecksOf`). A name that two of
+  # `registries`, the checks over the root, and the default checks
+  # of the integration of the caisson top give is refused, with the
+  # check and both sources.
   # `checkCategories` are the categories of checks the integration
   # declares, by name, each `{ description; volatile ? false; }`,
   # for the categories its default checks name beyond those caisson
@@ -545,25 +548,80 @@ in
                     root = given.manifest.root or null;
                   });
             in
-            listChecks system (ofTopFor system // ofIntegration);
+            listChecks system (
+              defaultsFor system (
+                ofTopFor system
+                ++ [
+                  {
+                    source = "a default check of the ${type} integration";
+                    checks = ofIntegration;
+                  }
+                ]
+              )
+            );
 
           # The check `registries` and the checks over the root
-          # (`rootChecksOf`) for a system at a caisson top, by name,
-          # and nothing in a configuration nested in it.
+          # (`rootChecksOf`) for a system at a caisson top, each as
+          # `{ source; checks; }`, and nothing in a configuration nested
+          # in it.
           ofTopFor =
             system:
             if declaring == null then
-              registriesCheckOf {
-                inherit system;
-                inherit (given) manifest;
-              }
-              // rootChecksOf {
-                entries = outputs.exports.configurations or [ ];
-                inherit system;
-                root = given.manifest.root or null;
-              }
+              [
+                {
+                  source = "the check that every caisson top carries";
+                  checks = registriesCheckOf {
+                    inherit system;
+                    inherit (given) manifest;
+                  };
+                }
+                {
+                  source = "a check over the root of the caisson top (`rootChecksOf`)";
+                  checks = rootChecksOf {
+                    entries = outputs.exports.configurations or [ ];
+                    inherit system;
+                    root = given.manifest.root or null;
+                  };
+                }
+              ]
             else
-              { };
+              [ ];
+
+          # The default checks of the configuration for a system, by
+          # name, from `sources`, each `{ source; checks; }`, where
+          # `source` says where its checks come from in the messages.
+          # A name that two sources give is refused where the names
+          # are read, with the check and both sources.
+          defaultsFor =
+            system: sources:
+            (builtins.foldl'
+              (
+                merged:
+                { source, checks }:
+                let
+                  shared = builtins.filter (name: merged.checks ? ${name}) (builtins.attrNames checks);
+                  name = builtins.head shared;
+                  earlier = merged.from.${name};
+                in
+                if shared != [ ] then
+                  throw ''
+                    caisson: the check `${name}` of ${what} for ${system} is declared
+                    twice: as ${earlier}, declared at ${showCode merged.checks.${name}.code},
+                    and as ${source}, declared at ${showCode checks.${name}.code}. Rename
+                    one of them.
+                  ''
+                else
+                  {
+                    checks = merged.checks // checks;
+                    from = merged.from // builtins.mapAttrs (_: _: source) checks;
+                  }
+              )
+              {
+                checks = { };
+                from = { };
+              }
+              sources
+            ).checks;
 
           # The checks of the configuration for a system, from the
           # default checks `defaults` and the declarations of its
@@ -689,7 +747,7 @@ in
           # The checks of a system on which the configuration
           # declares no check: the check `registries` at a caisson
           # top, and the check `evaluation` elsewhere.
-          undeclaredChecksFor = system: listChecks system (ofTopFor system) { };
+          undeclaredChecksFor = system: listChecks system (defaultsFor system (ofTopFor system)) { };
 
           # The declarations of `caisson.checks` of an evaluation
           # result that has no system. An entry with a `derivation`
@@ -748,7 +806,9 @@ in
             else if system != null then
               { ${system} = checksFor system declaredHere; }
             else
-              genAttrs declaredSystems (system: listChecks system (ofTopFor system) withoutSystemDeclarations);
+              genAttrs declaredSystems (
+                system: listChecks system (defaultsFor system (ofTopFor system)) withoutSystemDeclarations
+              );
 
           # The positions of the definitions that declare the child
           # configurations of this configuration, by integration

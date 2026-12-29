@@ -13335,6 +13335,166 @@ in
         };
     };
 
+  # The checks over the root of a caisson top share the names of its
+  # default checks. The integration `rooted` declares the default check
+  # `probe`, and its upstream mapping gives a check over the root under
+  # the name its configuration sets as `rootCheckName`. Its `top`
+  # returns the manifests by system, so a test reads the checks of the
+  # caisson top from its manifest.
+  rootCheckNames =
+    let
+      pass =
+        name:
+        builtins.derivation {
+          inherit name;
+          system = "x86_64-linux";
+          builder = "/bin/sh";
+          args = [
+            "-c"
+            "echo pass > $out"
+          ];
+        };
+      rootedOverlay = mkLibOverlay (
+        { ... }:
+        {
+          overlay =
+            final: prev:
+            let
+              configuration =
+                args:
+                final.caisson.integrations.mkModuleConfiguration {
+                  type = "rooted";
+                  perSystem = true;
+                  exportsTo = {
+                    value = _manifest: "rooted";
+                    upstream = {
+                      attrset = "rooted";
+                      single = true;
+                      rootChecks =
+                        { manifest, ... }:
+                        {
+                          ${manifest.value.config.rootCheckName} = {
+                            derivation = pass "root";
+                            category = "eval";
+                            description = "the root passes";
+                          };
+                        };
+                    };
+                  };
+                  checks = _: {
+                    probe = {
+                      derivation = pass "probe";
+                      category = "eval";
+                      description = "the probe passes";
+                    };
+                  };
+                  evaluate =
+                    { lib, manifest }:
+                    let
+                      modules =
+                        lib.caisson.integrations.frameworkModules "rooted" (lib.caisson.modules.rooted or { })
+                        ++ [
+                          {
+                            options.rootCheckName = lib.mkOption {
+                              type = lib.types.str;
+                              default = "root";
+                            };
+                          }
+                          args.configModule
+                        ];
+                      deferred = lib.caisson.integrations.deferOptionCheck manifest (
+                        lib.evalModules {
+                          specialArgs = { inherit lib; };
+                          inherit modules;
+                        }
+                      );
+                    in
+                    {
+                      inherit (deferred)
+                        value
+                        config
+                        options
+                        graph
+                        ;
+                      inherit modules;
+                    };
+                };
+              integration = final.caisson.integrations.mkIntegration {
+                name = "rooted";
+                class = "rooted";
+                top = evaluations: evaluations;
+                mkConfiguration = { configModule }@args: configuration args;
+                mkConfigurationWithEcosystemArgs =
+                  {
+                    configModule,
+                    ecosystemArgs ? null,
+                  }@args:
+                  configuration args;
+              };
+            in
+            {
+              caisson = (prev.caisson or { }) // {
+                rooted = integration.namespace;
+              };
+            };
+        }
+      );
+      rootedLib = caisson.mkLib {
+        dependencies = mockDependencies;
+        root = {
+          outPath = ./.;
+        };
+        systems = [ "x86_64-linux" ];
+        projects = _dependencies: {
+          rooted-project = {
+            libOverlays.default = rootedOverlay;
+          };
+        };
+      };
+      # The names of the checks of a rooted caisson top that holds a
+      # rooted configuration whose check over the root is named
+      # `rootCheckName`.
+      checkNamesWith =
+        rootCheckName:
+        builtins.attrNames
+          (rootedLib.caisson.rooted.mkTopConfiguration {
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.rooted.child = lib.caisson.rooted.mkConfiguration {
+                  configModule = { inherit rootCheckName; };
+                };
+              };
+          }).x86_64-linux.checks.x86_64-linux;
+    in
+    {
+      "test: a check over the root beside the default checks of the caisson top keeps its name" = {
+        expr = checkNamesWith "root";
+        expected = [
+          "probe"
+          "registries"
+          "root"
+        ];
+      };
+
+      "test: a check over the root named registries is refused, naming both sources" = {
+        expr = checkNamesWith "registries";
+        expectedError = {
+          type = "ThrownError";
+          msg = "the check `registries` of .* for x86_64-linux is declared[[:space:]]+twice: as the check that every caisson top carries, declared at .*[[:space:]]+and as a check over the root of the caisson top \\(`rootChecksOf`\\), declared at";
+        };
+      };
+
+      "test: a check over the root named as a default check of the caisson top is refused, naming both sources" =
+        {
+          expr = checkNamesWith "probe";
+          expectedError = {
+            type = "ThrownError";
+            msg = "the check `probe` of .* for x86_64-linux is declared[[:space:]]+twice: as a check over the root of the caisson top \\(`rootChecksOf`\\), declared at .*[[:space:]]+and as a default check of the rooted integration, declared at";
+          };
+        };
+    };
+
   # The helpers of `lib.caisson.integrations` that read registries,
   # modules, manifests, and exported entries.
   integrationHelpers =
