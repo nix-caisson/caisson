@@ -74,6 +74,14 @@
         result of the childless evaluation, which `osConfig`,
         `nearestOf`, `parent` and the other readers of their ancestors
         give. The configurations of other classes do not get it.
+        Only the configurations of the classes it names get it from
+        caisson, in their full evaluation. Their childless manifest,
+        which the configurations nested in them read, and the lib in
+        their childless value hold null as `crossChildLevel`. An
+        integration that passes the evaluated value of a configuration
+        to other configurations, as colmena's `nodes` and NixOps4's
+        `members` do, passes what that value holds, so a reader of
+        that value can read its `crossChildLevel`.
         It passes
         through configurations of other classes, as the additions above
         do. So it applies to a NixOS configuration nested in a structural
