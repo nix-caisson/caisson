@@ -4013,6 +4013,64 @@ in
           };
         };
 
+      # `lib.caisson.integrations.findsModuleByName` holds for a
+      # `mkConfiguration` that takes `configModule` as optional, and not
+      # for one that requires it or does not take it.
+      "test: findsModuleByName holds for a constructor that takes configModule as optional" = {
+        expr = builtins.mapAttrs (_: registeringLib.caisson.integrations.findsModuleByName) {
+          nixos = registeringLib.caisson.nixos.mkConfiguration;
+          nixos-minimal = registeringLib.caisson.nixos-minimal.mkConfiguration;
+          required = { configModule }: configModule;
+          absent =
+            {
+              ecosystemSrc ? null,
+            }:
+            ecosystemSrc;
+        };
+        expected = {
+          nixos = true;
+          nixos-minimal = true;
+          required = false;
+          absent = false;
+        };
+      };
+
+      # `lib.caisson.integrations.configurationsOf` builds the
+      # `mkConfigurations` of an integration from its name and its
+      # `mkConfiguration`: a configuration for each configuration
+      # registered under that name, with the pattern of
+      # `mkConfiguration` without `configModule`.
+      "test: configurationsOf declares the configurations registered under the name it is given" = {
+        expr =
+          let
+            build =
+              lib:
+              lib.caisson.integrations.configurationsOf "nixos-minimal" lib.caisson.nixos-minimal.mkConfiguration;
+          in
+          {
+            declared = registeringTop (lib: build lib { });
+            takesConfigModule = (lib.functionArgs (build registeringLib)) ? configModule;
+          };
+        expected = {
+          declared = {
+            shared = "nixos-minimal";
+            minimal-only = "nixos-minimal";
+          };
+          takesConfigModule = false;
+        };
+      };
+
+      "test: configurationsOf refuses configModule" = {
+        expr =
+          registeringLib.caisson.integrations.configurationsOf "nixos-minimal"
+            registeringLib.caisson.nixos-minimal.mkConfiguration
+            { configModule = { }; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "lib.caisson.nixos-minimal.mkConfigurations gives every configuration the";
+        };
+      };
+
       # microvm finds its module under `configs/microvm/<name>`, so its
       # `mkConfigurations` declares a configuration for each
       # configuration registered there, and takes no `configModule`.

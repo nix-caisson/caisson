@@ -264,6 +264,8 @@
             namespacesOf
             mkIntegration
             mkAltIntegration
+            findsModuleByName
+            configurationsOf
             typesOf
             typeOfFinalized
             frameworkModules

@@ -48,21 +48,31 @@ in
       functionArgs mkConfiguration
     );
 
+  # `findsModuleByName : (pattern -> configuration) -> bool`
+  #
   # Whether an integration's `mkConfiguration` takes `configModule` as
   # optional, which is the mark that it finds the module registered
-  # under the configuration's name. Such an integration, made with
-  # `mkIntegration` or `mkAltIntegration`, has a `mkConfigurations`
-  # (`configurationsOf`).
+  # under the configuration's name: true for such a constructor, and
+  # false for one that requires `configModule` or does not take it.
+  # It reads the argument pattern alone and calls nothing.
+  # `mkIntegration` and `mkAltIntegration` give an integration a
+  # `mkConfigurations` (`configurationsOf`) where it holds.
   findsModuleByName = mkConfiguration: (functionArgs mkConfiguration).configModule or false;
 
-  # The `mkConfigurations` of the integration `name`: a configuration
-  # for every configuration registered for the integration
-  # (`configs/<integration>/<name>`), by its name, each as
-  # `mkConfiguration` builds it without `configModule`. The arguments
-  # apply to all of them; a flake that wants only some, or a
-  # configuration that differs, declares them with `mkConfiguration`.
-  # It has the argument pattern of `mkConfiguration` without
-  # `configModule`.
+  # `configurationsOf : str -> (pattern -> configuration) -> (pattern -> attrsOf configuration)`
+  #
+  # The `mkConfigurations` of the integration `name`, built from its
+  # `mkConfiguration`: a function that returns a configuration for
+  # every configuration registered for the integration
+  # (`lib.caisson.configs.<name>`, `configs/<name>/<configuration>` in
+  # the conventional layout), by its name, each as `mkConfiguration`
+  # builds it without `configModule`. The arguments apply to all of
+  # them; a flake that wants only some, or a configuration that
+  # differs, declares them with `mkConfiguration`. It has the argument
+  # pattern of `mkConfiguration` without `configModule`, and refuses a
+  # call that passes `configModule`. `mkIntegration` and
+  # `mkAltIntegration` use it, keyed by the integration's name, for an
+  # integration whose `mkConfiguration` passes `findsModuleByName`.
   configurationsOf =
     name: mkConfiguration:
     setFunctionArgs (
