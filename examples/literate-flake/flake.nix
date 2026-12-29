@@ -66,7 +66,8 @@
           item. Registering caisson this way brings in its integrations
           (`lib.caisson`, the flake-parts integration included) and its
           exported modules.
-        - `modules` is a function from the composed `lib` returning the
+        - `modules` receives the bootstrap library, which holds the
+          selected overlays and the integrations, and returns the
           class-keyed registration. `mkModules` derives it from the
           conventional layout, `modules/<class>/<name>/default.nix`:
           each entry directory becomes `modules.<class>.<name>`, built
@@ -77,10 +78,12 @@
         - `configs` is the same registration for `configs/<integration>/<name>`,
           the configurations a caisson top evaluates, keyed by the
           integration that evaluates them rather than by class.
-        - `libOverlays` receives the core library, whose
-          `caisson-core.mkLibOverlay` makes an entry, and returns the
-          registered library overlays; `mkLibOverlays` derives them
-          from `lib-overlays/<name>/default.nix`. Registering
+        - `libOverlays` receives the core library, which holds
+          caisson-core, with the names under `lib.caisson` that
+          `caisson.mkLib` adds. It returns the registered library
+          overlays, each an entry such as `lib.caisson.mkLibOverlay`
+          makes; `mkLibOverlays` derives them from
+          `lib-overlays/<name>/default.nix`. Registering
           by hand stays useful for cherry-picking or renaming an
           overlay from elsewhere.
         - `root` is the identity of the flake and where it is:
