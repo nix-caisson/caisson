@@ -7,7 +7,9 @@
 # the local path in NPINS_OVERRIDE_<name> as that default.nix does; and
 # `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
 # set for the current system, called by an expression with `system` or
-# `localSystem` and by a command that evaluates a file. nix-unit evaluates purely and cannot
+# `localSystem` and by a command that evaluates a file; and the
+# source-info names of the `self` of a flake-parts caisson top against
+# those Nix gives a git flake, clean and dirty, and a path flake. nix-unit evaluates purely and cannot
 # make a git repository, so this makes the repositories and runs the
 # real evaluator on each case.
 #
@@ -16,9 +18,11 @@
 # LIB_EXPR is a Nix expression for the composed library; the flags
 # follow `nix eval` and must include `--impure`. CALL_FLAKE_NIX in the
 # environment is the path of `src/libflake/call-flake.nix` in the Nix
-# source. From a checkout, against the flake's library:
+# source, and FLAKE_PARTS the source of flake-parts. From a checkout,
+# against the flake's library:
 #
 #   CALL_FLAKE_NIX=<nix source>/src/libflake/call-flake.nix \
+#   FLAKE_PARTS=<flake-parts source> \
 #   tests/impure-evaluation/check.sh \
 #     'let f = builtins.getFlake "path:'"$PWD"'"; in f.lib' --impure
 #
@@ -82,6 +86,7 @@ gitRoot="lib.caisson.roots.git"
 holds "roots.git in the top-level directory of a clean working tree has its revision" \
   "let r = $gitRoot (/. + \"$repo\"); in
      r.rev == \"$rev\" && !r.dirty && r.dirtyRev == null
+     && r.revCount == 1 && r.submodules == false
      && builtins.readFile (r.outPath + \"/top\") == \"top\n\""
 
 holds "roots.git below the top-level directory of a clean working tree has its revision and the directory" \
@@ -93,7 +98,7 @@ holds "roots.git of a directory in no working tree is the directory" \
   "let r = $gitRoot (/. + \"$work\"); in
      r.rev == null && !r.dirty && r.outPath == /. + \"$work\" && r.path == /. + \"$work\""
 
-rootNames='[ "dirty" "dirtyRev" "dirtyShortRev" "lastModified" "lastModifiedDate" "narHash" "outPath" "path" "rev" "shortRev" ]'
+rootNames='[ "dirty" "dirtyRev" "dirtyShortRev" "lastModified" "lastModifiedDate" "narHash" "outPath" "path" "rev" "revCount" "shortRev" "submodules" ]'
 holds "roots.git has the fixed names of a root, in a working tree and in none, and the directory in the working tree as its path" \
   "builtins.attrNames ($gitRoot (/. + \"$repo/sub\")) == $rootNames
      && builtins.attrNames ($gitRoot (/. + \"$work\")) == $rootNames
@@ -226,6 +231,7 @@ printf 'two\n' > "$repo/sub/file"
 holds "roots.git below the top-level directory of a dirty working tree is marked dirty and holds the change" \
   "let r = $gitRoot (/. + \"$repo/sub\"); in
      r.rev == null && r.dirty && r.dirtyRev == \"$rev-dirty\"
+     && r.revCount == null && r.submodules == false
      && builtins.readFile (r.outPath + \"/file\") == \"two\n\""
 
 # A flakeless caisson top whose root is `roots.git` of its working
@@ -470,6 +476,54 @@ else
   printf 'FAIL %s: the error does not name the missing set\n%s\n\n' "$name" "$out"
   failures=$((failures + 1))
 fi
+
+# The `self` of a flake-parts caisson top whose root is `roots.flake`
+# of the `self` Nix gives a flake: its source information has the
+# names of the source information Nix gives that flake, for a clean
+# git flake, a dirty one, and a path flake. FLAKE_PARTS in the
+# environment is the source of flake-parts.
+selfFlake="$work/self-flake"
+mkdir "$selfFlake"
+printf '{ outputs = _: { }; }\n' > "$selfFlake/flake.nix"
+git -C "$selfFlake" init -q
+git -C "$selfFlake" add flake.nix
+git -C "$selfFlake" commit -q -m init
+
+selfNamesMatch="flakeRef: let
+    nixSelf = builtins.getFlake flakeRef;
+    base = lib.caisson-core.libManifest;
+    composed = lib.caisson-core.mkLib {
+      dependencies = {
+        inherit (base.dependencies) nixpkgs-lib;
+        flake-parts = /. + \"$FLAKE_PARTS\";
+      };
+      root = lib.caisson.roots.flake nixSelf null;
+      modules = _: base.modules;
+      libOverlays = _: lib.filterAttrs (name: _: !(lib.hasPrefix \"caisson-core/\" name)) base.libOverlays;
+    };
+    top = composed.caisson.flake-parts.mkTopConfiguration {
+      moduleImports = _lib: [ ];
+      configModule = { self, ... }: {
+        systems = [ ];
+        flake.names = builtins.attrNames self.sourceInfo;
+      };
+    };
+  in top.names == builtins.attrNames nixSelf.sourceInfo"
+
+NIX_CONFIG="extra-experimental-features = flakes" holds \
+  "the self of a flake-parts caisson top has the source-info names Nix gives a clean git flake" \
+  "($selfNamesMatch) \"git+file://$selfFlake\""
+
+NIX_CONFIG="extra-experimental-features = flakes" holds \
+  "the self of a flake-parts caisson top has the source-info names Nix gives a path flake" \
+  "($selfNamesMatch) \"path:$selfFlake\""
+
+printf 'x\n' > "$selfFlake/other"
+git -C "$selfFlake" add other
+
+NIX_CONFIG="extra-experimental-features = flakes" holds \
+  "the self of a flake-parts caisson top has the source-info names Nix gives a dirty git flake" \
+  "($selfNamesMatch) \"git+file://$selfFlake\""
 
 if [ "$failures" -ne 0 ]; then
   printf '%d case(s) failed\n' "$failures"

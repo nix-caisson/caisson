@@ -189,11 +189,13 @@ let
           dirty = false;
           rev = "0000000000000000000000000000000000000abc";
           shortRev = "0000000";
+          revCount = null;
           dirtyRev = null;
           dirtyShortRev = null;
           lastModified = 1;
           lastModifiedDate = "19700101000001";
           narHash = "sha256-SELF";
+          submodules = null;
         }
       # The source is the input itself, outputs included, plus `pin`.
       && s.nixpkgs.lib == "nixpkgs-lib-marker"
@@ -482,18 +484,42 @@ let
         outPath = ./fixtures/pins-flake;
         dirtyRev = "0000000000000000000000000000000000000abc-dirty";
         lastModified = 2;
+        submodules = false;
       } ./fixtures/pins-flake == {
         path = ./fixtures/pins-flake;
         outPath = ./fixtures/pins-flake;
         dirty = true;
         rev = null;
         shortRev = null;
+        revCount = null;
         dirtyRev = "0000000000000000000000000000000000000abc-dirty";
         dirtyShortRev = null;
         lastModified = 2;
         lastModifiedDate = null;
         narHash = null;
+        submodules = false;
       };
+
+    # A root carries the revision count and `submodules` of a clean git
+    # flake's `self`.
+    rootsFlakeRevCountAndSubmodules =
+      let
+        root = roots.flake {
+          outPath = ./fixtures/pins-flake;
+          rev = "0000000000000000000000000000000000000abc";
+          revCount = 7;
+          submodules = false;
+        } ./fixtures/pins-flake;
+      in
+      root.revCount == 7 && root.submodules == false;
+
+    # `roots.mkRoot` refuses info without `outPath`, and an `outPath`
+    # that is null when it is read.
+    rootsMkRootRefusesInfoWithoutOutPath =
+      throws (roots.mkRoot { } ./fixtures/pins-flake)
+      && throws (roots.mkRoot "/src" ./fixtures/pins-flake)
+      && throws (roots.mkRoot { outPath = null; } ./fixtures/pins-flake).outPath
+      && (roots.mkRoot { outPath = null; } ./fixtures/pins-flake).path == ./fixtures/pins-flake;
 
     # Inside a flake's `outputs`, asking which attributes `self` has
     # forces the outputs being computed. The root's names are fixed and
@@ -513,7 +539,9 @@ let
         "outPath"
         "path"
         "rev"
+        "revCount"
         "shortRev"
+        "submodules"
       ]
       && root.path == ./fixtures/pins-flake
       && throws root.outPath
@@ -1095,11 +1123,13 @@ let
         dirty = false;
         rev = null;
         shortRev = null;
+        revCount = null;
         dirtyRev = null;
         dirtyShortRev = null;
         lastModified = null;
         lastModifiedDate = null;
         narHash = null;
+        submodules = null;
       };
 
   };

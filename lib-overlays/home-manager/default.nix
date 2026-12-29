@@ -732,11 +732,13 @@
       # the standalone activation as `activationPackage`
       # (`standaloneActivationPackage` of the outputs). A
       # home-manager configuration nested in a NixOS or nix-darwin
-      # configuration is named `<user>@<configuration>`, the name it is
-      # exported under and the name that NixOS or nix-darwin
-      # configuration is declared under, which is where the CLI looks
-      # (`$USER@$(hostname)`); a home-manager configuration with no such
-      # configuration above it keeps its name.
+      # configuration is named `<name>@<configuration>`, the name the
+      # home-manager configuration is declared under and the name that
+      # NixOS or nix-darwin configuration is declared under. The CLI
+      # looks for `$USER@$(hostname)`, so a home-manager configuration
+      # named after its user is found there. A home-manager
+      # configuration with no such configuration above it keeps its
+      # name.
       exportsTo = {
         attrset = "homeConfigurations";
         value =

@@ -445,6 +445,7 @@ in
                 export NIX_STORE_DIR=${builtins.storeDir}
                 export NIX_REMOTE="$HOME/storedata"
                 export CALL_FLAKE_NIX=${pkgs.nix.src}/src/libflake/call-flake.nix
+                export FLAKE_PARTS=${inputs.flake-parts.outPath}
                 bash ${self.outPath}/tests/impure-evaluation/check.sh ${lib.escapeShellArg argumentErrorsLib} \
                   --impure --extra-experimental-features nix-command
                 touch $out
