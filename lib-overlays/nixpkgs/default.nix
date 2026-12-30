@@ -574,9 +574,6 @@
             moduleImports ? null,
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
-            tags ? null,
-            extraTags ? null,
-            excludedDefaultTags ? null,
             # The nixpkgs source tree; resolved from the composition's
             # declarations when absent.
             ecosystemSrc ? null,
@@ -591,9 +588,6 @@
             moduleImports ? null,
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
-            tags ? null,
-            extraTags ? null,
-            excludedDefaultTags ? null,
             ecosystemSrc ? null,
             ecosystemArgs ? null,
           }@args:

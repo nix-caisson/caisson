@@ -1531,6 +1531,26 @@ in
       };
     };
 
+    # A package config records no declaration, so its entry point
+    # refuses the tag arguments, as Nix refuses any argument the
+    # pattern does not name.
+    "test: a package config refuses tags" = {
+      expr =
+        (mkTestLib {
+          dependencies = mockDependencies // {
+            nixpkgs = ./nixpkgs-stub;
+          };
+          libOverlays = _lib: {
+            nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+          };
+        }).caisson.nixpkgs.mkConfiguration
+          {
+            configModule = { };
+            tags = [ "web" ];
+          };
+      expectedError = unexpectedArgument "mkConfiguration" "tags";
+    };
+
     "test: the nixpkgs WithEcosystemArgs entry point takes ecosystemArgs = null as omitted" = {
       expr =
         let
