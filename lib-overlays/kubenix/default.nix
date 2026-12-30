@@ -278,7 +278,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        kubenix = ((prev.caisson or { }).kubenix or { }) // integration.namespace;
+        kubenix =
+          let
+            prevNs = (prev.caisson or { }).kubenix or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

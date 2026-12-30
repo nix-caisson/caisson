@@ -468,8 +468,15 @@ in
     }:
     let
       dependencies = manifest.dependencies or { };
+      # A selection that returns null and a null default give no
+      # source, as in `resolve`. A selection that is not a function
+      # keeps the selection place, and reading its `source` throws the
+      # refusal.
       account =
-        if explicit != null then
+        if
+          explicit != null
+          && (!builtins.isFunction explicit || selectedEcosystemSrc ecosystem manifest explicit != null)
+        then
           {
             from = argumentOf ecosystem;
             source = final.caisson-core.selectedSourceName {
@@ -477,7 +484,7 @@ in
               selection = dependencies: selectedEcosystemSrc ecosystem { inherit dependencies; } explicit;
             };
           }
-        else if (manifest.defaultEcosystemSrc or { }) ? ${name} then
+        else if ((manifest.defaultEcosystemSrc or { }).${name} or null) != null then
           {
             from = "defaultEcosystemSrc";
             source = (manifest.defaultEcosystemSrcNames or { }).${name} or null;

@@ -853,7 +853,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        system-manager = ((prev.caisson or { }).system-manager or { }) // integration.namespace;
+        system-manager =
+          let
+            prevNs = (prev.caisson or { }).system-manager or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

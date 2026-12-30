@@ -101,42 +101,49 @@
     {
       caisson = (prev.caisson or { }) // {
         nixos-minimal =
-          ((prev.caisson or { }).nixos-minimal or { })
-          // final.caisson.integrations.mkAltIntegration {
-            name = "nixos-minimal";
-            inherit over;
-            # The arguments of `lib.caisson.nixos.mkConfiguration`,
-            # documented there, plus `prefix`, and the same result: a
-            # configuration, called with `{ name, parent }`. The
-            # minimal evaluator takes no base modules;
-            # lib.caisson.nixos.mkConfiguration evaluates with NixOS'
-            # module list.
-            mkConfiguration =
-              {
-                configModule ? null,
-                ecosystemSrc ? null,
-                defaultPkgs ? null,
-                moduleImports ? null,
-                extraModuleImports ? null,
-                # The `prefix` of evalModules, the option path the
-                # evaluation sits at.
-                prefix ? null,
-              }@args:
-              configuration args;
-            mkConfigurationWithEcosystemArgs =
-              {
-                configModule ? null,
-                ecosystemSrc ? null,
-                defaultPkgs ? null,
-                moduleImports ? null,
-                extraModuleImports ? null,
-                prefix ? null,
-                ecosystemArgs ? null,
-              }@args:
-              configuration args;
-            # A minimal configuration that is a caisson top, as
-            # `lib.caisson.nixos.mkTopConfiguration` returns it.
-            top = final.caisson.integrations.topValue;
+          let
+            prevNs = (prev.caisson or { }).nixos-minimal or { };
+            integration = final.caisson.integrations.mkAltIntegration {
+              name = "nixos-minimal";
+              inherit over;
+              # The arguments of `lib.caisson.nixos.mkConfiguration`,
+              # documented there, plus `prefix`, and the same result: a
+              # configuration, called with `{ name, parent }`. The
+              # minimal evaluator takes no base modules;
+              # lib.caisson.nixos.mkConfiguration evaluates with NixOS'
+              # module list.
+              mkConfiguration =
+                {
+                  configModule ? null,
+                  ecosystemSrc ? null,
+                  defaultPkgs ? null,
+                  moduleImports ? null,
+                  extraModuleImports ? null,
+                  # The `prefix` of evalModules, the option path the
+                  # evaluation sits at.
+                  prefix ? null,
+                }@args:
+                configuration args;
+              mkConfigurationWithEcosystemArgs =
+                {
+                  configModule ? null,
+                  ecosystemSrc ? null,
+                  defaultPkgs ? null,
+                  moduleImports ? null,
+                  extraModuleImports ? null,
+                  prefix ? null,
+                  ecosystemArgs ? null,
+                }@args:
+                configuration args;
+              # A minimal configuration that is a caisson top, as
+              # `lib.caisson.nixos.mkTopConfiguration` returns it.
+              top = final.caisson.integrations.topValue;
+            };
+          in
+          prevNs
+          // integration
+          // {
+            types = (prevNs.types or { }) // integration.types;
           };
       };
     };
