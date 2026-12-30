@@ -90,8 +90,9 @@ let
       mkSourceDirs
       importApply
       pkgOverlaysFor
-      # the manifests, records that replace what an earlier overlay
-      # put under their names
+      # the manifests, which are records, and `manifestOf`, which
+      # reads one; each replaces what an earlier overlay put under
+      # its name
       libManifest
       pkgsManifest
       evalManifest
