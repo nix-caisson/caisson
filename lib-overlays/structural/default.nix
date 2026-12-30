@@ -211,7 +211,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        structural = ((prev.caisson or { }).structural or { }) // integration.namespace;
+        structural =
+          let
+            prevNs = (prev.caisson or { }).structural or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

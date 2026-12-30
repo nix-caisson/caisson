@@ -393,7 +393,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixops4 = ((prev.caisson or { }).nixops4 or { }) // integration.namespace;
+        nixops4 =
+          let
+            prevNs = (prev.caisson or { }).nixops4 or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

@@ -363,7 +363,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        colmena = ((prev.caisson or { }).colmena or { }) // integration.namespace;
+        colmena =
+          let
+            prevNs = (prev.caisson or { }).colmena or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 
