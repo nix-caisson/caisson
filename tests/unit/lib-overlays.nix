@@ -5608,8 +5608,10 @@ in
       # configurations of the class, and through
       # `caisson.forDirectChildren` to the direct children. Excluding a
       # module the default does not hold is no error, and
-      # `extraModuleImports` adds an excluded module back. The account
-      # lists what was excluded.
+      # `extraModuleImports` adds an excluded module back. A
+      # configuration that passes `moduleImports` gets what it selects,
+      # and no exclusion applies to it. The account lists what was
+      # excluded.
       "test: excludedDefaultModuleImports removes modules from the default selection" =
         let
           notesOption = {
@@ -5680,6 +5682,10 @@ in
                     excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
                     extraModuleImports = lib: [ lib.caisson.modules.nixos.site ];
                   };
+                  caisson.children.nixos.reset = host lib {
+                    moduleImports = lib: [ lib.caisson.modules.nixos.site ];
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                  };
                   caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
                     configModule =
                       { lib, ... }:
@@ -5720,6 +5726,7 @@ in
             dropped = notesOf nixos.dropped;
             absent = notesOf nixos.absent;
             back = notesOf nixos.back;
+            reset = notesOf nixos.reset;
             inner = notesOf inner;
             deeper = notesOf deeper;
             droppedAccount = {
@@ -5741,6 +5748,7 @@ in
               "site"
               "spare"
             ];
+            reset = [ "site" ];
             inner = [
               "near"
               "site"
@@ -5757,6 +5765,86 @@ in
                 }
               ];
             };
+          };
+        };
+
+      # An exclusion is matched by registry key, so it holds registry
+      # entries alone. A module with no registry key, an inline module,
+      # given in the `excludedDefaultModuleImports` argument is refused,
+      # and the message names the class and where it was given.
+      "test: an exclusion refuses an inline module" =
+        let
+          inlineLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "inline-exclusion";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = inlineLib.caisson-core.finalizeTop (
+            inlineLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    excludedDefaultModuleImports = _lib: [ { } ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`\\.";
+          };
+        };
+
+      # An exclusion names a registry entry by attribute, so an
+      # exclusion that names no entry fails where the attribute is
+      # read, as any missing attribute does.
+      "test: an exclusion that names no registry entry fails on the attribute" =
+        let
+          typoLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "typo-exclusion";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos.site = lib.caisson.nixos.mkModule ({ ... }: { });
+            };
+          };
+          top = typoLib.caisson-core.finalizeTop (
+            typoLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.sitee ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "EvalError";
+            msg = "attribute '[^']*sitee[^']*' missing";
           };
         };
 
