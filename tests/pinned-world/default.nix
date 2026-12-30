@@ -11863,7 +11863,7 @@ let
       && builtins.all (probe: !probe.libHasCaisson) (probes plain)
       && builtins.all (
         probe:
-        builtins.functionArgs probe.override == {
+        pkgs.lib.functionArgs probe.override == {
           lib = false;
           writeText = false;
         }
@@ -11910,8 +11910,7 @@ let
           fileset = crate + "/README";
         };
       in
-      builtins.isPath crate
-      && builtins.readDir narrowed.outPath == { README = "regular"; };
+      builtins.isPath crate && builtins.readDir narrowed.outPath == { README = "regular"; };
 
     # A composition with packages registers their overlay as the
     # package overlay `default`. A `default` the call registers wins

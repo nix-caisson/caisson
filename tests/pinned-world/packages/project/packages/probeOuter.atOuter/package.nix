@@ -1,2 +1,3 @@
 { ... }:
-{ outerMember, writeText }: writeText "at-outer" "" // { inherit outerMember; }
+{ outerMember, writeText }:
+writeText "at-outer" "" // { inherit outerMember; }

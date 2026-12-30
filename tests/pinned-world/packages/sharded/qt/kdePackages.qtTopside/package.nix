@@ -1,2 +1,3 @@
 { ... }:
-{ writeText }: writeText "qt-topside" ""
+{ writeText }:
+writeText "qt-topside" ""

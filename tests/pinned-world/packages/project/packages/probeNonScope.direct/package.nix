@@ -1,2 +1,3 @@
 { ... }:
-{ topside, writeText }: writeText "direct" "" // { inherit topside; }
+{ topside, writeText }:
+writeText "direct" "" // { inherit topside; }

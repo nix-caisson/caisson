@@ -1,2 +1,3 @@
 { ... }:
-{ writeText }: writeText "topside" "the root package topside"
+{ writeText }:
+writeText "topside" "the root package topside"

@@ -1,2 +1,3 @@
 { ... }:
-{ writeText }: writeText "topside" ""
+{ writeText }:
+writeText "topside" ""

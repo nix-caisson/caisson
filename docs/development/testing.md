@@ -130,10 +130,11 @@ plumbing works.
   configuration in a read-only evaluation, the mode
   `nix flake check --no-build` runs in, with no entry in the store. A
   configuration reads the pins of a flake and a key file through eval
-  data directories and computes a derivation whose `src` is a source
-  directory. A read through a store copy of an eval data directory,
-  and a read through a source directory, fail with "is not valid",
-  which shows that the copies are not in the store.
+  data directories, reads a file of a source directory through its
+  path, and computes a derivation whose `src` is a source directory. A
+  read through a store copy of an eval data directory or of a source
+  directory fails with "is not valid", which shows that the copies are
+  not in the store.
 - **Location:** `tests/read-only-evaluation/check.sh`
 - **Mechanism:** nix-unit evaluates with a writable store, so the
   script writes a tree whose files hold a value made for the run and
