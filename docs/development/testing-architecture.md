@@ -179,7 +179,9 @@ the names `flake.lock` pins as well, which resolve to the pins of `flake.lock`.
 The unit test flake (`tests/unit/flake.nix`) composes the way a downstream
 consumer that pins its caisson-core revision does: with a `caisson-core`
 input of the test flake, registering caisson's overlay and module files from the parent's
-source path with the directory readers.
+source path with the directory readers. It calls the `mkLib` of caisson-core, since
+caisson is what it composes, so its arguments read the directory readers from
+`lib.caisson-core`: `libOverlays` receives a library that holds caisson-core alone.
 
 ```nix
 core = inputs.caisson-core.lib.caisson-core;
@@ -282,7 +284,7 @@ checks.composition-success =
 `minimal-consumer` goes further by also exercising `flakeModules.default` and
 the `lib` flake output. It asserts that the `lib` output holds the lib overlay
 of the flake under the `name` the composition declares on `mkLib`, and the
-manifest of the flake at `lib.caisson-core.evalManifest`. `module-class-export` tests the generic
+manifest of the flake at `lib.caisson.evalManifest`. `module-class-export` tests the generic
 module class system: it registers modules under synthetic classes via the
 `modules` attrset, configures per-class export controls, and asserts that
 enabled classes appear in `flake.modules` while disabled classes have their
