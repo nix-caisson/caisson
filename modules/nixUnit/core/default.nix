@@ -39,7 +39,7 @@
       package config. Each source with a `pin`, among the dependencies
       and projects of the library and the dependencies of this nix-unit
       configuration, has the names of its pin and no pin. The library has
-      no evaluation manifest, `lib.caisson-core.evalManifest`. A test
+      no evaluation manifest, `lib.caisson.evalManifest`. A test
       that reads any of these fails with a message that names it.
     '';
   };

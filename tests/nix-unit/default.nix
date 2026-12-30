@@ -59,7 +59,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./configs;
+    configs = lib: lib.caisson.mkModules ./configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -98,7 +98,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./configs;
+    configs = lib: lib.caisson.mkModules ./configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -128,7 +128,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./input-cycle/configs;
+    configs = lib: lib.caisson.mkModules ./input-cycle/configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -236,16 +236,16 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./sandbox-paths/configs;
+    configs = lib: lib.caisson.mkModules ./sandbox-paths/configs;
     evalDataDirs =
       lib:
-      lib.caisson-core.mkEvalDataDirs ./sandbox-paths/eval-data-dirs
+      lib.caisson.mkEvalDataDirs ./sandbox-paths/eval-data-dirs
       // {
         strings.below-a-dependency = "${lib.caisson.dependencies.flake-parts}/lib";
       };
     sourceDirs = lib: {
       below = {
-        copy = "${lib.caisson-core.mkSourceDir ./sandbox-paths/crates}/app";
+        copy = "${lib.caisson.mkSourceDir ./sandbox-paths/crates}/app";
         dependency = "${lib.caisson.dependencies.flake-parts}/modules";
       };
     };

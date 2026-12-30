@@ -420,7 +420,7 @@
                 again from its record, and the source directory ${key} is `${plain}`, a store
                 path that no copy of a directory gives, such as the output of a derivation.
                 The sandbox registers a source directory again by copying it to the store.
-                Register a directory with `lib.caisson-core.mkSourceDir`, as the directory
+                Register a directory with `lib.caisson.mkSourceDir`, as the directory
                 readers of caisson-core do.
               '';
 

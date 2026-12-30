@@ -126,7 +126,7 @@ let
   # holds none of them, so the library here has an evaluation manifest
   # that refuses to be read.
   evalManifest = throw ''
-    caisson: a nix-unit test of ${spec.what} read `lib.caisson-core.evalManifest`.
+    caisson: a nix-unit test of ${spec.what} read `lib.caisson.evalManifest`.
     nix-unit runs the tests in the build sandbox over the library composed again
     from its record. The evaluation manifest of the library holds the evaluation of
     the configuration that declares the nix-unit configuration, the configurations

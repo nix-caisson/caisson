@@ -125,7 +125,7 @@
         By class, whether the direct child configurations of that class
         get the result of the full
         evaluation of this configuration, with its children, as
-        `lib.caisson-core.evalManifest.crossChildLevel`, beside the
+        `lib.caisson.evalManifest.crossChildLevel`, beside the
         result of the childless evaluation, which `osConfig`,
         `nearestOf`, `parent` and the other readers of their ancestors
         give. The configurations of other classes do not get it.

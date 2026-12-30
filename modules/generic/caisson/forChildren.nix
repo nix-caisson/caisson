@@ -95,7 +95,7 @@
         `extraTags` argument. A configuration constructed with `tags`
         replaces its default tags and does not get these. Each
         declared child records its tags in its declaration
-        (`lib.caisson-core.evalManifest.declaration`). Definitions
+        (`lib.caisson.evalManifest.declaration`). Definitions
         from several modules are concatenated. The keys are classes,
         as the keys of `extraDefaultModuleImports` are.
       '';
@@ -185,7 +185,7 @@
         By class, whether the configurations of that class nested
         in this configuration, at any depth, get the result of the full
         evaluation of this configuration, with its children, as
-        `lib.caisson-core.evalManifest.crossChildLevel`, beside the
+        `lib.caisson.evalManifest.crossChildLevel`, beside the
         result of the childless evaluation, which `osConfig`,
         `nearestOf`, `parent` and the other readers of their ancestors
         give. The configurations of other classes do not get it.

@@ -25,7 +25,7 @@
     expected = "nix-unit";
   };
   testTheEvaluationManifestRefusesToBeRead = {
-    expr = lib.caisson-core.evalManifest;
+    expr = lib.caisson.evalManifest;
     expectedError = {
       type = "ThrownError";
       msg = "in the sandbox has no evaluation manifest";

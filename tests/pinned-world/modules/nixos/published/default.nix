@@ -13,7 +13,7 @@
 { lib, ... }:
 {
   environment.etc."pinned-world/published.json".text = builtins.toJSON {
-    definedIn = closure-lib.caisson-core.libManifest.name;
+    definedIn = closure-lib.caisson.libManifest.name;
     evaluatorLibHasCaisson = lib ? caisson;
   };
 }

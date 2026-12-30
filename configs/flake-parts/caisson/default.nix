@@ -9,7 +9,7 @@
 { closure-lib, ... }:
 { config, lib, ... }:
 let
-  manifest = lib.caisson-core.evalManifest;
+  manifest = lib.caisson.evalManifest;
 in
 {
 
