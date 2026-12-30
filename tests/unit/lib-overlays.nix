@@ -6107,18 +6107,18 @@ in
 
       # The tags of a configuration are managed as its module
       # selection is. `extraDefaultTags` of `caisson.forChildren`
-      # reaches every configuration of the class nested in the
+      # applies to every configuration of the class nested in the
       # configuration that sets it, that of `caisson.forNearestChildren`
-      # the nearest of the class, and that of
-      # `caisson.forDirectChildren` the direct children, through
+      # to the nearest of the class, and that of
+      # `caisson.forDirectChildren` to the direct children, through
       # structural configurations. `excludedDefaultTags` of each
-      # reaches the same configurations. On `mkConfiguration`, `tags`
+      # applies to the same configurations. On `mkConfiguration`, `tags`
       # replaces the default tags, `extraTags` adds to them, and
       # `excludedDefaultTags` removes an inherited tag. Excluding a tag
       # that the defaults do not hold is no error, and a tag that
       # `extraTags` adds is kept where an exclusion names it. Each
       # configuration records its tags in its `declaration`.
-      "test: the forChildren family and the constructor manage the tags of a configuration" =
+      "test: the tag options of a parent and the tag arguments of a constructor set the tags of a configuration" =
         let
           taggingLib = caisson.mkLib {
             dependencies = dependenciesWithNixos;
@@ -6162,7 +6162,7 @@ in
                       "absent"
                     ];
                   };
-                  # A subtree exclusion, which reaches every depth.
+                  # A subtree exclusion, which applies to the whole subtree.
                   caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
                     configModule =
                       { lib, ... }:
@@ -6179,7 +6179,7 @@ in
                         caisson.children.nixos.readded = host lib { extraTags = [ "every" ]; };
                       };
                   };
-                  # A direct exclusion, which reaches the direct
+                  # A direct exclusion, which applies to the direct
                   # children alone.
                   caisson.children.structural.shelf = lib.caisson.structural.mkConfiguration {
                     configModule =
@@ -6195,7 +6195,7 @@ in
                         };
                       };
                   };
-                  # A nearest exclusion, which reaches the nearest
+                  # A nearest exclusion, which applies to the nearest
                   # configurations of the class alone.
                   caisson.children.nixos.outer = host lib {
                     configModule =

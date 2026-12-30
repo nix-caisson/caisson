@@ -601,8 +601,9 @@ in
       genAttrs (integrationsDeclaringIn options) (name: config.caisson.children.${name})
     );
 
-  # The declarations of the child configurations of a configuration
-  # evaluated over `lib`, by integration and then name, in the shape
+  # The declarations of the child configurations that the
+  # configuration evaluated over `lib` declares, by integration and
+  # then name, in the shape
   # of `childrenOf`: for each child its `declaration`, the inputs of
   # its evaluation (`mkModuleConfiguration`), and for a child
   # evaluated per system its declaration by system. A deferred child

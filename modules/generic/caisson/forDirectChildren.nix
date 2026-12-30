@@ -88,9 +88,10 @@
       };
       description = ''
         Tags added to the default tags of the direct child
-        configurations of a class, by class. They reach the
-        configurations that `extraDefaultModuleImports` of this
-        option reaches, through structural configurations. A
+        configurations of a class, by class. They go to the
+        configurations that get the additions of
+        `extraDefaultModuleImports` in this option, through
+        structural configurations. A
         configuration constructed with `tags` replaces its default
         tags and does not get them. Definitions from several modules
         are concatenated.
@@ -105,9 +106,10 @@
       };
       description = ''
         Tags removed from the default tags of the direct child
-        configurations of a class, by class. They reach the
-        configurations that `extraDefaultModuleImports` of this
-        option reaches, through structural configurations. Naming a
+        configurations of a class, by class. They go to the
+        configurations that get the additions of
+        `extraDefaultModuleImports` in this option, through
+        structural configurations. Naming a
         tag that the default tags do not hold is not an error.
         Definitions from several modules are concatenated.
       '';

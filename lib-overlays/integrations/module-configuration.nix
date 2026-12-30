@@ -179,7 +179,7 @@ in
   # configuration, the arguments it was constructed with as `args`,
   # its tags (`tagsOf`), its module selection as `moduleImports`,
   # its `ecosystems`, and its `pkgSet`. Reading it evaluates none of
-  # the modules of the configuration. The manifest records the
+  # the configuration's modules. The manifest records the
   # declarations of the child configurations as `childDeclarations`
   # (`childDeclarationsOf`), in the childless evaluation too.
   #
@@ -1109,7 +1109,7 @@ in
             recorded
             // {
               # The inputs of the evaluation. Reading them evaluates
-              # none of the modules of the configuration.
+              # none of the configuration's modules.
               declaration = {
                 inherit (given.manifest) name;
                 inherit type;

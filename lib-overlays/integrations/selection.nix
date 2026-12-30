@@ -819,8 +819,9 @@ in
   # hold is not an error. A configuration with no class gets no
   # default tags.
   #
-  # Guard: each of the three arguments is a list of strings, and
-  # another value is refused with the argument and the class.
+  # Guard: each of the three arguments is a list of strings. Another
+  # value is refused, and the message names the argument and the
+  # class.
   tagsOf =
     class:
     { manifest }:
