@@ -128,7 +128,7 @@ in
     in
     {
       options.caisson.checks = lib.mkOption {
-        type = lib.types.attrsOf lib.caisson-core.types.check;
+        type = lib.types.attrsOf lib.caisson.types.check;
         default = { };
         example = lib.literalExpression ''
           {

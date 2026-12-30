@@ -108,11 +108,11 @@ let
     ];
   };
 
-  # What lives under `caisson`: the integrations, the pkgs-dependent
-  # tooling, and the names of the framework a flake that uses caisson
-  # writes, which the
-  # `framework` overlay publishes from `caisson-core`.
-  expectedCaissonNames = [
+  # The names caisson adds under `caisson`, beside the names of
+  # `caisson-core` that the `framework` overlay mirrors there: the
+  # integrations, the pkgs-dependent tooling, the option types, and the
+  # names of the framework a flake that uses caisson writes.
+  addedCaissonNames = [
     "caisson-colmena"
     "caisson-disko"
     "caisson-facter"
@@ -126,34 +126,16 @@ let
     "conventions"
     "dependencies"
     "disko"
-    "ecosystemSrc"
-    "elide"
     "eval-weight"
     "evalDataDirs"
-    "evalManifest"
-    "finalizeTop"
     "flake-parts"
     "hjem"
     "home-manager"
-    "importApply"
     "integrations"
     "kubenix"
-    "libManifest"
     "libOverlays"
-    "manifestOf"
     "microvm"
-    "mkEvalDataDir"
-    "mkEvalDataDirs"
-    "mkLib"
-    "mkLibOverlay"
-    "mkLibOverlays"
     "mkMemoizedDerivationRead"
-    "mkModule"
-    "mkModules"
-    "mkPkgOverlay"
-    "mkPkgOverlays"
-    "mkSourceDir"
-    "mkSourceDirs"
     "mkVolatileCheck"
     "modules"
     "nemacs"
@@ -169,8 +151,6 @@ let
     "nvf"
     "pins"
     "pkgOverlays"
-    "pkgOverlaysFor"
-    "pkgsManifest"
     "realizeInputs"
     "root"
     "roots"
@@ -179,6 +159,7 @@ let
     "system-manager"
     "terranix"
     "treefmt-nix"
+    "types"
   ];
 
   expectedCoreNames = [
@@ -3280,7 +3261,9 @@ let
       && sameAsUpstream (configuredFrom (dependencies: dependencies.nixpkgs.outPath));
 
     composesTheCaissonLibrary =
-      builtins.attrNames composed.lib.caisson == expectedCaissonNames
+      builtins.attrNames composed.lib.caisson == builtins.sort builtins.lessThan (
+        addedCaissonNames ++ builtins.attrNames composed.lib.caisson-core
+      )
       && includesAll expectedCoreNames (builtins.attrNames composed.lib.caisson-core)
       &&
         composed.meta.order == coreNames
@@ -12969,7 +12952,7 @@ let
       let
         check = registriesStrayTop.checks.x86_64-linux.registries;
         has = infix: pkgs.lib.hasInfix infix check.message;
-        inManifest = name: has "  lib.caisson-core.libManifest.${name}\n";
+        inManifest = name: has "  lib.caisson.libManifest.${name}\n";
       in
       builtins.attrNames registriesStrayTop.checks.x86_64-linux == [ "registries" ]
       && has "caisson: these registry entries throw when they are read or imported."
@@ -13000,7 +12983,7 @@ let
       let
         check = registriesSymlinksTop.checks.x86_64-linux.registries;
         has = infix: pkgs.lib.hasInfix infix check.message;
-        inManifest = name: has "  lib.caisson-core.libManifest.${name}\n";
+        inManifest = name: has "  lib.caisson.libManifest.${name}\n";
       in
       builtins.attrNames registriesSymlinksTop.checks.x86_64-linux == [ "registries" ]
       && inManifest "modules.\"notes.md\".\"notes.md\""
@@ -13102,7 +13085,7 @@ let
       in
       has "caisson: these registry entries throw when they are read or imported."
       && has "  lib.caisson.modules.nixos.throws-on-import\n"
-      && has "  lib.caisson-core.libManifest.libOverlays.overlay-throws-on-import\n"
+      && has "  lib.caisson.libManifest.libOverlays.overlay-throws-on-import\n"
       && !(has "throws-in-body")
       && (unselectedRegistriesTopWith [ "throws-in-body" ]).checks.x86_64-linux.registries.message == "";
 

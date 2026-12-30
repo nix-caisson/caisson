@@ -438,7 +438,7 @@ in
         if manifest == null then
           throw ''
             ${what childName} is declared in a module evaluation that carries no manifest
-            (`lib.caisson-core.evalManifest` is null there). A child configuration is
+            (`lib.caisson.evalManifest` is null there). A child configuration is
             finalized with the manifest of its parent, so the module evaluation that
             declares `${childName}` cannot finalize it.
           ''
@@ -450,7 +450,7 @@ in
             configuration, so `${childName}` has no value there. A child configuration
             got `${childName}` through its parent, or it got a value of the
             ${manifest.type} configuration whose definition reads `${childName}`.
-            Guard such a definition with `!lib.caisson-core.evalManifest.childless`.
+            Guard such a definition with `!lib.caisson.evalManifest.childless`.
             The child configurations then get the value without that definition.
           ''
         else
@@ -500,7 +500,7 @@ in
           and with this configuration as its parent. A child configuration
           sees this configuration without its child configurations, so a
           definition that reads one of them is guarded
-          with `!lib.caisson-core.evalManifest.childless`.
+          with `!lib.caisson.evalManifest.childless`.
         '';
       };
     };

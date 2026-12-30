@@ -2,7 +2,7 @@
 #
 # The option types the core module declares its options with. The
 # core module imports this file, and the integrations overlay
-# publishes it as `lib.caisson-core.types`.
+# publishes it as `lib.caisson.types`.
 { lib }:
 let
   # Whether `v` is a library overlay: an attribute set whose `overlay`
@@ -285,7 +285,7 @@ in
   # consumers assume shape.
   manifest = lib.mkOptionType {
     name = "caissonManifest";
-    description = "caisson-core lib manifest ({ dependencies, root, modules, libOverlays, defaultEcosystemSrc, projects, systems })";
+    description = "caisson lib manifest ({ dependencies, root, modules, libOverlays, defaultEcosystemSrc, projects, systems })";
     descriptionClass = "noun";
     check =
       v:
