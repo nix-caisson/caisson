@@ -59,7 +59,7 @@
         name = "system-manager";
         context = "caisson.system-manager";
         # The system-manager flake holds its library, its modules, the
-        # module whose ignored options the bridge below reads, and the
+        # module whose ignored options the bridges below read, and the
         # packages of its command, and pins the userborn flake its
         # modules run.
         holds = [
@@ -126,11 +126,11 @@
       #   NixOS' userborn.nix no longer reads `security.loginDefs`. If
       #   system-manager declares the options in another file, the
       #   evaluation fails with a duplicate declaration of the option.
-      # - (4) is left out, without an error, once the `previousConfigPath`
-      #   of NixOS' userborn.nix and that of system-manager's
-      #   userborn.nix agree, or once either file no longer sets it to
-      #   a string literal. A conflict that remains then fails the
-      #   evaluation with both definitions of
+      # - (4) is left out, without an error, once NixOS' userborn.nix
+      #   and system-manager's userborn.nix give `previousConfigPath`
+      #   the same double-quoted string, compared as text, or once
+      #   either file gives it no double-quoted string. A conflict that
+      #   remains then fails the evaluation with both definitions of
       #   `USERBORN_PREVIOUS_CONFIG`.
 
       # The module (2) disables, in the system-manager source.
@@ -270,15 +270,22 @@
 
           # (4) NixOS' userborn.nix and system-manager's userborn.nix
           # both set `USERBORN_PREVIOUS_CONFIG` in the environment of
-          # the userborn service, each to its `previousConfigPath`, the
-          # file where the service keeps the configuration of its last
-          # run. Where the two paths differ, the definitions conflict
-          # and the evaluation fails. system-manager's path wins, so a
-          # computer keeps the file of its earlier runs. After a run,
-          # each module links the configuration to the path it names,
-          # and both links are made. The bridge is
-          # left out when the paths agree, or when either file no
-          # longer sets `previousConfigPath` to a string literal.
+          # the userborn service, each to its `previousConfigPath`.
+          # Where the two paths differ, the definitions conflict and the
+          # evaluation fails. system-manager's path wins, so a computer
+          # keeps the file of its earlier runs. After a run, each module
+          # links the userborn.json it writes to the path it names, and
+          # both links are made. The service runs on the userborn.json
+          # of NixOS' module. The file `USERBORN_PREVIOUS_CONFIG` names
+          # links to the userborn.json of system-manager's module, which
+          # leaves out the ID ranges, the expiry dates, and the
+          # subordinate ID ranges that NixOS' module passes. userborn
+          # reads the names of the users and groups and the members of
+          # the groups from that file, and both files hold the same
+          # ones. The bridge is left out when the two files give
+          # `previousConfigPath` the same double-quoted string, compared
+          # as text, or when either file gives it no double-quoted
+          # string.
           previousConfigPathIn =
             file:
             let

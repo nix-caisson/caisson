@@ -11240,9 +11240,10 @@ let
     # programs/shadow.nix and system-manager does not import, a
     # system-manager configuration declares those four settings with
     # the defaults of NixOS, a configuration can set them, and its
-    # system builds. Where neither NixOS' userborn.nix reads them nor
-    # system-manager declares them, the configuration does not declare
-    # them.
+    # system builds. Where NixOS' userborn.nix does not read them, the
+    # configuration declares them exactly when the ignored-options file
+    # of system-manager mentions `loginDefs` or imports NixOS'
+    # programs/shadow.nix.
     systemManagerDeclaresTheLoginDefsUserbornReads =
       let
         configurationWith =
@@ -11259,6 +11260,7 @@ let
           builtins.readFile "${inputs.nixpkgs}/nixos/modules/services/system/userborn.nix"
         );
         declared = system.options ? security.loginDefs.settings;
+        smIgnoredOptionsText = builtins.readFile "${inputs.system-manager}/nix/modules/upstream/nixpkgs/default.nix";
       in
       if userbornReads then
         builtins.isString system.drvPath
@@ -11273,8 +11275,9 @@ let
           (configurationWith { security.loginDefs.settings.UID_MIN = 2000; })
           .config.security.loginDefs.settings.UID_MIN == 2000
       else
-        declared == pkgs.lib.hasInfix "loginDefs" (
-          builtins.readFile "${inputs.system-manager}/nix/modules/upstream/nixpkgs/default.nix"
+        declared == (
+          pkgs.lib.hasInfix "loginDefs" smIgnoredOptionsText
+          || pkgs.lib.hasInfix "/programs/shadow.nix" smIgnoredOptionsText
         );
 
     # NixOS' userborn.nix and system-manager's userborn.nix each set
