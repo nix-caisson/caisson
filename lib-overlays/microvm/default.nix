@@ -125,7 +125,8 @@
           # runner microvm.nix builds for the guest, which the NixOS
           # configuration that runs the guest installs, and the
           # microvm.nix source of the guest, which that NixOS
-          # configuration imports microvm.nix's host module from.
+          # configuration refuses when it is not the source of its
+          # microvm.nix host module.
           outputs = {
             toplevel = value.config.system.build.toplevel;
             runner = value.config.microvm.declaredRunner;
