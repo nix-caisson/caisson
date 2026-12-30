@@ -13229,319 +13229,63 @@ in
       };
     };
 
-  # Aspects, from the lib overlay `denish`. The composition registers
-  # the aspect `gaming` in the class generic, and its NixOS part and
-  # home-manager part as `gaming` in the classes nixos and homeManager
-  # (fixtures/denish/modules). It also registers caisson's `default`
-  # NixOS module, which adds `nixos-parent` to the defaults of the
-  # home-manager configurations nested in a NixOS configuration.
-  denish =
-    let
-      denishLibWith =
-        args:
-        lib.caisson-core.mkLib (
-          {
+  # The namespace of an integration under `lib.caisson`.
+  integrationNamespace = {
+
+    # The overlay of an integration merges its namespace over what an
+    # earlier overlay put there, so an attribute that a lib overlay
+    # selected before it adds to `lib.caisson.nixos` stays beside the
+    # functions the integration's overlay writes.
+    "test: an earlier overlay's attributes in lib.caisson.nixos stay" = {
+      expr =
+        let
+          composed = lib.caisson-core.mkLib {
             dependencies = mockDependencies // {
               nixosStub = ./nixos-stub;
-              hmStub = ./home-manager-stub;
             };
-            name = "aspects";
+            name = "namespaces";
             defaultEcosystemSrc = dependencies: {
               nixpkgs = dependencies.nixosStub;
               nixos = dependencies.nixosStub;
-              home-manager = dependencies.hmStub;
             };
             systems = [ "x86_64-linux" ];
             pkgSets = stubPkgSets { default = { }; };
             libOverlays = _lib: {
-              structural = structuralOverlay;
-              home-manager = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/home-manager");
               nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
-              denish = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/denish");
-            };
-            modules =
-              given:
-              let
-                fixtures = given.caisson-core.mkModules ./fixtures/denish/modules;
-              in
-              fixtures
-              // {
-                nixos = fixtures.nixos // {
-                  inherit (lib.caisson.modules.nixos) default;
-                };
-              };
-          }
-          // args
-        );
-      selectAll =
-        coreLib:
-        builtins.filter (entry: entry.project != "caisson-core") (
-          builtins.attrValues coreLib.caisson-core.libManifest.libOverlays
-        );
-      aspectLib = denishLibWith { libOverlayImports = selectAll; };
-      homeManagerConfiguration =
-        lib: args:
-        lib.caisson.home-manager.mkConfiguration (
-          {
-            check = false;
-            configModule = { };
-          }
-          // args
-        );
-      # A caisson top with the NixOS configuration `laptop`, which
-      # selects the aspect and has the child home-manager
-      # configurations `declared` and `selecting`, the second passing
-      # `moduleImports`, and the NixOS configuration `plain`, which
-      # does not select the aspect.
-      top = aspectLib.caisson.structural.mkTopConfiguration {
-        moduleImports = _lib: [ ];
-        configModule =
-          { lib, ... }:
-          {
-            caisson.children.nixos.laptop = lib.caisson.nixos.mkConfiguration {
-              extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
-              configModule =
-                { lib, ... }:
+              extra = mkLibOverlay (
+                { ... }:
                 {
-                  caisson.children.home-manager = {
-                    declared = homeManagerConfiguration lib { };
-                    selecting = homeManagerConfiguration lib {
-                      moduleImports = _lib: [ ];
-                    };
-                  };
-                };
-            };
-            caisson.children.nixos.plain = lib.caisson.nixos.mkConfiguration {
-              configModule =
-                { lib, ... }:
-                {
-                  caisson.children.home-manager.declared = homeManagerConfiguration lib { };
-                };
-            };
-          };
-      };
-      nixosManifestsOf = manifest: manifest.children.system.x86_64-linux.children.nixos;
-      homeManagerManifestsOf = manifest: manifest.children.system.x86_64-linux.children.home-manager;
-    in
-    {
-
-      # A composition that lists caisson composes the entries named
-      # `default` and `core`, and caisson's `default` does not import
-      # `denish`, so `lib.caisson.denish` is absent until a selection
-      # names the entry.
-      "test: the aspects of denish are absent until a selection names them" = {
-        expr =
-          let
-            listing =
-              extra:
-              lib.caisson-core.mkLib (
-                {
-                  dependencies = mockDependencies // {
-                    caisson = inputs.parent;
-                  };
-                  projects = _dependencies: {
-                    caisson = lib;
-                  };
-                }
-                // extra
-              );
-          in
-          {
-            without = (listing { }).caisson ? denish;
-            selected =
-              (listing {
-                extraLibOverlayImports = coreLib: [ coreLib.caisson-core.libManifest.libOverlays."caisson/denish" ];
-              }).caisson.denish
-                ? mkAspect;
-          };
-        expected = {
-          without = false;
-          selected = true;
-        };
-      };
-
-      # The overlays of denish and of an integration merge their
-      # namespaces over what an earlier overlay put there, so an
-      # attribute that a lib overlay selected before them adds to
-      # `lib.caisson.denish` or `lib.caisson.nixos` stays beside the
-      # functions the two overlays write.
-      "test: an earlier overlay's attributes in lib.caisson.denish and lib.caisson.nixos stay" = {
-        expr =
-          let
-            composed = denishLibWith {
-              libOverlays = _lib: {
-                nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
-                denish = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/denish");
-                extra = mkLibOverlay (
-                  { ... }:
-                  {
-                    overlay = _final: prev: {
-                      caisson = (prev.caisson or { }) // {
-                        denish = (prev.caisson.denish or { }) // {
-                          extra = "kept";
-                        };
-                        nixos = (prev.caisson.nixos or { }) // {
-                          extra = "kept";
-                        };
+                  overlay = _final: prev: {
+                    caisson = (prev.caisson or { }) // {
+                      nixos = (prev.caisson.nixos or { }) // {
+                        extra = "kept";
                       };
                     };
-                  }
-                );
-              };
-              libOverlayImports =
-                coreLib:
-                let
-                  registered = coreLib.caisson-core.libManifest.libOverlays;
-                in
-                [
-                  registered.extra
-                  registered.denish
-                  registered.nixos
-                ];
+                  };
+                }
+              );
             };
-          in
-          {
-            denish = composed.caisson.denish.extra or null;
-            nixos = composed.caisson.nixos.extra or null;
-            mkAspect = composed.caisson.denish ? mkAspect;
-            mkConfiguration = composed.caisson.nixos ? mkConfiguration;
-          };
-        expected = {
-          denish = "kept";
-          nixos = "kept";
-          mkAspect = true;
-          mkConfiguration = true;
-        };
-      };
-
-      # The NixOS configuration that selects the aspect, registered in
-      # the class generic, records it as `modules.generic.gaming` and
-      # imports its NixOS part. Each of its child home-manager configurations
-      # that takes its default gets the home-manager part, and its
-      # record shows the part with the name path of the NixOS
-      # configuration and the file that registers the aspect. The
-      # home-manager configuration that passes `moduleImports` does
-      # not get it, nor does a home-manager configuration nested in the
-      # NixOS configuration that does not select the aspect.
-      "test: an aspect gives its home-manager part to the home-manager configurations inside the NixOS configuration that selects it" =
-        {
-          expr =
-            let
-              homeManagerConfigurations = top.homeConfigurations;
-              manifest = top.caisson.manifest;
-              laptop = (nixosManifestsOf manifest).laptop;
-              declared = (homeManagerManifestsOf laptop).declared;
-              gaming = configuration: configuration.config.seenLib.gaming or null;
-            in
-            {
-              selected = laptop.moduleImports.selected;
-              nixosPart = top.nixosConfigurations.laptop.config.systemd.services.gaming or null;
-              plainNixosPart = top.nixosConfigurations.plain.config.systemd.services.gaming or null;
-              declared = gaming homeManagerConfigurations."declared@laptop";
-              selecting = gaming homeManagerConfigurations."selecting@laptop";
-              insidePlain = gaming homeManagerConfigurations."declared@plain";
-              record = builtins.filter (
-                entry: entry.key == "modules.homeManager.gaming"
-              ) declared.moduleImports.default;
-            };
-          expected = {
-            selected = [
-              "modules.nixos.default"
-              "modules.generic.gaming"
-            ];
-            nixosPart = "from the NixOS part";
-            plainNixosPart = null;
-            declared = "from the home-manager part";
-            selecting = null;
-            insidePlain = null;
-            record = [
-              {
-                key = "modules.homeManager.gaming";
-                level = [
-                  {
-                    type = "system";
-                    name = "x86_64-linux";
-                  }
-                  {
-                    type = "nixos";
-                    name = "laptop";
-                  }
-                ];
-                file = "fixtures/denish/modules/generic/gaming";
-                project = null;
-              }
-            ];
-          };
-        };
-
-      # Selected in a home-manager configuration, the aspect imports
-      # the home-manager part, the part of that class, and gives
-      # nothing to the child configurations of the home-manager
-      # configuration.
-      "test: an aspect selected in a home-manager configuration imports its home-manager part" = {
-        expr =
-          let
-            alone = aspectLib.caisson.home-manager.mkTopConfiguration {
-              check = false;
-              configModule = { };
-              moduleImports = _lib: [
-                (aspectLib.caisson.denish.mkAspect {
-                  homeManager = aspectLib.caisson.modules.homeManager.gaming;
-                })
+            libOverlayImports =
+              coreLib:
+              let
+                registered = coreLib.caisson-core.libManifest.libOverlays;
+              in
+              [
+                registered.extra
+                registered.nixos
               ];
-            };
-          in
-          alone.config.seenLib.gaming;
-        expected = "from the home-manager part";
-      };
-
-      # A part given inline, not read from the registry of its class,
-      # is refused with its class.
-      "test: an aspect refuses a part that is not a registered module" = {
-        expr = aspectLib.caisson.denish.mkAspect {
-          nixos =
-            { ... }:
-            {
-              systemd.services.gaming = "inline";
-            };
-          homeManager = aspectLib.caisson.modules.homeManager.gaming;
+          };
+        in
+        {
+          nixos = composed.caisson.nixos.extra or null;
+          mkConfiguration = composed.caisson.nixos ? mkConfiguration;
         };
-        expectedError = {
-          type = "ThrownError";
-          msg = "mkAspect: the part of the class `nixos` is not a[[:space:]]+registered module";
-        };
-      };
-
-      # A part registered in another class is refused with the class
-      # it is given for and the registry key it has.
-      "test: an aspect refuses a part registered in another class" = {
-        expr = aspectLib.caisson.denish.mkAspect {
-          nixos = aspectLib.caisson.modules.homeManager.gaming;
-        };
-        expectedError = {
-          type = "ThrownError";
-          msg = "the part of the class `nixos` is the[[:space:]]+registered module `modules.homeManager.gaming`, of another class";
-        };
-      };
-
-      # Imported in a module evaluation that states no class and is no
-      # caisson configuration, the aspect is refused, since it cannot
-      # tell which part to import.
-      "test: an aspect imported in an evaluation that gives its modules no class is refused" = {
-        expr =
-          (lib.evalModules {
-            modules = [
-              (aspectLib.caisson.denish.mkAspect {
-                homeManager = aspectLib.caisson.modules.homeManager.gaming;
-              })
-            ];
-          }).config;
-        expectedError = {
-          type = "ThrownError";
-          msg = "mkAspect: the aspect is imported in a module evaluation that is not a caisson[[:space:]]+configuration,[[:space:]]+whose evaluation gives its modules no class as `_class`";
-        };
+      expected = {
+        nixos = "kept";
+        mkConfiguration = true;
       };
     };
+  };
 
   # An integration that a project adds to `lib.caisson` from its
   # library overlay, in the way `mkIntegration` documents. A library
@@ -13647,44 +13391,6 @@ in
       };
     in
     {
-      # The integration evaluates its modules with no class, so an
-      # aspect in one of its configurations is refused with the name
-      # path of the configuration.
-      "test: an aspect in a configuration whose evaluation gives its modules no class is refused with the configuration" =
-        {
-          expr =
-            let
-              aspectListingLib = caisson.mkLib {
-                dependencies = mockDependencies;
-                projects = _dependencies: {
-                  caisson = lib;
-                  greeter-project = {
-                    libOverlays.default = greeterOverlay;
-                  };
-                };
-                extraLibOverlayImports = coreLib: [ coreLib.caisson-core.libManifest.libOverlays."caisson/denish" ];
-              };
-              withAspect = aspectListingLib.caisson.structural.mkTopConfiguration {
-                moduleImports = _modules: [ ];
-                configModule =
-                  { lib, ... }:
-                  {
-                    caisson.children.greeter.hello = lib.caisson.greeter.mkConfiguration {
-                      configModule = {
-                        imports = [ (lib.caisson.denish.mkAspect { }) ];
-                        greeting = "hello";
-                      };
-                    };
-                  };
-              };
-            in
-            withAspect.caisson.manifest.children.greeter.hello.value.config.greeting;
-          expectedError = {
-            type = "ThrownError";
-            msg = "mkAspect: the aspect is imported in the greeter configuration children.greeter.hello,[[:space:]]+whose evaluation gives its modules no class as `_class`";
-          };
-        };
-
       "test: an integration added by a listed project has its configurations option" = {
         expr = {
           integrations = builtins.filter (name: name == "greeter" || name == "structural") (
