@@ -10,21 +10,21 @@
 #   pkgOverlays  lib: lib.caisson-core.mkPkgOverlays (path + "/pkg-overlays")
 #   evalDataDirs lib: lib.caisson-core.mkEvalDataDirs (path + "/eval-data-dirs")
 #   sourceDirs   lib: lib.caisson-core.mkSourceDirs (path + "/source-dirs")
+#   packages     lib: lib.caisson-core.mkPackages (path + "/packages")
 #   pkgSets      lib: lib.caisson.nixpkgs.mkConfigurations { }
-#   packages     packagesFromDirectory (path + "/packages")
 #
 # `modules`, `configs`, `libOverlays`, `pkgOverlays`, `evalDataDirs`,
-# and `sourceDirs` are the `defaultDirs path` of caisson-core.
+# `sourceDirs`, and `packages` are the `defaultDirs path` of
+# caisson-core.
 # `pkgSets` gives a package config for each configuration registered
 # under configs/nixpkgs/<name>. Where that directory registers nothing,
 # or the library composes no nixpkgs integration, it gives the empty
 # set, and `lib.caisson.mkLib` then gives the package config `default`
-# where the library can build one. `packages` is the registry that
-# `packagesFromDirectory` (packages.nix) reads from packages/: one
+# where the library can build one. `packages` reads packages/: one
 # directory per package, named after its attribute path, holding its
 # package.nix. A project that shards the directory replaces the field
-# with `packagesFromShardedDirectory`. Every name is present whatever
-# `path` holds.
+# with `lib: lib.caisson-core.mkShardedPackages (path + "/packages")`.
+# Every name is present whatever `path` holds.
 #
 # `lib.caisson.mkLib` takes it as `conventions` where a call gives a
 # root with a path and leaves `conventions` out. `mkLib` calls it with
@@ -40,7 +40,6 @@
 defaultDirs: path:
 defaultDirs path
 // {
-  packages = (builtins.import ./packages.nix).packagesFromDirectory (path + "/packages");
   pkgSets =
     lib: if (lib.caisson or { }) ? nixpkgs then lib.caisson.nixpkgs.mkConfigurations { } else { };
 }

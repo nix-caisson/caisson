@@ -154,6 +154,7 @@ let
     "mkPackages"
     "mkPkgOverlay"
     "mkPkgOverlays"
+    "mkShardedPackages"
     "mkSourceDir"
     "mkSourceDirs"
     "mkVolatileCheck"
@@ -169,8 +170,6 @@ let
     "nixpkgs"
     "nixvim"
     "nvf"
-    "packagesFromDirectory"
-    "packagesFromShardedDirectory"
     "pins"
     "pkgOverlays"
     "pkgOverlaysFor"
@@ -203,6 +202,7 @@ let
     "mkModules"
     "mkPackage"
     "mkPackages"
+    "mkShardedPackages"
     "mkSourceDir"
     "mkSourceDirs"
     "pkgsManifest"
@@ -5329,7 +5329,7 @@ let
             evalDataDirs = lib: lib.caisson.mkEvalDataDirs (root + "/eval-data-dirs");
             sourceDirs = lib: lib.caisson.mkSourceDirs (root + "/source-dirs");
             pkgSets = lib: lib.caisson.nixpkgs.mkConfigurations { };
-            packages = inputs.caisson.lib.caisson.packagesFromDirectory (root + "/packages");
+            packages = lib: lib.caisson.mkPackages (root + "/packages");
           }
         );
         registered = conventionsRegistriesOf byConventions;
@@ -11705,18 +11705,23 @@ let
           nixos = declared;
         };
 
-    # `packagesFromDirectory` lists the directories of a packages
+    # `lib.caisson.mkPackages` lists the directories of a packages
     # directory and reads each as an attribute path, a quoted segment
     # included, and leaves out a file beside them.
-    # `packagesFromShardedDirectory` reads the directories one level
-    # down, a package under the wrong shard included under its name. A
-    # directory that does not exist registers nothing.
+    # `lib.caisson.mkShardedPackages` reads the directories one level
+    # down, a package under the wrong shard included under its name.
+    # Each entry records the name of the project of the library. A
+    # directory that does not exist holds no packages.
     packagesReadersReadTheLayout =
       let
-        flat = inputs.caisson.lib.caisson.packagesFromDirectory (packagesProjectPath + "/packages");
-        sharded = inputs.caisson.lib.caisson.packagesFromShardedDirectory ./packages/sharded;
+        flat = packagesLib.caisson.mkPackages (packagesProjectPath + "/packages");
+        sharded = packagesLib.caisson.mkShardedPackages ./packages/sharded;
+        filesOf = builtins.map (entry: {
+          name = packagesLib.showAttrPath entry.attrPath;
+          value = entry.file;
+        });
       in
-      builtins.attrNames flat == [
+      builtins.map (entry: packagesLib.showAttrPath entry.attrPath) flat == [
         "haskellPackages.probeHs"
         "hello"
         "kdePackages.kate"
@@ -11732,15 +11737,18 @@ let
         "topside"
         "user"
       ]
-      && flat."kdePackages.qtProbe" == packagesProjectPath + "/packages/kdePackages.qtProbe/package.nix"
+      && builtins.all (entry: entry.project == "topside") (flat ++ sharded)
       &&
-        sharded == {
+        (builtins.listToAttrs (filesOf flat))."kdePackages.qtProbe"
+        == packagesProjectPath + "/packages/kdePackages.qtProbe/package.nix"
+      &&
+        builtins.listToAttrs (filesOf sharded) == {
           "kdePackages.qtTopside" = ./packages/sharded/qt/kdePackages.qtTopside/package.nix;
           hello = ./packages/sharded/zz/hello/package.nix;
           topside = ./packages/sharded/to/topside/package.nix;
         }
-      && inputs.caisson.lib.caisson.packagesFromDirectory ./packages/absent == { }
-      && inputs.caisson.lib.caisson.packagesFromShardedDirectory ./packages/absent == { };
+      && packagesLib.caisson.mkPackages ./packages/absent == [ ]
+      && packagesLib.caisson.mkShardedPackages ./packages/absent == [ ];
 
     # The lookup at depth 1: a package of the subscope of `kdePackages`
     # gets a member of the subscope before the member of `kdePackages`
@@ -11932,7 +11940,7 @@ let
             });
           };
         };
-        withoutPackages = libWith { packages = { }; };
+        withoutPackages = libWith { packages = _lib: [ ]; };
         olderConventions = libWith {
           conventions = path: { pkgOverlays = lib: lib.caisson.mkPkgOverlays (path + "/pkg-overlays"); };
         };

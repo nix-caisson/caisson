@@ -57,11 +57,10 @@ of caisson-core, the pin readers, the root readers (`roots`), and
 `conventions`. `conventions path` gives the arguments of a `mkLib`
 call that the layout settles for the tree at `path`: the
 registrations read from `modules`, `configs`, `lib-overlays`,
-`pkg-overlays`, `eval-data-dirs`, and `source-dirs`, the `packages`
-registry that `packagesFromDirectory` reads from `packages`, and a
-package config for each configuration under `configs/nixpkgs`.
+`pkg-overlays`, `eval-data-dirs`, `source-dirs`, and `packages`, and
+a package config for each configuration under `configs/nixpkgs`.
 Where a composition registers packages, `lib.caisson.mkLib` adds the
-overlay that `lib.caisson.nixpkgs.packagesOverlay` assembles from them
+overlay that `lib.caisson.nixpkgs.mkPackagesOverlay` assembles from them
 to the package overlay registry as `default`, and the flake-parts
 integration publishes them as the flat `packages` output.
 `lib.caisson.mkLib` takes it as `conventions` where a call gives a
