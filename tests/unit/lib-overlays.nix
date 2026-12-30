@@ -2483,14 +2483,16 @@ in
     };
 
     # An integration's overlay merges its `types` over the `types` an
-    # earlier overlay put in its namespace.
-    "test: a type an earlier overlay adds to lib.caisson.nixos.types stays" = {
+    # earlier overlay put in its namespace. Each alt integration over
+    # the nixos class does too.
+    "test: a type an earlier overlay adds to the types of nixos or an alt over it stays" = {
       expr =
         let
           composed = mkTestLib {
             libOverlays = _lib: {
               nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
               nixos-minimal = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos-minimal");
+              microvm = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/microvm");
               extra = mkLibOverlay (
                 { ... }:
                 {
@@ -2500,7 +2502,10 @@ in
                         types.extra = "kept";
                       };
                       nixos-minimal = (prev.caisson.nixos-minimal or { }) // {
-                        types.extra = "kept";
+                        types.minimalExtra = "kept";
+                      };
+                      microvm = (prev.caisson.microvm or { }) // {
+                        types.microvmExtra = "kept";
                       };
                     };
                   };
@@ -2516,12 +2521,14 @@ in
                 registered.extra
                 registered.nixos
                 registered.nixos-minimal
+                registered.microvm
               ];
           };
         in
         {
           nixos = builtins.attrNames composed.caisson.nixos.types;
           nixos-minimal = builtins.attrNames composed.caisson.nixos-minimal.types;
+          microvm = builtins.attrNames composed.caisson.microvm.types;
         };
       expected = {
         nixos = [
@@ -2532,6 +2539,13 @@ in
         nixos-minimal = [
           "configuration"
           "extra"
+          "minimalExtra"
+          "module"
+        ];
+        microvm = [
+          "configuration"
+          "extra"
+          "microvmExtra"
           "module"
         ];
       };
@@ -13099,6 +13113,7 @@ in
             names = integrationNames ++ [
               "nixpkgs"
               "colmena"
+              "nixops4"
             ];
             shaped = [
               "configModule"
@@ -13121,6 +13136,7 @@ in
             names = integrationNames ++ [
               "nixpkgs"
               "colmena"
+              "nixops4"
             ];
             shaped = [
               "configModule"

@@ -234,6 +234,9 @@
                 ecosystemArgs ? null,
               }@args:
               configuration args;
+          }
+          // {
+            types = (((prev.caisson or { }).microvm or { }).types or { }) // nixos.types;
           };
       };
     };
