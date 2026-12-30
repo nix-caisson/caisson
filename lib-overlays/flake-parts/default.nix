@@ -400,6 +400,7 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
             # Pinned dependencies added to those of the parent
             # configuration, as a pin reader returns them:
             #
@@ -435,6 +436,7 @@
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
             dependencies ? null,
             ecosystemArgs ? null,
           }@args:

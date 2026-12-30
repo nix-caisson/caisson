@@ -319,6 +319,7 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
           }@args:
           configuration args;
         # The same arguments and `ecosystemArgs`, attributes merged over
@@ -330,6 +331,7 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;

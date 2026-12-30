@@ -60,6 +60,30 @@
       '';
     };
 
+    excludedDefaultModuleImports = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.functionTo (lib.types.listOf lib.types.raw));
+      default = { };
+      example = lib.literalExpression ''
+        {
+          nixos = lib: [ lib.caisson.modules.nixos.desktop ];
+        }
+      '';
+      description = ''
+        Registered modules removed from the default selection of a
+        class for the nearest configurations of that class nested in
+        this configuration: by class, a function of such a
+        configuration's lib that returns registered modules. They go
+        to the configurations that get the additions of
+        `extraDefaultModuleImports` in this option. Each module is
+        matched by its registry key and removed from the default
+        selection as
+        `caisson.forChildren.excludedDefaultModuleImports` removes it.
+        Naming a module that the default selection does not hold is
+        not an error. Definitions from several modules are
+        concatenated.
+      '';
+    };
+
     unsafeCrossChildReferences = lib.mkOption {
       type = lib.types.attrsOf lib.types.bool;
       default = { };

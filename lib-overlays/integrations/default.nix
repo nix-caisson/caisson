@@ -12,8 +12,9 @@
 #                        it. Every integration's entry points take
 #                        caisson-shaped arguments, drawn from
 #                        configModule, moduleImports,
-#                        extraModuleImports, defaultPkgs, and
-#                        ecosystemSrc as the integration needs them,
+#                        extraModuleImports, excludedDefaultModuleImports,
+#                        defaultPkgs, and ecosystemSrc as the
+#                        integration needs them,
 #                        plus the few of its ecosystem, and compose the
 #                        evaluator's call from them. Nothing else is forwarded: an
 #                        evaluator argument handed in directly would be

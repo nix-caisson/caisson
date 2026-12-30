@@ -440,6 +440,7 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
           }@settings:
           configuration settings;
         # The same arguments and `ecosystemArgs`, the evaluator's
@@ -453,6 +454,7 @@
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
             ecosystemArgs ? null,
           }@settings:
           configuration settings;

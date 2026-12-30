@@ -1458,6 +1458,79 @@ in
       };
     };
 
+    # A package config builds its default selection itself, and
+    # `excludedDefaultModuleImports` removes registered modules from it,
+    # matched by registry key. Excluding a module the default does not
+    # hold is no error.
+    "test: a package config leaves an excluded module out of its default selection" = {
+      expr =
+        let
+          pkgSets =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                inherit (inputs) nixpkgs;
+              };
+              systems = [ "x86_64-linux" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              modules = lib: {
+                nixpkgsConfig = {
+                  default = lib.caisson.nixpkgs.mkModule ({ ... }: { allowUnfree = true; });
+                  spare = lib.caisson.nixpkgs.mkModule ({ ... }: { allowBroken = true; });
+                };
+              };
+              pkgSets = lib: {
+                kept = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; };
+                excluded = lib.caisson.nixpkgs.mkConfiguration {
+                  configModule = { };
+                  excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.default ];
+                };
+                absent = lib.caisson.nixpkgs.mkConfiguration {
+                  configModule = { };
+                  excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.spare ];
+                };
+              };
+            }).caisson-core.libManifest.pkgSets;
+          unfree = name: pkgSets.${name}.config.allowUnfree;
+        in
+        {
+          kept = unfree "kept";
+          excluded = unfree "excluded";
+          absent = unfree "absent";
+        };
+      expected = {
+        kept = true;
+        excluded = false;
+        absent = true;
+      };
+    };
+
+    # A package config refuses an exclusion with no registry key, as
+    # the other integrations do.
+    "test: a package config refuses an inline module among its exclusions" = {
+      expr =
+        (mkTestLib {
+          dependencies = mockDependencies // {
+            inherit (inputs) nixpkgs;
+          };
+          systems = [ "x86_64-linux" ];
+          libOverlays = _lib: {
+            nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+          };
+          pkgSets = lib: {
+            probe = lib.caisson.nixpkgs.mkConfiguration {
+              configModule = { };
+              excludedDefaultModuleImports = _lib: [ { } ];
+            };
+          };
+        }).caisson-core.libManifest.pkgSets.probe.config.allowUnfree;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The exclusions from the default selection of the nixpkgsConfig class hold a\\s+module with no registry key, given in `excludedDefaultModuleImports` of the\\s+package config `probe`\\.";
+      };
+    };
+
     "test: the nixpkgs WithEcosystemArgs entry point takes ecosystemArgs = null as omitted" = {
       expr =
         let
@@ -5759,6 +5832,256 @@ in
               ]
             ];
             guest = [ ];
+          };
+        };
+
+      # `excludedDefaultModuleImports` removes registered modules from
+      # the default selection, matched by registry key, so they never
+      # enter the evaluation. On `mkConfiguration` it applies to that
+      # configuration alone: a module its parent forwards is excluded
+      # there and kept in its siblings. Through `caisson.forChildren` it
+      # applies to the whole subtree of the configuration that sets it,
+      # through `caisson.forNearestChildren` to the nearest
+      # configurations of the class, and through
+      # `caisson.forDirectChildren` to the direct children. Excluding a
+      # module the default does not hold is no error, and
+      # `extraModuleImports` adds an excluded module back. A
+      # configuration that passes `moduleImports` gets what it selects,
+      # and no exclusion applies to it. The account lists what was
+      # excluded.
+      "test: excludedDefaultModuleImports removes modules from the default selection" =
+        let
+          notesOption = {
+            key = "test-notes-option";
+            imports = [
+              (
+                { lib, ... }:
+                {
+                  options.notes = lib.mkOption {
+                    type = lib.types.listOf lib.types.str;
+                    default = [ ];
+                  };
+                }
+              )
+            ];
+          };
+          noted = note: {
+            imports = [ notesOption ];
+            config.notes = [ note ];
+          };
+          excludingLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "excluding-defaults";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos = {
+                site = lib.caisson.nixos.mkModule ({ ... }: noted "site");
+                spare = lib.caisson.nixos.mkModule ({ ... }: noted "spare");
+                near = lib.caisson.nixos.mkModule ({ ... }: noted "near");
+                direct = lib.caisson.nixos.mkModule ({ ... }: noted "direct");
+                unused = lib.caisson.nixos.mkModule ({ ... }: noted "unused");
+              };
+            };
+          };
+          host =
+            lib: extra:
+            lib.caisson.nixos.mkConfiguration (
+              {
+                configModule = {
+                  imports = [ notesOption ];
+                };
+              }
+              // extra
+            );
+          top = excludingLib.caisson-core.finalizeTop (
+            excludingLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forChildren.extraDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.nixos.site
+                    lib.caisson.modules.nixos.spare
+                  ];
+                  caisson.children.nixos.kept = host lib { };
+                  caisson.children.nixos.dropped = host lib {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                  };
+                  caisson.children.nixos.absent = host lib {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.unused ];
+                  };
+                  caisson.children.nixos.back = host lib {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                    extraModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                  };
+                  caisson.children.nixos.reset = host lib {
+                    moduleImports = lib: [ lib.caisson.modules.nixos.site ];
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                  };
+                  caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forChildren.excludedDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.spare
+                        ];
+                        caisson.forNearestChildren.extraDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.near
+                          lib.caisson.modules.nixos.direct
+                        ];
+                        caisson.forDirectChildren.excludedDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.direct
+                        ];
+                        caisson.children.nixos.inner = lib.caisson.nixos.mkConfiguration {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.forNearestChildren.excludedDefaultModuleImports.nixos = lib: [
+                                lib.caisson.modules.nixos.site
+                              ];
+                              caisson.children.nixos.deeper = host lib { };
+                            };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          nixos = top.children.system.x86_64-linux.children.nixos;
+          inner = top.children.structural.group.children.system.x86_64-linux.children.nixos.inner;
+          deeper = inner.children.system.x86_64-linux.children.nixos.deeper;
+          notesOf = manifest: builtins.sort builtins.lessThan manifest.value.config.notes;
+        in
+        {
+          expr = {
+            kept = notesOf nixos.kept;
+            dropped = notesOf nixos.dropped;
+            absent = notesOf nixos.absent;
+            back = notesOf nixos.back;
+            reset = notesOf nixos.reset;
+            inner = notesOf inner;
+            deeper = notesOf deeper;
+            droppedAccount = {
+              default = builtins.map (entry: entry.key) nixos.dropped.moduleImports.default;
+              excluded = nixos.dropped.moduleImports.excluded;
+            };
+          };
+          expected = {
+            kept = [
+              "site"
+              "spare"
+            ];
+            dropped = [ "spare" ];
+            absent = [
+              "site"
+              "spare"
+            ];
+            back = [
+              "site"
+              "spare"
+            ];
+            reset = [ "site" ];
+            inner = [
+              "near"
+              "site"
+            ];
+            deeper = [ ];
+            droppedAccount = {
+              default = [ "modules.nixos.spare" ];
+              excluded = [
+                {
+                  key = "modules.nixos.site";
+                  level = null;
+                  file = null;
+                  project = null;
+                }
+              ];
+            };
+          };
+        };
+
+      # An exclusion is matched by registry key, so it holds registry
+      # entries alone. A module with no registry key, an inline module,
+      # given in the `excludedDefaultModuleImports` argument is refused,
+      # and the message names the class and where it was given.
+      "test: an exclusion refuses an inline module" =
+        let
+          inlineLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "inline-exclusion";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = inlineLib.caisson-core.finalizeTop (
+            inlineLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    excludedDefaultModuleImports = _lib: [ { } ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`\\.";
+          };
+        };
+
+      # An exclusion names a registry entry by attribute, so an
+      # exclusion that names no entry fails where the attribute is
+      # read, as any missing attribute does.
+      "test: an exclusion that names no registry entry fails on the attribute" =
+        let
+          typoLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "typo-exclusion";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos.site = lib.caisson.nixos.mkModule ({ ... }: { });
+            };
+          };
+          top = typoLib.caisson-core.finalizeTop (
+            typoLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.sitee ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "EvalError";
+            msg = "attribute '[^']*sitee[^']*' missing";
           };
         };
 
