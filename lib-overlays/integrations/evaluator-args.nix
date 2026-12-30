@@ -53,27 +53,27 @@ in
     builtins.listToAttrs (accountOf "ecosystemArgs");
 
   /**
-    The special arguments of an evaluation, for an integration whose
+    An evaluation's special arguments, for an integration whose
     evaluator takes special arguments.
 
     `ecosystemSpecialArgsOf { context, attr } supplied args` joins
-    `supplied`, the special arguments that the integration hands the
-    modules of its ecosystem, with the special arguments that the
-    `WithEcosystemArgs` variant gives in `args.ecosystemArgs.${attr}`.
-    `supplied` holds `lib` among its names. The result holds `value`,
-    the special arguments to hand the evaluator, and `modules`, the
-    modules to add to the evaluation.
+    `supplied` with the special arguments that the `WithEcosystemArgs`
+    variant gives in `args.ecosystemArgs.${attr}`. `supplied` is the
+    special arguments that the integration hands its ecosystem's
+    modules. Its names include `lib`. The result holds `value`, the
+    special arguments to hand the evaluator, and `modules`, the modules
+    to add to the evaluation.
 
     A name in `ecosystemArgs.${attr}` that `supplied` also holds is
-    refused. `specialArgs.lib`, for example, would take the
-    constructors away from every module while it looks like a lib.
-    For a refused name, `value` holds what the integration supplies,
-    and `modules` holds a `refusalModule`. Its message names the entry
-    point, which `context` gives, and the refused names, and it says
-    how else to pass the value. The configuration is evaluated as it
-    would be without the name. That is enough to find its child
-    configurations, and its outputs alone fail. `modules` is empty
-    when nothing is refused.
+    refused. For example, `specialArgs.lib` would take the constructors
+    away from every module while it looks like a lib. For a refused
+    name, `value` holds what the integration supplies, and `modules`
+    holds a `refusalModule`. The refusal message names the entry point
+    and the refused names, and it says how else to pass the value.
+    `context` gives the entry point. The configuration is evaluated as
+    it would be without the name. That is enough to find its child
+    configurations, and only its outputs fail. `modules` is empty when
+    nothing is refused.
 
     # Inputs
 
@@ -93,29 +93,34 @@ in
 
     `supplied` (AttrSet)
 
-    : The special arguments that the integration hands the modules of
-      its ecosystem.
+    : The special arguments that the integration hands its ecosystem's
+      modules.
 
     `args` (AttrSet)
 
-    : The arguments of the entry point, as its pattern admitted them.
+    : The entry point's arguments, as its pattern admitted them.
 
     # Type
 
     ```
-    ecosystemSpecialArgsOf :: {
-      context :: String;
-      attr? :: String;
-    } -> AttrSet -> AttrSet -> {
-      value :: AttrSet;
-      modules :: [Module];
-    }
+    ecosystemSpecialArgsOf ::
+      {
+        context :: String;
+        attr? :: String;
+      }
+      -> AttrSet
+      -> AttrSet
+      -> {
+        value :: AttrSet;
+        modules :: [Module];
+      }
     ```
 
     # Examples
 
-    The treefmt-nix integration passes `value` as the `specialArgs` of
-    its `lib.evalModules` call, and adds `modules` to its modules:
+    The treefmt-nix integration passes `value` as `specialArgs` to its
+    `lib.evalModules` call, and adds `modules` to the modules in that
+    call:
 
     ```nix
     let
@@ -162,8 +167,8 @@ in
     };
 
   /**
-    The `ecosystemArgs` of an entry point's arguments without the
-    special arguments, which `ecosystemSpecialArgsOf` joins.
+    An entry point's `ecosystemArgs` without the special arguments,
+    which `ecosystemSpecialArgsOf` joins.
 
     `ecosystemArgsBeside { attr } args` is `args.ecosystemArgs` without
     `attr`. The integration merges it over the evaluator's call, last.
@@ -182,12 +187,17 @@ in
 
     `args` (AttrSet)
 
-    : The arguments of the entry point, as its pattern admitted them.
+    : The entry point's arguments, as its pattern admitted them.
 
     # Type
 
     ```
-    ecosystemArgsBeside :: { attr? :: String; } -> AttrSet -> AttrSet
+    ecosystemArgsBeside ::
+      {
+        attr? :: String;
+      }
+      -> AttrSet
+      -> AttrSet
     ```
 
     # Examples
@@ -218,24 +228,25 @@ in
     A body for an integration's `mkConfiguration` entry point, from
     its composition and its evaluator.
 
-    `mkEvaluation { compose, evaluate }` is a body for the entry points
-    `mkConfiguration` and `mkConfigurationWithEcosystemArgs` of an
-    integration. It passes the arguments that the entry point pattern
-    admitted to `compose`. `compose` returns an attribute set that
-    holds `ecosystemArgs`, the arguments to the evaluator call, as the
+    `mkEvaluation { compose, evaluate }` is a body for an integration's
+    `mkConfiguration` and `mkConfigurationWithEcosystemArgs` entry
+    points. It passes `compose` the arguments that the entry point
+    pattern admitted. `compose` returns an attribute set that holds
+    `ecosystemArgs`, the arguments to the evaluator call, as the
     integration composed them. The set also holds anything that
     `evaluate` needs, such as the resolved source. `mkEvaluation` then
-    calls `evaluate` with that set and the call to make. When the
-    arguments carry `ecosystemArgs`, which only the `WithEcosystemArgs`
-    variant admits in its pattern, they are merged over the composed
-    call as they are, last.
+    calls `evaluate` with that set and the call to make. Only the
+    `WithEcosystemArgs` variant admits `ecosystemArgs` in its pattern.
+    When the arguments include `ecosystemArgs`, it is merged over the
+    composed call unchanged, last.
 
     The pattern is the whole check. Each entry point is a function of
     an attribute set pattern with no `...`. So Nix matches the call
     against the pattern before the body runs. A missing or unexpected
-    argument is a Nix error, named after the entry point and raised at
-    the call site, with no caisson frame above it. Required arguments
-    are bare in the pattern, and optional arguments default to `null`.
+    argument is a Nix error, named after the entry point and raised
+    where the entry point is called, with no caisson frame above it.
+    Required arguments are bare in the pattern, and optional arguments
+    default to `null`.
     The composition supplies a value for an omitted argument.
     `builtins.functionArgs` reads a signature back as data.
 
@@ -245,8 +256,8 @@ in
 
     `compose` (AttrSet -> AttrSet; _required_)
 
-    : Takes the arguments of the entry point and returns an attribute
-      set that holds `ecosystemArgs`, beside anything that `evaluate`
+    : Takes the entry point's arguments and returns an attribute set
+      that holds `ecosystemArgs`, beside anything that `evaluate`
       needs.
 
     `evaluate` (AttrSet -> AttrSet -> a; _required_)
@@ -258,15 +269,18 @@ in
 
     `args` (AttrSet)
 
-    : The arguments of the entry point, as its pattern admitted them.
+    : The entry point's arguments, as its pattern admitted them.
 
     # Type
 
     ```
-    mkEvaluation :: {
-      compose :: AttrSet -> AttrSet;
-      evaluate :: AttrSet -> AttrSet -> a;
-    } -> AttrSet -> a
+    mkEvaluation ::
+      {
+        compose :: AttrSet -> AttrSet;
+        evaluate :: AttrSet -> AttrSet -> a;
+      }
+      -> AttrSet
+      -> a
     ```
 
     # Examples

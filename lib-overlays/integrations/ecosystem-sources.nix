@@ -27,12 +27,11 @@ in
     configuration's `ecosystemSrc` argument selects, or null when it
     selects none.
 
-    `selectedEcosystemSrc` applies the `ecosystemSrc` argument that a
-    configuration was given to `manifest.dependencies`. That argument,
-    `explicit`, is a function of `dependencies`, as
-    `defaultEcosystemSrc` on mkLib is, or null. The function returns
-    null for a null `explicit`, and refuses an `explicit` that is not a
-    function.
+    `selectedEcosystemSrc` applies a configuration's `ecosystemSrc`
+    argument to `manifest.dependencies`. That argument is `explicit`.
+    It is null or a function of `dependencies`, as mkLib's
+    `defaultEcosystemSrc` argument is. The function returns null for a
+    null `explicit`, and refuses an `explicit` that is not a function.
 
     # Inputs
 
@@ -42,12 +41,12 @@ in
 
     `manifest` (AttrSet)
 
-    : The manifest of the configuration, whose `dependencies` the
-      argument selects from.
+    : The configuration's manifest. The argument selects from its
+      `dependencies`.
 
     `explicit` (Null | (AttrSet -> a))
 
-    : The `ecosystemSrc` argument of the configuration.
+    : The configuration's `ecosystemSrc` argument.
 
     # Type
 
@@ -87,8 +86,8 @@ in
       '';
 
   /**
-    The source tree of an integration's ecosystem, such as the nixpkgs
-    checkout for NixOS, resolved and checked.
+    The resolved and checked source tree for an integration's
+    ecosystem, such as the nixpkgs checkout for NixOS.
 
     `resolveEcosystemSrc` finds an ecosystem source in the order that
     [Ecosystem sources](../concepts/ecosystem-sources.md) describes:
@@ -109,8 +108,8 @@ in
     An integration lists in `holds` every file it reads directly from
     the source. It lists in `publishes` every attribute it reads from
     the source. A source for another ecosystem is therefore refused
-    before the evaluator reads it. A file that a listed file loads is
-    not listed, such as a module that nixpkgs lists in
+    before the evaluator reads it. `holds` leaves out a file that a
+    listed file loads, such as a module that nixpkgs lists in
     `module-list.nix`.
     [`ecosystemSrcRefusalOf`](#lib.caisson.integrations.ecosystemSrcRefusalOf)
     returns the refusal message without throwing it.
@@ -131,44 +130,48 @@ in
 
     `holds` ([String | [String]]; _required_)
 
-    : The files the source holds, each a path relative to its root,
-      such as `"nixos/lib/eval-config.nix"`. An entry that is a list of
-      paths is satisfied by any one of them.
+    : The files the source holds. Each is a path relative to the source
+      root, such as `"nixos/lib/eval-config.nix"`. An entry that is a
+      list of paths is satisfied by any one of them.
 
     `publishes` ([[String]]; default `[ ]`)
 
-    : The attributes the source publishes, each a list of names, such
-      as `[ "lib" "makeHive" ]` for `lib.makeHive` in a colmena flake.
+    : The attributes the source publishes. Each is a list of names,
+      such as `[ "lib" "makeHive" ]` for `lib.makeHive` in a colmena
+      flake.
 
     The second argument is an attribute set with these attributes:
 
     `explicit` (Null | (AttrSet -> a); default `null`)
 
-    : The `ecosystemSrc` argument of the configuration.
+    : The configuration's `ecosystemSrc` argument.
 
-    `manifest` (AttrSet; default the manifest of the library)
+    `manifest` (AttrSet; default the library's manifest)
 
-    : The manifest to read the dependencies and the declarations
-      from, the manifest of the configuration.
+    : The configuration's manifest. The function reads the
+      dependencies and the declarations from it.
 
     # Type
 
     ```
-    resolveEcosystemSrc :: {
-      name :: String;
-      context :: String;
-      holds :: [String | [String]];
-      publishes? :: [[String]];
-    } -> {
-      explicit? :: Null | (AttrSet -> a);
-      manifest? :: AttrSet;
-    } -> a
+    resolveEcosystemSrc ::
+      {
+        name :: String;
+        context :: String;
+        holds :: [String | [String]];
+        publishes? :: [[String]];
+      }
+      -> {
+        explicit? :: Null | (AttrSet -> a);
+        manifest? :: AttrSet;
+      }
+      -> a
     ```
 
     # Examples
 
     The nixos integration binds the first argument once, and resolves
-    the source of each configuration with the second:
+    each configuration's source with the second:
 
     ```nix
     let
@@ -202,13 +205,13 @@ in
     and publishes everything listed.
 
     An `ecosystemSrc` that is not a function is refused before any
-    source is resolved. The function throws where
+    source is resolved. The function throws when
     `resolveEcosystemSrc` finds no source. `ecosystemAccountOf` called
     with `holds` returns the refusal as `refusal` beside the account. A
     configuration whose `evaluate` returns such an account under
-    `ecosystems` is refused whole when the refusal is not null. Its
-    value, its outputs, and its checks fail with the refusal, and it
-    has no nested configurations and no exports. A NixOS module that
+    `ecosystems` is refused whole when the refusal is not null. The
+    configuration's value, outputs, and checks fail with the refusal.
+    It has no nested configurations and no exports. A NixOS module that
     reads a source imports `lib.caisson.integrations.refusalModule`
     with the refusal in place of the source modules. That module
     refuses the NixOS configuration that imports it.
@@ -228,36 +231,40 @@ in
 
     `holds` ([String | [String]]; _required_)
 
-    : The files the source holds, each a path relative to its root. An
-      entry that is a list of paths is satisfied by any one of them.
+    : The files the source holds. Each is a path relative to the source
+      root. An entry that is a list of paths is satisfied by any one of
+      them.
 
     `publishes` ([[String]]; default `[ ]`)
 
-    : The attributes the source publishes, each a list of names.
+    : The attributes the source publishes. Each is a list of names.
 
     The second argument is an attribute set with these attributes:
 
     `explicit` (Null | (AttrSet -> a); default `null`)
 
-    : The `ecosystemSrc` argument of the configuration.
+    : The configuration's `ecosystemSrc` argument.
 
-    `manifest` (AttrSet; default the manifest of the library)
+    `manifest` (AttrSet; default the library's manifest)
 
-    : The manifest to read the dependencies and the declarations
-      from, the manifest of the configuration.
+    : The configuration's manifest. The function reads the
+      dependencies and the declarations from it.
 
     # Type
 
     ```
-    ecosystemSrcRefusalOf :: {
-      name :: String;
-      context :: String;
-      holds :: [String | [String]];
-      publishes? :: [[String]];
-    } -> {
-      explicit? :: Null | (AttrSet -> a);
-      manifest? :: AttrSet;
-    } -> Null | String
+    ecosystemSrcRefusalOf ::
+      {
+        name :: String;
+        context :: String;
+        holds :: [String | [String]];
+        publishes? :: [[String]];
+      }
+      -> {
+        explicit? :: Null | (AttrSet -> a);
+        manifest? :: AttrSet;
+      }
+      -> Null | String
     ```
   */
   ecosystemSrcRefusalOf =
@@ -354,10 +361,10 @@ in
     `flakeSourceOf src` is `src` when it is a flake, as Nix hands a
     flake input over and as `pins.flake-compat` makes one. It is null
     for any other source: a path, a `flake = false` input, or a tree
-    that another pin system fetched. A flake carries the source
-    information of its tree beside `outPath`: `rev` and `shortRev` for
-    a clean git tree, `dirtyRev` and `dirtyShortRev` for a dirty one,
-    and `lastModifiedDate`. The nixos and nix-darwin integrations apply
+    that another pin system fetched. A flake has its tree's source
+    information beside `outPath`: `rev` and `shortRev` for a clean git
+    tree, `dirtyRev` and `dirtyShortRev` for a dirty one, and
+    `lastModifiedDate`. The nixos and nix-darwin integrations apply
     it to their resolved ecosystem sources, and add what `nixosSystem`
     and `darwinSystem` add from the flake they are called from.
 
