@@ -33,6 +33,16 @@
 # The module reads the guests in the full evaluation of the host. The
 # guests get the result of the childless evaluation of the host, and
 # there the host has no guests.
+#
+# microvm.nix's host module is imported from the source the
+# composition declares or pins under the name `microvm`. A guest runs on
+# the microvm.nix source its configuration resolved: the source of its
+# caisson-microvm configuration, or the `microvmSrc` of a guest of the
+# microvm integration. The host refuses a guest whose source differs
+# from the host module's source, so a guest's guest module and the host
+# module come from the same microvm.nix. The host's imports cannot read
+# the guests, because the guests are read from the evaluation that those
+# imports are part of.
 { ... }:
 {
   config,
@@ -43,18 +53,23 @@ let
   manifest = lib.caisson-core.evalManifest;
   integrations = lib.caisson.integrations;
 
+  context = "caisson's `microvm-host` NixOS module";
+
   found = lib.caisson-core.ecosystemSrc "microvm";
 
   ecosystem = {
     name = "microvm";
-    context = "caisson's `microvm-host` NixOS module";
+    inherit context;
+    # The source this module resolves comes from the composition
+    # alone.
+    argument = null;
     holds = [ "nixos-modules/host/default.nix" ];
   };
 
   src =
     if found == null then
       throw ''
-        caisson's `microvm-host` NixOS module needs the microvm.nix source.
+        ${context} needs the microvm.nix source.
         Return a `microvm` from the `defaultEcosystemSrc` function of the mkLib
         call, or pin a source named `microvm` in the `dependencies` passed to
         mkLib.
@@ -97,6 +112,16 @@ let
         restartIfChanged = true;
       };
 
+  # The microvm.nix source a guest runs on: the source of its
+  # caisson-microvm configuration, or the `microvmSrc` of a guest of the
+  # microvm integration.
+  sourceOf =
+    entry:
+    if inCaissonMicrovm entry then
+      entry.manifest.nearest.caisson-microvm.outputs.ecosystemSrc
+    else
+      entry.manifest.outputs.microvmSrc;
+
   entries =
     if manifest == null || manifest.childless then
       [ ]
@@ -126,6 +151,7 @@ let
           value = {
             inherit (entry.manifest) value;
             start = startOf entry;
+            src = sourceOf entry;
           };
         }) entries
       );
@@ -151,14 +177,26 @@ in
       )
     ) guests;
 
-    assertions = builtins.map (name: {
-      assertion = config.microvm.vms.${name}.config == null && config.microvm.vms.${name}.flake == null;
-      message = ''
-        The guest `${name}` of this host is a configuration nested in this host, and
-        caisson's `microvm-host` NixOS module gives microvm.nix its evaluation result as
-        `microvm.vms.${name}.evaluatedConfig`. Leave `microvm.vms.${name}.config`
-        and `microvm.vms.${name}.flake` unset.
-      '';
-    }) (builtins.attrNames guests);
+    assertions =
+      builtins.map (name: {
+        assertion = config.microvm.vms.${name}.config == null && config.microvm.vms.${name}.flake == null;
+        message = ''
+          The guest `${name}` of this host is a configuration nested in this host, and
+          caisson's `microvm-host` NixOS module gives microvm.nix its evaluation result as
+          `microvm.vms.${name}.evaluatedConfig`. Leave `microvm.vms.${name}.config`
+          and `microvm.vms.${name}.flake` unset.
+        '';
+      }) (builtins.attrNames guests)
+      ++ builtins.map (name: {
+        assertion = toString guests.${name}.src == toString src;
+        message = ''
+          The guest `${name}` of this host runs on the microvm.nix source
+          `${toString guests.${name}.src}`, and ${context} imports microvm.nix's
+          host module from `${toString src}`, the source the composition declares or
+          pins under the name `microvm`. Give the guest that source, or return the
+          guest's source as `microvm` from the `defaultEcosystemSrc` function of the
+          mkLib call.
+        '';
+      }) (builtins.attrNames guests);
   };
 }

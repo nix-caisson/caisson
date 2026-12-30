@@ -800,8 +800,8 @@
       # or `nix profile`. Where home-manager's option
       # `submoduleSupport.externalPackageInstall` is true, which
       # `caisson.useUserPackages` sets, the path is
-      # `/etc/profiles/per-user/<user>` and the NixOS or nix-darwin
-      # configuration sets it. A system-manager configuration refuses a
+      # `/etc/profiles/per-user/<user>` and the NixOS configuration
+      # sets it. A system-manager configuration refuses a
       # home-manager configuration nested in it that sets
       # `caisson.useUserPackages`.
       profileAdapter =

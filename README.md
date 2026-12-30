@@ -55,7 +55,7 @@ outputs each is published under:
 ```console
 $ topside configuration tree
 homelab (flake-parts)   ...
-└── colmenaHive (caisson-colmena)                colmenaHive, configurations.caisson-colmena.colmenaHive
+└── colmenaHive (caisson-colmena)                configurations.caisson-colmena.colmenaHive, colmenaHive
     ├── laptop (nixos, x86_64-linux)             configurations.nixos.laptop, nixosConfigurations.laptop
     │   └── alice (home-manager, x86_64-linux)   configurations.home-manager."alice@laptop", homeConfigurations."alice@laptop"
     └── server-1 (nixos, x86_64-linux)           configurations.nixos.server-1, nixosConfigurations.server-1
