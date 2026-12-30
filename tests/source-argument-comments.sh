@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 #
-# Fails when the comment beside a source argument of an entry point,
-# such as `ecosystemSrc ? null` or `microvmSrc ? null`, does not say
-# that the argument is a function of the dependencies passed to mkLib.
-# Nix's argument error points to that comment, so it is the
-# description of the argument that a user reads. A source given in
+# Fails when the comment beside a source argument that an entry point
+# takes, such as `ecosystemSrc ? null` or `microvmSrc ? null`, does not
+# say that the argument is a function of the dependencies passed to
+# mkLib. Nix's argument error points to that comment, so it is the
+# argument description that a user reads. A source given in
 # place of the function is refused.
 #
 #   tests/source-argument-comments.sh [<root>]

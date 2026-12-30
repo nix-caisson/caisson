@@ -502,9 +502,9 @@ in
                 bash ${rootSource}/tests/self-out-path.sh ${rootSource}
                 touch $out
               '';
-          # The comment beside each source argument of an entry
-          # point, such as `ecosystemSrc`, calls it a function of
-          # the dependencies passed to mkLib
+          # The comment beside each source argument that an entry
+          # point takes, such as `ecosystemSrc`, calls it a function
+          # of the dependencies passed to mkLib
           # (tests/source-argument-comments.sh).
           source-argument-comments = pkgs.runCommand "source-argument-comments" { } ''
             bash ${rootSource}/tests/source-argument-comments.sh ${rootSource}

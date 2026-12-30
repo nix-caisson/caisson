@@ -300,8 +300,8 @@
             # The nixpkgs source tree that holds the test framework in
             # `nixos/lib/testing`: a function of the dependencies passed
             # to mkLib that returns it, `dependencies:
-            # dependencies.nixpkgs`. When absent, resolved from the
-            # declarations of the composition for `nixos`.
+            # dependencies.nixpkgs`. When absent, resolved from what the
+            # composition declares for `nixos`.
             ecosystemSrc ? null,
             # The package set the test driver and the VMs run with: a
             # function that receives the package sets available where
