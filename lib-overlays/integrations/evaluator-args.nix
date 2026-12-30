@@ -127,7 +127,7 @@ in
       {
         class = "treefmt";
         specialArgs = special.value;
-        modules = moduleList ++ special.modules;
+        modules = treefmt.submodule-modules ++ moduleList ++ special.modules;
       }
       // ecosystemArgsBeside { } args
     )
@@ -215,19 +215,20 @@ in
       builtins.removeAttrs args.ecosystemArgs [ attr ];
 
   /**
-    The body of an integration's `mkConfiguration` entry point, from
+    A body for an integration's `mkConfiguration` entry point, from
     its composition and its evaluator.
 
-    `mkEvaluation` is the body of the integration entry points
-    `mkConfiguration` and `mkConfigurationWithEcosystemArgs`. It passes
-    the arguments that the entry point pattern admitted to `compose`.
-    `compose` returns an attribute set that holds `ecosystemArgs`, the
-    arguments to the evaluator call, as the integration composed them.
-    The set also holds anything that `evaluate` needs, such as the
-    resolved source. `mkEvaluation` then calls `evaluate` with that set
-    and the call to make. When the arguments carry `ecosystemArgs`,
-    which only the `WithEcosystemArgs` variant admits in its pattern,
-    they are merged over the composed call as they are, last.
+    `mkEvaluation { compose, evaluate }` is a body for the entry points
+    `mkConfiguration` and `mkConfigurationWithEcosystemArgs` of an
+    integration. It passes the arguments that the entry point pattern
+    admitted to `compose`. `compose` returns an attribute set that
+    holds `ecosystemArgs`, the arguments to the evaluator call, as the
+    integration composed them. The set also holds anything that
+    `evaluate` needs, such as the resolved source. `mkEvaluation` then
+    calls `evaluate` with that set and the call to make. When the
+    arguments carry `ecosystemArgs`, which only the `WithEcosystemArgs`
+    variant admits in its pattern, they are merged over the composed
+    call as they are, last.
 
     The pattern is the whole check. Each entry point is a function of
     an attribute set pattern with no `...`. So Nix matches the call

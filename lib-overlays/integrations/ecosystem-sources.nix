@@ -175,7 +175,11 @@ in
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc {
         name = "nixos";
         context = "caisson.nixos";
-        holds = [ "nixos/lib/eval-config.nix" ];
+        holds = [
+          "nixos/lib/default.nix"
+          "nixos/lib/eval-config.nix"
+          "nixos/modules/module-list.nix"
+        ];
       };
     in
     resolveEcosystemSrc {
