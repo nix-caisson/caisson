@@ -65,15 +65,30 @@
       ecosystem = {
         name = "colmena";
         # A colmena flake publishes the hive schema as `lib.makeHive`
-        # and the modules of a node as `nixosModules`.
+        # and the modules of a node under `nixosModules`: the
+        # `deployment` options and the modules that act on them, which
+        # caisson's `colmena-deployment` NixOS module imports into the
+        # nodes of a caisson-colmena configuration and the colmena
+        # integration imports into its nodes.
         holds = [ ];
         publishes = [
           [
             "lib"
             "makeHive"
           ]
-          [ "nixosModules" ]
-        ];
+        ]
+        ++
+          builtins.map
+            (module: [
+              "nixosModules"
+              module
+            ])
+            [
+              "deploymentOptions"
+              "assertionModule"
+              "keyChownModule"
+              "keyServiceModule"
+            ];
       };
 
       # The hive schema this integration emits. Colmena's command asserts
@@ -344,11 +359,17 @@
           # separate NixOS configuration, and the history of the node
           # records the modules NixOS received.
           modules = moduleList;
-          outputs.hive = hiveOf {
-            context = contextOf manifest;
-            inherit src;
-            inherit (evaluated) config;
-            pkgs = introspectPkgsOf manifest;
+          # The hive, and the colmena source, which the
+          # `colmena-deployment` NixOS module of the nodes imports
+          # colmena's modules from.
+          outputs = {
+            hive = hiveOf {
+              context = contextOf manifest;
+              inherit src;
+              inherit (evaluated) config;
+              pkgs = introspectPkgsOf manifest;
+            };
+            ecosystemSrc = src;
           };
         };
 

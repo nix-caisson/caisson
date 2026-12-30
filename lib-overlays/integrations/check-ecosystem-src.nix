@@ -18,6 +18,9 @@
   context,
   # the ecosystem key, e.g. "nixos"
   key,
+  # the argument of a configuration that selects the source, e.g.
+  # "ecosystemSrc", or null when no argument selects it
+  argument ? "ecosystemSrc",
   # the configuration the source is resolved for, e.g. "the nixos
   # configuration `host` for x86_64-linux"
   what,
@@ -30,15 +33,23 @@
   # the attributes the source publishes, each a list of names
   publishes ? [ ],
   # the sentences that end the message, saying where a source the key
-  # takes is selected; by default they name the three declarations
-  # that a configuration's key is resolved from, in the order they are
-  # taken
-  remedies ? ''
-    Select such a source with `ecosystemSrc = dependencies: dependencies.<name>;` on the
-    configuration. Where the configuration sets no `ecosystemSrc`, returning the source as
-    `${key}` from the `defaultEcosystemSrc` function of the mkLib call also selects it.
-    Where that function returns no `${key}`, pinning the source under the name `${key}` in
-    the `dependencies` passed to mkLib selects it.'',
+  # takes is selected; by default they name the declarations that a
+  # configuration's key is resolved from, in the order they are taken:
+  # `argument`, when it is not null, the `defaultEcosystemSrc` function
+  # of the mkLib call, and the dependency named `key`
+  remedies ?
+    if argument == null then
+      ''
+        Return such a source as `${key}` from the `defaultEcosystemSrc` function of the mkLib
+        call. Where that function returns no `${key}`, pinning the source under the name `${key}`
+        in the `dependencies` passed to mkLib selects it.''
+    else
+      ''
+        Select such a source with `${argument} = dependencies: dependencies.<name>;` on the
+        configuration. Where the configuration sets no `${argument}`, returning the source as
+        `${key}` from the `defaultEcosystemSrc` function of the mkLib call also selects it.
+        Where that function returns no `${key}`, pinning the source under the name `${key}` in
+        the `dependencies` passed to mkLib selects it.'',
 }:
 src:
 let

@@ -55,6 +55,13 @@
       nixos = final.caisson.nixos;
       native = final.caisson.caisson-microvm;
 
+      # The microvm.nix ecosystem of the native integration, selected
+      # by the `microvmSrc` of a configuration.
+      microvmEcosystem = native.ecosystem // {
+        context = "lib.caisson.microvm.mkConfiguration";
+        argument = "microvmSrc";
+      };
+
       # The evaluator's call, on the lib and manifest the configuration
       # is evaluated with: eval-config over the composition of the nixos
       # class, with microvm.nix's guest module, for the configuration's
@@ -67,7 +74,7 @@
             context = "lib.caisson.microvm.mkConfiguration";
             integration = "microvm";
           } given args;
-          microvmSrc = native.ecosystemSrcOf {
+          microvmSrc = final.caisson.integrations.resolveEcosystemSrc microvmEcosystem {
             explicit = args.microvmSrc or null;
             inherit (given) manifest;
           };
@@ -92,7 +99,7 @@
           # Where the module collection and microvm.nix came from.
           ecosystems = {
             nixos = common.srcAccount;
-            microvm = native.ecosystemAccountOf {
+            microvm = final.caisson.integrations.ecosystemAccountOf microvmEcosystem {
               explicit = args.microvmSrc or null;
               inherit (given) manifest;
             };
@@ -114,12 +121,15 @@
               file = "nixos-modules/microvm";
             })
           ];
-          # What `nixos-rebuild` reads from a NixOS configuration, and
-          # the runner microvm.nix builds for the guest, which the NixOS
-          # configuration that runs the guest installs.
+          # What `nixos-rebuild` reads from a NixOS configuration, the
+          # runner microvm.nix builds for the guest, which the NixOS
+          # configuration that runs the guest installs, and the
+          # microvm.nix source of the guest, which that NixOS
+          # configuration imports microvm.nix's host module from.
           outputs = {
             toplevel = value.config.system.build.toplevel;
             runner = value.config.microvm.declaredRunner;
+            inherit microvmSrc;
           };
         };
 

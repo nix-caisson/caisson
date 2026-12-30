@@ -5857,6 +5857,46 @@ let
       && top.colmenaHive.deploymentConfig.probe.targetHost == "probe"
       && node.pkgs.hello.drvPath == pkgs.hello.drvPath;
 
+    # The `colmena-deployment` NixOS module of a node imports colmena's
+    # modules from the colmena source the caisson-colmena configuration
+    # selects with `ecosystemSrc`, the source that builds the hive. Here
+    # that source is colmena with a `deploymentOptions` module that
+    # also declares the option `marked`, and the node declares it.
+    colmenaNodesImportTheSourceOfTheirColmenaConfiguration =
+      let
+        upstream = inputs.colmena.nixosModules.deploymentOptions;
+        marked = inputs.colmena // {
+          nixosModules = inputs.colmena.nixosModules // {
+            deploymentOptions = pkgs.lib.setFunctionArgs (args: {
+              imports = [ (upstream args) ];
+              options.marked = pkgs.lib.mkOption {
+                type = pkgs.lib.types.bool;
+                default = true;
+              };
+            }) (pkgs.lib.functionArgs upstream);
+          };
+        };
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.caisson-colmena.colmenaHive = lib.caisson.caisson-colmena.mkConfiguration {
+                ecosystemSrc = _dependencies: marked;
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
+                      configModule = minimalNixosBase;
+                    };
+                  };
+              };
+            };
+        };
+        node = top.colmenaHive.nodes.probe;
+      in
+      node.options ? marked && node.config.marked;
+
     # The `targetHost` of a node defaults to its
     # `networking.fqdnOrHostName`. A node named with dots has its whole
     # name, a node with a domain has its host name and domain, and the
@@ -6693,6 +6733,62 @@ let
         == probe.outputs.toplevel.drvPath
       && pkgs.lib.hasInfix "$out/bin/apply" (builds probe)
       && !(pkgs.lib.hasInfix "$out/bin/apply" (builds image));
+
+    # The NixOS adapter takes NixOps4's `local` provider from the
+    # NixOps4 source the resource selects with `ecosystemSrc`. Here that
+    # source has a `local` provider whose executable is `/marked`.
+    nixops4AdapterTakesTheProviderOfTheSelectedSource =
+      let
+        local = inputs.nixops4.modules.nixops4Provider.local;
+        marked = inputs.nixops4 // {
+          modules = inputs.nixops4.modules // {
+            nixops4Provider = inputs.nixops4.modules.nixops4Provider // {
+              local = {
+                imports = [ local ];
+                executable = pkgs.lib.mkForce "/marked";
+              };
+            };
+          };
+        };
+        top = nixops4TopWith {
+          resources.probe = {
+            ssh.hostPublicKey = nixops4HostKey;
+          };
+        } { probe = minimalNixosBase; };
+        markedTop = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.caisson-nixops4-composite.nixops4 =
+                lib.caisson.caisson-nixops4-composite.mkConfiguration
+                  {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.children.caisson-nixops4-resource.probe =
+                          lib.caisson.caisson-nixops4-resource.mkConfiguration
+                            {
+                              ecosystemSrc = _dependencies: marked;
+                              configModule =
+                                { lib, ... }:
+                                {
+                                  ssh.hostPublicKey = nixops4HostKey;
+                                  caisson.children.nixos.probe = lib.caisson.nixos.mkConfiguration {
+                                    configModule = minimalNixosBase;
+                                  };
+                                };
+                            };
+                      };
+                  };
+            };
+        };
+        executableOf =
+          top:
+          (nixops4RootManifest top)
+          .children.caisson-nixops4-resource.probe.value.config.providers.local.executable;
+      in
+      executableOf markedTop == "/marked" && executableOf top != "/marked";
 
     # A composite wires a resource to the outputs of another member
     # through `members`, and NixOps4 evaluates the root again with the
@@ -8451,6 +8547,72 @@ let
         == top.nixosConfigurations.${name}.config.system.build.toplevel.drvPath
       ) (native ++ [ "upstream" ])
       && builtins.all (name: vms.${name}.autostart && !vms.${name}.restartIfChanged) native;
+
+    # The `microvm-host` NixOS module imports microvm.nix's host module
+    # from the microvm.nix source of the composition, and refuses a host
+    # with a guest on another source: here a copy of microvm.nix, which a
+    # caisson-microvm configuration selects with `ecosystemSrc` and a
+    # guest of the microvm integration selects with `microvmSrc`. The
+    # guests of a refused host evaluate.
+    microvmHostRefusesAGuestOnAnotherSource =
+      let
+        copy = builtins.path {
+          path = inputs.microvm;
+          name = "microvm-copy";
+        };
+        hostWith =
+          { pool, upstream }:
+          (hiveLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                  extraModuleImports = lib: [ lib.caisson.modules.nixos."caisson/microvm-host" ];
+                  configModule =
+                    { lib, ... }:
+                    {
+                      imports = [ minimalNixosBase ];
+                      caisson.children.caisson-microvm.pool = lib.caisson.caisson-microvm.mkConfiguration {
+                        ecosystemSrc = pool;
+                        configModule =
+                          { lib, ... }:
+                          {
+                            caisson.children.nixos.a = lib.caisson.nixos.mkConfiguration {
+                              configModule = microvmGuestBase;
+                            };
+                          };
+                      };
+                      caisson.children.nixos.upstream = lib.caisson.microvm.mkConfiguration {
+                        microvmSrc = upstream;
+                        configModule = upstreamMicrovmGuest;
+                      };
+                    };
+                };
+              };
+          }).nixosConfigurations;
+        fromCopy = _dependencies: copy;
+        fromPin = dependencies: dependencies.microvm;
+        builds =
+          configuration: (builtins.tryEval configuration.config.system.build.toplevel.drvPath).success;
+        agreeing = hostWith {
+          pool = fromPin;
+          upstream = fromPin;
+        };
+        poolOnCopy = hostWith {
+          pool = fromCopy;
+          upstream = fromPin;
+        };
+        upstreamOnCopy = hostWith {
+          pool = fromPin;
+          upstream = fromCopy;
+        };
+      in
+      builds agreeing.host
+      && !builds poolOnCopy.host
+      && builds poolOnCopy.a
+      && !builds upstreamOnCopy.host
+      && builds upstreamOnCopy.upstream;
 
     # microvm.nix reads the `microvm.*` options of a guest of a
     # caisson-microvm configuration from the evaluation result of the guest,

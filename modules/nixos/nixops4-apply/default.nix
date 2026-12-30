@@ -22,6 +22,9 @@ let
   ecosystem = {
     name = "nixops4-nixos";
     context = "caisson's `nixops4-apply` NixOS module";
+    # No argument of a configuration selects the source this module
+    # resolves.
+    argument = null;
     holds = [ ];
     publishes = [
       [
