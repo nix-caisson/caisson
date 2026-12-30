@@ -214,7 +214,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        disko = integration.namespace;
+        disko = ((prev.caisson or { }).disko or { }) // integration.namespace;
       };
     };
 

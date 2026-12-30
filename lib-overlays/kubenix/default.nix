@@ -278,7 +278,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        kubenix = integration.namespace;
+        kubenix = ((prev.caisson or { }).kubenix or { }) // integration.namespace;
       };
     };
 

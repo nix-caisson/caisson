@@ -1458,6 +1458,32 @@ in
       };
     };
 
+    "test: the nixpkgs WithEcosystemArgs entry point takes ecosystemArgs = null as omitted" = {
+      expr =
+        let
+          pkgSets =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                nixpkgs = ./nixpkgs-stub;
+              };
+              systems = [ "x86_64-darwin" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgSets = lib: {
+                omitted = lib.caisson.nixpkgs.mkConfigurationWithEcosystemArgs { configModule = { }; };
+                explicitNull = lib.caisson.nixpkgs.mkConfigurationWithEcosystemArgs {
+                  configModule = { };
+                  ecosystemArgs = null;
+                };
+              };
+            }).caisson-core.libManifest.pkgSets;
+          valueOf = name: pkgSets.${name}.children.nixpkgs.x86_64-darwin.value;
+        in
+        valueOf "explicitNull" == valueOf "omitted";
+      expected = true;
+    };
+
     "test: modules.flake attrset receives working modules in flake-parts.mkTopConfiguration" = {
       expr =
         let
@@ -12625,6 +12651,19 @@ in
         };
       };
 
+      "test: mkEvaluation takes ecosystemArgs = null as omitted" = {
+        expr =
+          declaringLib.caisson.probe.mkConfigurationWithEcosystemArgs {
+            configModule = { };
+            tag = "t";
+            ecosystemArgs = null;
+          } == declaringLib.caisson.probe.mkConfigurationWithEcosystemArgs {
+            configModule = { };
+            tag = "t";
+          };
+        expected = true;
+      };
+
       # The pattern of an entry point is its signature: an argument the
       # pattern does not name is Nix's function-argument error,
       # named after the entry point.
@@ -13318,6 +13357,60 @@ in
         expected = {
           without = false;
           selected = true;
+        };
+      };
+
+      # The overlays of denish and of an integration merge their
+      # namespaces over what an earlier overlay put there, so an
+      # attribute that a lib overlay selected before them adds to
+      # `lib.caisson.denish` or `lib.caisson.nixos` stays beside the
+      # functions the two overlays write.
+      "test: an earlier overlay's attributes in lib.caisson.denish and lib.caisson.nixos stay" = {
+        expr =
+          let
+            composed = denishLibWith {
+              libOverlays = _lib: {
+                nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+                denish = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/denish");
+                extra = mkLibOverlay (
+                  { ... }:
+                  {
+                    overlay = _final: prev: {
+                      caisson = (prev.caisson or { }) // {
+                        denish = (prev.caisson.denish or { }) // {
+                          extra = "kept";
+                        };
+                        nixos = (prev.caisson.nixos or { }) // {
+                          extra = "kept";
+                        };
+                      };
+                    };
+                  }
+                );
+              };
+              libOverlayImports =
+                coreLib:
+                let
+                  registered = coreLib.caisson-core.libManifest.libOverlays;
+                in
+                [
+                  registered.extra
+                  registered.denish
+                  registered.nixos
+                ];
+            };
+          in
+          {
+            denish = composed.caisson.denish.extra or null;
+            nixos = composed.caisson.nixos.extra or null;
+            mkAspect = composed.caisson.denish ? mkAspect;
+            mkConfiguration = composed.caisson.nixos ? mkConfiguration;
+          };
+        expected = {
+          denish = "kept";
+          nixos = "kept";
+          mkAspect = true;
+          mkConfiguration = true;
         };
       };
 

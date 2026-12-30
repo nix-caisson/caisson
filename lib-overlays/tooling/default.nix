@@ -17,7 +17,7 @@
 
     caisson = (prev.caisson or { }) // {
 
-      eval-weight = import ./eval-weight { lib = final; };
+      eval-weight = ((prev.caisson or { }).eval-weight or { }) // import ./eval-weight { lib = final; };
 
       mkMemoizedDerivationRead = import ./mk-memoized-derivation-read.nix { lib = final; };
 

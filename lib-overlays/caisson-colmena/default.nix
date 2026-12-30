@@ -496,7 +496,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-colmena = integration.namespace;
+        caisson-colmena = ((prev.caisson or { }).caisson-colmena or { }) // integration.namespace;
       };
     };
 

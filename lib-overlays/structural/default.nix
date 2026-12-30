@@ -211,7 +211,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        structural = integration.namespace;
+        structural = ((prev.caisson or { }).structural or { }) // integration.namespace;
       };
     };
 
