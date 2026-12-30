@@ -321,7 +321,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        terranix = integration.namespace;
+        terranix = ((prev.caisson or { }).terranix or { }) // integration.namespace;
       };
     };
 

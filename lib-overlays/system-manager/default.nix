@@ -741,7 +741,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        system-manager = integration.namespace;
+        system-manager = ((prev.caisson or { }).system-manager or { }) // integration.namespace;
       };
     };
 

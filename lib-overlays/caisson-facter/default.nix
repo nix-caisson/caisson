@@ -324,7 +324,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-facter = integration.namespace;
+        caisson-facter = ((prev.caisson or { }).caisson-facter or { }) // integration.namespace;
       };
     };
 

@@ -126,7 +126,7 @@
 
       caisson = (prev.caisson or { }) // {
 
-        denish = {
+        denish = ((prev.caisson or { }).denish or { }) // {
 
           # The module of an aspect whose parts are `parts`, by class.
           # Every part is a module registered in its class, named

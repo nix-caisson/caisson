@@ -271,7 +271,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nemacs = integration.namespace;
+        nemacs = ((prev.caisson or { }).nemacs or { }) // integration.namespace;
       };
     };
 

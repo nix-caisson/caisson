@@ -256,7 +256,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-microvm = integration.namespace;
+        caisson-microvm = ((prev.caisson or { }).caisson-microvm or { }) // integration.namespace;
       };
     };
 

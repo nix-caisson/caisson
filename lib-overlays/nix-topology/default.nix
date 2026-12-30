@@ -293,7 +293,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nix-topology = integration.namespace;
+        nix-topology = ((prev.caisson or { }).nix-topology or { }) // integration.namespace;
       };
     };
 

@@ -1764,18 +1764,22 @@ let
   # registered, such as `undeclared`, which defines an option under
   # `caisson` and imports nothing, and `declared`, which defines the
   # same option and imports the core module of caisson for the nixos
-  # class. The check `registries` reads every entry the library
-  # registers, so each probe registers the entries it reads.
+  # class. The lib overlays of tests/pinned-world/registries that
+  # `entries` names are registered too, and none is selected. The check
+  # `registries` reads every entry the library registers, so each probe
+  # registers the entries it reads.
   registriesLibWith =
     entries:
+    let
+      named = builtins.intersectAttrs (pkgs.lib.genAttrs entries (_: null));
+    in
     core.mkLib (
       checksLibArgs
       // {
         modules = lib: {
-          nixos = builtins.intersectAttrs (pkgs.lib.genAttrs entries (
-            _: null
-          )) (lib.caisson-core.mkModules ./registries/modules).nixos;
+          nixos = named (lib.caisson-core.mkModules ./registries/modules).nixos;
         };
+        libOverlays = lib: named (lib.caisson-core.mkLibOverlays ./registries/lib-overlays);
       }
     );
 
@@ -13047,22 +13051,26 @@ let
     # integration throws when it is read too. No configuration reads
     # the stray entries, so the caisson top lists its checks, and the
     # check `registries` reads them: it fails to build, and its message
-    # names each of them.
+    # names each of them by the library attribute that gives its
+    # error: under the manifest for an entry that a directory
+    # reader refused, and under `lib.caisson` for the entry of the group
+    # that names no integration.
     registriesRefusesAnEntryThatThrowsWhenRead =
       let
         check = registriesStrayTop.checks.x86_64-linux.registries;
         has = infix: pkgs.lib.hasInfix infix check.message;
+        inManifest = name: has "  lib.caisson-core.libManifest.${name}\n";
       in
       builtins.attrNames registriesStrayTop.checks.x86_64-linux == [ "registries" ]
-      && has "caisson: these registry entries throw when they are read:"
-      && has "  configs.nixos.\"notes.md\"\n"
-      && has "  configs.nixos.no-default\n"
-      && has "  configs.\"README.md\".\"README.md\"\n"
-      && has "  configs.flake.old\n"
-      && has "  modules.\"README.md\".\"README.md\"\n"
-      && has "  evalDataDirs.\"README.md\".\"README.md\"\n"
-      && has "  evalDataDirs.ssh-keys.\"notes.md\"\n"
-      && has "  sourceDirs.rust-crates.\"notes.md\"\n"
+      && has "caisson: these registry entries throw when they are read or imported."
+      && inManifest "configs.nixos.\"notes.md\""
+      && inManifest "configs.nixos.no-default"
+      && inManifest "configs.\"README.md\".\"README.md\""
+      && has "  lib.caisson.configs.flake.old\n"
+      && inManifest "modules.\"README.md\".\"README.md\""
+      && inManifest "evalDataDirs.\"README.md\".\"README.md\""
+      && inManifest "evalDataDirs.ssh-keys.\"notes.md\""
+      && inManifest "sourceDirs.rust-crates.\"notes.md\""
       && !(has "configs.nixos.laptop")
       && !(has "modules.nixos.probe")
       && !(has "evalDataDirs.ssh-keys.admins")
@@ -13076,18 +13084,20 @@ let
     # nothing is listed and throws when it is read, as a stray file
     # does. No configuration reads them, so the caisson top lists its
     # checks, and the check `registries` names each symlink that is not
-    # a directory and none that is.
+    # a directory, by its attribute under the manifest, and none that
+    # is.
     registriesReadsASymlinkAsWhatItPointsTo =
       let
         check = registriesSymlinksTop.checks.x86_64-linux.registries;
         has = infix: pkgs.lib.hasInfix infix check.message;
+        inManifest = name: has "  lib.caisson-core.libManifest.${name}\n";
       in
       builtins.attrNames registriesSymlinksTop.checks.x86_64-linux == [ "registries" ]
-      && has "  modules.\"notes.md\".\"notes.md\"\n"
-      && has "  modules.gone.gone\n"
-      && has "  modules.nixos.\"notes.md\"\n"
-      && has "  modules.nixos.dangling\n"
-      && has "  configs.nixos.\"notes.md\"\n"
+      && inManifest "modules.\"notes.md\".\"notes.md\""
+      && inManifest "modules.gone.gone"
+      && inManifest "modules.nixos.\"notes.md\""
+      && inManifest "modules.nixos.dangling"
+      && inManifest "configs.nixos.\"notes.md\""
       && !(has "modules.nixos.linked")
       && !(has "modules.nixos.probe")
       && !(has "configs.nixos.linked")
@@ -13163,21 +13173,26 @@ let
       askingRegistriesTop.checks.x86_64-linux.registries.message == "";
 
     # The check `registries` names a registry entry whose file throws
-    # when it is imported, `throws-on-import`, among the entries that
-    # throw when they are read. It skips `throws-in-body`, whose file
-    # imports and whose body throws whatever its arguments, as it skips
-    # any entry whose evaluation alone throws.
+    # when it is imported by the library attribute that gives its
+    # error: the module `throws-on-import` under `lib.caisson`,
+    # whose entry reads and whose import throws, and the lib overlay
+    # `overlay-throws-on-import` under the manifest, whose entry throws
+    # when it is read. It skips `throws-in-body`, whose file imports and
+    # whose body throws whatever its arguments, as it skips any entry
+    # whose evaluation alone throws.
     registriesRefusesAnEntryWhoseFileThrows =
       let
         check =
           (unselectedRegistriesTopWith [
             "throws-on-import"
             "throws-in-body"
+            "overlay-throws-on-import"
           ]).checks.x86_64-linux.registries;
         has = infix: pkgs.lib.hasInfix infix check.message;
       in
-      has "caisson: these registry entries throw when they are read:"
-      && has "  modules.nixos.throws-on-import\n"
+      has "caisson: these registry entries throw when they are read or imported."
+      && has "  lib.caisson.modules.nixos.throws-on-import\n"
+      && has "  lib.caisson-core.libManifest.libOverlays.overlay-throws-on-import\n"
       && !(has "throws-in-body")
       && (unselectedRegistriesTopWith [ "throws-in-body" ]).checks.x86_64-linux.registries.message == "";
 

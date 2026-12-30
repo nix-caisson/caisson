@@ -430,7 +430,7 @@
             ++ lib.caisson-core.pkgOverlaysFor appliedPkgOverlays;
           appliedPkgOverlays =
             corePkgOverlays parent ++ caissonConfig.overlays ++ caissonConfig.extraOverlays;
-          ecosystemArgs = args.ecosystemArgs or { };
+          ecosystemArgs = if (args.ecosystemArgs or null) == null then { } else args.ecosystemArgs;
 
           # The set of this package config for `system`, as a manifest.
           # With `trace`, the set is built on its lib with

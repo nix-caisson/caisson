@@ -323,7 +323,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixidy = integration.namespace;
+        nixidy = ((prev.caisson or { }).nixidy or { }) // integration.namespace;
       };
     };
 

@@ -538,7 +538,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        hjem = integration.namespace;
+        hjem = ((prev.caisson or { }).hjem or { }) // integration.namespace;
       };
     };
 

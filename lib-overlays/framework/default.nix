@@ -90,7 +90,9 @@ let
       mkSourceDirs
       importApply
       pkgOverlaysFor
-      # the manifests
+      # the manifests, which are records, and `manifestOf`, which
+      # reads one; each replaces what an earlier overlay put under
+      # its name
       libManifest
       pkgsManifest
       evalManifest
@@ -104,12 +106,14 @@ let
     # the arguments of a mkLib call that the layout settles
     conventions = conventions lib.caisson-core.defaultDirs;
     # the pinned source trees the library was built from, null in a
-    # library that no mkLib built
+    # library that no mkLib built; a record of the manifest, which
+    # replaces what an earlier overlay put under its name
     dependencies = (lib.caisson-core.libManifest or { }).dependencies or null;
     # the root of the library, null in a library with no root or that
     # no mkLib built
     root = (lib.caisson-core.libManifest or { }).root or null;
-    # the registries
+    # the registries, views of the manifest, which replace what an
+    # earlier overlay put under their names
     modules = keyedModules lib (registryIn lib "modules");
     configs = knownConfigs lib (keyedConfigs lib (registryIn lib "configs"));
     libOverlays = registryIn lib "libOverlays";
@@ -602,7 +606,20 @@ let
 in
 {
   imports = [ ];
-  overlay = final: prev: {
-    caisson = (prev.caisson or { }) // namesIn final;
-  };
+  overlay =
+    final: prev:
+    let
+      prevNs = prev.caisson or { };
+    in
+    {
+      caisson =
+        prevNs
+        // namesIn final
+        // {
+          # The readers merge over what an earlier overlay put under
+          # their names, so an overlay can add a reader.
+          pins = (prevNs.pins or { }) // pins;
+          roots = (prevNs.roots or { }) // roots;
+        };
+    };
 }

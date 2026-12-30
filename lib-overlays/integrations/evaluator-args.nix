@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
-# The evaluator call of an entry point: `mkEvaluation`, the ecosystem
-# arguments of a `...WithEcosystemArgs` entry point, and their account.
+# The ecosystem arguments of a `...WithEcosystemArgs` entry point and
+# their account, and `mkEvaluation`, a helper that composes an
+# evaluator call from `compose` and `evaluate`. No integration uses
+# `mkEvaluation`.
 {
   final,
   closure-lib,
@@ -225,14 +227,15 @@ in
       builtins.removeAttrs args.ecosystemArgs [ attr ];
 
   /**
-    A body for an integration's `mkConfiguration` entry point, from
-    its composition and its evaluator.
+    A helper that composes an evaluator call from `compose` and
+    `evaluate`.
 
-    `mkEvaluation { compose, evaluate }` is a body for an integration's
-    `mkConfiguration` and `mkConfigurationWithEcosystemArgs` entry
-    points. It passes `compose` the arguments that the entry point
-    pattern admitted. `compose` returns an attribute set that holds
-    `ecosystemArgs`, the arguments to the evaluator call, as the
+    No integration uses `mkEvaluation`. Each integration's entry points
+    hand their arguments to its configuration constructor. A function
+    built with `mkEvaluation { compose, evaluate }` passes `compose` the
+    arguments that the entry point pattern admitted. `compose` returns
+    an attribute set that holds `ecosystemArgs`, the arguments to the
+    evaluator call, as the
     integration composed them. The set also holds anything that
     `evaluate` needs, such as the resolved source. `mkEvaluation` then
     calls `evaluate` with that set and the call to make. Only the
@@ -303,5 +306,7 @@ in
     let
       composed = compose args;
     in
-    evaluate composed (composed.ecosystemArgs // (args.ecosystemArgs or { }));
+    evaluate composed (
+      composed.ecosystemArgs // (if (args.ecosystemArgs or null) == null then { } else args.ecosystemArgs)
+    );
 }

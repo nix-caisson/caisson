@@ -363,7 +363,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        colmena = integration.namespace;
+        colmena = ((prev.caisson or { }).colmena or { }) // integration.namespace;
       };
     };
 

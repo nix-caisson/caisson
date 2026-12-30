@@ -335,7 +335,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixos-test = integration.namespace;
+        nixos-test = ((prev.caisson or { }).nixos-test or { }) // integration.namespace;
       };
     };
 
