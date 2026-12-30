@@ -794,7 +794,7 @@
             resolvedOverlayFn pkgsFinal pkgsPrev
           );
 
-          types = (prevNs.types or { }) // {
+          types = {
 
             nixpkgsOverlay = final.mkOptionType {
               name = "nixpkgs-overlay";
@@ -816,7 +816,12 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixpkgs = prevNs // integration.namespace;
+        nixpkgs =
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     }
   );

@@ -451,7 +451,15 @@
     {
 
       caisson = (prev.caisson or { }) // {
-        flake-parts = ((prev.caisson or { }).flake-parts or { }) // integration.namespace;
+        flake-parts =
+          let
+            prevNs = (prev.caisson or { }).flake-parts or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
 
       # The flake-parts library copied into the composed library,

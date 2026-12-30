@@ -9,9 +9,8 @@
 # per system, or declared in a structural configuration declared
 # here, is a direct child. Nothing here passes through a configuration
 # of another integration, and the configurations nested in a direct
-# child do not get it. It is read from the result of the childless
-# evaluation of this configuration. The child configurations are built
-# against that result.
+# child do not get it. It is read from this configuration's childless
+# evaluation. The child configurations are built against that result.
 { lib, ... }:
 {
   options.caisson.forDirectChildren = {
@@ -69,9 +68,9 @@
       description = ''
         Registered modules removed from the default selection of a
         class for the direct child configurations of that class: by
-        class, a function of the lib of such a configuration
-        returning registered modules. They reach the configurations
-        that `extraDefaultModuleImports` of this option reaches,
+        class, a function of such a configuration's lib that returns
+        registered modules. They go to the configurations that get the
+        additions of `extraDefaultModuleImports` in this option,
         through structural configurations. Each module is matched by
         its registry key and removed from the default selection as
         `caisson.forChildren.excludedDefaultModuleImports` removes it.
@@ -148,10 +147,10 @@
         them is a Nix infinite recursion, which the childless evaluation
         otherwise rules out.
 
-        The setting reaches the same direct children as the additions
-        above: it passes through structural configurations, and a
-        setting that a structural configuration makes here replaces
-        the one that reached it.
+        The setting applies to the same direct children as the
+        additions above: it passes through structural configurations,
+        and a setting that a structural configuration makes here
+        replaces the one passed down to it.
 
         This setting beats a setting through `caisson.forNearestChildren` or
         `caisson.forChildren`.

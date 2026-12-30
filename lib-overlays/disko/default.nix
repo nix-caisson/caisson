@@ -222,7 +222,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        disko = ((prev.caisson or { }).disko or { }) // integration.namespace;
+        disko =
+          let
+            prevNs = (prev.caisson or { }).disko or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

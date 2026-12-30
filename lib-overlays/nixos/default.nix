@@ -332,7 +332,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixos = ((prev.caisson or { }).nixos or { }) // integration.namespace;
+        nixos =
+          let
+            prevNs = (prev.caisson or { }).nixos or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

@@ -546,7 +546,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        hjem = ((prev.caisson or { }).hjem or { }) // integration.namespace;
+        hjem =
+          let
+            prevNs = (prev.caisson or { }).hjem or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 
