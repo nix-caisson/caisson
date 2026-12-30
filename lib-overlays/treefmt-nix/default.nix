@@ -274,7 +274,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        treefmt-nix = integration.namespace;
+        treefmt-nix = ((prev.caisson or { }).treefmt-nix or { }) // integration.namespace;
       };
     };
 

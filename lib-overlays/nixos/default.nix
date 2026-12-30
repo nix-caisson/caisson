@@ -320,7 +320,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixos = integration.namespace;
+        nixos = ((prev.caisson or { }).nixos or { }) // integration.namespace;
       };
     };
 

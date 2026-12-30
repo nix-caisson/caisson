@@ -298,7 +298,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixvim = integration.namespace;
+        nixvim = ((prev.caisson or { }).nixvim or { }) // integration.namespace;
       };
     };
 

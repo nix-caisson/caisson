@@ -296,7 +296,11 @@ in
   #
   #   overlay = final: prev:
   #     let integration = final.caisson.integrations.mkIntegration { ... }; in
-  #     { caisson = (prev.caisson or { }) // { nixos = integration.namespace; }; };
+  #     {
+  #       caisson = (prev.caisson or { }) // {
+  #         nixos = ((prev.caisson or { }).nixos or { }) // integration.namespace;
+  #       };
+  #     };
   mkIntegration =
     {
       name,

@@ -788,7 +788,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nix-unit = integration.namespace;
+        nix-unit = ((prev.caisson or { }).nix-unit or { }) // integration.namespace;
       };
     };
 

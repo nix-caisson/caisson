@@ -470,7 +470,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-disko = integration.namespace;
+        caisson-disko = ((prev.caisson or { }).caisson-disko or { }) // integration.namespace;
       };
     };
 

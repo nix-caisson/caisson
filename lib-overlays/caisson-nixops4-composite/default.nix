@@ -462,7 +462,8 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-nixops4-composite = integration.namespace;
+        caisson-nixops4-composite =
+          ((prev.caisson or { }).caisson-nixops4-composite or { }) // integration.namespace;
       };
     };
 

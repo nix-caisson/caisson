@@ -7,12 +7,14 @@
 # `mkAltIntegration` generate an integration from its declaration
 # (design section 8) out of these pieces.
 #
-#   mkEvaluation         the evaluation an entry point performs: every
-#                        integration takes exactly the caisson-shaped
-#                        arguments (configModule, moduleImports,
+#   mkEvaluation         a helper that composes an evaluator call from
+#                        `compose` and `evaluate`. No integration uses
+#                        it. Every integration's entry points take
+#                        exactly the caisson-shaped arguments
+#                        (configModule, moduleImports,
 #                        extraModuleImports, defaultPkgs, ecosystemSrc,
-#                        and the few of its ecosystem) and composes the evaluator's
-#                        call from them. Nothing else is forwarded: an
+#                        and the few of its ecosystem) and compose the
+#                        evaluator's call from them. Nothing else is forwarded: an
 #                        evaluator argument handed in directly would be
 #                        silently overwritten, silently dropped, or
 #                        surface as a conflict deep inside the
@@ -179,7 +181,9 @@
       # nixpkgs, so caisson adds the types to the namespace of
       # caisson-core here, beside the manifests they type.
       caisson-core = (prev.caisson-core or { }) // {
-        types = import ../../modules/generic/caisson/types.nix { lib = final; };
+        types =
+          ((prev.caisson-core or { }).types or { })
+          // import ../../modules/generic/caisson/types.nix { lib = final; };
       };
 
       caisson = (prev.caisson or { }) // {

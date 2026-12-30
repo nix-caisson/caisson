@@ -309,7 +309,7 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nvf = integration.namespace;
+        nvf = ((prev.caisson or { }).nvf or { }) // integration.namespace;
       };
     };
 

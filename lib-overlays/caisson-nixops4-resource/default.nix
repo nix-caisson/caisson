@@ -495,7 +495,8 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-nixops4-resource = integration.namespace;
+        caisson-nixops4-resource =
+          ((prev.caisson or { }).caisson-nixops4-resource or { }) // integration.namespace;
       };
     };
 
