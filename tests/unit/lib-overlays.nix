@@ -5393,6 +5393,7 @@ in
             builtins.removeAttrs entry [
               "file"
               "level"
+              "project"
             ]
           ) top.children.system.x86_64-linux.children.nixos.host.moduleImports.default;
           expected = [
@@ -13374,6 +13375,7 @@ in
                   }
                 ];
                 file = "fixtures/denish/modules/generic/gaming";
+                project = null;
               }
             ];
           };

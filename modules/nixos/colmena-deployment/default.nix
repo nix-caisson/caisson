@@ -27,9 +27,13 @@
 # and `null` there leaves the node to local deployment, as it does in
 # colmena.
 #
-# The colmena source is the source the composition declares or pins under
-# the name `colmena`, read from the library of the NixOS configuration, so these
-# options match the colmena whose command deploys the node.
+# The colmena source is the source of the caisson-colmena configuration
+# that the node is nested in, which that configuration's `ecosystemSrc`
+# selects, so these options match the colmena that builds the hive.
+# That configuration checks the source. A NixOS configuration nested in
+# no caisson-colmena configuration reads the source the composition
+# declares or pins under the name `colmena`, from the NixOS
+# configuration's library.
 { ... }:
 {
   config,
@@ -38,11 +42,17 @@
   ...
 }:
 let
+  # The caisson-colmena configuration the node is nested in, or null.
+  deploying = lib.caisson-core.evalManifest.nearest.caisson-colmena or null;
+
   found = lib.caisson-core.ecosystemSrc "colmena";
 
   ecosystem = {
     name = "colmena";
     context = "caisson's `colmena-deployment` NixOS module";
+    # The source this record resolves comes from the composition
+    # alone.
+    argument = null;
     holds = [ ];
     publishes =
       builtins.map
@@ -59,7 +69,9 @@ let
   };
 
   src =
-    if found == null then
+    if deploying != null then
+      deploying.outputs.ecosystemSrc
+    else if found == null then
       throw ''
         caisson's `colmena-deployment` NixOS module needs the colmena source.
         Return a `colmena` from the `defaultEcosystemSrc` function of the mkLib
@@ -72,7 +84,10 @@ let
   # The refusal of a source of the wrong kind, which refuses this NixOS
   # configuration alone (`refusalModule`), or null.
   refusal =
-    if found == null then null else lib.caisson.integrations.ecosystemSrcRefusalOf ecosystem { };
+    if deploying != null || found == null then
+      null
+    else
+      lib.caisson.integrations.ecosystemSrcRefusalOf ecosystem { };
 
   upstream = src.nixosModules.deploymentOptions;
 
