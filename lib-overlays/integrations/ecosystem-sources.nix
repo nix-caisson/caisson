@@ -211,7 +211,36 @@ in
 
     # Inputs
 
-    The arguments of `resolveEcosystemSrc`.
+    The arguments are those of `resolveEcosystemSrc`. The first
+    argument is an attribute set with these attributes:
+
+    `name` (String; _required_)
+
+    : The integration's name for its ecosystem, such as `"nixos"`.
+
+    `context` (String; _required_)
+
+    : The caller, which the messages name, such as `"caisson.nixos"`.
+
+    `holds` ([String | [String]]; _required_)
+
+    : The files the source holds, each a path relative to its root. An
+      entry that is a list of paths is satisfied by any one of them.
+
+    `publishes` ([[String]]; default `[ ]`)
+
+    : The attributes the source publishes, each a list of names.
+
+    The second argument is an attribute set with these attributes:
+
+    `explicit` (Null | (AttrSet -> a); default `null`)
+
+    : The `ecosystemSrc` argument of the configuration.
+
+    `manifest` (AttrSet; default the manifest of the library)
+
+    : The manifest to read the dependencies and the declarations
+      from, the manifest of the configuration.
 
     # Type
 
