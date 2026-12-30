@@ -362,8 +362,10 @@
             # with: a function that receives the package sets available,
             # by package config name, and returns the set to run on.
             defaultPkgs ? null,
-            # The NixOps4 flake; resolved from the composition's
-            # declarations when absent.
+            # The NixOps4 flake: a function of the dependencies passed
+            # to mkLib that returns it, `dependencies:
+            # dependencies.nixops4`. When absent, resolved from the
+            # composition's declarations.
             ecosystemSrc ? null,
             # The selection over the nixops4Component class of the
             # registry for the root, replacing the default of the

@@ -906,8 +906,10 @@
             # lib.caisson.home-manager-minimal.mkConfiguration with the
             # necessary modules alone.
             configModule ? null,
-            # The home-manager source tree; resolved from the
-            # composition's declarations when absent.
+            # The home-manager source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.home-manager`. When absent,
+            # resolved from the composition's declarations.
             ecosystemSrc ? null,
             # The package set the home-manager configuration runs on:
             # a function that receives the package sets available

@@ -267,8 +267,10 @@
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # The nix-darwin flake or source tree; resolved from the
-            # composition's declarations when absent.
+            # The nix-darwin flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.nix-darwin`. When absent,
+            # resolved from the composition's declarations.
             ecosystemSrc ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is

@@ -197,13 +197,16 @@
                   # modules of the class are selected with `moduleImports`,
                   # from the registry.
                   configModule ? null,
-                  # The nixpkgs source tree; resolved from the composition's
-                  # declarations when absent.
+                  # The nixpkgs source tree: a function of the dependencies
+                  # passed to mkLib that returns it, `dependencies:
+                  # dependencies.nixpkgs`. When absent, resolved from the
+                  # composition's declarations.
                   ecosystemSrc ? null,
-                  # The microvm.nix flake or source tree, as a function of the
-                  # dependencies passed to mkLib (`microvmSrc = dependencies: dependencies.<name>;`);
+                  # The microvm.nix flake or source tree: a function of the
+                  # dependencies passed to mkLib that returns it,
+                  # `dependencies: dependencies.microvm`. When absent,
                   # resolved from the composition's declarations under the
-                  # name `microvm` when absent.
+                  # name `microvm`.
                   microvmSrc ? null,
                   # The package set the guest runs on: a function that
                   # receives the package sets available where it is

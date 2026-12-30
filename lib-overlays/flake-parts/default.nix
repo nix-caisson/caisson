@@ -388,8 +388,10 @@
             # the nearest configuration above, and the set named
             # `default` where none above selects.
             defaultPkgs ? null,
-            # The flake-parts source; resolved from the composition's
-            # declarations when absent.
+            # The flake-parts flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.flake-parts`. When absent,
+            # resolved from the composition's declarations.
             ecosystemSrc ? null,
             # The selection over the flake class of the registry. It
             # replaces the default of the class, which is every entry

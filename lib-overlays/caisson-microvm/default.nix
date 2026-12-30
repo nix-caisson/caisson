@@ -218,8 +218,10 @@
             # receives the package sets available to each, by package
             # config name, and returns the set to run on.
             defaultPkgs ? null,
-            # The microvm.nix flake or source tree; resolved from the
-            # composition's declarations when absent.
+            # The microvm.nix flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.microvm`. When absent,
+            # resolved from the composition's declarations.
             ecosystemSrc ? null,
             # The selection over the caisson-microvm class of the
             # registry. It replaces the default of the class, which is
