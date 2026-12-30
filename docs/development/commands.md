@@ -2,13 +2,6 @@
 
 All commands should be run from the caisson project root.
 
-## Initializing Environment
-
-Nix manages dependencies automatically. To ensure all tools (like nix-unit) are available:
-```bash
-nix develop
-```
-
 ## Core Verification
 
 ```bash
