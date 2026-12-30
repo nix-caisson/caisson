@@ -59,13 +59,15 @@
         name = "system-manager";
         context = "caisson.system-manager";
         # The system-manager flake holds its library, its modules, the
-        # module whose ignored options the bridges below read, and the
-        # packages of its command, and pins the userborn flake its
-        # modules run.
+        # module whose ignored options the bridges below read, the
+        # userborn module whose `previousConfigPath` bridge (4) reads,
+        # and the packages of its command, and pins the userborn flake
+        # its modules run.
         holds = [
           "nix/lib.nix"
           "nix/modules/default.nix"
           "nix/modules/upstream/nixpkgs/default.nix"
+          "nix/modules/upstream/nixpkgs/userborn.nix"
           "nix/packages/wrapper.nix"
           "package.nix"
         ];
@@ -288,13 +290,9 @@
           previousConfigPathIn =
             file:
             let
-              found =
-                if builtins.pathExists file then
-                  builtins.filter builtins.isList (
-                    builtins.split "previousConfigPath = \"([^\"]*)\";" (builtins.readFile file)
-                  )
-                else
-                  [ ];
+              found = builtins.filter builtins.isList (
+                builtins.split "previousConfigPath = \"([^\"]*)\";" (builtins.readFile file)
+              );
             in
             if found == [ ] then null else builtins.head (builtins.head found);
           nixosPreviousConfigPath = previousConfigPathIn "${nixpkgsSrc}/nixos/modules/services/system/userborn.nix";
