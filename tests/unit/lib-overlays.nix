@@ -5878,8 +5878,9 @@ in
       # reaches the same configurations. On `mkConfiguration`, `tags`
       # replaces the default tags, `extraTags` adds to them, and
       # `excludedDefaultTags` removes an inherited tag. Excluding a tag
-      # that the defaults do not hold is no error. Each configuration
-      # records its tags in its `declaration`.
+      # that the defaults do not hold is no error, and a tag that
+      # `extraTags` adds is kept where an exclusion names it. Each
+      # configuration records its tags in its `declaration`.
       "test: the forChildren family and the constructor manage the tags of a configuration" =
         let
           taggingLib = caisson.mkLib {
@@ -5937,6 +5938,8 @@ in
                               caisson.children.nixos.below = host lib { };
                             };
                         };
+                        # `extraTags` keeps a tag that an exclusion names.
+                        caisson.children.nixos.readded = host lib { extraTags = [ "every" ]; };
                       };
                   };
                   # A direct exclusion, which reaches the direct
@@ -5990,6 +5993,7 @@ in
             excluding = tagsOf nixos.excluding;
             grouped = tagsOf grouped;
             groupedBelow = tagsOf (nixosOf grouped).below;
+            readded = tagsOf (nixosOf top.children.structural.group).readded;
             shelved = tagsOf shelved;
             shelvedBelow = tagsOf (nixosOf shelved).below;
             outer = tagsOf nixos.outer;
@@ -6019,6 +6023,11 @@ in
               "nearest"
             ];
             groupedBelow = [ ];
+            readded = [
+              "direct"
+              "every"
+              "nearest"
+            ];
             shelved = [
               "direct"
               "nearest"
@@ -6040,7 +6049,9 @@ in
       # `childDeclarations` of its manifest, without evaluating them,
       # so a child whose evaluation throws does not stop it. A child
       # reads its declaration and the declarations of its siblings,
-      # from its parent, the childless manifest.
+      # from its parent, the childless manifest. A child evaluated per
+      # system reads them from the parent of its system,
+      # `directParent`.
       "test: a parent gathers its children by tag from their declarations" =
         let
           declaringLib = caisson.mkLib {
@@ -6049,6 +6060,9 @@ in
             defaultEcosystemSrc = nixosEcosystemSrc;
             systems = [ "x86_64-linux" ];
             pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
           };
           readOption =
             { lib, ... }:
@@ -6094,6 +6108,25 @@ in
                         };
                     };
                   };
+                  # A child evaluated per system, whose parent is a
+                  # system, reads the declarations of its siblings
+                  # through `directParent`, by system.
+                  caisson.children.nixos.peer = lib.caisson.nixos.mkConfiguration {
+                    tags = [ "peer" ];
+                    configModule =
+                      { lib, ... }:
+                      {
+                        imports = [ readOption ];
+                        read =
+                          let
+                            declarations = lib.caisson-core.evalManifest.parent.directParent.childDeclarations;
+                          in
+                          {
+                            nixos = builtins.mapAttrs (_: bySystem: bySystem.x86_64-linux.tags) declarations.nixos;
+                            structural = builtins.mapAttrs (_: declaration: declaration.tags) declarations.structural;
+                          };
+                      };
+                  };
                 };
             }
           );
@@ -6103,6 +6136,7 @@ in
           expr = {
             gathered = top.value.config.read;
             store = top.children.structural.store.value.config.read;
+            peer = top.children.system.x86_64-linux.children.nixos.peer.value.config.read;
             brokenEvaluates = (builtins.tryEval (builtins.deepSeq broken.value.config null)).success;
             brokenDeclaration = {
               inherit (broken.declaration) name type tags;
@@ -6118,6 +6152,14 @@ in
             store = {
               self = [ "db" ];
               siblings = {
+                broken = [ "web" ];
+                front = [ "web" ];
+                store = [ "db" ];
+              };
+            };
+            peer = {
+              nixos.peer = [ "peer" ];
+              structural = {
                 broken = [ "web" ];
                 front = [ "web" ];
                 store = [ "db" ];
