@@ -28,13 +28,61 @@ let
   argumentOf = ecosystem: ecosystem.argument or "ecosystemSrc";
 in
 {
-  # The source that a configuration selects for `ecosystem` with the
-  # argument that `argumentOf` gives. The argument is a function of the
-  # dependencies passed to mkLib, as `defaultEcosystemSrc` on mkLib
-  # is, so a configuration chooses among the dependencies the flake
-  # pins. The source is null when the configuration passes no such
-  # argument. `manifest` is the configuration's manifest, whose
-  # `dependencies` the argument selects from.
+  /**
+    The [ecosystem source](../concepts/ecosystem-sources.md) that a
+    configuration's argument selects for an ecosystem, or null when it
+    selects none.
+
+    `selectedEcosystemSrc` applies the configuration's selection to
+    `manifest.dependencies`. That selection is `explicit`, the value of
+    the argument that `ecosystem.argument` names. That argument is
+    `ecosystemSrc` when the ecosystem has no `argument`. The selection
+    is null or a function of `dependencies`, as mkLib's
+    `defaultEcosystemSrc` argument is. The function returns null for a
+    null `explicit`, and refuses an `explicit` that is not a function.
+
+    # Inputs
+
+    `ecosystem` (AttrSet)
+
+    : The ecosystem, as
+      [`resolveEcosystemSrc`](#lib.caisson.integrations.resolveEcosystemSrc)
+      takes it. The refusal message names its `context` and its
+      `argument`.
+
+    `manifest` (AttrSet)
+
+    : The configuration's manifest. The selection chooses from its
+      `dependencies`.
+
+    `explicit` (Null | (AttrSet -> a))
+
+    : The configuration's selection.
+
+    # Type
+
+    ```
+    selectedEcosystemSrc ::
+      {
+        context :: String;
+        argument? :: Null | String;
+        ...
+      }
+      -> AttrSet
+      -> Null | (AttrSet -> a)
+      -> Null | a
+    ```
+
+    # Examples
+
+    ```nix
+    selectedEcosystemSrc {
+      name = "nixos";
+      context = "caisson.nixos";
+    } manifest (dependencies: dependencies.nixpkgs-stable)
+    => manifest.dependencies.nixpkgs-stable
+    ```
+  */
   selectedEcosystemSrc =
     ecosystem: manifest: explicit:
     if explicit == null then
@@ -60,6 +108,123 @@ in
         but got a ${builtins.typeOf explicit}.
       '';
 
+  /**
+    The resolved and checked source tree for an integration's
+    ecosystem, such as the nixpkgs checkout for NixOS.
+
+    `resolveEcosystemSrc` finds an ecosystem source in the order that
+    [Ecosystem sources](../concepts/ecosystem-sources.md) describes:
+
+    1. [`selectedEcosystemSrc`](#lib.caisson.integrations.selectedEcosystemSrc)
+       applied to the configuration's selection;
+    2. the source that `defaultEcosystemSrc dependencies` returns for
+       the name;
+    3. the pinned source named exactly `<name>`.
+
+    When none of these provides a source, the function throws a
+    message that names the caller and the places it looked. That
+    message, and the refusal below, name `argument` as the first place.
+    Where `argument` is null, they name `defaultEcosystemSrc` and the
+    dependency named by the key alone.
+
+    The function refuses a source that lacks a file listed in `holds`
+    or an attribute listed in `publishes`. The refusal names the
+    caller, the key, the configuration that `manifest` describes, the
+    source, how it was selected, and each file or attribute it lacks.
+    An integration lists in `holds` every file it reads directly from
+    the source. It lists in `publishes` every attribute it reads from
+    the source. A source for another ecosystem is therefore refused
+    before the evaluator reads it. `holds` leaves out a file that a
+    listed file loads, such as a module that nixpkgs lists in
+    `module-list.nix`.
+    [`ecosystemSrcRefusalOf`](#lib.caisson.integrations.ecosystemSrcRefusalOf)
+    returns the refusal message without throwing it.
+
+    # Inputs
+
+    The first argument is an attribute set that names the ecosystem
+    and the caller, and says what the integration reads from the
+    source. It has these attributes:
+
+    `name` (String; _required_)
+
+    : The integration's name for its ecosystem, such as `"nixos"`.
+
+    `context` (String; _required_)
+
+    : The caller, which the messages name, such as `"caisson.nixos"`.
+
+    `argument` (Null | String; default `"ecosystemSrc"`)
+
+    : The configuration argument that selects the source, such as
+      `"microvmSrc"`, which the messages and the account name. It is
+      null when no configuration argument selects the source.
+
+    `holds` ([String | [String]]; _required_)
+
+    : The files the source holds. Each is a path relative to the source
+      root, such as `"nixos/lib/eval-config.nix"`. An entry that is a
+      list of paths is satisfied by any one of them.
+
+    `publishes` ([[String]]; default `[ ]`)
+
+    : The attributes the source publishes. Each is a list of names,
+      such as `[ "lib" "makeHive" ]` for `lib.makeHive` in a colmena
+      flake.
+
+    The second argument is an attribute set with these attributes:
+
+    `explicit` (Null | (AttrSet -> a); default `null`)
+
+    : The configuration's selection, the value of the argument that
+      `argument` names.
+
+    `manifest` (AttrSet; default the library's manifest)
+
+    : The configuration's manifest. The function reads the
+      dependencies and the declarations from it.
+
+    # Type
+
+    ```
+    resolveEcosystemSrc ::
+      {
+        name :: String;
+        context :: String;
+        argument? :: Null | String;
+        holds :: [String | [String]];
+        publishes? :: [[String]];
+      }
+      -> {
+        explicit? :: Null | (AttrSet -> a);
+        manifest? :: AttrSet;
+      }
+      -> a
+    ```
+
+    # Examples
+
+    The nixos integration binds the first argument once, and resolves
+    each configuration's source with the second:
+
+    ```nix
+    let
+      resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc {
+        name = "nixos";
+        context = "caisson.nixos";
+        holds = [
+          "nixos/lib/default.nix"
+          "nixos/lib/eval-config.nix"
+          "nixos/modules/module-list.nix"
+        ];
+      };
+    in
+    resolveEcosystemSrc {
+      explicit = args.ecosystemSrc or null;
+      inherit manifest;
+    }
+    ```
+  */
   resolveEcosystemSrc =
     ecosystem: args:
     let
@@ -67,31 +232,89 @@ in
     in
     if refusal == null then resolvedEcosystemSrc ecosystem args else throw refusal;
 
-  # The message that refuses the source `resolveEcosystemSrc`
-  # resolves from the same arguments, or null where the source holds
-  # every file and publishes every attribute the ecosystem lists. An
-  # `ecosystemSrc` that is not a function is refused before any
-  # source is resolved (`notAFunctionRefusalOf`). A miss throws, as
-  # in `resolveEcosystemSrc`. The account of a
-  # source (`ecosystemAccountOf`) carries it as `refusal`, which
-  # `mkModuleConfiguration` reads to confine a refused source to
-  # the configuration that reads it.
+  /**
+    The message that refuses the source that
+    [`resolveEcosystemSrc`](#lib.caisson.integrations.resolveEcosystemSrc)
+    resolves from the same arguments, or null for a source that holds
+    and publishes everything listed.
+
+    A selection that is not a function is refused before any source is
+    resolved. The function throws when
+    `resolveEcosystemSrc` finds no source. `ecosystemAccountOf` called
+    with `holds` returns the refusal as `refusal` beside the account. A
+    configuration whose `evaluate` returns such an account under
+    `ecosystems` is refused whole when the refusal is not null. The
+    configuration's value, outputs, and checks fail with the refusal.
+    It has no nested configurations and no exports. A NixOS module that
+    reads a source imports `lib.caisson.integrations.refusalModule`
+    with the refusal in place of the source modules. That module
+    refuses the NixOS configuration that imports it.
+
+    # Inputs
+
+    The arguments are those of `resolveEcosystemSrc`. The first
+    argument is an attribute set with these attributes:
+
+    `name` (String; _required_)
+
+    : The integration's name for its ecosystem, such as `"nixos"`.
+
+    `context` (String; _required_)
+
+    : The caller, which the messages name, such as `"caisson.nixos"`.
+
+    `argument` (Null | String; default `"ecosystemSrc"`)
+
+    : The configuration argument that selects the source, which the
+      messages name. It is null when no configuration argument selects
+      the source.
+
+    `holds` ([String | [String]]; _required_)
+
+    : The files the source holds. Each is a path relative to the source
+      root. An entry that is a list of paths is satisfied by any one of
+      them.
+
+    `publishes` ([[String]]; default `[ ]`)
+
+    : The attributes the source publishes. Each is a list of names.
+
+    The second argument is an attribute set with these attributes:
+
+    `explicit` (Null | (AttrSet -> a); default `null`)
+
+    : The configuration's selection, the value of the argument that
+      `argument` names.
+
+    `manifest` (AttrSet; default the library's manifest)
+
+    : The configuration's manifest. The function reads the
+      dependencies and the declarations from it.
+
+    # Type
+
+    ```
+    ecosystemSrcRefusalOf ::
+      {
+        name :: String;
+        context :: String;
+        argument? :: Null | String;
+        holds :: [String | [String]];
+        publishes? :: [[String]];
+      }
+      -> {
+        explicit? :: Null | (AttrSet -> a);
+        manifest? :: AttrSet;
+      }
+      -> Null | String
+    ```
+  */
   ecosystemSrcRefusalOf =
     {
-      # the integration's name for its ecosystem, e.g. "nixpkgs"
       name,
-      # names the caller in the messages, e.g.
-      # "lib.caisson.nixos.mkConfiguration"
       context,
-      # the configuration argument that selects the source, e.g.
-      # "microvmSrc", or null when no argument selects it
       argument ? "ecosystemSrc",
-      # the files the integration reads directly from the source,
-      # not those a listed file loads, each a path relative to its
-      # root, or a list of such paths of which the source holds one
       holds,
-      # the attributes the integration reads from the source, each
-      # a list of names
       publishes ? [ ],
     }@ecosystem:
     {
@@ -185,15 +408,40 @@ in
     else
       "the dependency `${account.source}`, which ${by} selects";
 
-  # `src` when it is a flake, as Nix hands a flake input over and as
-  # `pins.flake-compat` makes one, and null for any other source: a
-  # path, a `flake = false` input, or a tree another pin system
-  # fetched. A flake carries the source info of its tree beside
-  # `outPath`: `rev` and `shortRev` for a clean git tree,
-  # `dirtyRev` and `dirtyShortRev` for a dirty one, and
-  # `lastModifiedDate`. The evaluators of the nixos and darwin
-  # classes read it to add what `nixosSystem` and `darwinSystem`
-  # add from the flake they are called from.
+  /**
+    A source when it is a flake, and null for any other source, for an
+    evaluator that adds what Nix records about the flake it is called
+    from.
+
+    `flakeSourceOf src` is `src` when it is a flake, as Nix hands a
+    flake input over and as `pins.flake-compat` makes one. It is null
+    for any other source: a path, a `flake = false` input, or a tree
+    that another pin system fetched. A flake has its tree's source
+    information beside `outPath`: `rev` and `shortRev` for a clean git
+    tree, `dirtyRev` and `dirtyShortRev` for a dirty one, and
+    `lastModifiedDate`. The nixos and nix-darwin integrations apply
+    it to their resolved ecosystem sources, and add what `nixosSystem`
+    and `darwinSystem` add from the flake they are called from.
+
+    # Inputs
+
+    `src` (a)
+
+    : A resolved ecosystem source.
+
+    # Type
+
+    ```
+    flakeSourceOf :: a -> Null | Flake
+    ```
+
+    # Examples
+
+    ```nix
+    flakeSourceOf ./nixpkgs
+    => null
+    ```
+  */
   flakeSourceOf = src: if builtins.isAttrs src && (src._type or null) == "flake" then src else null;
 
   # How a configuration came by the source of the ecosystem `name`, as
