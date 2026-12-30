@@ -13229,10 +13229,10 @@ in
       };
     };
 
-  # The namespace of an integration under `lib.caisson`.
+  # An integration's namespace under `lib.caisson`.
   integrationNamespace = {
 
-    # The overlay of an integration merges its namespace over what an
+    # An integration's overlay merges its namespace over what an
     # earlier overlay put there, so an attribute that a lib overlay
     # selected before it adds to `lib.caisson.nixos` stays beside the
     # functions the integration's overlay writes.

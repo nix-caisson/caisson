@@ -267,13 +267,14 @@ describes the keys.
 
 ## Modules across classes
 
-The registry groups the modules of each class by name. A feature that
+The registry groups each class's modules by name. A feature that
 configures more than one class is a module of the same name in each
 class, such as `modules/nixos/gaming` and `modules/homeManager/gaming`.
 A module passes its counterpart in another class to the configurations
-nested in its configuration through the `caisson.forChildren` family
-of options. `modules/nixos/gaming` adds the home-manager module to the
-default selection of the home-manager configurations that its NixOS
+nested in its configuration through `caisson.forDirectChildren`,
+`caisson.forNearestChildren`, or `caisson.forChildren`.
+`modules/nixos/gaming` adds the home-manager module to the default
+selection in each home-manager configuration that its NixOS
 configuration declares:
 
 ```nix
@@ -283,12 +284,12 @@ caisson.forDirectChildren.extraDefaultModuleImports.homeManager = _lib: [
 ```
 
 The module names its counterpart through `closure-lib`, the library
-of the project that registers it. A project that lists that project
-has the counterpart under a prefixed name, such as
-`"acme/gaming"`, so the library of the home-manager configuration
-does not have it as `gaming`.
+of the project that registers the module. A project that lists the
+registering project has the counterpart under a prefixed name, such
+as `"acme/gaming"`, so the home-manager configuration's library does
+not have it as `gaming`.
 
-`caisson.forNearestChildren` also passes through the configurations of
+`caisson.forNearestChildren` also passes through configurations of
 other classes in between, such as a structural group or a NixOS
 configuration nested in it, and gives the module to the nearest
 home-manager configurations on each path down.
