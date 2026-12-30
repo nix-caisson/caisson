@@ -276,7 +276,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        treefmt-nix = ((prev.caisson or { }).treefmt-nix or { }) // integration.namespace;
+        treefmt-nix =
+          let
+            prevNs = (prev.caisson or { }).treefmt-nix or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

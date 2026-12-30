@@ -258,7 +258,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-microvm = ((prev.caisson or { }).caisson-microvm or { }) // integration.namespace;
+        caisson-microvm =
+          let
+            prevNs = (prev.caisson or { }).caisson-microvm or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

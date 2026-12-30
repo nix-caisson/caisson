@@ -968,7 +968,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        home-manager = ((prev.caisson or { }).home-manager or { }) // integration.namespace;
+        home-manager =
+          let
+            prevNs = (prev.caisson or { }).home-manager or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
 
       # home-manager's library under the name home-manager's modules

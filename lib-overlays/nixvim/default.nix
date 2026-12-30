@@ -300,7 +300,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixvim = ((prev.caisson or { }).nixvim or { }) // integration.namespace;
+        nixvim =
+          let
+            prevNs = (prev.caisson or { }).nixvim or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

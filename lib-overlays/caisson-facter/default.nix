@@ -326,7 +326,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-facter = ((prev.caisson or { }).caisson-facter or { }) // integration.namespace;
+        caisson-facter =
+          let
+            prevNs = (prev.caisson or { }).caisson-facter or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

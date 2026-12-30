@@ -306,7 +306,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nix-darwin = ((prev.caisson or { }).nix-darwin or { }) // integration.namespace;
+        nix-darwin =
+          let
+            prevNs = (prev.caisson or { }).nix-darwin or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

@@ -789,7 +789,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nix-unit = ((prev.caisson or { }).nix-unit or { }) // integration.namespace;
+        nix-unit =
+          let
+            prevNs = (prev.caisson or { }).nix-unit or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

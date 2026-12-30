@@ -325,7 +325,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixidy = ((prev.caisson or { }).nixidy or { }) // integration.namespace;
+        nixidy =
+          let
+            prevNs = (prev.caisson or { }).nixidy or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

@@ -11236,6 +11236,74 @@ let
           };
         };
 
+    # Where NixOS' userborn.nix reads the ID ranges of normal users and
+    # groups from `security.loginDefs.settings`, which NixOS declares in
+    # programs/shadow.nix and system-manager does not import, a
+    # system-manager configuration declares those four settings with
+    # NixOS' defaults, a configuration can set them, and its system
+    # builds. Where NixOS' userborn.nix does not read them, the
+    # configuration declares them exactly when system-manager's
+    # ignored-options file mentions `loginDefs` or imports NixOS'
+    # programs/shadow.nix.
+    systemManagerDeclaresTheLoginDefsUserbornReads =
+      let
+        configurationWith =
+          extra:
+          hiveLib.caisson.system-manager.mkTopConfiguration {
+            ecosystemSrc = dependencies: dependencies.system-manager;
+            configModule = {
+              imports = [ extra ];
+              system-manager.allowAnyDistro = true;
+            };
+          };
+        system = configurationWith { };
+        userbornReads = pkgs.lib.hasInfix "security.loginDefs" (
+          builtins.readFile "${inputs.nixpkgs}/nixos/modules/services/system/userborn.nix"
+        );
+        declared = system.options ? security.loginDefs.settings;
+        smIgnoredOptionsText = builtins.readFile "${inputs.system-manager}/nix/modules/upstream/nixpkgs/default.nix";
+      in
+      if userbornReads then
+        builtins.isString system.drvPath
+        &&
+          system.config.security.loginDefs.settings == {
+            UID_MIN = 1000;
+            UID_MAX = 29999;
+            GID_MIN = 1000;
+            GID_MAX = 29999;
+          }
+        &&
+          (configurationWith { security.loginDefs.settings.UID_MIN = 2000; })
+          .config.security.loginDefs.settings.UID_MIN == 2000
+      else
+        declared == (
+          pkgs.lib.hasInfix "loginDefs" smIgnoredOptionsText
+          || pkgs.lib.hasInfix "/programs/shadow.nix" smIgnoredOptionsText
+        );
+
+    # NixOS' userborn.nix and system-manager's userborn.nix each set
+    # `USERBORN_PREVIOUS_CONFIG` for the userborn service, to the path
+    # each names `previousConfigPath`. A system-manager configuration
+    # evaluates with the path system-manager names, whether or not the
+    # two paths agree, and its system builds.
+    systemManagerKeepsItsUserbornPreviousConfigPath =
+      let
+        system = hiveLib.caisson.system-manager.mkTopConfiguration {
+          ecosystemSrc = dependencies: dependencies.system-manager;
+          configModule.system-manager.allowAnyDistro = true;
+        };
+        found = builtins.filter builtins.isList (
+          builtins.split "previousConfigPath = \"([^\"]*)\";" (
+            builtins.readFile "${inputs.system-manager}/nix/modules/upstream/nixpkgs/userborn.nix"
+          )
+        );
+      in
+      found != [ ]
+      && builtins.isString system.drvPath
+      &&
+        system.config.systemd.services.userborn.environment.USERBORN_PREVIOUS_CONFIG
+        == builtins.head (builtins.head found);
+
     # The `WithEcosystemArgs` variants take the evaluator's arguments in
     # `ecosystemArgs`, applied last.
     ecosystemArgsVariantsPassTheirArgumentsToTheEvaluator =

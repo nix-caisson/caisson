@@ -9,9 +9,8 @@
 # per system, or declared in a structural configuration declared
 # here, is a direct child. Nothing here passes through a configuration
 # of another integration, and the configurations nested in a direct
-# child do not get it. It is read from the result of the childless
-# evaluation of this configuration. The child configurations are built
-# against that result.
+# child do not get it. It is read from this configuration's childless
+# evaluation. The child configurations are built against that result.
 { lib, ... }:
 {
   options.caisson.forDirectChildren = {
@@ -115,10 +114,10 @@
         them is a Nix infinite recursion, which the childless evaluation
         otherwise rules out.
 
-        The setting reaches the same direct children as the additions
-        above: it passes through structural configurations, and a
-        setting that a structural configuration makes here replaces
-        the one that reached it.
+        The setting applies to the same direct children as the
+        additions above: it passes through structural configurations,
+        and a setting that a structural configuration makes here
+        replaces the one passed down to it.
 
         This setting beats a setting through `caisson.forNearestChildren` or
         `caisson.forChildren`.
