@@ -168,8 +168,8 @@ in
   # by its name.
   #
   # What the modules give the child configurations is read from
-  # `caisson.forChildren` and `caisson.forNearestChildren`
-  # (`additionsOf`).
+  # `caisson.forChildren`, `caisson.forNearestChildren`, and
+  # `caisson.forDirectChildren` (`additionsOf`).
   #
   # `checks` is a function that returns the default checks of the
   # integration for an evaluation result that has a system, by
@@ -956,7 +956,12 @@ in
           # What the modules give the child configurations
           # (`caisson.forChildren`).
           forChildren = {
-            extraDefaultModuleImports = additionsOf caissonOptions.forChildren config.caisson.forChildren;
+            extraDefaultModuleImports =
+              additionsOf "extraDefaultModuleImports" caissonOptions.forChildren
+                config.caisson.forChildren;
+            excludedDefaultModuleImports =
+              additionsOf "excludedDefaultModuleImports" caissonOptions.forChildren
+                config.caisson.forChildren;
             defaultPkgs = config.caisson.forChildren.defaultPkgs;
             systems = config.caisson.forChildren.systems;
             inherit (config.caisson.forChildren) unsafeCrossChildReferences;
@@ -964,13 +969,23 @@ in
           # What the modules give the nearest nested configurations
           # of a class (`caisson.forNearestChildren`).
           forNearestChildren = {
-            extraDefaultModuleImports = additionsOf caissonOptions.forNearestChildren config.caisson.forNearestChildren;
+            extraDefaultModuleImports =
+              additionsOf "extraDefaultModuleImports" caissonOptions.forNearestChildren
+                config.caisson.forNearestChildren;
+            excludedDefaultModuleImports =
+              additionsOf "excludedDefaultModuleImports" caissonOptions.forNearestChildren
+                config.caisson.forNearestChildren;
             inherit (config.caisson.forNearestChildren) unsafeCrossChildReferences;
           };
           # What the modules give the direct child configurations
           # of a class (`caisson.forDirectChildren`).
           forDirectChildren = {
-            extraDefaultModuleImports = additionsOf caissonOptions.forDirectChildren config.caisson.forDirectChildren;
+            extraDefaultModuleImports =
+              additionsOf "extraDefaultModuleImports" caissonOptions.forDirectChildren
+                config.caisson.forDirectChildren;
+            excludedDefaultModuleImports =
+              additionsOf "excludedDefaultModuleImports" caissonOptions.forDirectChildren
+                config.caisson.forDirectChildren;
             inherit (config.caisson.forDirectChildren) unsafeCrossChildReferences;
           };
           # What the evaluator received, as `declaration` events:

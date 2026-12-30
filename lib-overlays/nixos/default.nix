@@ -284,6 +284,7 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
           }@args:
           configuration { explicitBaseModules = false; } args;
         # The same arguments and `ecosystemArgs`, the evaluator's
@@ -297,6 +298,7 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
             ecosystemArgs ? null,
           }@args:
           configuration { explicitBaseModules = false; } args;
@@ -310,6 +312,7 @@
               defaultPkgs ? null,
               moduleImports ? null,
               extraModuleImports ? null,
+              excludedDefaultModuleImports ? null,
             }@args:
             configuration { explicitBaseModules = true; } args;
           # What an alt over this class reads: the composition, and

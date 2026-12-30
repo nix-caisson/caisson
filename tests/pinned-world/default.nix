@@ -3989,6 +3989,7 @@ let
               project = null;
             }
           ];
+          excluded = [ ];
           selected = [ "modules.nixos.caisson/default" ];
         }
       && declared.moduleImports.act == "default"

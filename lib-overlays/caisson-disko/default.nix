@@ -413,6 +413,7 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
             # The directory the mount script mounts the layout under;
             # "/mnt" when absent.
             rootMountPoint ? null,
@@ -432,6 +433,7 @@
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
             rootMountPoint ? null,
             checked ? null,
             ecosystemArgs ? null,

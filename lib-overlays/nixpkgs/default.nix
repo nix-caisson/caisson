@@ -372,10 +372,20 @@
           # The selection over the registry: `moduleImports` and
           # `extraModuleImports` are functions of the lib the config is
           # declared under, and the default is every entry named
-          # `default`.
+          # `default`, less the entries `excludedDefaultModuleImports`
+          # selects, matched by the key of the registry entry.
+          excludedKeys =
+            if (args.excludedDefaultModuleImports or null) == null then
+              [ ]
+            else
+              builtins.filter (key: key != null) (
+                builtins.map (module: module.key or null) (args.excludedDefaultModuleImports lib)
+              );
           moduleImports =
             if (args.moduleImports or null) == null then
-              selection.defaultModuleImports registry
+              builtins.filter (module: !(builtins.elem (module.key or null) excludedKeys)) (
+                selection.defaultModuleImports registry
+              )
             else
               args.moduleImports lib;
           # The config's module: the module passed, else the configuration
@@ -546,6 +556,7 @@
             # registry; every entry named `default` when absent.
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
             # The nixpkgs source tree; resolved from the composition's
             # declarations when absent.
             ecosystemSrc ? null,
@@ -559,6 +570,7 @@
             configModule ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
             ecosystemSrc ? null,
             ecosystemArgs ? null,
           }@args:

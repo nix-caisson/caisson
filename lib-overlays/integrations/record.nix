@@ -121,9 +121,12 @@ in
     in
     lib.imap0 eventOf modules;
 
-  # The additions to the default selections that a container of
-  # options gives, `caisson.forChildren` or
-  # `caisson.forNearestChildren`, as caisson-core takes them: by
+  # The entries of the option `field` of a container of options,
+  # `caisson.forChildren`, `caisson.forNearestChildren`, or
+  # `caisson.forDirectChildren`, as caisson-core takes them: the
+  # additions to the default selections that
+  # `extraDefaultModuleImports` gives, or the modules
+  # `excludedDefaultModuleImports` removes from them, by
   # class, a list holding an entry for each definition of the class
   # that the value of the option is merged from, with the selection
   # it defines, its file, and the project whose source holds the file
@@ -135,9 +138,9 @@ in
   # `containerOptions` are the options of the container and
   # `containerConfig` its values.
   additionsOf =
-    containerOptions: containerConfig:
+    field: containerOptions: containerConfig:
     let
-      option = containerOptions.extraDefaultModuleImports;
+      option = containerOptions.${field};
     in
     builtins.mapAttrs (
       class: _selection:
@@ -161,7 +164,7 @@ in
               [ ]
           ) option.definitionsWithLocations
         )).defsFinal
-    ) containerConfig.extraDefaultModuleImports;
+    ) containerConfig.${field};
 
   # The names of the namespaces of the lib a configuration runs on, as
   # its manifest records them under `namespaces`: for each entry of

@@ -14,10 +14,12 @@ let
     appliedSelection
     classOfModule
     defaultSelectionOf
+    excludedSelectionOf
     inSource
     inlineModuleFile
     innerKeyOf
     isRefusalModule
+    keptDefaultSelectionOf
     moduleImportsOf
     named
     positionOf
@@ -525,6 +527,138 @@ in
         )
     ) (manifest.defaultModuleImports.${class} or [ ]);
 
+  # The exclusions from the default selection of `class` for a
+  # configuration constructed with `args`, as `{ module; entry; }`
+  # pairs: each module the levels above excluded for the class
+  # (`excludedDefaultModuleImports` of `caisson.forChildren`,
+  # `caisson.forNearestChildren`, and `caisson.forDirectChildren`),
+  # with the record that excluded it, marked `nearest` or `direct` as
+  # an addition is (`defaultSelectionOf`), then each module that the
+  # `excludedDefaultModuleImports` argument of the configuration
+  # selects, with a null `entry`. Each selection is applied to `lib`,
+  # the lib of the configuration.
+  #
+  # Guard: an exclusion is matched by registry key, so a module with
+  # no registry key, an inline module, is refused with where it was
+  # given. A `refusalModule` stands in its place, and the
+  # configuration imports it, so its outputs alone fail.
+  excludedSelectionOf =
+    class:
+    { lib, manifest }:
+    args:
+    let
+      given = args.excludedDefaultModuleImports or null;
+      position = builtins.unsafeGetAttrPos "excludedDefaultModuleImports" args;
+      containerOf =
+        entry:
+        if entry.nearest or false then
+          "caisson.forNearestChildren"
+        else if entry.direct or false then
+          "caisson.forDirectChildren"
+        else
+          "caisson.forChildren";
+      levelOf =
+        entry:
+        if (entry.level or [ ]) == [ ] then
+          "the caisson top"
+        else
+          "the configuration `${showPath entry.level}`";
+      fileOf =
+        entry:
+        if (entry.file or null) == null then
+          "a file caisson does not know"
+        else
+          showDefinitionFile entry.file;
+      checked =
+        what: pair:
+        if isRefusalModule pair.module || registryKeyOf pair.module != null then
+          pair
+        else
+          pair
+          // {
+            module = refusalModule ''
+              The exclusions from the default selection of the ${class} class hold a module with no
+              registry key, ${what}. An exclusion is matched by registry key, so it names
+              registry entries alone, as `lib.caisson.modules.${class}.<name>`.
+            '';
+          };
+    in
+    builtins.concatMap (
+      entry:
+      builtins.map
+        (
+          module:
+          checked
+            "excluded by ${levelOf entry} through `${containerOf entry}.excludedDefaultModuleImports.${class}` in ${fileOf entry}"
+            {
+              inherit module entry;
+            }
+        )
+        (
+          appliedSelection {
+            context = "${levelOf entry}, in ${fileOf entry}";
+            name = "${containerOf entry}.excludedDefaultModuleImports.${class}";
+            inherit class;
+          } lib entry.select
+        )
+    ) (manifest.excludedDefaultModuleImports.${class} or [ ])
+    ++ (
+      if given == null then
+        [ ]
+      else
+        builtins.map
+          (
+            module:
+            checked "given in `excludedDefaultModuleImports`" {
+              inherit module;
+              entry = null;
+            }
+          )
+          (
+            appliedSelection {
+              context =
+                if position == null then
+                  "a ${class} configuration"
+                else
+                  "a ${class} configuration, in `${inSource position.file}` at line number ${toString position.line}";
+              name = "excludedDefaultModuleImports";
+              inherit class;
+            } lib given
+          )
+    );
+
+  # The default selection of `class` for a configuration constructed
+  # with `args`, with its exclusions applied: `kept`, the pairs of
+  # `defaultSelectionOf` whose module no exclusion
+  # (`excludedSelectionOf`) matches by registry key, in the key of the
+  # registry of `lib` (`readerKeyOf`), then the refusal of each
+  # exclusion that is refused; and `excluded`, the pairs of
+  # `excludedSelectionOf`. A module that the default selection does
+  # not hold excludes nothing. A refused module of the default
+  # selection is kept, so it fails the outputs of the configuration.
+  keptDefaultSelectionOf =
+    class:
+    { lib, manifest }:
+    args: registry:
+    let
+      keyOf = readerKeyOf lib;
+      excluded = excludedSelectionOf class { inherit lib manifest; } args;
+      refused = builtins.filter (pair: isRefusalModule pair.module) excluded;
+      excludedKeys = builtins.map (pair: keyOf pair.module) (
+        builtins.filter (pair: !(isRefusalModule pair.module)) excluded
+      );
+      kept = builtins.filter (
+        pair:
+        isRefusalModule pair.module
+        || registryKeyOf pair.module == null
+        || !(builtins.elem (keyOf pair.module) excludedKeys)
+      ) (defaultSelectionOf class { inherit lib manifest; } registry);
+    in
+    {
+      kept = kept ++ refused;
+      inherit excluded;
+    };
+
   # How a configuration of the class `class`, constructed with `args`,
   # selected its modules, as its manifest records it in
   # `moduleImports`:
@@ -550,7 +684,14 @@ in
   #   its level and file and `nearest = true`, then what the parent
   #   added for its direct children
   #   (`caisson.forDirectChildren.extraDefaultModuleImports`), with
-  #   its level and file and `direct = true`;
+  #   its level and file and `direct = true`. The modules that an
+  #   exclusion matches are left out (`keptDefaultSelectionOf`);
+  # - `excluded`: the exclusions from that default selection, in the
+  #   same form: first what the levels above excluded for the class
+  #   (`excludedDefaultModuleImports` of the three containers), then
+  #   what the configuration excluded with its
+  #   `excludedDefaultModuleImports` argument, with a null `level`,
+  #   `file`, and `project`;
   # - `selected`: the registry keys of the modules selected, null
   #   for a module that is not from the registry.
   #
@@ -574,17 +715,10 @@ in
           "extraModuleImports"
         else
           null;
-    in
-    {
-      act =
-        if given != null then
-          "reset"
-        else if extra != null then
-          "appended"
-        else
-          "default";
-      position = if given' == null then null else positionOf (builtins.unsafeGetAttrPos given' args);
-      default = builtins.map (
+      defaults = keptDefaultSelectionOf class { inherit lib manifest; } args registry;
+      # The entry of the account for a pair of the default selection
+      # or of its exclusions.
+      entryOf =
         pair:
         if pair.entry == null then
           {
@@ -600,8 +734,19 @@ in
             project = pair.entry.project or null;
           }
           // (if pair.entry.nearest or false then { nearest = true; } else { })
-          // (if pair.entry.direct or false then { direct = true; } else { })
-      ) (defaultSelectionOf class { inherit lib manifest; } registry);
+          // (if pair.entry.direct or false then { direct = true; } else { });
+    in
+    {
+      act =
+        if given != null then
+          "reset"
+        else if extra != null then
+          "appended"
+        else
+          "default";
+      position = if given' == null then null else positionOf (builtins.unsafeGetAttrPos given' args);
+      default = builtins.map entryOf defaults.kept;
+      excluded = builtins.map entryOf defaults.excluded;
       selected = builtins.map keyOf (moduleImportsOf class { inherit lib manifest; } args registry);
     };
 
@@ -616,7 +761,9 @@ in
   # (`caisson.forNearestChildren.extraDefaultModuleImports`), then
   # what its parent added for its direct children
   # (`caisson.forDirectChildren.extraDefaultModuleImports`), each
-  # applied to the lib of the configuration.
+  # applied to the lib of the configuration. The modules the
+  # exclusions match are removed from that default before it is
+  # imported (`keptDefaultSelectionOf`).
   #
   # `extraModuleImports` of the configuration is appended to
   # either: it adds to the selection where `moduleImports`
@@ -654,7 +801,8 @@ in
       if given != null then
         applied "moduleImports" given
       else
-        builtins.map (pair: pair.module) (defaultSelectionOf class { inherit lib manifest; } registry)
+        builtins.map (pair: pair.module)
+          (keptDefaultSelectionOf class { inherit lib manifest; } args registry).kept
     )
     ++ (if extra == null then [ ] else applied "extraModuleImports" extra);
 }

@@ -5525,6 +5525,168 @@ in
           };
         };
 
+      # `excludedDefaultModuleImports` removes registered modules from
+      # the default selection, matched by registry key, so they never
+      # enter the evaluation. On `mkConfiguration` it applies to that
+      # configuration alone: a module its parent forwards is excluded
+      # there and kept in its siblings. Through `caisson.forChildren` it
+      # applies to the whole subtree of the configuration that sets it,
+      # through `caisson.forNearestChildren` to the nearest
+      # configurations of the class, and through
+      # `caisson.forDirectChildren` to the direct children. Excluding a
+      # module the default does not hold is no error, and
+      # `extraModuleImports` adds an excluded module back. The account
+      # lists what was excluded.
+      "test: excludedDefaultModuleImports removes modules from the default selection" =
+        let
+          notesOption = {
+            key = "test-notes-option";
+            imports = [
+              (
+                { lib, ... }:
+                {
+                  options.notes = lib.mkOption {
+                    type = lib.types.listOf lib.types.str;
+                    default = [ ];
+                  };
+                }
+              )
+            ];
+          };
+          noted = note: {
+            imports = [ notesOption ];
+            config.notes = [ note ];
+          };
+          excludingLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "excluding-defaults";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos = {
+                site = lib.caisson.nixos.mkModule ({ ... }: noted "site");
+                spare = lib.caisson.nixos.mkModule ({ ... }: noted "spare");
+                near = lib.caisson.nixos.mkModule ({ ... }: noted "near");
+                direct = lib.caisson.nixos.mkModule ({ ... }: noted "direct");
+                unused = lib.caisson.nixos.mkModule ({ ... }: noted "unused");
+              };
+            };
+          };
+          host =
+            lib: extra:
+            lib.caisson.nixos.mkConfiguration (
+              {
+                configModule = {
+                  imports = [ notesOption ];
+                };
+              }
+              // extra
+            );
+          top = excludingLib.caisson-core.finalizeTop (
+            excludingLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forChildren.extraDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.nixos.site
+                    lib.caisson.modules.nixos.spare
+                  ];
+                  caisson.children.nixos.kept = host lib { };
+                  caisson.children.nixos.dropped = host lib {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                  };
+                  caisson.children.nixos.absent = host lib {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.unused ];
+                  };
+                  caisson.children.nixos.back = host lib {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                    extraModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                  };
+                  caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forChildren.excludedDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.spare
+                        ];
+                        caisson.forNearestChildren.extraDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.near
+                          lib.caisson.modules.nixos.direct
+                        ];
+                        caisson.forDirectChildren.excludedDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.direct
+                        ];
+                        caisson.children.nixos.inner = lib.caisson.nixos.mkConfiguration {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.forNearestChildren.excludedDefaultModuleImports.nixos = lib: [
+                                lib.caisson.modules.nixos.site
+                              ];
+                              caisson.children.nixos.deeper = host lib { };
+                            };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          nixos = top.children.system.x86_64-linux.children.nixos;
+          inner = top.children.structural.group.children.system.x86_64-linux.children.nixos.inner;
+          deeper = inner.children.system.x86_64-linux.children.nixos.deeper;
+          notesOf = manifest: builtins.sort builtins.lessThan manifest.value.config.notes;
+        in
+        {
+          expr = {
+            kept = notesOf nixos.kept;
+            dropped = notesOf nixos.dropped;
+            absent = notesOf nixos.absent;
+            back = notesOf nixos.back;
+            inner = notesOf inner;
+            deeper = notesOf deeper;
+            droppedAccount = {
+              default = builtins.map (entry: entry.key) nixos.dropped.moduleImports.default;
+              excluded = nixos.dropped.moduleImports.excluded;
+            };
+          };
+          expected = {
+            kept = [
+              "site"
+              "spare"
+            ];
+            dropped = [ "spare" ];
+            absent = [
+              "site"
+              "spare"
+            ];
+            back = [
+              "site"
+              "spare"
+            ];
+            inner = [
+              "near"
+              "site"
+            ];
+            deeper = [ ];
+            droppedAccount = {
+              default = [ "modules.nixos.spare" ];
+              excluded = [
+                {
+                  key = "modules.nixos.site";
+                  level = null;
+                  file = null;
+                  project = null;
+                }
+              ];
+            };
+          };
+        };
+
       # A configuration is exported to the caisson top through each level
       # above it, whatever their integrations: each level exports the
       # configurations that it declares. Here a flake-parts configuration

@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
 # The refusal of a key that names no class, in the options keyed by
-# class: `extraDefaultModuleImports` and `unsafeCrossChildReferences`
-# of `caisson.forChildren`, `caisson.forNearestChildren`, and
+# class: `extraDefaultModuleImports`, `excludedDefaultModuleImports`,
+# and `unsafeCrossChildReferences` of `caisson.forChildren`, `caisson.forNearestChildren`, and
 # `caisson.forDirectChildren`, whose keys are classes of
 # configurations, and `caisson.modules`, whose keys are classes of
 # registered modules.
@@ -78,6 +78,7 @@ let
           })
           [
             "extraDefaultModuleImports"
+            "excludedDefaultModuleImports"
             "unsafeCrossChildReferences"
           ]
       )
