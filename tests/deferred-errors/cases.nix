@@ -144,6 +144,7 @@ let
   systemManagerFiles = [
     "nix/modules/default.nix"
     "nix/modules/upstream/nixpkgs/default.nix"
+    "nix/modules/upstream/nixpkgs/userborn.nix"
     "nix/packages/wrapper.nix"
     "package.nix"
   ];
@@ -594,7 +595,7 @@ in
     value = stubSourceValue "system-manager" {
       system-manager = systemManagerFlake (without ./sources/system-manager systemManagerFiles);
     };
-    message = "caisson.system-manager: the `system-manager` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nix/modules/default.nix`, `nix/modules/upstream/nixpkgs/default.nix`, `nix/packages/wrapper.nix`, and `package.nix`.";
+    message = "caisson.system-manager: the `system-manager` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nix/modules/default.nix`, `nix/modules/upstream/nixpkgs/default.nix`, `nix/modules/upstream/nixpkgs/userborn.nix`, `nix/packages/wrapper.nix`, and `package.nix`.";
   };
   systemManagerNixosSourceLacksFiles = {
     value = stubSourceValue "system-manager" {

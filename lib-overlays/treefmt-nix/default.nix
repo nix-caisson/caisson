@@ -64,14 +64,14 @@
       # The library of a treefmt-nix source, which builds the module
       # evaluation from `submodule-modules` and `submoduleWith`.
       libraryOf =
-        ecosystemSrc:
+        src:
         let
-          library = import (if builtins.isAttrs ecosystemSrc then ecosystemSrc.outPath else ecosystemSrc);
+          library = import (if builtins.isAttrs src then src.outPath else src);
         in
         if library ? submodule-modules && library ? submoduleWith then
           library
         else
-          throw "${context} requires `ecosystemSrc` to be a treefmt-nix flake or source tree (whose default.nix has submodule-modules and submoduleWith).";
+          throw "${context} requires its treefmt-nix source to be a treefmt-nix flake or source tree (whose default.nix has submodule-modules and submoduleWith).";
 
       evaluate =
         args:
@@ -236,9 +236,11 @@
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # The treefmt-nix flake or source tree; resolved from the
-            # composition's declarations under the name `treefmt-nix`
-            # when absent.
+            # The treefmt-nix flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.treefmt-nix`. When absent,
+            # resolved from the composition's declarations under the
+            # name `treefmt-nix`.
             ecosystemSrc ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is
