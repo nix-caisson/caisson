@@ -430,8 +430,10 @@
             # available, by package config name, and returns the set to
             # run on.
             defaultPkgs ? null,
-            # The NixOps4 flake; resolved from the composition's
-            # declarations when absent.
+            # The NixOps4 flake: a function of the dependencies passed
+            # to mkLib that returns it, `dependencies:
+            # dependencies.nixops4`. When absent, resolved from the
+            # composition's declarations.
             ecosystemSrc ? null,
             # The selection over the caisson-nixops4-composite class of
             # the registry, replacing the default of the class.
