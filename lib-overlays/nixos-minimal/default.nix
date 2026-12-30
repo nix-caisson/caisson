@@ -119,6 +119,9 @@
                 moduleImports ? null,
                 extraModuleImports ? null,
                 excludedDefaultModuleImports ? null,
+                tags ? null,
+                extraTags ? null,
+                excludedDefaultTags ? null,
                 # The `prefix` of evalModules, the option path the
                 # evaluation sits at.
                 prefix ? null,
@@ -132,6 +135,9 @@
                 moduleImports ? null,
                 extraModuleImports ? null,
                 excludedDefaultModuleImports ? null,
+                tags ? null,
+                extraTags ? null,
+                excludedDefaultTags ? null,
                 prefix ? null,
                 ecosystemArgs ? null,
               }@args:

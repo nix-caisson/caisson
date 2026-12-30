@@ -82,6 +82,44 @@
       '';
     };
 
+    extraDefaultTags = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = { };
+      example = {
+        nixos = [ "office" ];
+      };
+      description = ''
+        Tags added to the default tags of the configurations of a
+        class nested in this configuration, at any depth, by class.
+        A configuration gets the default tags, then the tags of its
+        `extraTags` argument. A configuration constructed with `tags`
+        replaces its default tags and does not get these. Each
+        declared child records its tags in its declaration
+        (`lib.caisson-core.evalManifest.declaration`). Definitions
+        from several modules are concatenated. The keys are classes,
+        as the keys of `extraDefaultModuleImports` are.
+      '';
+    };
+
+    excludedDefaultTags = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = { };
+      example = {
+        nixos = [ "backed-up" ];
+      };
+      description = ''
+        Tags removed from the default tags of the configurations of
+        a class nested in this configuration, at any depth, by class.
+        They are removed from the tags that `extraDefaultTags` of
+        this option, of `caisson.forNearestChildren`, and of
+        `caisson.forDirectChildren` adds. A tag that the
+        `extraTags` argument of a configuration adds is kept. Naming
+        a tag that the default tags do not hold is not an error.
+        Definitions from several modules are concatenated. The keys
+        are classes, as the keys of `extraDefaultModuleImports` are.
+      '';
+    };
+
     defaultPkgs = lib.mkOption {
       type = lib.types.nullOr (lib.types.functionTo lib.types.raw);
       default = null;

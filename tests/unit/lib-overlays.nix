@@ -5848,6 +5848,275 @@ in
           };
         };
 
+      # The tags of a configuration are managed as its module
+      # selection is. `extraDefaultTags` of `caisson.forChildren`
+      # reaches every configuration of the class nested in the
+      # configuration that sets it, that of `caisson.forNearestChildren`
+      # the nearest of the class, and that of
+      # `caisson.forDirectChildren` the direct children, through
+      # structural configurations. `excludedDefaultTags` of each
+      # reaches the same configurations. On `mkConfiguration`, `tags`
+      # replaces the default tags, `extraTags` adds to them, and
+      # `excludedDefaultTags` removes an inherited tag. Excluding a tag
+      # that the defaults do not hold is no error. Each configuration
+      # records its tags in its `declaration`.
+      "test: the forChildren family and the constructor manage the tags of a configuration" =
+        let
+          taggingLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "tagging";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          host =
+            lib: extra:
+            lib.caisson.nixos.mkConfiguration (
+              {
+                configModule = { ... }: { };
+              }
+              // extra
+            );
+          top = taggingLib.caisson-core.finalizeTop (
+            taggingLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forChildren.extraDefaultTags.nixos = [ "every" ];
+                  caisson.forNearestChildren.extraDefaultTags.nixos = [ "nearest" ];
+                  caisson.forDirectChildren.extraDefaultTags.nixos = [ "direct" ];
+                  caisson.children.nixos.plain = host lib {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.children.nixos.inner = host lib { };
+                      };
+                  };
+                  caisson.children.nixos.chosen = host lib { tags = [ "chosen" ]; };
+                  caisson.children.nixos.extended = host lib { extraTags = [ "more" ]; };
+                  caisson.children.nixos.excluding = host lib {
+                    excludedDefaultTags = [
+                      "every"
+                      "absent"
+                    ];
+                  };
+                  # A subtree exclusion, which reaches every depth.
+                  caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forChildren.excludedDefaultTags.nixos = [ "every" ];
+                        caisson.children.nixos.grouped = host lib {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.children.nixos.below = host lib { };
+                            };
+                        };
+                      };
+                  };
+                  # A direct exclusion, which reaches the direct
+                  # children alone.
+                  caisson.children.structural.shelf = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forDirectChildren.excludedDefaultTags.nixos = [ "every" ];
+                        caisson.children.nixos.shelved = host lib {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.children.nixos.below = host lib { };
+                            };
+                        };
+                      };
+                  };
+                  # A nearest exclusion, which reaches the nearest
+                  # configurations of the class alone.
+                  caisson.children.nixos.outer = host lib {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forNearestChildren.excludedDefaultTags.nixos = [ "every" ];
+                        caisson.children.nixos.middle = host lib {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.children.nixos.below = host lib { };
+                            };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          nixosOf = manifest: manifest.children.system.x86_64-linux.children.nixos;
+          tagsOf = manifest: manifest.declaration.tags;
+          nixos = nixosOf top;
+          grouped = (nixosOf top.children.structural.group).grouped;
+          shelved = (nixosOf top.children.structural.shelf).shelved;
+          middle = (nixosOf nixos.outer).middle;
+        in
+        {
+          expr = {
+            plain = tagsOf nixos.plain;
+            inner = tagsOf (nixosOf nixos.plain).inner;
+            chosen = tagsOf nixos.chosen;
+            extended = tagsOf nixos.extended;
+            excluding = tagsOf nixos.excluding;
+            grouped = tagsOf grouped;
+            groupedBelow = tagsOf (nixosOf grouped).below;
+            shelved = tagsOf shelved;
+            shelvedBelow = tagsOf (nixosOf shelved).below;
+            outer = tagsOf nixos.outer;
+            middle = tagsOf middle;
+            middleBelow = tagsOf (nixosOf middle).below;
+          };
+          expected = {
+            plain = [
+              "direct"
+              "every"
+              "nearest"
+            ];
+            inner = [ "every" ];
+            chosen = [ "chosen" ];
+            extended = [
+              "direct"
+              "every"
+              "more"
+              "nearest"
+            ];
+            excluding = [
+              "direct"
+              "nearest"
+            ];
+            grouped = [
+              "direct"
+              "nearest"
+            ];
+            groupedBelow = [ ];
+            shelved = [
+              "direct"
+              "nearest"
+            ];
+            shelvedBelow = [ "every" ];
+            outer = [
+              "direct"
+              "every"
+              "nearest"
+            ];
+            middle = [ ];
+            middleBelow = [ "every" ];
+          };
+        };
+
+      # Each declared child has a declaration, the inputs of its
+      # evaluation, apart from its evaluation. The parent reads the
+      # declarations of its children in its full evaluation, as
+      # `childDeclarations` of its manifest, without evaluating them,
+      # so a child whose evaluation throws does not stop it. A child
+      # reads its declaration and the declarations of its siblings,
+      # from its parent, the childless manifest.
+      "test: a parent gathers its children by tag from their declarations" =
+        let
+          declaringLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "declaring";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+          };
+          readOption =
+            { lib, ... }:
+            {
+              options.read = lib.mkOption {
+                type = lib.types.raw;
+                default = null;
+              };
+            };
+          top = declaringLib.caisson-core.finalizeTop (
+            declaringLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  imports = [ readOption ];
+                  read = builtins.attrNames (
+                    lib.filterAttrs (
+                      _: declaration: builtins.elem "web" declaration.tags
+                    ) lib.caisson-core.evalManifest.childDeclarations.structural
+                  );
+                  caisson.children.structural = {
+                    front = lib.caisson.structural.mkConfiguration {
+                      tags = [ "web" ];
+                      configModule = { ... }: { };
+                    };
+                    broken = lib.caisson.structural.mkConfiguration {
+                      extraTags = [ "web" ];
+                      configModule = _: throw "the evaluation of broken";
+                    };
+                    store = lib.caisson.structural.mkConfiguration {
+                      tags = [ "db" ];
+                      configModule =
+                        { lib, ... }:
+                        {
+                          imports = [ readOption ];
+                          read = {
+                            self = lib.caisson-core.evalManifest.declaration.tags;
+                            siblings = builtins.mapAttrs (
+                              _: declaration: declaration.tags
+                            ) lib.caisson-core.evalManifest.parent.childDeclarations.structural;
+                          };
+                        };
+                    };
+                  };
+                };
+            }
+          );
+          broken = top.children.structural.broken;
+        in
+        {
+          expr = {
+            gathered = top.value.config.read;
+            store = top.children.structural.store.value.config.read;
+            brokenEvaluates = (builtins.tryEval (builtins.deepSeq broken.value.config null)).success;
+            brokenDeclaration = {
+              inherit (broken.declaration) name type tags;
+              args = builtins.attrNames broken.declaration.args;
+              childDeclarations = top.childDeclarations.structural.broken.tags;
+            };
+          };
+          expected = {
+            gathered = [
+              "broken"
+              "front"
+            ];
+            store = {
+              self = [ "db" ];
+              siblings = {
+                broken = [ "web" ];
+                front = [ "web" ];
+                store = [ "db" ];
+              };
+            };
+            brokenEvaluates = false;
+            brokenDeclaration = {
+              name = "broken";
+              type = "structural";
+              tags = [ "web" ];
+              args = [
+                "configModule"
+                "extraTags"
+              ];
+              childDeclarations = [ "web" ];
+            };
+          };
+        };
+
       # A configuration is exported to the caisson top through each level
       # above it, whatever their integrations: each level exports the
       # configurations that it declares. Here a flake-parts configuration

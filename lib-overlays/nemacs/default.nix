@@ -253,6 +253,9 @@
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
         # The same arguments, and `ecosystemArgs`: arguments for the
@@ -266,6 +269,9 @@
             moduleImports ? null,
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;

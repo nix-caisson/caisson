@@ -927,6 +927,9 @@
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             # The value of the module argument `osConfig`. When absent,
             # a home-manager configuration nested in a NixOS
             # configuration gets the configuration of that NixOS
@@ -949,6 +952,9 @@
             moduleImports ? null,
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             osConfig ? null,
             check ? null,
             ecosystemArgs ? null,

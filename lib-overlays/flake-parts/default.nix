@@ -399,6 +399,9 @@
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             # Pinned dependencies added to those of the parent
             # configuration, as a pin reader returns them:
             #
@@ -435,6 +438,9 @@
             moduleImports ? null,
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             dependencies ? null,
             ecosystemArgs ? null,
           }@args:
