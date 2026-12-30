@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 #
-# Fails when Nix code reads the source tree of a flake through `self`,
-# as `self.outPath` or as `self + "/..."`. Nix parses `"${self}/..."` to
+# Fails when Nix code reads a flake's source tree through `self`, as
+# `self.outPath` or as `self + "/..."`. Nix parses `"${self}/..."` to
 # the second form, so the check refuses it too.
 #
 #   tests/self-out-path.sh [<root>]
 #
-# Reading `self` needs the names of the flake's outputs. caisson
-# computes those names from the registries, so a read of `self` that
-# a registry depends on recurses. A read in the value of a check does
-# not, but the script does not tell the two apart and refuses both.
+# Reading `self` needs the flake's output names. caisson computes those
+# names from the registries, so a read of `self` that a registry
+# depends on recurses. A read in a check's value does not, but the
+# script does not tell the two apart and refuses both.
 # The checks read the tree as `lib.caisson.root.path`, the path that
 # flake.nix gives the root reader.
 #
@@ -26,9 +26,9 @@
 #   reader that flake.nix passes its `inputs` to. They read the lock and
 #   the revision from `inputs.self`.
 # - tests/unit/fixtures/hello-flake/flake.nix and
-#   tests/unit/fixtures/follows-self/flake.nix are flakes that the unit
-#   tests of the flake caller evaluate. Their `self` is what those tests
-#   check.
+#   tests/unit/fixtures/follows-self/flake.nix are flakes that the
+#   flake caller's unit tests evaluate. Their `self` is what those
+#   tests check.
 set -euo pipefail
 
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}

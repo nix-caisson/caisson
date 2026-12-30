@@ -15,14 +15,13 @@
 # nixpkgs-lib), `inputs` hold the pin of flake.lock. `self` is the
 # flake of this configuration.
 #
-# The checks read the source tree of caisson as `root`, the path of
-# the root of the composition, which reads nothing of the flake's
-# outputs. Reading `self` needs the names of the flake's outputs,
-# which come from the registries, so a read of `self` that a registry
-# depends on recurses. Five fixtures are read as the eval data
-# directories of the kind `tests`, links in eval-data-dirs/tests to
-# directories under tests/. The other files under tests/ are read
-# under `root`.
+# The checks read caisson's source tree as `root`, the composition's
+# root path. Reading `root` reads nothing of the flake's outputs.
+# Reading `self` needs the flake's output names, which come from the
+# registries, so a read of `self` that a registry depends on recurses.
+# Five fixtures are read as eval data directories of the kind `tests`,
+# links in eval-data-dirs/tests to directories under tests/. The other
+# files under tests/ are read under `root`.
 { ... }:
 {
   inputs,
@@ -35,9 +34,9 @@ let
   root = lib.caisson.root.path;
 
   # The tree as a string that carries its store path as context, for a
-  # derivation that reads it. Nix names the store path of a flake's
-  # source `source`, so this is the same store path and the tree is not
-  # copied again.
+  # derivation that reads it. Nix names a flake's source tree `source`
+  # in the store, so this is the same store path and the tree is not
+  # copied a second time.
   rootSource = "${builtins.path {
     path = root;
     name = "source";
@@ -490,7 +489,7 @@ in
                 touch $out
               '';
           # No Nix file reads the source tree through `self`, as
-          # `self.outPath` or `self + "/..."`, but the readers and the
+          # `self.outPath` or `self + "/..."`, except the readers and the
           # fixtures that tests/self-out-path.sh allows.
           self-out-path =
             pkgs.runCommand "self-out-path"
