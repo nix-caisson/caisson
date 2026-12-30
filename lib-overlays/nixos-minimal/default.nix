@@ -137,6 +137,9 @@
             # A minimal configuration that is a caisson top, as
             # `lib.caisson.nixos.mkTopConfiguration` returns it.
             top = final.caisson.integrations.topValue;
+          }
+          // {
+            types = (((prev.caisson or { }).nixos-minimal or { }).types or { }) // over.types;
           };
       };
     };

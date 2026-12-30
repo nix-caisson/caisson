@@ -77,6 +77,9 @@
             # A minimal home-manager configuration that is a caisson top, as
             # `lib.caisson.home-manager.mkTopConfiguration` returns it.
             top = final.caisson.integrations.topValue;
+          }
+          // {
+            types = (((prev.caisson or { }).home-manager-minimal or { }).types or { }) // over.types;
           };
       };
     };
