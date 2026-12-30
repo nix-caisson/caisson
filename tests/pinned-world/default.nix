@@ -11708,8 +11708,9 @@ let
       && packages.topside.drvPath == packagesSet.topside.topside.drvPath
       && packagesLib.caisson-core.libManifest.pkgOverlays ? default;
 
-    # A package overlay `default` the call registers wins over the
-    # overlay of the packages, a composition without packages
+    # A composition with packages registers their overlay as the
+    # package overlay `default`. A `default` the call registers wins
+    # over that overlay, a composition without packages
     # registers none, and a `conventions` without a `packages` field
     # gives no packages.
     packagesDefaultEntry =
@@ -11733,7 +11734,9 @@ let
         };
         setOf = lib: lib.caisson.nixpkgs.pkgSets.default.children.nixpkgs.x86_64-linux.value;
       in
-      (setOf mine).pinnedWorldMine
+      packagesLib.caisson-core.libManifest.pkgOverlays ? default
+      && packagesSet.topside ? topside
+      && (setOf mine).pinnedWorldMine
       && (setOf mine).conventions == { }
       && !(withoutPackages.caisson-core.libManifest.pkgOverlays ? default)
       && withoutPackages.caisson-core.libManifest.pkgOverlays ? core
