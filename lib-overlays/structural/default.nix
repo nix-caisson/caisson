@@ -120,6 +120,10 @@
             inherit args;
           };
           type = "structural";
+          # A structural configuration is no direct child: what the
+          # configuration above it gives its direct children passes
+          # through it (`caisson.forDirectChildren`).
+          structural = true;
           defaultPkgs = args.defaultPkgs or null;
           evaluate = evaluate args;
         };

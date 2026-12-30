@@ -5672,6 +5672,96 @@ in
           ];
         };
 
+      # A structural configuration is no level for
+      # `caisson.forDirectChildren`: what the caisson top gives its
+      # direct NixOS children reaches a NixOS configuration declared in
+      # a structural configuration that the caisson top declares, and
+      # the additions of that structural configuration follow. The
+      # structural configuration gets none of the additions for its
+      # class. A NixOS configuration nested in that NixOS configuration
+      # is no direct child.
+      "test: direct additions pass through structural configurations" =
+        let
+          passLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "direct-through-structural";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos = {
+                site = lib.caisson.nixos.mkModule ({ ... }: { });
+                rack = lib.caisson.nixos.mkModule ({ ... }: { });
+              };
+              structural.grouping = lib.caisson.structural.mkModule ({ ... }: { });
+            };
+          };
+          top = passLib.caisson-core.finalizeTop (
+            passLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.nixos.site
+                  ];
+                  caisson.forDirectChildren.extraDefaultModuleImports.structural = lib: [
+                    lib.caisson.modules.structural.grouping
+                  ];
+                  caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.rack
+                        ];
+                        caisson.children.nixos.node = lib.caisson.nixos.mkConfiguration {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.children.nixos.guest = lib.caisson.nixos.mkConfiguration {
+                                configModule = { ... }: { };
+                              };
+                            };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          rack = top.children.structural.rack;
+          node = rack.children.system.x86_64-linux.children.nixos.node;
+          guest = node.children.system.x86_64-linux.children.nixos.guest;
+        in
+        {
+          expr = {
+            rack = rack.moduleImports.selected;
+            node = node.moduleImports.selected;
+            levels = builtins.map (entry: entry.level) node.moduleImports.default;
+            guest = guest.moduleImports.selected;
+          };
+          expected = {
+            rack = [ ];
+            node = [
+              "modules.nixos.site"
+              "modules.nixos.rack"
+            ];
+            levels = [
+              [ ]
+              [
+                {
+                  type = "structural";
+                  name = "rack";
+                }
+              ]
+            ];
+            guest = [ ];
+          };
+        };
+
       # A configuration is exported to the caisson top through each level
       # above it, whatever their integrations: each level exports the
       # configurations that it declares. Here a flake-parts configuration
