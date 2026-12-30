@@ -3,12 +3,15 @@
 # What this configuration gives its direct child configurations of a
 # class: additions to the default selection of that
 # class, and whether they get the result of the full evaluation of
-# this configuration. A configuration evaluated per system and declared here
-# is a direct child, since a system does not count as a level. Nothing
-# here passes through a configuration of another class, and the
-# configurations nested in a direct child do not get it. It is
-# read from the result of the childless evaluation of this
-# configuration. The child configurations are built against that result.
+# this configuration. A direct child is the first configuration below
+# this one on each path that is not structural. Systems and structural
+# configurations do not count as levels, so a configuration evaluated
+# per system, or declared in a structural configuration declared
+# here, is a direct child. Nothing here passes through a configuration
+# of another integration, and the configurations nested in a direct
+# child do not get it. It is read from the result of the childless
+# evaluation of this configuration. The child configurations are built
+# against that result.
 { lib, ... }:
 {
   options.caisson.forDirectChildren = {
@@ -30,6 +33,16 @@
         of the levels above it, then those of
         `caisson.forNearestChildren.extraDefaultModuleImports`, then
         these. Definitions from several modules are concatenated.
+
+        A direct child is the first configuration below this one on
+        each path that is not structural. The additions pass through
+        a structural configuration declared here, and through the
+        structural configurations nested in it, to the configurations
+        declared in them. A structural configuration does not get
+        them. What a structural configuration gives its direct
+        children through this option follows what it passes on. The
+        additions do not pass through a configuration of any other
+        integration.
 
         A module listed here is a module registered in the
         composition, on `mkLib` or by a project, in the class it is
@@ -78,6 +91,11 @@
         configuration nested in this configuration, and a loop between
         them is a Nix infinite recursion, which the childless evaluation
         otherwise rules out.
+
+        The setting reaches the same direct children as the additions
+        above: it passes through structural configurations, and a
+        setting that a structural configuration makes here replaces
+        the one that reached it.
 
         This setting beats a setting through `caisson.forNearestChildren` or
         `caisson.forChildren`.

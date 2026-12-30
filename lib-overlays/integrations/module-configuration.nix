@@ -42,7 +42,11 @@ in
   # A configuration that is a module evaluation. `type` is the
   # name of the integration and `perSystem` whether it evaluates a
   # configuration per system, as caisson-core.mkConfiguration
-  # takes them. `evaluate` is the evaluator step of the
+  # takes them. `structural` is true for a configuration that groups
+  # the configurations nested in it, as caisson-core.mkConfiguration
+  # takes it: the configurations declared in it receive what the
+  # configuration above it gives its direct children
+  # (`caisson.forDirectChildren`). `evaluate` is the evaluator step of the
   # integration: it takes the lib and manifest the configuration is
   # evaluated with, `{ lib, manifest }`, and returns `value`, the
   # evaluation result as the evaluator returned it, `outputs`, the references into it that
@@ -264,6 +268,7 @@ in
       type,
       perSystem ? false,
       system ? null,
+      structural ? false,
       defaultPkgs ? null,
       exportsTo ? null,
       activation ? null,
@@ -290,7 +295,12 @@ in
       }) checkCategories;
     in
     final.caisson-core.mkConfiguration {
-      inherit type perSystem system;
+      inherit
+        type
+        perSystem
+        system
+        structural
+        ;
       # The class of the configuration, where the additions for the
       # nearest children of that class connect.
       class = if selection == null then null else selection.class;
