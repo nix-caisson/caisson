@@ -805,4 +805,50 @@ in
           (keptDefaultSelectionOf class { inherit lib manifest; } args registry).kept
     )
     ++ (if extra == null then [ ] else applied "extraModuleImports" extra);
+
+  # The tags of a configuration of `class` constructed with `args`,
+  # managed as its module selection is, sorted and each once. The
+  # default tags are the tags the levels above added for the class
+  # (`defaultTags` of the manifest, from `extraDefaultTags` of
+  # `caisson.forChildren`, `caisson.forNearestChildren`, and
+  # `caisson.forDirectChildren`), less those the levels above
+  # excluded (`excludedDefaultTags` of the manifest) and those the
+  # `excludedDefaultTags` argument names. The `tags` argument
+  # replaces the default tags, and the `extraTags` argument adds to
+  # whichever applies. Excluding a tag that the default tags do not
+  # hold is not an error. A configuration with no class gets no
+  # default tags.
+  #
+  # Guard: each of the three arguments is a list of strings. Another
+  # value is refused, and the message names the argument and the
+  # class.
+  tagsOf =
+    class:
+    { manifest }:
+    args:
+    let
+      argument =
+        name:
+        let
+          given = args.${name} or null;
+        in
+        if given == null then
+          [ ]
+        else if builtins.isList given && builtins.all builtins.isString given then
+          given
+        else
+          throw ''
+            The `${name}` argument of a ${toString class} configuration is a list of strings, but it
+            is a ${builtins.typeOf given}.
+          '';
+      entries = field: if class == null then [ ] else ((manifest.${field} or { }).${class} or [ ]);
+      tagsIn = field: builtins.concatMap (entry: entry.tags) (entries field);
+      excluded = tagsIn "excludedDefaultTags" ++ argument "excludedDefaultTags";
+      defaults =
+        if (args.tags or null) == null then
+          builtins.filter (tag: !(builtins.elem tag excluded)) (tagsIn "defaultTags")
+        else
+          argument "tags";
+    in
+    final.lists.unique (builtins.sort builtins.lessThan (defaults ++ argument "extraTags"));
 }

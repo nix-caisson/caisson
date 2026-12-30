@@ -601,6 +601,55 @@ in
       genAttrs (integrationsDeclaringIn options) (name: config.caisson.children.${name})
     );
 
+  # The declarations of the child configurations that the
+  # configuration evaluated over `lib` declares, by integration and
+  # then name, in the shape
+  # of `childrenOf`: for each child its `declaration`, the inputs of
+  # its evaluation (`mkModuleConfiguration`), and for a child
+  # evaluated per system its declaration by system. A deferred child
+  # and a child whose manifest records no declaration have null.
+  #
+  # Each child is finalized as `caisson.children.<integration>`
+  # finalizes it, with the childless manifest of this configuration
+  # as its parent, from the merged definitions of that option, and
+  # only its declaration is read. So the declarations are read in
+  # the childless evaluation too, and reading them evaluates no child.
+  # A child configuration reads the declarations of its siblings
+  # from its parent, the childless manifest.
+  childDeclarationsOf =
+    { options, lib }:
+    let
+      manifest = lib.caisson-core.evalManifest;
+      parent = if manifest.childless then manifest else manifest.childlessManifest;
+      declarationOf =
+        finalized:
+        if lib.caisson-core.isManifest finalized then
+          finalized.declaration or null
+        else
+          builtins.mapAttrs (_: evaluation: evaluation.declaration or null) finalized;
+      declarationsOf =
+        name:
+        let
+          option = options.caisson.children.${name};
+        in
+        builtins.mapAttrs (
+          childName: child:
+          if lib.caisson-core.isDeferredConfiguration child then
+            null
+          else
+            declarationOf (
+              lib.caisson-core.finalizeChild {
+                name = childName;
+                what = "`caisson.children.${name}.${childName}`";
+                inherit parent;
+              } child
+            )
+        ) (option.type.merge option.loc option.definitionsWithLocations);
+    in
+    filterAttrs (_: declared: declared != { }) (
+      genAttrs (integrationsDeclaringIn options) declarationsOf
+    );
+
   # An integration that evaluates a class another integration
   # owns, declared: `over` is the owning integration, read
   # through the lib (`final.caisson.nixos`), and the class and its

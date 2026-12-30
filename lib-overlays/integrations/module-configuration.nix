@@ -15,6 +15,7 @@ let
     checkDeclarationsOf
     checksOf
     checksOfConfiguration
+    childDeclarationsOf
     childrenCodeOf
     declarationEventsOf
     declarationsConfirm
@@ -33,6 +34,8 @@ let
     select
     selectionAccountOf
     showCode
+    tagEntriesOf
+    tagsOf
     uncheckedModule
     ;
   inherit (final.caisson-core.lists) last;
@@ -169,7 +172,16 @@ in
   #
   # What the modules give the child configurations is read from
   # `caisson.forChildren`, `caisson.forNearestChildren`, and
-  # `caisson.forDirectChildren` (`additionsOf`).
+  # `caisson.forDirectChildren` (`additionsOf`, `tagEntriesOf`).
+  #
+  # The manifest records the inputs of the evaluation as
+  # `declaration`: the name, the type, and the system of the
+  # configuration, the arguments it was constructed with as `args`,
+  # its tags (`tagsOf`), its module selection as `moduleImports`,
+  # its `ecosystems`, and its `pkgSet`. Reading it evaluates none of
+  # the configuration's modules. The manifest records the
+  # declarations of the child configurations as `childDeclarations`
+  # (`childDeclarationsOf`), in the childless evaluation too.
   #
   # `checks` is a function that returns the default checks of the
   # integration for an evaluation result that has a system, by
@@ -308,7 +320,9 @@ in
         "checkCategories"
         "checks"
         "checkStages"
+        "childDeclarations"
         "childrenCode"
+        "declaration"
         "ecosystems"
         "namespaces"
         "pkgSet"
@@ -962,6 +976,12 @@ in
             excludedDefaultModuleImports =
               additionsOf "excludedDefaultModuleImports" caissonOptions.forChildren
                 config.caisson.forChildren;
+            extraDefaultTags =
+              tagEntriesOf "extraDefaultTags" caissonOptions.forChildren
+                config.caisson.forChildren;
+            excludedDefaultTags =
+              tagEntriesOf "excludedDefaultTags" caissonOptions.forChildren
+                config.caisson.forChildren;
             defaultPkgs = config.caisson.forChildren.defaultPkgs;
             systems = config.caisson.forChildren.systems;
             inherit (config.caisson.forChildren) unsafeCrossChildReferences;
@@ -975,6 +995,12 @@ in
             excludedDefaultModuleImports =
               additionsOf "excludedDefaultModuleImports" caissonOptions.forNearestChildren
                 config.caisson.forNearestChildren;
+            extraDefaultTags =
+              tagEntriesOf "extraDefaultTags" caissonOptions.forNearestChildren
+                config.caisson.forNearestChildren;
+            excludedDefaultTags =
+              tagEntriesOf "excludedDefaultTags" caissonOptions.forNearestChildren
+                config.caisson.forNearestChildren;
             inherit (config.caisson.forNearestChildren) unsafeCrossChildReferences;
           };
           # What the modules give the direct child configurations
@@ -985,6 +1011,12 @@ in
                 config.caisson.forDirectChildren;
             excludedDefaultModuleImports =
               additionsOf "excludedDefaultModuleImports" caissonOptions.forDirectChildren
+                config.caisson.forDirectChildren;
+            extraDefaultTags =
+              tagEntriesOf "extraDefaultTags" caissonOptions.forDirectChildren
+                config.caisson.forDirectChildren;
+            excludedDefaultTags =
+              tagEntriesOf "excludedDefaultTags" caissonOptions.forDirectChildren
                 config.caisson.forDirectChildren;
             inherit (config.caisson.forDirectChildren) unsafeCrossChildReferences;
           };
@@ -1002,70 +1034,96 @@ in
               modules = evaluated.modules or [ ];
             }
             ++ (evaluated.events or [ ]);
-          record = {
-            # The checks of the configuration, by system and then
-            # name, the categories of checks and the stages it
-            # declares.
-            checks = recordedChecks;
-            checkCategories = recordedCategories;
-            checkStages = recordedStages;
-            # Where the child configurations are declared,
-            # and the registry entries the evaluation result
-            # evaluated.
-            childrenCode = recordedChildrenCode;
-            registryEntries = recordedRegistryEntries;
-            # Where each part of the stack the configuration used came
-            # from (`ecosystemAccountOf`): the library of the lib it
-            # runs on, and each ecosystem the integration resolved,
-            # which its `evaluate` returns as `ecosystems`.
-            ecosystems = {
-              nixpkgs-lib = ecosystemAccountOf {
-                name = "nixpkgs-lib";
-                context = "the nixpkgs-lib entry";
-              } { manifest = given.lib.caisson-core.libManifest or { }; };
-            }
-            // builtins.mapAttrs (_: account: builtins.removeAttrs account [ "refusal" ]) evaluatedEcosystems;
-            # The names of the namespaces of the lib the configuration
-            # runs on (`namespacesOf`).
-            namespaces = namespacesOf given.lib;
-          }
-          # Which package config the configuration runs on and the
-          # configuration that selected it (`pkgSetAccountOf`). A
-          # configuration evaluated once for every system runs on
-          # no single set, so it records the level alone.
-          // {
-            pkgSet =
-              pkgSetAccountOf
-                {
-                  own = defaultPkgs != null;
-                  inherit perSystem what;
+          record =
+            let
+              recorded = {
+                # The checks of the configuration, by system and then
+                # name, the categories of checks and the stages it
+                # declares.
+                checks = recordedChecks;
+                checkCategories = recordedCategories;
+                checkStages = recordedStages;
+                # Where the child configurations are declared,
+                # and the registry entries the evaluation result
+                # evaluated.
+                childrenCode = recordedChildrenCode;
+                registryEntries = recordedRegistryEntries;
+                # Where each part of the stack the configuration used came
+                # from (`ecosystemAccountOf`): the library of the lib it
+                # runs on, and each ecosystem the integration resolved,
+                # which its `evaluate` returns as `ecosystems`.
+                ecosystems = {
+                  nixpkgs-lib = ecosystemAccountOf {
+                    name = "nixpkgs-lib";
+                    context = "the nixpkgs-lib entry";
+                  } { manifest = given.lib.caisson-core.libManifest or { }; };
                 }
-                given.manifest
-                (
-                  pkgSetsForSystem {
-                    context = "the pkgSet record";
-                    what = "the configuration";
-                  } given.manifest given.manifest.system
-                );
-          }
-          # How the configuration selected its modules.
-          // (
-            if selection == null then
-              { }
-            else
-              { moduleImports = selectionAccountOf selection { inherit lib manifest; }; }
-          )
-          # The dependencies the configuration and its child
-          # configurations at any depth are evaluated with.
-          // (
-            if args ? dependencies then
-              dependencyRecordOf {
-                inherit what dependencies;
-                inherit (given) manifest;
+                // builtins.mapAttrs (_: account: builtins.removeAttrs account [ "refusal" ]) evaluatedEcosystems;
+                # The names of the namespaces of the lib the configuration
+                # runs on (`namespacesOf`).
+                namespaces = namespacesOf given.lib;
+                # The declarations of the child configurations.
+                childDeclarations = childDeclarationsOf {
+                  options = withCaissonOptions;
+                  inherit (given) lib;
+                };
               }
-            else
-              { }
-          );
+              # Which package config the configuration runs on and the
+              # configuration that selected it (`pkgSetAccountOf`). A
+              # configuration evaluated once for every system runs on
+              # no single set, so it records the level alone.
+              // {
+                pkgSet =
+                  pkgSetAccountOf
+                    {
+                      own = defaultPkgs != null;
+                      inherit perSystem what;
+                    }
+                    given.manifest
+                    (
+                      pkgSetsForSystem {
+                        context = "the pkgSet record";
+                        what = "the configuration";
+                      } given.manifest given.manifest.system
+                    );
+              }
+              # How the configuration selected its modules.
+              // (
+                if selection == null then
+                  { }
+                else
+                  { moduleImports = selectionAccountOf selection { inherit lib manifest; }; }
+              )
+              # The dependencies the configuration and its child
+              # configurations at any depth are evaluated with.
+              // (
+                if args ? dependencies then
+                  dependencyRecordOf {
+                    inherit what dependencies;
+                    inherit (given) manifest;
+                  }
+                else
+                  { }
+              );
+            in
+            recorded
+            // {
+              # The inputs of the evaluation. Reading them evaluates
+              # none of the configuration's modules.
+              declaration = {
+                inherit (given.manifest) name;
+                inherit type;
+                system = given.manifest.system or null;
+                args = if selection == null then { } else selection.args;
+                tags =
+                  if selection == null then
+                    [ ]
+                  else
+                    tagsOf selection.class { inherit (given) manifest; } selection.args;
+                moduleImports = recorded.moduleImports or null;
+                inherit (recorded) ecosystems pkgSet;
+              };
+            };
         }
         # The args of a deferred configuration and the program that
         # finds them, where the integration's `evaluate` returns

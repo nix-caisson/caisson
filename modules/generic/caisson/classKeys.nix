@@ -2,7 +2,8 @@
 #
 # The refusal of a key that names no class, in the options keyed by
 # class: `extraDefaultModuleImports`, `excludedDefaultModuleImports`,
-# and `unsafeCrossChildReferences` of `caisson.forChildren`, `caisson.forNearestChildren`, and
+# `extraDefaultTags`, `excludedDefaultTags`, and
+# `unsafeCrossChildReferences` of `caisson.forChildren`, `caisson.forNearestChildren`, and
 # `caisson.forDirectChildren`, whose keys are classes of
 # configurations, and `caisson.modules`, whose keys are classes of
 # registered modules.
@@ -79,6 +80,8 @@ let
           [
             "extraDefaultModuleImports"
             "excludedDefaultModuleImports"
+            "extraDefaultTags"
+            "excludedDefaultTags"
             "unsafeCrossChildReferences"
           ]
       )

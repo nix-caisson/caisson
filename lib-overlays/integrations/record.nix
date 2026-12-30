@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # Fields of the record of a configuration: its `declaration` events, the
-# additions of the configurations above it, and its namespaces.
+# additions and tags of the configurations above it, and its namespaces.
 {
   final,
   closure-lib,
@@ -9,6 +9,7 @@
 }:
 let
   inherit (h)
+    additionsOf
     inSource
     projectOfFile
     registryPartsOf
@@ -165,6 +166,21 @@ in
           ) option.definitionsWithLocations
         )).defsFinal
     ) containerConfig.${field};
+
+  # The entries of the option `field` of a container of options, the
+  # tags that `extraDefaultTags` adds to the default tags or that
+  # `excludedDefaultTags` removes from them, as caisson-core takes
+  # them: by class, a `{ tags; file; project; }` entry for each
+  # definition of the class, read as `additionsOf` reads a definition.
+  tagEntriesOf =
+    field: containerOptions: containerConfig:
+    builtins.mapAttrs (
+      _:
+      builtins.map (entry: {
+        tags = entry.select;
+        inherit (entry) file project;
+      })
+    ) (additionsOf field containerOptions containerConfig);
 
   # The names of the namespaces of the lib a configuration runs on, as
   # its manifest records them under `namespaces`: for each entry of

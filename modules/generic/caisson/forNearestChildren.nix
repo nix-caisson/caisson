@@ -84,6 +84,39 @@
       '';
     };
 
+    extraDefaultTags = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = { };
+      example = {
+        nixos = [ "deployed" ];
+      };
+      description = ''
+        Tags added to the default tags of the nearest configurations
+        of a class nested in this configuration, by class. They go to
+        the configurations that get the additions of
+        `extraDefaultModuleImports` in this option. A configuration
+        constructed with `tags`
+        replaces its default tags and does not get them. Definitions
+        from several modules are concatenated.
+      '';
+    };
+
+    excludedDefaultTags = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = { };
+      example = {
+        nixos = [ "backed-up" ];
+      };
+      description = ''
+        Tags removed from the default tags of the nearest
+        configurations of a class nested in this configuration, by
+        class. They go to the configurations that get the additions
+        of `extraDefaultModuleImports` in this option. Naming a
+        tag that the default tags do not hold is not an error.
+        Definitions from several modules are concatenated.
+      '';
+    };
+
     unsafeCrossChildReferences = lib.mkOption {
       type = lib.types.attrsOf lib.types.bool;
       default = { };

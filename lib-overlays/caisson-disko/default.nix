@@ -414,6 +414,9 @@
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             # The directory the mount script mounts the layout under;
             # "/mnt" when absent.
             rootMountPoint ? null,
@@ -434,6 +437,9 @@
             moduleImports ? null,
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             rootMountPoint ? null,
             checked ? null,
             ecosystemArgs ? null,
