@@ -602,7 +602,7 @@ in
     );
 
   # An integration that evaluates a class another integration
-  # owns, declared: `over` is the owning integration, reached
+  # owns, declared: `over` is the owning integration, read
   # through the lib (`final.caisson.nixos`), and the class and its
   # registration form belong to that integration; the entry points
   # build on the composition that integration publishes, so the
@@ -613,8 +613,10 @@ in
   # its module under the configuration's name, as for `mkIntegration`
   # but keyed by `name` (`configs/<name>/<configuration>`),
   # `mkTopConfiguration` where `top` is given, built from `top` and
-  # the `mkConfiguration` given here, and `extra`. It holds no
-  # `mkModule` and no class declaration.
+  # the `mkConfiguration` given here, and the other attributes of
+  # `extra`. The types in `extra.types` are added to the owner's
+  # `types`, as `mkIntegration` adds them. It holds no `mkModule` and
+  # no class declaration.
   mkAltIntegration =
     {
       # This integration's name, such as `nixos-minimal`. It is the
@@ -633,7 +635,7 @@ in
       inherit mkConfiguration mkConfigurationWithEcosystemArgs;
       # Its modules are of the class of the owner, and its
       # configurations are configurations of the owner.
-      inherit (over) class types;
+      inherit (over) class;
     }
     // (
       if findsModuleByName mkConfiguration then
@@ -642,5 +644,8 @@ in
         { }
     )
     // (if top == null then { } else { mkTopConfiguration = topConfiguration top mkConfiguration; })
-    // extra;
+    // builtins.removeAttrs extra [ "types" ]
+    // {
+      types = over.types // (extra.types or { });
+    };
 }

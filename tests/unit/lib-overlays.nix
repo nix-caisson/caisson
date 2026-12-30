@@ -12938,6 +12938,34 @@ in
         };
       };
 
+      # The types in an alt's `extra.types` are added to the types of
+      # the owner, as `mkIntegration` adds its `extra.types`.
+      "test: an alt's extra types are added to the types of the owner" = {
+        expr =
+          builtins.attrNames
+            (declaringLib.caisson.integrations.mkAltIntegration {
+              name = "probe-typed-alt";
+              over = declaringLib.caisson.probe;
+              mkConfiguration =
+                {
+                  configModule ? null,
+                }:
+                { };
+              mkConfigurationWithEcosystemArgs =
+                {
+                  configModule ? null,
+                  ecosystemArgs ? null,
+                }:
+                { };
+              extra.types.added = "kept";
+            }).types;
+        expected = [
+          "added"
+          "configuration"
+          "module"
+        ];
+      };
+
       # A pattern names the arguments the composition destructures
       # without a default, so a missing argument is Nix's function-argument
       # error, named after the entry point, and not an error from

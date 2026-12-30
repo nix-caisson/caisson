@@ -41,45 +41,49 @@
     {
       caisson = (prev.caisson or { }) // {
         home-manager-minimal =
-          ((prev.caisson or { }).home-manager-minimal or { })
-          // final.caisson.integrations.mkAltIntegration {
-            name = "home-manager-minimal";
-            inherit over;
-            # The arguments of `lib.caisson.home-manager.mkConfiguration`,
-            # documented there, and the same result: a configuration,
-            # called with `{ name, parent }`. This entry point evaluates
-            # with the necessary modules alone;
-            # lib.caisson.home-manager.mkConfiguration evaluates with
-            # home-manager's whole module tree.
-            mkConfiguration =
-              {
-                configModule ? null,
-                ecosystemSrc ? null,
-                defaultPkgs ? null,
-                moduleImports ? null,
-                extraModuleImports ? null,
-                osConfig ? null,
-                check ? null,
-              }@args:
-              configuration args;
-            mkConfigurationWithEcosystemArgs =
-              {
-                configModule ? null,
-                ecosystemSrc ? null,
-                defaultPkgs ? null,
-                moduleImports ? null,
-                extraModuleImports ? null,
-                osConfig ? null,
-                check ? null,
-                ecosystemArgs ? null,
-              }@args:
-              configuration args;
-            # A minimal home-manager configuration that is a caisson top, as
-            # `lib.caisson.home-manager.mkTopConfiguration` returns it.
-            top = final.caisson.integrations.topValue;
-          }
+          let
+            prevNs = (prev.caisson or { }).home-manager-minimal or { };
+            integration = final.caisson.integrations.mkAltIntegration {
+              name = "home-manager-minimal";
+              inherit over;
+              # The arguments of `lib.caisson.home-manager.mkConfiguration`,
+              # documented there, and the same result: a configuration,
+              # called with `{ name, parent }`. This entry point evaluates
+              # with the necessary modules alone;
+              # lib.caisson.home-manager.mkConfiguration evaluates with
+              # home-manager's whole module tree.
+              mkConfiguration =
+                {
+                  configModule ? null,
+                  ecosystemSrc ? null,
+                  defaultPkgs ? null,
+                  moduleImports ? null,
+                  extraModuleImports ? null,
+                  osConfig ? null,
+                  check ? null,
+                }@args:
+                configuration args;
+              mkConfigurationWithEcosystemArgs =
+                {
+                  configModule ? null,
+                  ecosystemSrc ? null,
+                  defaultPkgs ? null,
+                  moduleImports ? null,
+                  extraModuleImports ? null,
+                  osConfig ? null,
+                  check ? null,
+                  ecosystemArgs ? null,
+                }@args:
+                configuration args;
+              # A minimal home-manager configuration that is a caisson top, as
+              # `lib.caisson.home-manager.mkTopConfiguration` returns it.
+              top = final.caisson.integrations.topValue;
+            };
+          in
+          prevNs
+          // integration
           // {
-            types = (((prev.caisson or { }).home-manager-minimal or { }).types or { }) // over.types;
+            types = (prevNs.types or { }) // integration.types;
           };
       };
     };
