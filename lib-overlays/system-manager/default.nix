@@ -89,20 +89,24 @@
         # nixos source comes from the composition alone.
         argument = null;
         # NixOS' utilities, the modules system-manager imports from
-        # NixOS, and the module whose text the bridge below reads.
+        # NixOS, and the modules whose text the bridges below read.
         holds = [
           "nixos/lib/utils.nix"
           "nixos/modules/module-list.nix"
           "nixos/modules/config/nix.nix"
+          "nixos/modules/services/system/userborn.nix"
         ];
       };
 
       # system-manager imports selected NixOS modules from the nixpkgs
       # the evaluation runs on. The nixos/modules/config/nix.nix of
       # nixos-unstable declares and defines options in two ways, (1) and
-      # (2) below, that system-manager's module set does not absorb.
-      # They are bridged here, where every system-manager evaluation
-      # composes. When the reason for a half disappears:
+      # (2) below, and its nixos/modules/services/system/userborn.nix
+      # reads options in a third, (3) below, and defines one in a
+      # fourth, (4) below, that system-manager's module set does not
+      # absorb. They are bridged here, where every
+      # system-manager evaluation composes. When the reason for a
+      # bridge disappears:
       #
       # - (1) is left out, without an error, once the ignored-options
       #   file of system-manager mentions `displayManager`. If
@@ -116,6 +120,18 @@
       #   with a message that names the file and says the bridge can
       #   be removed (`checkedSrcFor`), since a `disabledModules` entry
       #   for a file nothing imports is ignored.
+      # - (3) is left out, without an error, once the ignored-options
+      #   file of system-manager mentions `loginDefs` or imports NixOS'
+      #   programs/shadow.nix, which declares the options, or once
+      #   NixOS' userborn.nix no longer reads `security.loginDefs`. If
+      #   system-manager declares the options in another file, the
+      #   evaluation fails with a duplicate declaration of the option.
+      # - (4) is left out, without an error, once the `previousConfigPath`
+      #   of NixOS' userborn.nix and that of system-manager's
+      #   userborn.nix agree, or once either file no longer sets it to
+      #   a string literal. A conflict that remains then fails the
+      #   evaluation with both definitions of
+      #   `USERBORN_PREVIOUS_CONFIG`.
 
       # The module (2) disables, in the system-manager source.
       nixStubFile = "nix/modules/upstream/nixpkgs/nix.nix";
@@ -204,9 +220,99 @@
               ];
             };
           };
+
+          # (3) NixOS' userborn.nix, which system-manager imports, reads
+          # the ranges of the IDs of normal users and groups from
+          # `security.loginDefs.settings` and passes them to userborn.
+          # NixOS declares those options in programs/shadow.nix, which
+          # system-manager does not import, and reading an undeclared
+          # option fails the evaluation of the userborn service. Declare
+          # the four settings it reads, with the defaults of NixOS. No
+          # module of a system-manager evaluation writes
+          # /etc/login.defs, which stays the distribution's file. The
+          # bridge is left out when the ignored-options file of
+          # system-manager mentions `loginDefs` or imports
+          # programs/shadow.nix.
+          nixosUserbornReadsLoginDefs = final.hasInfix "security.loginDefs" (
+            builtins.readFile "${nixpkgsSrc}/nixos/modules/services/system/userborn.nix"
+          );
+          smDeclaresLoginDefs =
+            final.hasInfix "loginDefs" smIgnoredOptionsText
+            || final.hasInfix "/programs/shadow.nix" smIgnoredOptionsText;
+          loginDefsSinkModule = final.caisson.integrations.caissonModule {
+            key = "caisson.systemManager.nixpkgsCompatLoginDefs";
+            file = "caisson-system-manager:nixpkgs-compat-login-defs";
+            module =
+              { lib, ... }:
+              let
+                idOption =
+                  description: default:
+                  lib.mkOption {
+                    type = lib.types.ints.u32;
+                    inherit default description;
+                  };
+              in
+              {
+                options.security.loginDefs.settings = lib.mkOption {
+                  type = lib.types.submodule {
+                    options = {
+                      UID_MIN = idOption "The lowest user ID of a normal user, which NixOS' userborn module passes to userborn." 1000;
+                      UID_MAX = idOption "The highest user ID of a normal user, which NixOS' userborn module passes to userborn." 29999;
+                      GID_MIN = idOption "The lowest group ID of a normal group, which NixOS' userborn module passes to userborn." 1000;
+                      GID_MAX = idOption "The highest group ID of a normal group, which NixOS' userborn module passes to userborn." 29999;
+                    };
+                  };
+                  default = { };
+                  description = "Compatibility sink for the ranges of the IDs of normal users and groups that NixOS' userborn module reads. No module of a system-manager configuration writes /etc/login.defs.";
+                };
+              };
+          };
+
+          # (4) NixOS' userborn.nix and system-manager's userborn.nix
+          # both set `USERBORN_PREVIOUS_CONFIG` in the environment of
+          # the userborn service, each to its `previousConfigPath`, the
+          # file where the service keeps the configuration of its last
+          # run. Where the two paths differ, the definitions conflict
+          # and the evaluation fails. system-manager's path wins, so a
+          # computer keeps the file of its earlier runs. After a run,
+          # each module links the configuration to the path it names,
+          # and both links are made. The bridge is
+          # left out when the paths agree, or when either file no
+          # longer sets `previousConfigPath` to a string literal.
+          previousConfigPathIn =
+            file:
+            let
+              found =
+                if builtins.pathExists file then
+                  builtins.filter builtins.isList (
+                    builtins.split "previousConfigPath = \"([^\"]*)\";" (builtins.readFile file)
+                  )
+                else
+                  [ ];
+            in
+            if found == [ ] then null else builtins.head (builtins.head found);
+          nixosPreviousConfigPath = previousConfigPathIn "${nixpkgsSrc}/nixos/modules/services/system/userborn.nix";
+          smPreviousConfigPath = previousConfigPathIn "${src}/nix/modules/upstream/nixpkgs/userborn.nix";
+          previousConfigPathsDiffer =
+            nixosPreviousConfigPath != null
+            && smPreviousConfigPath != null
+            && nixosPreviousConfigPath != smPreviousConfigPath;
+          previousConfigModule = final.caisson.integrations.caissonModule {
+            key = "caisson.systemManager.nixpkgsCompatUserbornPreviousConfig";
+            file = "caisson-system-manager:nixpkgs-compat-userborn-previous-config";
+            module =
+              { config, lib, ... }:
+              {
+                config = lib.mkIf config.services.userborn.enable {
+                  systemd.services.userborn.environment.USERBORN_PREVIOUS_CONFIG = lib.mkForce smPreviousConfigPath;
+                };
+              };
+          };
         in
         final.optional (!smDeclaresDisplayManager) displayManagerSinkModule
-        ++ final.optional (nixosNixOwnsDaemonOptionsIn nixpkgsSrc) nixStubReplacementModule;
+        ++ final.optional (nixosNixOwnsDaemonOptionsIn nixpkgsSrc) nixStubReplacementModule
+        ++ final.optional (nixosUserbornReadsLoginDefs && !smDeclaresLoginDefs) loginDefsSinkModule
+        ++ final.optional previousConfigPathsDiffer previousConfigModule;
 
       # What `makeSystemConfig` of system-manager's `nix/lib.nix` does,
       # reproduced against the same source tree, with the evaluation it
