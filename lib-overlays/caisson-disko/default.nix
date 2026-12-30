@@ -470,7 +470,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-disko = ((prev.caisson or { }).caisson-disko or { }) // integration.namespace;
+        caisson-disko =
+          let
+            prevNs = (prev.caisson or { }).caisson-disko or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

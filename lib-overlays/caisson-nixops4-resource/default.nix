@@ -496,7 +496,14 @@
     {
       caisson = (prev.caisson or { }) // {
         caisson-nixops4-resource =
-          ((prev.caisson or { }).caisson-nixops4-resource or { }) // integration.namespace;
+          let
+            prevNs = (prev.caisson or { }).caisson-nixops4-resource or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

@@ -271,7 +271,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nemacs = ((prev.caisson or { }).nemacs or { }) // integration.namespace;
+        nemacs =
+          let
+            prevNs = (prev.caisson or { }).nemacs or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 
