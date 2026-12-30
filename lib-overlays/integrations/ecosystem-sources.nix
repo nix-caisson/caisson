@@ -20,68 +20,91 @@ let
     resolvedEcosystemSrc
     selectedEcosystemSrc
     ;
+
+  # The configuration argument that selects the source of
+  # `ecosystem`: the record's `argument`, which is null when no argument
+  # selects the source, or `ecosystemSrc` when the record has no
+  # `argument`.
+  argumentOf = ecosystem: ecosystem.argument or "ecosystemSrc";
 in
 {
   /**
     The [ecosystem source](../concepts/ecosystem-sources.md) that a
-    configuration's `ecosystemSrc` argument selects, or null when it
+    configuration's argument selects for an ecosystem, or null when it
     selects none.
 
-    `selectedEcosystemSrc` applies a configuration's `ecosystemSrc`
-    argument to `manifest.dependencies`. That argument is `explicit`.
-    It is null or a function of `dependencies`, as mkLib's
+    `selectedEcosystemSrc` applies the configuration's selection to
+    `manifest.dependencies`. That selection is `explicit`, the value of
+    the argument that `ecosystem.argument` names. That argument is
+    `ecosystemSrc` when the ecosystem has no `argument`. The selection
+    is null or a function of `dependencies`, as mkLib's
     `defaultEcosystemSrc` argument is. The function returns null for a
     null `explicit`, and refuses an `explicit` that is not a function.
 
     # Inputs
 
-    `context` (String)
+    `ecosystem` (AttrSet)
 
-    : The caller, which the refusal message names.
+    : The ecosystem, as
+      [`resolveEcosystemSrc`](#lib.caisson.integrations.resolveEcosystemSrc)
+      takes it. The refusal message names its `context` and its
+      `argument`.
 
     `manifest` (AttrSet)
 
-    : The configuration's manifest. The argument selects from its
+    : The configuration's manifest. The selection chooses from its
       `dependencies`.
 
     `explicit` (Null | (AttrSet -> a))
 
-    : The configuration's `ecosystemSrc` argument.
+    : The configuration's selection.
 
     # Type
 
     ```
-    selectedEcosystemSrc :: String -> AttrSet -> Null | (AttrSet -> a) -> Null | a
+    selectedEcosystemSrc ::
+      {
+        context :: String;
+        argument? :: Null | String;
+        ...
+      }
+      -> AttrSet
+      -> Null | (AttrSet -> a)
+      -> Null | a
     ```
 
     # Examples
 
     ```nix
-    selectedEcosystemSrc "caisson.nixos" manifest (
-      dependencies: dependencies.nixpkgs-stable
-    )
+    selectedEcosystemSrc {
+      name = "nixos";
+      context = "caisson.nixos";
+    } manifest (dependencies: dependencies.nixpkgs-stable)
     => manifest.dependencies.nixpkgs-stable
     ```
   */
   selectedEcosystemSrc =
-    context: manifest: explicit:
+    ecosystem: manifest: explicit:
     if explicit == null then
       null
     else if builtins.isFunction explicit then
       explicit (manifest.dependencies or { })
     else
-      throw (notAFunctionRefusalOf context explicit);
+      throw (notAFunctionRefusalOf ecosystem explicit);
 
-  # The message that refuses an `ecosystemSrc` that is not a
-  # function, or null where it is one or is absent.
+  # The message that refuses a selection for `ecosystem` that is not a
+  # function, or null where the selection is a function or is absent.
   notAFunctionRefusalOf =
-    context: explicit:
+    ecosystem: explicit:
+    let
+      argument = argumentOf ecosystem;
+    in
     if explicit == null || builtins.isFunction explicit then
       null
     else
       ''
-        ${context}: `ecosystemSrc` is a function of the dependencies passed to mkLib that
-        returns the source to use, `ecosystemSrc = dependencies: dependencies.<name>;`,
+        ${ecosystem.context}: `${argument}` is a function of the dependencies passed to mkLib that
+        returns the source to use, `${argument} = dependencies: dependencies.<name>;`,
         but got a ${builtins.typeOf explicit}.
       '';
 
@@ -93,13 +116,16 @@ in
     [Ecosystem sources](../concepts/ecosystem-sources.md) describes:
 
     1. [`selectedEcosystemSrc`](#lib.caisson.integrations.selectedEcosystemSrc)
-       applied to the explicit argument;
+       applied to the configuration's selection;
     2. the source that `defaultEcosystemSrc dependencies` returns for
        the name;
     3. the pinned source named exactly `<name>`.
 
     When none of these provides a source, the function throws a
-    message that names the caller and the places it looked.
+    message that names the caller and the places it looked. That
+    message, and the refusal below, name `argument` as the first place.
+    Where `argument` is null, they name `defaultEcosystemSrc` and the
+    dependency named by the key alone.
 
     The function refuses a source that lacks a file listed in `holds`
     or an attribute listed in `publishes`. The refusal names the
@@ -128,6 +154,12 @@ in
 
     : The caller, which the messages name, such as `"caisson.nixos"`.
 
+    `argument` (Null | String; default `"ecosystemSrc"`)
+
+    : The configuration argument that selects the source, such as
+      `"microvmSrc"`, which the messages and the account name. It is
+      null when no configuration argument selects the source.
+
     `holds` ([String | [String]]; _required_)
 
     : The files the source holds. Each is a path relative to the source
@@ -144,7 +176,8 @@ in
 
     `explicit` (Null | (AttrSet -> a); default `null`)
 
-    : The configuration's `ecosystemSrc` argument.
+    : The configuration's selection, the value of the argument that
+      `argument` names.
 
     `manifest` (AttrSet; default the library's manifest)
 
@@ -158,6 +191,7 @@ in
       {
         name :: String;
         context :: String;
+        argument? :: Null | String;
         holds :: [String | [String]];
         publishes? :: [[String]];
       }
@@ -204,8 +238,8 @@ in
     resolves from the same arguments, or null for a source that holds
     and publishes everything listed.
 
-    An `ecosystemSrc` that is not a function is refused before any
-    source is resolved. The function throws when
+    A selection that is not a function is refused before any source is
+    resolved. The function throws when
     `resolveEcosystemSrc` finds no source. `ecosystemAccountOf` called
     with `holds` returns the refusal as `refusal` beside the account. A
     configuration whose `evaluate` returns such an account under
@@ -229,6 +263,12 @@ in
 
     : The caller, which the messages name, such as `"caisson.nixos"`.
 
+    `argument` (Null | String; default `"ecosystemSrc"`)
+
+    : The configuration argument that selects the source, which the
+      messages name. It is null when no configuration argument selects
+      the source.
+
     `holds` ([String | [String]]; _required_)
 
     : The files the source holds. Each is a path relative to the source
@@ -243,7 +283,8 @@ in
 
     `explicit` (Null | (AttrSet -> a); default `null`)
 
-    : The configuration's `ecosystemSrc` argument.
+    : The configuration's selection, the value of the argument that
+      `argument` names.
 
     `manifest` (AttrSet; default the library's manifest)
 
@@ -257,6 +298,7 @@ in
       {
         name :: String;
         context :: String;
+        argument? :: Null | String;
         holds :: [String | [String]];
         publishes? :: [[String]];
       }
@@ -271,6 +313,7 @@ in
     {
       name,
       context,
+      argument ? "ecosystemSrc",
       holds,
       publishes ? [ ],
     }@ecosystem:
@@ -279,41 +322,53 @@ in
       manifest ? final.caisson-core.libManifest or { },
     }@args:
     let
-      notAFunction = notAFunctionRefusalOf context explicit;
+      notAFunction = notAFunctionRefusalOf ecosystem explicit;
     in
     if notAFunction != null then
       notAFunction
     else
       checkEcosystemSrc {
-        inherit context holds publishes;
+        inherit
+          context
+          argument
+          holds
+          publishes
+          ;
         key = name;
         what = ecosystemUserOf manifest;
         source = ecosystemSourceOf (
-          ecosystemAccountOf { inherit name context; } { inherit explicit manifest; }
+          ecosystemAccountOf { inherit name context argument; } { inherit explicit manifest; }
         );
       } (resolvedEcosystemSrc ecosystem args);
 
   # The source the layered resolution finds, unchecked, or the miss.
   resolvedEcosystemSrc =
-    { name, context, ... }:
+    { name, context, ... }@ecosystem:
     {
       explicit ? null,
       manifest ? final.caisson-core.libManifest or { },
     }:
     let
+      argument = argumentOf ecosystem;
       resolved = final.caisson-core.resolve {
         inherit name;
-        explicit = selectedEcosystemSrc context manifest explicit;
+        explicit = selectedEcosystemSrc ecosystem manifest explicit;
         defaults = manifest.defaultEcosystemSrc or { };
         dependencies = manifest.dependencies or { };
       };
     in
     if resolved != null then
       resolved
+    else if argument == null then
+      throw ''
+        ${context}: no ${name} ecosystem source. Return a `${name}` from the
+        `defaultEcosystemSrc` function of the mkLib call, or pin a dependency named
+        `${name}` in the `dependencies` passed to mkLib.
+      ''
     else
       throw ''
         ${context}: no ${name} ecosystem source. Select one with
-        `ecosystemSrc = dependencies: dependencies.<name>;` on the configuration,
+        `${argument} = dependencies: dependencies.<name>;` on the configuration,
         return a `${name}` from the `defaultEcosystemSrc` function of the
         mkLib call, or pin a dependency named `${name}` in the `dependencies` passed
         to mkLib.
@@ -393,7 +448,8 @@ in
   # its manifest records it under `ecosystems.<name>`. It takes the
   # arguments `resolveEcosystemSrc` takes and follows the same
   # order. `from` names the declaration that supplied the source:
-  # `ecosystemSrc` for the selection of the configuration,
+  # the configuration argument that selects it (`ecosystemSrc`, or the
+  # ecosystem's `argument`) for the configuration's selection,
   # `defaultEcosystemSrc` for the selection on mkLib, and
   # `dependencies` for the dependency the flake pins under exactly that name.
   # `source` is the name of that dependency among the pinned dependencies,
@@ -415,10 +471,10 @@ in
       account =
         if explicit != null then
           {
-            from = "ecosystemSrc";
+            from = argumentOf ecosystem;
             source = final.caisson-core.selectedSourceName {
               inherit dependencies;
-              selection = dependencies: selectedEcosystemSrc context { inherit dependencies; } explicit;
+              selection = dependencies: selectedEcosystemSrc ecosystem { inherit dependencies; } explicit;
             };
           }
         else if (manifest.defaultEcosystemSrc or { }) ? ${name} then

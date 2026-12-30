@@ -15,12 +15,13 @@
 #
 # When the resource holds such a NixOS configuration, the adapter makes
 # the resource an `exec` resource of NixOps4's `local` provider, unless
-# the resource sets `type` itself. Its inputs copy the toplevel of the
-# configuration to the computer it describes with `nix copy` and run
-# its `bin/apply switch` over SSH. The SSH settings are the options
-# nixops4-nixos declares, under the same names: `ssh.user`, `ssh.host`,
-# `ssh.hostPublicKey`, `ssh.opts`, `copy.substituteOnDestination` and
-# `sudo.enable`. `ssh.host` defaults to the name of the resource. The
+# the resource sets `type`. The provider comes from the NixOps4 source
+# that the resource resolved (`ecosystemSrc`). The resource's inputs
+# copy the toplevel of the configuration to the computer it describes
+# with `nix copy` and run its `bin/apply switch` over SSH. The SSH
+# settings are the options nixops4-nixos declares, under the same
+# names: `ssh.user`, `ssh.host`, `ssh.hostPublicKey`, `ssh.opts`,
+# `copy.substituteOnDestination`, and `sudo.enable`. `ssh.host` defaults to the name of the resource. The
 # shell that runs the script is `bash` from the package set caisson
 # selects for the resource, for the system NixOps4 runs providers on.
 #
@@ -78,10 +79,6 @@ let
   knownHosts = builtins.toFile "known_hosts" ''
     ${config.ssh.host} ${config.ssh.hostPublicKey}
   '';
-  src = lib.caisson.caisson-nixops4-resource.ecosystemSrcOf {
-    explicit = null;
-    inherit manifest;
-  };
   bash = lib.getExe (lib.caisson.caisson-nixops4-resource.pkgsFor manifest resourceProviderSystem)
     .bash;
 in
@@ -141,7 +138,7 @@ in
     # NixOps4's `local` provider, whose `exec` type deploys the
     # configuration. A resource that declares `providers.local` or sets
     # `type` replaces them.
-    providers.local = lib.mkDefault src.modules.nixops4Provider.local;
+    providers.local = lib.mkDefault config.ecosystemSrc.modules.nixops4Provider.local;
     type = lib.mkDefault providers.local.exec;
     nixos.configuration = nixos;
     inputs = {

@@ -538,11 +538,12 @@ in
   #   `default`;
   # - `default`: the default selection of the class for this
   #   configuration, whatever the act, as
-  #   `{ key; level; file; }` entries: first the entries of the
-  #   registry named `default`, with a null `level` and `file`,
-  #   then what each level above added
+  #   `{ key; level; file; project; }` entries: first the entries of
+  #   the registry named `default`, with a null `level`, `file`, and
+  #   `project`, then what each level above added
   #   (`caisson.forChildren.extraDefaultModuleImports`), with the
-  #   name path of the level and the file that defines it, then
+  #   name path of the level, the file that defines it, and the
+  #   project whose source holds that file (`projectOfFile`), then
   #   what each level above added for the nearest configurations of
   #   the class where this configuration is one of them
   #   (`caisson.forNearestChildren.extraDefaultModuleImports`), with
@@ -590,11 +591,13 @@ in
             key = keyOf pair.module;
             level = null;
             file = null;
+            project = null;
           }
         else
           {
             key = keyOf pair.module;
             inherit (pair.entry) level file;
+            project = pair.entry.project or null;
           }
           // (if pair.entry.nearest or false then { nearest = true; } else { })
           // (if pair.entry.direct or false then { direct = true; } else { })

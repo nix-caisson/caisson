@@ -22,6 +22,9 @@ let
   ecosystem = {
     name = "disko";
     context = "caisson's `disko` NixOS module";
+    # The source this module resolves comes from the composition
+    # alone.
+    argument = null;
     holds = [ "module.nix" ];
   };
 

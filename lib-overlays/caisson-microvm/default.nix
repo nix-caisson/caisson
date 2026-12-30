@@ -244,18 +244,13 @@
             ecosystemArgs ? null,
           }@args:
           configuration args;
-        # What the upstream-compatible microvm integration and the
-        # host module build on, so all of them read microvm.nix the
-        # same way.
+        # What the upstream-compatible microvm integration builds on,
+        # so it reads microvm.nix as this integration does.
         extra = {
-          # The microvm.nix source of a configuration: `explicit` when
-          # given, else what the composition declares or pins under the
-          # name `microvm`, as recorded on `manifest`; refused when it
-          # is no microvm.nix source.
-          inherit ecosystemSrcOf;
-          # Where that microvm.nix source came from, from the same
-          # arguments.
-          inherit ecosystemAccountOf;
+          # The microvm.nix ecosystem: its key and the files a source
+          # holds. The microvm integration resolves it with a different
+          # `context` and `argument`.
+          inherit ecosystem;
         };
       };
     in

@@ -234,6 +234,26 @@
           };
         };
 
+      # The module that declares `ecosystemSrc`, the NixOps4 source
+      # `src` that the resource resolved, for the resource modules that
+      # read the source, such as the NixOS adapter.
+      ecosystemSrcModule =
+        src:
+        { lib, ... }:
+        {
+          options.ecosystemSrc = lib.mkOption {
+            type = lib.types.raw;
+            readOnly = true;
+            internal = true;
+            description = ''
+              The resource's NixOps4 source: the source its
+              `ecosystemSrc` selects, else the source the composition
+              declares or pins under the name `nixops4`.
+            '';
+          };
+          config.ecosystemSrc = src;
+        };
+
       # A resource configuration of the module class `class`, evaluated
       # with the modules `baseModules` returns for the NixOps4 source
       # and the member path, and the settings the constructor received.
@@ -400,6 +420,11 @@
               key = "caisson.${resourceType}.resourceOptions";
               file = "caisson-${resourceType}:resourceOptions";
               module = resourceOptions;
+            })
+            (final.caisson.integrations.caissonModule {
+              key = "caisson.${resourceType}.ecosystemSrc";
+              file = "caisson-${resourceType}:ecosystemSrc";
+              module = ecosystemSrcModule src;
             })
           ];
       };
