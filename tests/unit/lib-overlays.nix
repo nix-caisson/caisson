@@ -1484,6 +1484,162 @@ in
       expected = true;
     };
 
+    # A selection that returns null and a `defaultEcosystemSrc` entry
+    # that is null give no source, and the next place is used. The
+    # manifest records the place that supplied the source.
+    "test: a null ecosystem source selection uses the next place and records it" = {
+      expr =
+        let
+          configuration =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                nixpkgs = ./nixpkgs-stub;
+              };
+              systems = [ "x86_64-darwin" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgSets = lib: {
+                nullSelection = lib.caisson.nixpkgs.mkConfiguration {
+                  configModule = { };
+                  ecosystemSrc = _dependencies: null;
+                };
+              };
+            }).caisson-core.libManifest.pkgSets.nullSelection;
+        in
+        {
+          inherit (configuration.ecosystems.nixpkgs) from source;
+          inherit (configuration.children.nixpkgs.x86_64-darwin.value) system;
+        };
+      expected = {
+        from = "dependencies";
+        source = "nixpkgs";
+        system = "x86_64-darwin";
+      };
+    };
+
+    "test: a null defaultEcosystemSrc entry uses the pinned dependency" = {
+      expr =
+        let
+          composition = mkTestLib {
+            dependencies = mockDependencies // {
+              nixpkgs = ./nixpkgs-stub;
+            };
+            defaultEcosystemSrc = dependencies: {
+              inherit (dependencies) nixpkgs-lib;
+              nixpkgs = null;
+            };
+            systems = [ "x86_64-darwin" ];
+            libOverlays = _lib: {
+              nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+            };
+            pkgSets = lib: { default = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; }; };
+          };
+          configuration = composition.caisson-core.libManifest.pkgSets.default;
+        in
+        {
+          inherit (configuration.ecosystems.nixpkgs) from source;
+          inherit (configuration.children.nixpkgs.x86_64-darwin.value) system;
+          ecosystemSrc = composition.caisson-core.ecosystemSrc "nixpkgs" == ./nixpkgs-stub;
+        };
+      expected = {
+        from = "dependencies";
+        source = "nixpkgs";
+        system = "x86_64-darwin";
+        ecosystemSrc = true;
+      };
+    };
+
+    # The account names the dependency that `resolveEcosystemSrc`
+    # resolves, for each place a null selection or a null default
+    # falls through to.
+    "test: the ecosystem account names the dependency a null selection resolves to" = {
+      expr =
+        let
+          ecosystem = {
+            name = "probe";
+            context = "probe";
+            holds = [ ];
+          };
+          dependencies = {
+            probe.outPath = ./nixpkgs-stub;
+            chosen.outPath = ./home-manager-stub;
+          };
+          resolvedName =
+            args:
+            let
+              account = caisson.integrations.ecosystemAccountOf ecosystem args;
+              resolved = caisson.integrations.resolveEcosystemSrc ecosystem args;
+            in
+            {
+              inherit (account) from source;
+              matches = resolved.outPath == dependencies.${account.source}.outPath;
+            };
+        in
+        {
+          nullSelection = resolvedName {
+            explicit = _dependencies: null;
+            manifest = { inherit dependencies; };
+          };
+          nullDefault = resolvedName {
+            explicit = _dependencies: null;
+            manifest = {
+              inherit dependencies;
+              defaultEcosystemSrc.probe = null;
+            };
+          };
+          defaultAfterNullSelection = resolvedName {
+            explicit = _dependencies: null;
+            manifest = {
+              inherit dependencies;
+              defaultEcosystemSrc.probe = dependencies.chosen;
+              defaultEcosystemSrcNames.probe = "chosen";
+            };
+          };
+        };
+      expected = {
+        nullSelection = {
+          from = "dependencies";
+          source = "probe";
+          matches = true;
+        };
+        nullDefault = {
+          from = "dependencies";
+          source = "probe";
+          matches = true;
+        };
+        defaultAfterNullSelection = {
+          from = "defaultEcosystemSrc";
+          source = "chosen";
+          matches = true;
+        };
+      };
+    };
+
+    "test: an ecosystem source that every place gives as null is refused" = {
+      expr =
+        (mkTestLib {
+          defaultEcosystemSrc = dependencies: {
+            inherit (dependencies) nixpkgs-lib;
+            nixpkgs = null;
+          };
+          systems = [ "x86_64-darwin" ];
+          libOverlays = _lib: {
+            nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+          };
+          pkgSets = lib: {
+            nullSelection = lib.caisson.nixpkgs.mkConfiguration {
+              configModule = { };
+              ecosystemSrc = _dependencies: null;
+            };
+          };
+        }).caisson-core.libManifest.pkgSets.nullSelection.children.nixpkgs.x86_64-darwin.value.system;
+      expectedError = {
+        type = "ThrownError";
+        msg = "no nixpkgs ecosystem source";
+      };
+    };
+
     "test: modules.flake attrset receives working modules in flake-parts.mkTopConfiguration" = {
       expr =
         let
@@ -2312,6 +2468,73 @@ in
     "test: an integration over the class of another has the types of the owner" = {
       expr = builtins.mapAttrs (_: type: type.description) lib.caisson.nixos-minimal.types;
       expected = builtins.mapAttrs (_: type: type.description) lib.caisson.nixos.types;
+    };
+
+    # The types an integration adds are added to its module type and
+    # its configuration type.
+    "test: the nixpkgs integration has its own types beside the module and configuration types" = {
+      expr = builtins.attrNames lib.caisson.nixpkgs.types;
+      expected = [
+        "configuration"
+        "module"
+        "nixpkgs"
+        "nixpkgsOverlay"
+      ];
+    };
+
+    # An integration's overlay merges its `types` over the `types` an
+    # earlier overlay put in its namespace.
+    "test: a type an earlier overlay adds to lib.caisson.nixos.types stays" = {
+      expr =
+        let
+          composed = mkTestLib {
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+              nixos-minimal = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos-minimal");
+              extra = mkLibOverlay (
+                { ... }:
+                {
+                  overlay = _final: prev: {
+                    caisson = (prev.caisson or { }) // {
+                      nixos = (prev.caisson.nixos or { }) // {
+                        types.extra = "kept";
+                      };
+                      nixos-minimal = (prev.caisson.nixos-minimal or { }) // {
+                        types.extra = "kept";
+                      };
+                    };
+                  };
+                }
+              );
+            };
+            libOverlayImports =
+              coreLib:
+              let
+                registered = coreLib.caisson-core.libManifest.libOverlays;
+              in
+              [
+                registered.extra
+                registered.nixos
+                registered.nixos-minimal
+              ];
+          };
+        in
+        {
+          nixos = builtins.attrNames composed.caisson.nixos.types;
+          nixos-minimal = builtins.attrNames composed.caisson.nixos-minimal.types;
+        };
+      expected = {
+        nixos = [
+          "configuration"
+          "extra"
+          "module"
+        ];
+        nixos-minimal = [
+          "configuration"
+          "extra"
+          "module"
+        ];
+      };
     };
 
     "test: the module type takes a registered module of its class" = {
@@ -12865,6 +13088,64 @@ in
             }) integrationNames
           );
         };
+
+      # Each entry point takes the caisson-shaped arguments its
+      # integration needs: an integration that resolves no ecosystem
+      # source takes no `ecosystemSrc`, colmena takes its hive in place
+      # of `configModule`, and a package config takes no `defaultPkgs`.
+      "test: each entry point takes the caisson-shaped arguments but the documented exceptions" = {
+        expr =
+          let
+            names = integrationNames ++ [
+              "nixpkgs"
+              "colmena"
+            ];
+            shaped = [
+              "configModule"
+              "defaultPkgs"
+              "ecosystemSrc"
+              "extraModuleImports"
+              "moduleImports"
+            ];
+          in
+          builtins.listToAttrs (
+            builtins.map (name: {
+              inherit name;
+              value = builtins.filter (
+                argument: builtins.functionArgs lib.caisson.${name}.mkConfiguration ? ${argument}
+              ) shaped;
+            }) names
+          );
+        expected =
+          let
+            names = integrationNames ++ [
+              "nixpkgs"
+              "colmena"
+            ];
+            shaped = [
+              "configModule"
+              "defaultPkgs"
+              "ecosystemSrc"
+              "extraModuleImports"
+              "moduleImports"
+            ];
+            without = absent: builtins.filter (argument: !(builtins.elem argument absent)) shaped;
+            exceptions = {
+              structural = [ "ecosystemSrc" ];
+              nemacs = [ "ecosystemSrc" ];
+              caisson-facter = [ "ecosystemSrc" ];
+              nix-unit = [ "ecosystemSrc" ];
+              colmena = [ "configModule" ];
+              nixpkgs = [ "defaultPkgs" ];
+            };
+          in
+          builtins.listToAttrs (
+            builtins.map (name: {
+              inherit name;
+              value = without (exceptions.${name} or [ ]);
+            }) names
+          );
+      };
 
       "test: mkConfigurationFull takes the arguments of nixos.mkConfiguration" = {
         expr = builtins.functionArgs lib.caisson.nixos.mkConfigurationFull;
