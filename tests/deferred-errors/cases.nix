@@ -199,7 +199,8 @@ let
     top.caisson.manifest.children.system.${system}.children.${integration}.box;
 
   # The value of the microvm configuration `box`, whose NixOS source is
-  # the stand-in source of tests/unit, with the `microvmSrc` `microvmSrc`.
+  # the stand-in source of tests/unit and whose `microvmSrc` is the
+  # argument `microvmSrc`.
   microvmValue =
     microvmSrc:
     (stubManifest "nixos" { } (
@@ -602,11 +603,11 @@ in
     message = "caisson.system-manager: the `nixos` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nixos/modules/config/nix.nix`.";
   };
 
-  # A key that no argument of a configuration selects is refused with
-  # the declarations that select it: the `defaultEcosystemSrc` function
-  # of the mkLib call and the dependency named by the key. The
-  # `ecosystemSrc` of a system-manager configuration selects its
-  # system-manager source, and not its `nixos` source.
+  # A key that no configuration argument selects is refused with the
+  # declarations that select it: the `defaultEcosystemSrc` function of
+  # the mkLib call and the dependency named by the key. A system-manager
+  # configuration's `ecosystemSrc` selects its system-manager source,
+  # and the `nixos` source comes from the composition.
   systemManagerNixosSourceRemedies = {
     value = stubSourceValue "system-manager" {
       nixos = without ./sources/nixos nixosFiles;
@@ -614,8 +615,8 @@ in
     message = "Return such a source as `nixos` from the `defaultEcosystemSrc` function of the mkLib";
   };
 
-  # The `ecosystemSrc` of a nix-darwin configuration selects its
-  # nix-darwin source, and not its `nixpkgs` source.
+  # A nix-darwin configuration's `ecosystemSrc` selects its nix-darwin
+  # source, and the `nixpkgs` source comes from the composition.
   darwinNixpkgsSourceRemedies = {
     value = stubSourceValue "nix-darwin" {
       nix-darwin = ./sources/nix-darwin;
@@ -624,13 +625,13 @@ in
     message = "Return such a source as `nixpkgs` from the `defaultEcosystemSrc` function of the mkLib";
   };
 
-  # The `microvmSrc` of a microvm configuration selects its microvm.nix
-  # source, so its refusals name `microvmSrc` and the constructor that
-  # takes it: a `microvmSrc` that is not a function, and a source of
-  # another ecosystem, which the remedy and the line that says how the
-  # source was selected name it for. Each `message` stands two lines
-  # above `value`, so the code that the error shows around `value`
-  # does not hold it.
+  # A microvm configuration's `microvmSrc` selects its microvm.nix
+  # source, so the refusals of a `microvmSrc` that is not a function and
+  # of a source of another ecosystem name `microvmSrc` and the
+  # constructor that takes it. For a source of another ecosystem, the
+  # remedy and the line that says how the source was selected name
+  # `microvmSrc`. Each `message` stands two lines above `value`, so the
+  # code that the error shows around `value` leaves the message out.
   microvmSrcNotAFunction = {
     message = "lib.caisson.microvm.mkConfiguration: `microvmSrc` is a function of the dependencies passed to mkLib that";
     # A `microvmSrc` that is a string.
@@ -647,10 +648,10 @@ in
     value = microvmValue (_dependencies: ./sources/hjem);
   };
 
-  # A NixOS module of caisson that reads a source the composition
-  # declares refuses a source of another ecosystem with the declarations
-  # that select it, since no argument of a configuration selects it:
-  # here the `disko` module, given the stub hjem source as `disko`.
+  # A caisson NixOS module that reads a source the composition declares
+  # refuses a source of another ecosystem with the declarations that
+  # select it, since no configuration argument selects it. Here the
+  # `disko` module gets the stub hjem source as `disko`.
   nixosModuleSourceRemedies = {
     value =
       (stubManifest "nixos" { disko = ./sources/hjem; } (

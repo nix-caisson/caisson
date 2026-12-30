@@ -38,11 +38,11 @@
 # composition declares or pins under the name `microvm`. A guest runs on
 # the microvm.nix source its configuration resolved: the source of its
 # caisson-microvm configuration, or the `microvmSrc` of a guest of the
-# microvm integration. The host refuses a guest whose source is not the
-# source of the host module, so the host module and the guest module of
-# a guest come from one microvm.nix. The imports of the host cannot read
-# the guests, which are read from the evaluation those imports are part
-# of.
+# microvm integration. The host refuses a guest whose source differs
+# from the host module's source, so a guest's guest module and the host
+# module come from the same microvm.nix. The host's imports cannot read
+# the guests, because the guests are read from the evaluation that those
+# imports are part of.
 { ... }:
 {
   config,
@@ -60,8 +60,8 @@ let
   ecosystem = {
     name = "microvm";
     inherit context;
-    # No argument of a configuration selects the source this module
-    # resolves.
+    # The source this module resolves comes from the composition
+    # alone.
     argument = null;
     holds = [ "nixos-modules/host/default.nix" ];
   };
@@ -194,8 +194,8 @@ in
           `${toString guests.${name}.src}`, and ${context} imports microvm.nix's
           host module from `${toString src}`, the source the composition declares or
           pins under the name `microvm`. Give the guest that source, or return the
-          source of the guest as `microvm` from the `defaultEcosystemSrc` function of
-          the mkLib call.
+          guest's source as `microvm` from the `defaultEcosystemSrc` function of the
+          mkLib call.
         '';
       }) (builtins.attrNames guests);
   };

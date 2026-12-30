@@ -18,7 +18,7 @@
   context,
   # the ecosystem key, e.g. "nixos"
   key,
-  # the argument of a configuration that selects the source, e.g.
+  # the configuration argument that selects the source, e.g.
   # "ecosystemSrc", or null when no argument selects it
   argument ? "ecosystemSrc",
   # the configuration the source is resolved for, e.g. "the nixos
@@ -35,7 +35,7 @@
   # the sentences that end the message, saying where a source the key
   # takes is selected; by default they name the declarations that a
   # configuration's key is resolved from, in the order they are taken:
-  # `argument`, when it is not null, the `defaultEcosystemSrc` function
+  # `argument` when it is not null, the `defaultEcosystemSrc` function
   # of the mkLib call, and the dependency named `key`
   remedies ?
     if argument == null then

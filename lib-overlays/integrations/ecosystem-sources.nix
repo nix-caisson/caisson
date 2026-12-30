@@ -21,19 +21,20 @@ let
     selectedEcosystemSrc
     ;
 
-  # The argument of a configuration that selects the source of
-  # `ecosystem`: its `argument`, `ecosystemSrc` when it names none, and
-  # null when no argument selects it.
+  # The configuration argument that selects the source of
+  # `ecosystem`: the record's `argument`, which is null when no argument
+  # selects the source, or `ecosystemSrc` when the record has no
+  # `argument`.
   argumentOf = ecosystem: ecosystem.argument or "ecosystemSrc";
 in
 {
-  # The source that the argument of a configuration selecting the
-  # source of `ecosystem` selects: the argument is a function of the
+  # The source that a configuration selects for `ecosystem` with the
+  # argument that `argumentOf` gives. The argument is a function of the
   # dependencies passed to mkLib, as `defaultEcosystemSrc` on mkLib
   # is, so a configuration chooses among the dependencies the flake
-  # pins. Null when the configuration passes none. `manifest` is the
-  # manifest whose `dependencies` it selects from, the manifest of the
-  # configuration.
+  # pins. The source is null when the configuration passes no such
+  # argument. `manifest` is the configuration's manifest, whose
+  # `dependencies` the argument selects from.
   selectedEcosystemSrc =
     ecosystem: manifest: explicit:
     if explicit == null then
@@ -43,8 +44,8 @@ in
     else
       throw (notAFunctionRefusalOf ecosystem explicit);
 
-  # The message that refuses a selection of the source of `ecosystem`
-  # that is not a function, or null where it is one or is absent.
+  # The message that refuses a selection for `ecosystem` that is not a
+  # function, or null where the selection is a function or is absent.
   notAFunctionRefusalOf =
     ecosystem: explicit:
     let
@@ -82,7 +83,7 @@ in
       # names the caller in the messages, e.g.
       # "lib.caisson.nixos.mkConfiguration"
       context,
-      # the argument of a configuration that selects the source, e.g.
+      # the configuration argument that selects the source, e.g.
       # "microvmSrc", or null when no argument selects it
       argument ? "ecosystemSrc",
       # the files the integration reads directly from the source,
@@ -199,9 +200,9 @@ in
   # its manifest records it under `ecosystems.<name>`. It takes the
   # arguments `resolveEcosystemSrc` takes and follows the same
   # order. `from` names the declaration that supplied the source:
-  # the argument of the configuration that selects it (`ecosystemSrc`,
-  # or the `argument` of the ecosystem) for the selection of the
-  # configuration, `defaultEcosystemSrc` for the selection on mkLib, and
+  # the configuration argument that selects it (`ecosystemSrc`, or the
+  # ecosystem's `argument`) for the configuration's selection,
+  # `defaultEcosystemSrc` for the selection on mkLib, and
   # `dependencies` for the dependency the flake pins under exactly that name.
   # `source` is the name of that dependency among the pinned dependencies,
   # where `pin` records its revision, or null where a selection

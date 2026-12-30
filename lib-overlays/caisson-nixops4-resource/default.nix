@@ -235,8 +235,8 @@
         };
 
       # The module that declares `ecosystemSrc`, the NixOps4 source
-      # `src` the resource resolved, for the modules of the resource that
-      # read the source, such as its NixOS adapter.
+      # `src` that the resource resolved, for the resource modules that
+      # read the source, such as the NixOS adapter.
       ecosystemSrcModule =
         src:
         { lib, ... }:
@@ -246,7 +246,7 @@
             readOnly = true;
             internal = true;
             description = ''
-              The NixOps4 source of this resource: the source its
+              The resource's NixOps4 source: the source its
               `ecosystemSrc` selects, else the source the composition
               declares or pins under the name `nixops4`.
             '';

@@ -5857,11 +5857,12 @@ let
       && top.colmenaHive.deploymentConfig.probe.targetHost == "probe"
       && node.pkgs.hello.drvPath == pkgs.hello.drvPath;
 
-    # The `colmena-deployment` NixOS module of a node imports colmena's
-    # modules from the colmena source the caisson-colmena configuration
-    # selects with `ecosystemSrc`, the source that builds the hive. Here
-    # that source is colmena with a `deploymentOptions` module that
-    # also declares the option `marked`, and the node declares it.
+    # A node's `colmena-deployment` NixOS module imports colmena's
+    # modules from the colmena source that the caisson-colmena
+    # configuration selects with `ecosystemSrc`, the source that builds
+    # the hive. Here that source is colmena with a `deploymentOptions`
+    # module that also declares the `marked` option, and the node has
+    # that option.
     colmenaNodesImportTheSourceOfTheirColmenaConfiguration =
       let
         upstream = inputs.colmena.nixosModules.deploymentOptions;
@@ -8549,11 +8550,11 @@ let
       && builtins.all (name: vms.${name}.autostart && !vms.${name}.restartIfChanged) native;
 
     # The `microvm-host` NixOS module imports microvm.nix's host module
-    # from the microvm.nix source of the composition, and refuses a host
-    # with a guest on another source: here a copy of microvm.nix, which a
-    # caisson-microvm configuration selects with `ecosystemSrc` and a
-    # guest of the microvm integration selects with `microvmSrc`. The
-    # guests of a refused host evaluate.
+    # from the composition's microvm.nix source, and refuses a host with
+    # a guest on another source. Here the other source is a copy of
+    # microvm.nix, which a caisson-microvm configuration selects with
+    # `ecosystemSrc` and a guest of the microvm integration selects with
+    # `microvmSrc`. The guests of a refused host evaluate.
     microvmHostRefusesAGuestOnAnotherSource =
       let
         copy = builtins.path {

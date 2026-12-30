@@ -55,8 +55,8 @@
       nixos = final.caisson.nixos;
       native = final.caisson.caisson-microvm;
 
-      # The microvm.nix ecosystem of the native integration, selected
-      # by the `microvmSrc` of a configuration.
+      # The native integration's microvm.nix ecosystem, which a
+      # configuration's `microvmSrc` selects.
       microvmEcosystem = native.ecosystem // {
         context = "lib.caisson.microvm.mkConfiguration";
         argument = "microvmSrc";
@@ -122,11 +122,11 @@
             })
           ];
           # What `nixos-rebuild` reads from a NixOS configuration, the
-          # runner microvm.nix builds for the guest, which the NixOS
-          # configuration that runs the guest installs, and the
-          # microvm.nix source of the guest, which that NixOS
-          # configuration refuses when it is not the source of its
-          # microvm.nix host module.
+          # runner that microvm.nix builds for the guest, and the
+          # guest's microvm.nix source. The NixOS configuration that
+          # runs the guest installs the runner, and refuses the guest
+          # when its source differs from the source of the microvm.nix
+          # host module.
           outputs = {
             toplevel = value.config.system.build.toplevel;
             runner = value.config.microvm.declaredRunner;

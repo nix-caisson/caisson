@@ -85,8 +85,8 @@
       nixosEcosystem = {
         name = "nixos";
         context = "caisson.system-manager";
-        # No argument of a configuration selects it: `ecosystemSrc`
-        # selects the system-manager source.
+        # `ecosystemSrc` selects the system-manager source, so the
+        # nixos source comes from the composition alone.
         argument = null;
         # NixOS' utilities, the modules system-manager imports from
         # NixOS, and the module whose text the bridge below reads.

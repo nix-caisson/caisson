@@ -127,8 +127,9 @@ in
   # class, a list holding an entry for each definition of the class
   # that the value of the option is merged from, with the selection
   # it defines, its file, and the project whose source holds the file
-  # (`projectOfFile`), null where no source holds it. The definitions are those the module
-  # system merges: `mkIf` and `mkMerge` are discharged, the
+  # (`projectOfFile`), null where no source holds it. The definitions
+  # are those the module system merges: `mkIf` and `mkMerge` are
+  # discharged, the
   # definitions of the highest priority (`mkOverride`, `mkDefault`,
   # `mkForce`) are kept, and they are sorted by `mkOrder`.
   # `containerOptions` are the options of the container and

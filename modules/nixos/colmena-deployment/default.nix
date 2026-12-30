@@ -28,12 +28,12 @@
 # colmena.
 #
 # The colmena source is the source of the caisson-colmena configuration
-# the node is nested in, which its `ecosystemSrc` selects, so these
-# options match the colmena that builds the hive. That configuration
-# checked the source. A NixOS configuration nested in no
-# caisson-colmena configuration reads the source the composition
-# declares or pins under the name `colmena`, from the library of the
-# NixOS configuration.
+# that the node is nested in, which that configuration's `ecosystemSrc`
+# selects, so these options match the colmena that builds the hive.
+# That configuration checks the source. A NixOS configuration nested in
+# no caisson-colmena configuration reads the source the composition
+# declares or pins under the name `colmena`, from the NixOS
+# configuration's library.
 { ... }:
 {
   config,
@@ -50,8 +50,8 @@ let
   ecosystem = {
     name = "colmena";
     context = "caisson's `colmena-deployment` NixOS module";
-    # No argument of a configuration selects the source this module
-    # resolves.
+    # The source this record resolves comes from the composition
+    # alone.
     argument = null;
     holds = [ ];
     publishes =

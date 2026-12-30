@@ -53,8 +53,8 @@
       nixpkgsEcosystem = {
         name = "nixpkgs";
         context = "caisson.nix-darwin";
-        # No argument of a configuration selects it: `ecosystemSrc`
-        # selects the nix-darwin source.
+        # `ecosystemSrc` selects the nix-darwin source, so the nixpkgs
+        # source comes from the composition alone.
         argument = null;
         # The nixpkgs tree, which nix-darwin's `nixpkgs.source` names.
         holds = [

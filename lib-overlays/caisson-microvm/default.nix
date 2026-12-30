@@ -245,10 +245,10 @@
           }@args:
           configuration args;
         # What the upstream-compatible microvm integration builds on,
-        # so both integrations read microvm.nix the same way.
+        # so it reads microvm.nix as this integration does.
         extra = {
           # The microvm.nix ecosystem: its key and the files a source
-          # holds. The microvm integration resolves it with its own
+          # holds. The microvm integration resolves it with a different
           # `context` and `argument`.
           inherit ecosystem;
         };
