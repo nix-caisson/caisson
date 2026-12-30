@@ -602,21 +602,29 @@ in
         `closure-lib.caisson.modules.<class>."caisson/core"`.
       '';
       # The entries of the registries of the library that throw when
-      # they are read, as `<registry>.<class>.<name>` or
-      # `<registry>.<name>`, a name quoted where Nix would quote it.
+      # they are read. Each is a record of `name`, the entry as
+      # `<registry>.<class>.<name>` or `<registry>.<name>`, a name
+      # quoted where Nix would quote it, and `attribute`, the attribute
+      # of the library under `root` that gives the entry's error.
       registered = final.caisson-core.libManifest or { };
+      manifestRoot = "lib.caisson-core.libManifest";
+      libRoot = "lib.caisson";
       showName =
         name: if builtins.match "[a-zA-Z_][a-zA-Z0-9_'-]*" name != null then name else builtins.toJSON name;
+      unreadableEntry = root: name: {
+        inherit name;
+        attribute = "${root}.${name}";
+      };
       unreadableIn =
-        prefix: entries:
-        builtins.map (name: "${prefix}.${showName name}") (
+        root: prefix: entries:
+        builtins.map (name: unreadableEntry root "${prefix}.${showName name}") (
           builtins.filter (name: !(builtins.tryEval (builtins.seq entries.${name} true)).success) (
             builtins.attrNames entries
           )
         );
       unreadableByClass =
-        prefix: registry:
-        builtins.concatMap (class: unreadableIn "${prefix}.${showName class}" registry.${class}) (
+        root: prefix: registry:
+        builtins.concatMap (class: unreadableIn root "${prefix}.${showName class}" registry.${class}) (
           builtins.attrNames registry
         );
       # The number of modules `module` loads before any of them is
@@ -670,7 +678,7 @@ in
         in
         builtins.concatMap (
           class:
-          builtins.map (name: "modules.${showName class}.${showName name}") (
+          builtins.map (name: unreadableEntry libRoot "modules.${showName class}.${showName name}") (
             builtins.filter (
               name: !hasInfix "/" name && !(builtins.tryEval (loadedModule registry.${class}.${name})).success
             ) (builtins.attrNames registry.${class})
@@ -679,36 +687,63 @@ in
       # The registry of configurations is read twice: as the manifest
       # holds it, where an entry a directory reader refused throws,
       # and as the library holds it, where an entry of a group that
-      # names no integration throws.
-      unreadable = unique (
-        builtins.concatMap (registry: unreadableByClass registry (registered.${registry} or { })) [
-          "modules"
-          "configs"
-          "evalDataDirs"
-          "sourceDirs"
-        ]
-        ++ unreadableByClass "configs" (final.caisson.configs or { })
-        ++ builtins.concatMap (registry: unreadableIn registry (registered.${registry} or { })) [
-          "libOverlays"
-          "pkgOverlays"
-        ]
-        ++ unimportable
-      );
+      # names no integration throws. An entry is listed once, under the
+      # first of those that throws.
+      unreadable =
+        (builtins.foldl'
+          (
+            listed: entry:
+            if listed.names ? ${entry.name} then
+              listed
+            else
+              {
+                names = listed.names // {
+                  ${entry.name} = true;
+                };
+                entries = listed.entries ++ [ entry ];
+              }
+          )
+          {
+            names = { };
+            entries = [ ];
+          }
+          (
+            builtins.concatMap
+              (registry: unreadableByClass manifestRoot registry (registered.${registry} or { }))
+              [
+                "modules"
+                "configs"
+                "evalDataDirs"
+                "sourceDirs"
+              ]
+            ++ unreadableByClass libRoot "configs" (final.caisson.configs or { })
+            ++
+              builtins.concatMap (registry: unreadableIn manifestRoot registry (registered.${registry} or { }))
+                [
+                  "libOverlays"
+                  "pkgOverlays"
+                ]
+            ++ unimportable
+          )
+        ).entries;
       unreadableMessage = ''
-        caisson: these registry entries throw when they are read:
+        caisson: these registry entries throw when they are read or imported. Evaluate
+        each attribute of the library to see its error:
 
-        ${builtins.concatStringsSep "\n" (builtins.map (name: "  ${name}") unreadable)}
+        ${builtins.concatStringsSep "\n" (builtins.map (entry: "  ${entry.attribute}") unreadable)}
 
         Each entry of a directory that `mkModules`, `mkLibOverlays` or `mkPkgOverlays`
         reads is a directory that holds a default.nix, or a symlink to such a directory.
         Each entry of a directory of a kind that `mkEvalDataDirs` or `mkSourceDirs`
         reads is a directory, or a symlink to a directory. Any other entry of the
         directory throws when it is read. Each group of `configs` names an integration,
-        and an entry of a group that names none throws when it is read. A module whose
-        file throws when it is imported throws when it is read. Reading one of these
-        entries gives its error, which names the file or the group, or is the error of
-        the file. Move each where its error says, fix its file, or register the entries
-        by hand.
+        and an entry of a group that names none throws when it is read. A lib overlay
+        or pkg overlay whose file throws when it is imported throws when it is read. A
+        module whose file throws when it is imported is listed as well. Reading its
+        entry does not throw, and evaluating its attribute shows the error in its
+        `imports`. The error names the file or the group, or is the error of the file.
+        Move each entry where its error says, fix its file, or register the entries by
+        hand.
       '';
       # Finding the undeclared definitions reads the entries, so it
       # waits until every entry can be read.
