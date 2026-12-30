@@ -470,7 +470,7 @@ in
       dependencies = manifest.dependencies or { };
       # A selection that returns null and a null default give no
       # source, as in `resolve`. A selection that is not a function
-      # keeps the selection place, and its `source` carries the
+      # keeps the selection place, and reading its `source` throws the
       # refusal.
       account =
         if

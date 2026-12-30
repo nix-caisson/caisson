@@ -2472,7 +2472,7 @@ in
 
     # The types an integration adds are added to its module type and
     # its configuration type.
-    "test: the nixpkgs integration has its own types beside the module and configuration types" = {
+    "test: the nixpkgs integration adds its types beside the module and configuration types" = {
       expr = builtins.attrNames lib.caisson.nixpkgs.types;
       expected = [
         "configuration"
@@ -2485,7 +2485,7 @@ in
     # An integration's overlay merges its `types` over the `types` an
     # earlier overlay put in its namespace. Each alt integration over
     # the nixos class does too.
-    "test: a type an earlier overlay adds to the types of nixos or an alt over it stays" = {
+    "test: a type an earlier overlay adds to nixos.types or an alt's types stays" = {
       expr =
         let
           composed = mkTestLib {
@@ -12938,9 +12938,9 @@ in
         };
       };
 
-      # The types in an alt's `extra.types` are added to the types of
-      # the owner, as `mkIntegration` adds its `extra.types`.
-      "test: an alt's extra types are added to the types of the owner" = {
+      # The types in an alt's `extra.types` are added to the owner's
+      # types, as `mkIntegration` adds its `extra.types`.
+      "test: an alt's extra types are added to the owner's types" = {
         expr =
           builtins.attrNames
             (declaringLib.caisson.integrations.mkAltIntegration {
