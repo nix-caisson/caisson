@@ -150,6 +150,8 @@ let
     "mkMemoizedDerivationRead"
     "mkModule"
     "mkModules"
+    "mkPackage"
+    "mkPackages"
     "mkPkgOverlay"
     "mkPkgOverlays"
     "mkSourceDir"
@@ -167,6 +169,8 @@ let
     "nixpkgs"
     "nixvim"
     "nvf"
+    "packagesFromDirectory"
+    "packagesFromShardedDirectory"
     "pins"
     "pkgOverlays"
     "pkgOverlaysFor"
@@ -197,6 +201,8 @@ let
     "mkLibOverlays"
     "mkModule"
     "mkModules"
+    "mkPackage"
+    "mkPackages"
     "mkSourceDir"
     "mkSourceDirs"
     "pkgsManifest"
@@ -286,6 +292,25 @@ let
       inherit (manifest) evalDataDirs sourceDirs;
       pkgSets = builtins.attrNames manifest.pkgSets;
     };
+
+  # A project laid out with packages/, read by `conventions`: its root
+  # packages, packages under `kdePackages`, `haskellPackages`, a
+  # segment the package set lacks, and the scopes its core package
+  # overlay adds (packages/project). Its package set and its flake.
+  packagesProjectPath = ./packages/project;
+  packagesLib = inputs.caisson.lib.caisson.mkLib (
+    conventionsLibArgs
+    // {
+      name = "topside";
+      root = {
+        outPath = packagesProjectPath;
+        path = packagesProjectPath;
+        dirty = false;
+      };
+    }
+  );
+  packagesSet = packagesLib.caisson.nixpkgs.pkgSets.default.children.nixpkgs.x86_64-linux.value;
+  packagesTop = packagesLib.caisson.flake-parts.mkTopConfiguration { configModule = { }; };
 
   minimalNixosBase =
     { ... }:
@@ -5298,6 +5323,7 @@ let
             evalDataDirs = lib: lib.caisson.mkEvalDataDirs (root + "/eval-data-dirs");
             sourceDirs = lib: lib.caisson.mkSourceDirs (root + "/source-dirs");
             pkgSets = lib: lib.caisson.nixpkgs.mkConfigurations { };
+            packages = inputs.caisson.lib.caisson.packagesFromDirectory (root + "/packages");
           }
         );
         registered = conventionsRegistriesOf byConventions;
@@ -5307,6 +5333,7 @@ let
         "evalDataDirs"
         "libOverlays"
         "modules"
+        "packages"
         "pkgOverlays"
         "pkgSets"
         "sourceDirs"
@@ -11507,48 +11534,226 @@ let
           nixos = declared;
         };
 
+    # `packagesFromDirectory` lists the directories of a packages
+    # directory and reads each as an attribute path, a quoted segment
+    # included, and leaves out a file beside them.
+    # `packagesFromShardedDirectory` reads the directories one level
+    # down, a package under the wrong shard included under its name. A
+    # directory that does not exist registers nothing.
+    packagesReadersReadTheLayout =
+      let
+        flat = inputs.caisson.lib.caisson.packagesFromDirectory (packagesProjectPath + "/packages");
+        sharded = inputs.caisson.lib.caisson.packagesFromShardedDirectory ./packages/sharded;
+      in
+      builtins.attrNames flat == [
+        "haskellPackages.probeHs"
+        "hello"
+        "kdePackages.kate"
+        "kdePackages.qtProbe"
+        "libProbe"
+        "probeNonScope.direct"
+        "probeNonScope.packages.probeSet.atSet"
+        "probeOuter.atOuter"
+        "probeOuter.probeInner.atInner"
+        ''probeTools."probe.js"''
+        "qtbase"
+        "topside"
+        "user"
+      ]
+      && flat."kdePackages.qtProbe" == packagesProjectPath + "/packages/kdePackages.qtProbe/package.nix"
+      &&
+        sharded == {
+          "kdePackages.qtTopside" = ./packages/sharded/qt/kdePackages.qtTopside/package.nix;
+          hello = ./packages/sharded/zz/hello/package.nix;
+          topside = ./packages/sharded/to/topside/package.nix;
+        }
+      && inputs.caisson.lib.caisson.packagesFromDirectory ./packages/absent == { }
+      && inputs.caisson.lib.caisson.packagesFromShardedDirectory ./packages/absent == { };
+
+    # The lookup at depth 1: a package of the subscope of `kdePackages`
+    # gets a member of the subscope before the member of `kdePackages`
+    # of that name, a member of `kdePackages` before the root package
+    # of that name, and a root package before the attribute of the set
+    # of that name.
+    packagesLookupAtDepthOne =
+      let
+        probe = packagesSet.topside.kdePackages.topside-kdePackages.qtProbe;
+      in
+      probe.kate.projectKate or false
+      && probe.qtbase.drvPath == packagesSet.kdePackages.qtbase.drvPath
+      && probe.topside.drvPath == packagesSet.topside.topside.drvPath
+      && probe.hello.projectHello or false;
+
+    # The lookup at depth 2, in a `makeScope` scope inside a `makeScope`
+    # scope: the inner scope's members, the project's package at the
+    # outer path, the outer scope's members, then the root packages. A
+    # member of the inner scope wins over the member of the outer
+    # scope of the same name.
+    packagesLookupAtDepthTwo =
+      let
+        atInner = packagesSet.topside.probeOuter.probeInner.topside-probeInner.atInner;
+      in
+      atInner.innerMember == "inner"
+      && atInner.outerMember == "outer"
+      && atInner.shared == "inner"
+      && atInner.atOuter.drvPath == packagesSet.topside.probeOuter.topside-probeOuter.atOuter.drvPath
+      && atInner.topside.drvPath == packagesSet.topside.topside.drvPath
+      # The scopes keep their members, and the inner scope is the node
+      # of the inner path.
+      && packagesSet.topside.probeOuter.outerMember == "outer"
+      && packagesSet.topside.probeOuter.probeInner.innerMember == "inner"
+      && packagesSet.topside.probeOuter.probeInner ? topside-probeInner;
+
+    # Segments that are not scopes add no subscope and no lookup layer:
+    # `probeNonScope` and `probeNonScope.packages` are nested through,
+    # their other attributes kept, and the package beneath them looks
+    # up the scope it is in and then the root packages. A package
+    # directly under a set that is not a scope, or under a segment the
+    # set lacks, gets a fresh subscope.
+    packagesNonScopeSegments =
+      let
+        node = packagesSet.topside.probeNonScope;
+        atSet = node.packages.probeSet.topside-probeSet.atSet;
+      in
+      atSet.setMember == "set"
+      && atSet.topside.drvPath == packagesSet.topside.topside.drvPath
+      && node.untouched == "kept"
+      && !(node.packages ? topside-packages)
+      && node.topside-probeNonScope.direct.topside.drvPath == packagesSet.topside.topside.drvPath
+      &&
+        packagesSet.topside.probeTools.topside-probeTools."probe.js".topside.drvPath
+        == packagesSet.topside.topside.drvPath;
+
+    # A root package shadows the attribute of the set of its name for
+    # the project's packages, and for nothing of nixpkgs: `pkgs.hello`
+    # and the packages of nixpkgs keep their derivations.
+    packagesShadowANixpkgsName =
+      packagesSet.topside.user.hello.projectHello or false
+      && packagesSet.hello.pname == "hello"
+      && !(packagesSet.hello ? projectHello)
+      && packagesSet.topside.hello.projectHello;
+
+    # `topside` the package inside the `topside` scope: a package that
+    # asks for `topside` gets the package, not the scope.
+    packagesProjectNamedPackage =
+      packagesSet.topside.topside.name == "topside"
+      && packagesSet.topside.user.topside.drvPath == packagesSet.topside.topside.drvPath
+      && packagesSet.topside.user.topside ? outPath;
+
+    # A package of nixpkgs in the node of `kdePackages` has the
+    # derivation it has in `kdePackages`, a member the subscope
+    # shadows included.
+    packagesKeepNixpkgsDerivations =
+      builtins.all
+        (name: packagesSet.topside.kdePackages.${name}.drvPath == packagesSet.kdePackages.${name}.drvPath)
+        [
+          "kate"
+          "qtbase"
+          "dolphin"
+        ];
+
+    # In `haskellPackages`, a set with `extend` and no `overrideScope`,
+    # the subscope is added through `extend`, and a Haskell package
+    # written as nixpkgs writes them evaluates in it, with `zlib` the
+    # Haskell library of the set. The Haskell packages of nixpkgs keep
+    # their derivations. The check `packages-haskell-subscope` builds
+    # the package.
+    packagesHaskellSubscope =
+      let
+        node = packagesSet.topside.haskellPackages;
+        probe = node.topside-haskellPackages.probeHs;
+      in
+      !(packagesSet.haskellPackages ? overrideScope)
+      && builtins.isString probe.drvPath
+      && builtins.elem packagesSet.haskellPackages.zlib (
+        probe.getCabalDeps.executableHaskellDepends or [ ]
+      )
+      && builtins.all (name: node.${name}.drvPath == packagesSet.haskellPackages.${name}.drvPath) [
+        "aeson"
+        "zlib"
+        "lens"
+      ];
+
+    # The `lib` a package.nix receives is the library of the project,
+    # with `lib.caisson` and its source directories.
+    packagesLibIsTheLibrary =
+      packagesSet.topside.libProbe.hasCaisson && packagesSet.topside.libProbe.crates == [ "probe" ];
+
+    # The flake's `packages` output is flat, keyed by the attribute path
+    # written in Nix syntax, and holds the derivations of the package
+    # set; the packages join the registry as the package overlay
+    # `default`.
+    packagesFlatOutput =
+      let
+        packages = packagesTop.packages.x86_64-linux;
+      in
+      builtins.attrNames packages == [
+        "haskellPackages.probeHs"
+        "hello"
+        "kdePackages.kate"
+        "kdePackages.qtProbe"
+        "libProbe"
+        "probeNonScope.direct"
+        "probeNonScope.packages.probeSet.atSet"
+        "probeOuter.atOuter"
+        "probeOuter.probeInner.atInner"
+        ''probeTools."probe.js"''
+        "qtbase"
+        "topside"
+        "user"
+      ]
+      &&
+        packages."kdePackages.qtProbe".drvPath
+        == packagesSet.topside.kdePackages.topside-kdePackages.qtProbe.drvPath
+      && packages.topside.drvPath == packagesSet.topside.topside.drvPath
+      && packagesLib.caisson-core.libManifest.pkgOverlays ? default;
+
+    # A package overlay `default` the call registers wins over the
+    # overlay of the packages, a composition without packages
+    # registers none, and a `conventions` without a `packages` field
+    # gives no packages.
+    packagesDefaultEntry =
+      let
+        root = {
+          outPath = packagesProjectPath;
+          path = packagesProjectPath;
+          dirty = false;
+        };
+        libWith = args: inputs.caisson.lib.caisson.mkLib (conventionsLibArgs // { inherit root; } // args);
+        mine = libWith {
+          pkgOverlays = lib: {
+            default = lib.caisson.mkPkgOverlay (_: {
+              overlay = _final: _prev: { pinnedWorldMine = true; };
+            });
+          };
+        };
+        withoutPackages = libWith { packages = { }; };
+        olderConventions = libWith {
+          conventions = path: { pkgOverlays = lib: lib.caisson.mkPkgOverlays (path + "/pkg-overlays"); };
+        };
+        setOf = lib: lib.caisson.nixpkgs.pkgSets.default.children.nixpkgs.x86_64-linux.value;
+      in
+      (setOf mine).pinnedWorldMine
+      && (setOf mine).conventions == { }
+      && !(withoutPackages.caisson-core.libManifest.pkgOverlays ? default)
+      && withoutPackages.caisson-core.libManifest.pkgOverlays ? core
+      && olderConventions.caisson-core.libManifest.packages == [ ]
+      && !(olderConventions.caisson-core.libManifest.pkgOverlays ? default)
+      &&
+        (olderConventions.caisson.flake-parts.mkTopConfiguration { configModule = { }; })
+        .packages.x86_64-linux == { };
+
     nixpkgsHelpersWorkOnRealPkgs =
       let
         cn = composed.lib.caisson.nixpkgs;
         scoped = cn.mkScope pkgs (callPackage: {
           probe = callPackage ({ hello }: hello) { };
         });
-        withPackages = pkgs.extend (
-          (cn.mkPackagesOverlay (callPackage: {
-            probe = callPackage ({ hello }: hello) { };
-          }))
-            "probeScope"
-        );
         withPolyfill = pkgs.extend (
           (cn.mkPolyfillOverlay (final: prev: { polyfillProbe = prev.hello; })) "unused"
         );
       in
-      scoped.probe.pname == "hello"
-      && withPackages.probeScope.probe.pname == "hello"
-      && withPolyfill.polyfillProbe.pname == "hello";
-
-    # A scope function with named arguments gets those of `callPackage`
-    # and `lib` it names, alone or together, and a plain function gets
-    # `callPackage`.
-    mkPackagesOverlayPassesTheArgumentsTheScopeNames =
-      let
-        cn = composed.lib.caisson.nixpkgs;
-        scopeOf =
-          scopeFunction: (pkgs.extend ((cn.mkPackagesOverlay scopeFunction) "probeScope")).probeScope;
-      in
-      (scopeOf ({ callPackage }: { probe = callPackage ({ hello }: hello) { }; })).probe.pname == "hello"
-      && (scopeOf ({ lib }: { libIsComposed = lib ? caisson; })).libIsComposed
-      && (scopeOf (
-        { callPackage, lib, ... }:
-        {
-          probe = callPackage ({ hello }: hello) { };
-          libIsComposed = lib ? caisson;
-        }
-      )).libIsComposed
-      &&
-        (scopeOf (callPackage: {
-          probe = callPackage ({ hello }: hello) { };
-        })).probe.pname == "hello";
+      scoped.probe.pname == "hello" && withPolyfill.polyfillProbe.pname == "hello";
 
     # The structural integration: a caisson top over the empty class returns
     # the selected registries with the manifest beside them, and the
@@ -13112,6 +13317,7 @@ in
       nixops4ArgPathsOf
       nixops4Entry
       ;
+    packagesHaskellProbe = packagesSet.topside.haskellPackages.topside-haskellPackages.probeHs;
   };
   ok = failures == [ ];
   summary =

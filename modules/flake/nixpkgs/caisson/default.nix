@@ -6,16 +6,10 @@
   ...
 }:
 let
-  # The project's name, declared as `name` on mkLib and taken from the
-  # manifest the composed library carries (`lib` is that library). It
-  # names the flake's package scope (`pkgs.<name>`) that the packages
-  # export publishes. A composition that declares none has no such
-  # scope, and the message says so where the name is first needed.
-  declaredName = lib.caisson-core.libManifest.name or null;
-  namespace =
-    assert lib.assertMsg (declaredName != null)
-      "The nixpkgs flake module names this flake's package scope `pkgs.<name>` after the project's name, but this composition declares no name. Declare `name` in the mkLib call.";
-    declaredName;
+  # The package entries mkLib recorded from its `packages` registry,
+  # each with the project's name: the packages the `packages` output
+  # publishes, read back from the package set of each system.
+  packageEntries = lib.caisson-core.libManifest.packages or [ ];
 
   # The package overlay registry mkLib holds, and the function that
   # turns a selection of its entries into the overlays to apply.
@@ -48,14 +42,6 @@ in
       export.enabled = lib.mkEnableOption "legacyPackages export";
     };
 
-    packages = {
-      export.enabled = lib.mkOption {
-        description = "Whether to export this flake's package scope (pkgs.<namespace>, the namespace the composition declares) as the packages output. Defaults to following pkgs.export.enabled.";
-        type = lib.types.bool;
-        default = config.caisson.nixpkgs.pkgs.export.enabled;
-        defaultText = lib.literalExpression "config.caisson.nixpkgs.pkgs.export.enabled";
-      };
-    };
   };
 
   config = {
@@ -76,13 +62,11 @@ in
             inherit pkgSets;
           };
         legacyPackages = lib.mkIf config.caisson.nixpkgs.pkgs.export.enabled pkgs;
-        packages = lib.mkIf config.caisson.nixpkgs.packages.export.enabled (
-          builtins.removeAttrs pkgs."${namespace}" [
-            "callPackage"
-            "newScope"
-            "overrideScope"
-            "packages"
-          ]
+        # The `packages` output: each package of the `packages`
+        # registry, read back from this system's set and keyed by its
+        # attribute path (`"kdePackages.qtTopside"`).
+        packages = lib.mkIf (packageEntries != [ ]) (
+          lib.caisson.nixpkgs.packagesOutput packageEntries pkgs
         );
       };
   };

@@ -37,6 +37,7 @@
     let
       prevNs = (prev.caisson or { }).nixpkgs or { };
       selection = final.caisson.integrations;
+      packageAssembly = import ./packages.nix { lib = final; };
 
       resolveEcosystemSrc = selection.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = selection.ecosystemAccountOf ecosystem;
@@ -721,34 +722,10 @@
             pkgs: scopeFunction: final.makeScope pkgs.newScope (scope: scopeFunction scope.callPackage)
           );
 
-          mkPackagesOverlay = (
-            pkgs:
-            let
-              finalLib = final;
-              reifiedPkgs = if builtins.isFunction pkgs then pkgs else import pkgs;
-              reifiedPkgsArgs =
-                if builtins.isFunction reifiedPkgs then builtins.functionArgs reifiedPkgs else { };
-              pkgsExpectsContext = reifiedPkgsArgs != { };
-            in
-            (name: pkgsFinal: pkgsPrev: {
-              "${name}" =
-                (pkgsPrev."${name}" or { })
-                // (finalLib.caisson.nixpkgs.mkScope pkgsFinal (
-                  callPackage:
-                  # A function with named arguments gets those of
-                  # `callPackage` and `lib` it names.
-                  if pkgsExpectsContext then
-                    reifiedPkgs (
-                      builtins.intersectAttrs reifiedPkgsArgs {
-                        inherit callPackage;
-                        lib = finalLib;
-                      }
-                    )
-                  else
-                    reifiedPkgs callPackage
-                ));
-            })
-          );
+          # The assembly of package entries: the overlay that places
+          # them under `pkgs.<project>`, and the flat `packages` output
+          # read back from a set (packages.nix).
+          inherit (packageAssembly) packagesOverlay packagesOutput;
 
           mkPolyfillOverlay = (
             overlayFn:

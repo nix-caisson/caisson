@@ -44,7 +44,12 @@
 # `conventions = null`, and a call with no root gets no `conventions`.
 # `lib.caisson.mkLib` hands the functions it returns their library as
 # it hands those of the call, and gives the package config `default`
-# where neither declares one. `lib.caisson.root` is the root of the
+# where neither declares one. Where the composition registers
+# packages (`packages`, or the packages/ directory `conventions`
+# reads), it registers the overlay `lib.caisson.nixpkgs.packagesOverlay`
+# assembles from them as the package overlay `default`, beside the
+# package overlays the call or `conventions` registers; an entry
+# `default` of theirs wins. `lib.caisson.root` is the root of the
 # library, as its manifest records it, so an argument that extends a
 # registry reads `lib.caisson.root.path`.
 #
@@ -64,6 +69,7 @@ let
   callConsumerFlake = builtins.import ./call-consumer-flake.nix;
   realizeInputs = builtins.import ./realize-inputs.nix;
   conventions = builtins.import ./conventions.nix;
+  packageReaders = builtins.import ./packages.nix;
 
   # The names under `lib.caisson`: those above, and the rest read
   # from `lib.caisson-core`. Each is read when it is used, so a library
@@ -75,6 +81,12 @@ let
       callFlake
       callConsumerFlake
       realizeInputs
+      ;
+    # the readers of a packages directory, which give the `packages`
+    # registry
+    inherit (packageReaders)
+      packagesFromDirectory
+      packagesFromShardedDirectory
       ;
     inherit (lib.caisson-core)
       # making entries, and reading them from directories
@@ -90,6 +102,9 @@ let
       mkSourceDirs
       importApply
       pkgOverlaysFor
+      # the package entries of the `packages` registry
+      mkPackage
+      mkPackages
       # the manifests
       libManifest
       pkgsManifest
@@ -543,6 +558,46 @@ let
   impliedPkgSets =
     declared: if builtins.isFunction declared then withImpliedPkgSet declared else declared;
 
+  # The package overlay entry the packages of a composition make: the
+  # overlay `lib.caisson.nixpkgs.packagesOverlay` assembles from the
+  # package entries of the manifest, registered as `default`. A
+  # composition without packages gets none. The entries are read from
+  # the manifest of the library the registry argument receives, and
+  # the overlay from the library the entry closes over, the full lib.
+  packagesOverlayEntry =
+    lib:
+    let
+      entries = (lib.caisson-core.libManifest or { }).packages or [ ];
+    in
+    if entries == [ ] then
+      { }
+    else
+      {
+        default = lib.caisson-core.mkPkgOverlay (
+          { closure-lib, ... }:
+          {
+            overlay =
+              if ((closure-lib.caisson or { }).nixpkgs or { }) ? packagesOverlay then
+                closure-lib.caisson.nixpkgs.packagesOverlay closure-lib.caisson-core.libManifest.packages
+              else
+                throw ''
+                  mkLib: the project registers packages, and its library composes no nixpkgs
+                  integration to place them in a package set. List caisson in `projects`, or select
+                  the nixpkgs integration among the lib overlays.
+                '';
+          }
+        );
+      };
+
+  # `pkgOverlays` as caisson-core takes it: a function gives the
+  # entry of the packages under `default`, and the entries the function
+  # returns win over it, as an argument the call gives wins. Anything
+  # else is passed as given, so the errors of caisson-core stay as they
+  # are.
+  impliedPkgOverlays =
+    declared:
+    if builtins.isFunction declared then lib: packagesOverlayEntry lib // declared lib else declared;
+
   mkLibIn =
     lib: args:
     lib.caisson-core.mkLib (
@@ -568,8 +623,10 @@ let
           # returns are handed their library as those of the call are,
           # and its `pkgSets`, or no `pkgSets` where it gives none,
           # gives the package config `default` where it declares none.
-          # A result that is not an attribute set is passed as given, for
-          # caisson-core to refuse.
+          # Its `pkgOverlays`, or no `pkgOverlays` where it gives none,
+          # holds the entry of the packages. A result that is not an
+          # attribute set is passed as given, for caisson-core to
+          # refuse.
           conventions =
             path:
             let
@@ -584,6 +641,9 @@ let
                 pkgSets = impliedPkgSets (
                   if (withNames.pkgSets or null) == null then _: { } else withNames.pkgSets
                 );
+                pkgOverlays = impliedPkgOverlays (
+                  if (withNames.pkgOverlays or null) == null then _: { } else withNames.pkgOverlays
+                );
               };
           withConventions = builtins.isFunction given;
         in
@@ -596,6 +656,14 @@ let
             { }
           else
             { pkgSets = withImpliedPkgSet (_: { }); }
+        )
+        // (
+          if (presented.pkgOverlays or null) != null then
+            { pkgOverlays = impliedPkgOverlays presented.pkgOverlays; }
+          else if withConventions then
+            { }
+          else
+            { pkgOverlays = impliedPkgOverlays (_: { }); }
         )
     );
 
