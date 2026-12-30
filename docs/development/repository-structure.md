@@ -60,7 +60,7 @@ registrations read from `modules`, `configs`, `lib-overlays`,
 `pkg-overlays`, `eval-data-dirs`, `source-dirs`, and `packages`, and
 a package config for each configuration under `configs/nixpkgs`.
 Where a composition registers packages, `lib.caisson.mkLib` adds the
-overlay that `lib.caisson.nixpkgs.mkPackagesOverlay` assembles from them
+overlay that `lib.caisson.nixpkgs.packagesOverlay` assembles from them
 to the package overlay registry as `default`, and the flake-parts
 integration publishes them as the flat `packages` output.
 `lib.caisson.mkLib` takes it as `conventions` where a call gives a

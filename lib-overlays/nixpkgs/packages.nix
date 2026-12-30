@@ -138,7 +138,7 @@ let
           held.extend extension
         else
           throw ''
-            lib.caisson.nixpkgs.mkPackagesOverlay: the project `${project}` places packages under
+            lib.caisson.nixpkgs.packagesOverlay: the project `${project}` places packages under
             `${shown}`, a scope of the package set (it has `callPackage`) that has neither
             `overrideScope` nor `extend`, so caisson cannot add the subscope `${subscopeName}` to it.
           '';
@@ -152,7 +152,7 @@ let
           held
         else
           throw ''
-            lib.caisson.nixpkgs.mkPackagesOverlay: the project `${project}` places packages under
+            lib.caisson.nixpkgs.packagesOverlay: the project `${project}` places packages under
             `${shown}`, which the package set holds as a ${builtins.typeOf held}, not an attribute
             set, so caisson cannot add to it.
           '';
@@ -197,7 +197,7 @@ let
       entry.project
     else
       throw ''
-        lib.caisson.nixpkgs.mkPackagesOverlay: the package `${lib.showAttrPath entry.attrPath}` names
+        lib.caisson.nixpkgs.packagesOverlay: the package `${lib.showAttrPath entry.attrPath}` names
         no project, and a package is placed under `pkgs.<project>`. Declare `name` in the mkLib
         call, or give the entry a `project`.
       '';
@@ -225,7 +225,7 @@ let
     # Type
 
     ```
-    mkPackagesOverlay :: [ AttrSet ] -> (AttrSet -> AttrSet -> AttrSet)
+    packagesOverlay :: [ AttrSet ] -> (AttrSet -> AttrSet -> AttrSet)
     ```
 
     # Examples
@@ -234,7 +234,7 @@ let
     # packages/topside/package.nix
     # packages/kdePackages.qtTopside/package.nix
     # `lib` is the library of the project `topside`
-    pkgs.extend (lib.caisson.nixpkgs.mkPackagesOverlay (lib.caisson.mkPackages ./packages))
+    pkgs.extend (lib.caisson.nixpkgs.packagesOverlay (lib.caisson.mkPackages ./packages))
     => {
       topside = {
         topside = «derivation»;
@@ -251,7 +251,7 @@ let
     }
     ```
   */
-  mkPackagesOverlay =
+  packagesOverlay =
     entries:
     let
       byProject = builtins.groupBy projectOf entries;
@@ -281,7 +281,7 @@ let
 
   /**
     The flat `packages` output of package entries: each package read
-    back from a package set that `mkPackagesOverlay` of the entries was
+    back from a package set that `packagesOverlay` of the entries was
     applied to, keyed by its attribute path written in Nix syntax, as
     in `"kdePackages.qtTopside"`.
 
@@ -298,20 +298,20 @@ let
     # Type
 
     ```
-    mkPackagesOutput :: [ AttrSet ] -> AttrSet -> { ${attrPath} :: Derivation }
+    packagesOutput :: [ AttrSet ] -> AttrSet -> { ${attrPath} :: Derivation }
     ```
 
     # Examples
 
     ```nix
-    lib.caisson.nixpkgs.mkPackagesOutput entries pkgs
+    lib.caisson.nixpkgs.packagesOutput entries pkgs
     => {
       topside = pkgs.topside.topside;
       "kdePackages.qtTopside" = pkgs.topside.kdePackages.topside-kdePackages.qtTopside;
     }
     ```
   */
-  mkPackagesOutput =
+  packagesOutput =
     entries: pkgs:
     builtins.listToAttrs (
       builtins.map (entry: {
@@ -322,5 +322,5 @@ let
 
 in
 {
-  inherit mkPackagesOverlay mkPackagesOutput;
+  inherit packagesOverlay packagesOutput;
 }

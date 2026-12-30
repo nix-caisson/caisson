@@ -725,7 +725,7 @@
           # The assembly of package entries: the overlay that places
           # them under `pkgs.<project>`, and the flat `packages` output
           # read back from a set (packages.nix).
-          inherit (packageAssembly) mkPackagesOverlay mkPackagesOutput;
+          inherit (packageAssembly) packagesOverlay packagesOutput;
 
           mkPolyfillOverlay = (
             overlayFn:

@@ -46,7 +46,7 @@
 # it hands those of the call, and gives the package config `default`
 # where neither declares one. Where the composition registers
 # packages (`packages`, or the packages/ directory `conventions`
-# reads), it registers the overlay `lib.caisson.nixpkgs.mkPackagesOverlay`
+# reads), it registers the overlay `lib.caisson.nixpkgs.packagesOverlay`
 # assembles from them as the package overlay `default`, beside the
 # package overlays the call or `conventions` registers; an entry
 # `default` of theirs wins. `lib.caisson.root` is the root of the
@@ -553,7 +553,7 @@ let
     declared: if builtins.isFunction declared then withImpliedPkgSet declared else declared;
 
   # The package overlay entry the packages of a composition make: the
-  # overlay `lib.caisson.nixpkgs.mkPackagesOverlay` assembles from the
+  # overlay `lib.caisson.nixpkgs.packagesOverlay` assembles from the
   # package entries of the manifest, registered as `default`. A
   # composition without packages gets none. The entries are read from
   # the manifest of the library the registry argument receives, and
@@ -571,8 +571,8 @@ let
           { closure-lib, ... }:
           {
             overlay =
-              if ((closure-lib.caisson or { }).nixpkgs or { }) ? mkPackagesOverlay then
-                closure-lib.caisson.nixpkgs.mkPackagesOverlay closure-lib.caisson-core.libManifest.packages
+              if ((closure-lib.caisson or { }).nixpkgs or { }) ? packagesOverlay then
+                closure-lib.caisson.nixpkgs.packagesOverlay closure-lib.caisson-core.libManifest.packages
               else
                 throw ''
                   mkLib: the project registers packages, and its library composes no nixpkgs

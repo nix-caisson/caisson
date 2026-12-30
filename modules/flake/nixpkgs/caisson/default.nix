@@ -66,7 +66,7 @@ in
         # registry, read back from this system's set and keyed by its
         # attribute path (`"kdePackages.qtTopside"`).
         packages = lib.mkIf (packageEntries != [ ]) (
-          lib.caisson.nixpkgs.mkPackagesOutput packageEntries pkgs
+          lib.caisson.nixpkgs.packagesOutput packageEntries pkgs
         );
       };
   };
