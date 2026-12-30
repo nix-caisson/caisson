@@ -13,8 +13,10 @@
 #                        exactly the caisson-shaped arguments
 #                        (configModule, moduleImports,
 #                        extraModuleImports, excludedDefaultModuleImports,
+#                        tags, extraTags, excludedDefaultTags,
 #                        defaultPkgs, ecosystemSrc,
-#                        and the few of its ecosystem) and compose the
+#                        and the few of its ecosystem; a package config
+#                        takes no tags) and compose the
 #                        evaluator's call from them. Nothing else is forwarded: an
 #                        evaluator argument handed in directly would be
 #                        silently overwritten, silently dropped, or
