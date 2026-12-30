@@ -11239,10 +11239,10 @@ let
     # groups from `security.loginDefs.settings`, which NixOS declares in
     # programs/shadow.nix and system-manager does not import, a
     # system-manager configuration declares those four settings with
-    # the defaults of NixOS, a configuration can set them, and its
-    # system builds. Where NixOS' userborn.nix does not read them, the
-    # configuration declares them exactly when the ignored-options file
-    # of system-manager mentions `loginDefs` or imports NixOS'
+    # NixOS' defaults, a configuration can set them, and its system
+    # builds. Where NixOS' userborn.nix does not read them, the
+    # configuration declares them exactly when system-manager's
+    # ignored-options file mentions `loginDefs` or imports NixOS'
     # programs/shadow.nix.
     systemManagerDeclaresTheLoginDefsUserbornReads =
       let
@@ -11285,7 +11285,7 @@ let
     # each names `previousConfigPath`. A system-manager configuration
     # evaluates with the path system-manager names, whether or not the
     # two paths agree, and its system builds.
-    systemManagerKeepsTheUserbornPreviousConfigOfSystemManager =
+    systemManagerKeepsItsUserbornPreviousConfigPath =
       let
         system = hiveLib.caisson.system-manager.mkTopConfiguration {
           ecosystemSrc = dependencies: dependencies.system-manager;

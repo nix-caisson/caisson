@@ -99,14 +99,14 @@
       };
 
       # system-manager imports selected NixOS modules from the nixpkgs
-      # the evaluation runs on. The nixos/modules/config/nix.nix of
-      # nixos-unstable declares and defines options in two ways, (1) and
-      # (2) below, and its nixos/modules/services/system/userborn.nix
-      # reads options in a third, (3) below, and defines one in a
-      # fourth, (4) below, that system-manager's module set does not
-      # absorb. They are bridged here, where every
-      # system-manager evaluation composes. When the reason for a
-      # bridge disappears:
+      # the evaluation runs on. In nixos-unstable,
+      # nixos/modules/config/nix.nix declares and defines options in two
+      # ways, (1) and (2) below, and
+      # nixos/modules/services/system/userborn.nix reads options in a
+      # third, (3) below, and defines one in a fourth, (4) below, that
+      # system-manager's module set does not absorb. They are bridged
+      # here, where every system-manager evaluation composes. When the
+      # reason for a bridge disappears:
       #
       # - (1) is left out, without an error, once the ignored-options
       #   file of system-manager mentions `displayManager`. If
@@ -120,8 +120,8 @@
       #   with a message that names the file and says the bridge can
       #   be removed (`checkedSrcFor`), since a `disabledModules` entry
       #   for a file nothing imports is ignored.
-      # - (3) is left out, without an error, once the ignored-options
-      #   file of system-manager mentions `loginDefs` or imports NixOS'
+      # - (3) is left out, without an error, once system-manager's
+      #   ignored-options file mentions `loginDefs` or imports NixOS'
       #   programs/shadow.nix, which declares the options, or once
       #   NixOS' userborn.nix no longer reads `security.loginDefs`. If
       #   system-manager declares the options in another file, the
@@ -222,17 +222,16 @@
           };
 
           # (3) NixOS' userborn.nix, which system-manager imports, reads
-          # the ranges of the IDs of normal users and groups from
+          # the ID ranges of normal users and groups from
           # `security.loginDefs.settings` and passes them to userborn.
           # NixOS declares those options in programs/shadow.nix, which
           # system-manager does not import, and reading an undeclared
-          # option fails the evaluation of the userborn service. Declare
-          # the four settings it reads, with the defaults of NixOS. No
-          # module of a system-manager evaluation writes
-          # /etc/login.defs, which stays the distribution's file. The
-          # bridge is left out when the ignored-options file of
-          # system-manager mentions `loginDefs` or imports
-          # programs/shadow.nix.
+          # option fails the userborn service's evaluation. Declare the
+          # four settings it reads, with NixOS' defaults. No module of a
+          # system-manager evaluation writes /etc/login.defs, which
+          # stays the distribution's file. The bridge is left out when
+          # system-manager's ignored-options file mentions `loginDefs`
+          # or imports programs/shadow.nix.
           nixosUserbornReadsLoginDefs = final.hasInfix "security.loginDefs" (
             builtins.readFile "${nixpkgsSrc}/nixos/modules/services/system/userborn.nix"
           );
@@ -263,26 +262,26 @@
                     };
                   };
                   default = { };
-                  description = "Compatibility sink for the ranges of the IDs of normal users and groups that NixOS' userborn module reads. No module of a system-manager configuration writes /etc/login.defs.";
+                  description = "Compatibility sink for the ID ranges of normal users and groups that NixOS' userborn module reads. No module of a system-manager configuration writes /etc/login.defs.";
                 };
               };
           };
 
           # (4) NixOS' userborn.nix and system-manager's userborn.nix
-          # both set `USERBORN_PREVIOUS_CONFIG` in the environment of
-          # the userborn service, each to its `previousConfigPath`.
+          # both set `USERBORN_PREVIOUS_CONFIG` in the userborn
+          # service's environment, each to its `previousConfigPath`.
           # Where the two paths differ, the definitions conflict and the
           # evaluation fails. system-manager's path wins, so a computer
-          # keeps the file of its earlier runs. After a run, each module
-          # links the userborn.json it writes to the path it names, and
-          # both links are made. The service runs on the userborn.json
-          # of NixOS' module. The file `USERBORN_PREVIOUS_CONFIG` names
-          # links to the userborn.json of system-manager's module, which
-          # leaves out the ID ranges, the expiry dates, and the
-          # subordinate ID ranges that NixOS' module passes. userborn
-          # reads the names of the users and groups and the members of
-          # the groups from that file, and both files hold the same
-          # ones. The bridge is left out when the two files give
+          # keeps the file from its earlier runs. After a run, each
+          # module links the userborn.json it writes to the path it
+          # names, and both links are made. The service runs on the
+          # userborn.json that NixOS' module writes. The file
+          # `USERBORN_PREVIOUS_CONFIG` names links to the userborn.json
+          # that system-manager's module writes, which leaves out the ID
+          # ranges, the expiry dates, and the subordinate ID ranges that
+          # NixOS' module passes. userborn reads user names, group
+          # names, and group members from that file, and both files hold
+          # the same ones. The bridge is left out when the two files give
           # `previousConfigPath` the same double-quoted string, compared
           # as text, or when either file gives it no double-quoted
           # string.
