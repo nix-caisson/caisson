@@ -265,25 +265,36 @@ pins from `flake.lock`.
 [Ecosystem sources](https://nix-caisson.github.io/docs/concepts/ecosystem-sources.html)
 describes the keys.
 
-## Aspects
+## Modules across classes
 
-The `denish` lib overlay gives `lib.caisson.denish.mkAspect`, which
-writes an aspect in the manner of [den](https://github.com/denful/den).
-An aspect is a `generic` module whose parts are modules registered in
-their classes. A NixOS, nix-darwin, or system-manager configuration
-that selects it imports its part for that class. Its home-manager and
-hjem parts join the defaults for the home-manager and hjem
-configurations nested in that configuration. caisson's `default`
-entry does not import `denish`, so a `mkLib` call names it:
+The registry groups each class's modules by name. A feature that
+configures more than one class is a module of the same name in each
+class, such as `modules/nixos/gaming` and `modules/homeManager/gaming`.
+A module passes its counterpart in another class to the configurations
+nested in its configuration through `caisson.forDirectChildren`,
+`caisson.forNearestChildren`, or `caisson.forChildren`.
+`modules/nixos/gaming` adds the home-manager module to the default
+selection in each home-manager configuration that its NixOS
+configuration declares:
 
 ```nix
-extraLibOverlayImports = lib: [ lib.caisson-core.libManifest.libOverlays."caisson/denish" ];
+caisson.forDirectChildren.extraDefaultModuleImports.homeManager = _lib: [
+  closure-lib.caisson.modules.homeManager.gaming
+];
 ```
 
-The [Aspects](https://nix-caisson.github.io/docs/guides/aspects.html)
-guide writes an aspect, and
-[`docs/development/denish.md`](docs/development/denish.md) maps den's
-features onto caisson.
+The module names its counterpart through `closure-lib`, the library
+of the project that registers the module. A project that lists the
+registering project has the counterpart under a prefixed name, such
+as `"acme/gaming"`, so the home-manager configuration's library does
+not have it as `gaming`.
+
+`caisson.forNearestChildren` also passes through configurations of
+other classes in between, such as a structural group or a NixOS
+configuration nested in it, and gives the module to the nearest
+home-manager configurations on each path down.
+[Nested configurations](https://nix-caisson.github.io/docs/concepts/nested-configurations.html#modules-for-nested-configurations)
+compares the options.
 
 ## Documentation
 
