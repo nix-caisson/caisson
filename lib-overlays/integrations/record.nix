@@ -10,6 +10,7 @@
 let
   inherit (h)
     inSource
+    projectOfFile
     registryPartsOf
     ;
 in
@@ -125,7 +126,8 @@ in
   # `caisson.forNearestChildren`, as caisson-core takes them: by
   # class, a list holding an entry for each definition of the class
   # that the value of the option is merged from, with the selection
-  # it defines and its file. The definitions are those the module
+  # it defines, its file, and the project whose source holds the file
+  # (`projectOfFile`), null where no source holds it. The definitions are those the module
   # system merges: `mkIf` and `mkMerge` are discharged, the
   # definitions of the highest priority (`mkOverride`, `mkDefault`,
   # `mkForce`) are kept, and they are sorted by `mkOrder`.
@@ -142,6 +144,7 @@ in
         (definition: {
           select = definition.value;
           file = inSource definition.file;
+          project = projectOfFile definition.file;
         })
         (final.modules.mergeDefinitions (option.loc ++ [ class ]) option.type.nestedTypes.elemType (
           builtins.concatMap (

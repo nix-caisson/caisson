@@ -4050,6 +4050,7 @@ let
               key = "modules.nixos.caisson/default";
               level = null;
               file = null;
+              project = null;
             }
           ];
           selected = [ "modules.nixos.caisson/default" ];
@@ -4065,6 +4066,7 @@ let
           key = "modules.homeManager.caisson/nixos-parent";
           level = probePath;
           file = "modules/nixos/default/caisson";
+          project = "caisson";
         };
 
     # `lib.caisson.integrations.selectionAccountOf` gives the record a
@@ -4129,6 +4131,7 @@ let
               }
             ];
             file = "tests/pinned-world/aspect/generic/gaming";
+            project = "caisson";
           }
         ];
 
@@ -4210,11 +4213,13 @@ let
             key = "modules.homeManager.caisson/nixos-parent";
             inherit level;
             file = "modules/nixos/default/caisson";
+            project = "caisson";
           }
           {
             key = "modules.homeManager.gaming";
             inherit level;
             file = "tests/pinned-world/added-defaults/nixos/gaming";
+            project = "caisson";
           }
         ];
 
@@ -4355,6 +4360,7 @@ let
           key = "modules.homeManager.caisson/nixos-parent";
           inherit level;
           file = "modules/nixos/default/caisson";
+          project = "caisson";
         }
       && home.extra.text == "from elsewhere"
       && !(home ? local-nixos-parent)
@@ -8360,6 +8366,7 @@ let
           key = "modules.nixos.caisson/caisson-disko-layout";
           level = layoutLevel;
           file = "modules/caisson-disko/default";
+          project = "caisson";
           nearest = true;
         }
       &&
@@ -8578,6 +8585,7 @@ let
             }
           ];
           file = "modules/caisson-microvm/default";
+          project = "caisson";
           nearest = true;
         };
 
