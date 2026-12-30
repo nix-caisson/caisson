@@ -1458,6 +1458,79 @@ in
       };
     };
 
+    # A package config builds its default selection itself, and
+    # `excludedDefaultModuleImports` removes registered modules from it,
+    # matched by registry key. Excluding a module the default does not
+    # hold is no error.
+    "test: a package config leaves an excluded module out of its default selection" = {
+      expr =
+        let
+          pkgSets =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                inherit (inputs) nixpkgs;
+              };
+              systems = [ "x86_64-linux" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              modules = lib: {
+                nixpkgsConfig = {
+                  default = lib.caisson.nixpkgs.mkModule ({ ... }: { allowUnfree = true; });
+                  spare = lib.caisson.nixpkgs.mkModule ({ ... }: { allowBroken = true; });
+                };
+              };
+              pkgSets = lib: {
+                kept = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; };
+                excluded = lib.caisson.nixpkgs.mkConfiguration {
+                  configModule = { };
+                  excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.default ];
+                };
+                absent = lib.caisson.nixpkgs.mkConfiguration {
+                  configModule = { };
+                  excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.spare ];
+                };
+              };
+            }).caisson-core.libManifest.pkgSets;
+          unfree = name: pkgSets.${name}.config.allowUnfree;
+        in
+        {
+          kept = unfree "kept";
+          excluded = unfree "excluded";
+          absent = unfree "absent";
+        };
+      expected = {
+        kept = true;
+        excluded = false;
+        absent = true;
+      };
+    };
+
+    # A package config refuses an exclusion with no registry key, as
+    # the other integrations do.
+    "test: a package config refuses an inline module among its exclusions" = {
+      expr =
+        (mkTestLib {
+          dependencies = mockDependencies // {
+            inherit (inputs) nixpkgs;
+          };
+          systems = [ "x86_64-linux" ];
+          libOverlays = _lib: {
+            nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+          };
+          pkgSets = lib: {
+            probe = lib.caisson.nixpkgs.mkConfiguration {
+              configModule = { };
+              excludedDefaultModuleImports = _lib: [ { } ];
+            };
+          };
+        }).caisson-core.libManifest.pkgSets.probe.config.allowUnfree;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The exclusions from the default selection of the nixpkgsConfig class hold a\\s+module with no registry key, given in `excludedDefaultModuleImports` of the\\s+package config `probe`\\.";
+      };
+    };
+
     "test: the nixpkgs WithEcosystemArgs entry point takes ecosystemArgs = null as omitted" = {
       expr =
         let

@@ -374,18 +374,35 @@
           # declared under, and the default is every entry named
           # `default`, less the entries `excludedDefaultModuleImports`
           # selects, matched by the key of the registry entry.
-          excludedKeys =
+          excluded =
             if (args.excludedDefaultModuleImports or null) == null then
               [ ]
             else
-              builtins.filter (key: key != null) (
-                builtins.map (module: module.key or null) (args.excludedDefaultModuleImports lib)
-              );
+              args.excludedDefaultModuleImports lib;
+          hasRegistryKey = module: builtins.isAttrs module && final.hasPrefix "modules." (module.key or "");
+          excludedKeys = builtins.map (module: module.key) (builtins.filter hasRegistryKey excluded);
+          # Guard: an exclusion is matched by registry key, so a module
+          # with no registry key, an inline module, is refused, as the
+          # other integrations refuse it. A `refusalModule` stands in
+          # the evaluation of the config, so the sets built from it fail.
+          refusedExclusions =
+            if builtins.all hasRegistryKey excluded then
+              [ ]
+            else
+              [
+                (selection.refusalModule ''
+                  The exclusions from the default selection of the nixpkgsConfig class hold a
+                  module with no registry key, given in `excludedDefaultModuleImports` of the
+                  package config `${name}`. An exclusion is matched by registry key, so it names
+                  registry entries alone, as `lib.caisson.modules.nixpkgsConfig.<name>`.
+                '')
+              ];
           moduleImports =
             if (args.moduleImports or null) == null then
               builtins.filter (module: !(builtins.elem (module.key or null) excludedKeys)) (
                 selection.defaultModuleImports registry
               )
+              ++ refusedExclusions
             else
               args.moduleImports lib;
           # The config's module: the module passed, else the configuration
