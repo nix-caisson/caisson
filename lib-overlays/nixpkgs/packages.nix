@@ -3,8 +3,9 @@
 # The assembly of package entries into a package set: the overlay that
 # places each entry under `pkgs.<project>`, and the flat `packages`
 # output read back from a finished set. An entry is what
-# `lib.caisson.mkPackage` makes: an attribute path as a list, a
-# package.nix, and a project.
+# `lib.caisson.mkPackages` makes: an attribute path as a list, the
+# function `callPackage` calls, which `lib.caisson.mkPackage` made of a
+# package file, and a project.
 #
 # The attribute paths of a project form a tree. Its leaves are
 # packages, and each inner node is a scope path `L`.

@@ -1,7 +1,12 @@
-# What the `lib` a package receives holds.
-{ lib, writeText }:
+# What a package reads through `closure-lib`, and what it receives as
+# `lib` from the package set.
+{ closure-lib, ... }:
+{
+  lib,
+  writeText,
+}:
 writeText "lib-probe" ""
 // {
-  hasCaisson = lib ? caisson;
-  crates = builtins.attrNames lib.caisson.sourceDirs.crates;
+  libHasCaisson = lib ? caisson;
+  crates = builtins.attrNames closure-lib.caisson.sourceDirs.crates;
 }

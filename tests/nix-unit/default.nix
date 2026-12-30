@@ -196,7 +196,7 @@ let
     };
     sourceDir = {
       names = builtins.attrNames sandboxRecordsDataDirs.sourceDirs.crates;
-      path = sandboxRecordsDataDirs.sourceDirs.crates.app;
+      path = "${sandboxRecordsDataDirs.sourceDirs.crates.app}";
       main = builtins.readFile (sandboxRecordsDataDirs.sourceDirs.crates.app + "/main.rs");
     };
     manifest = {
@@ -282,7 +282,7 @@ assert
     };
     sourceDir = {
       names = [ "app" ];
-      path = "${builtins.storeDir}/q3qrf19rlfkccc5k410q53pb2xlv2qpb-app-source";
+      path = "${builtins.storeDir}/raf26r44zh1v0jm65w6mg5gavrz9yjap-app";
       main = "fn main() {}\n";
     };
     manifest = {

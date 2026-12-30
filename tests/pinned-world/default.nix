@@ -5340,7 +5340,7 @@ let
       ]
       && registered == conventionsRegistriesOf byHand
       && registered.evalDataDirs.ssh-keys.admins == root + "/eval-data-dirs/ssh-keys/admins"
-      && builtins.match ".*-app-source" registered.sourceDirs.rust-crates.app != null
+      && registered.sourceDirs.rust-crates.app == root + "/source-dirs/rust-crates/app"
       && byConventions.caisson.evalDataDirs == registered.evalDataDirs
       && byConventions.caisson.sourceDirs == registered.sourceDirs
       && registered.modules == { nixos = [ "conventions" ]; }
@@ -11549,6 +11549,7 @@ let
         "haskellPackages.probeHs"
         "hello"
         "kdePackages.kate"
+        "kdePackages.libProbe"
         "kdePackages.qtProbe"
         "libProbe"
         "probeNonScope.direct"
@@ -11674,10 +11675,29 @@ let
         "lens"
       ];
 
-    # The `lib` a package.nix receives is the library of the project,
-    # with `lib.caisson` and its source directories.
-    packagesLibIsTheLibrary =
-      packagesSet.topside.libProbe.hasCaisson && packagesSet.topside.libProbe.crates == [ "probe" ];
+    # A package file reads the library of its project through
+    # `closure-lib`, at the root and in a subscope, in the project's
+    # package set and under the exported overlay applied to a plain
+    # nixpkgs. `closure-lib` is no argument of `.override`, and `lib`
+    # is the `lib` of the package set.
+    packagesClosureLib =
+      let
+        plain = pkgs.extend packagesTop.overlays.default;
+        probes = set: [
+          set.topside.libProbe
+          set.topside.kdePackages.topside-kdePackages.libProbe
+        ];
+      in
+      builtins.all (probe: probe.crates == [ "probe" ]) (probes packagesSet ++ probes plain)
+      && builtins.all (probe: !probe.libHasCaisson) (probes plain)
+      && builtins.all (
+        probe:
+        builtins.functionArgs probe.override == {
+          lib = false;
+          writeText = false;
+        }
+      ) (probes plain)
+      && !(pkgs ? topside);
 
     # The flake's `packages` output is flat, keyed by the attribute path
     # written in Nix syntax, and holds the derivations of the package
@@ -11691,6 +11711,7 @@ let
         "haskellPackages.probeHs"
         "hello"
         "kdePackages.kate"
+        "kdePackages.libProbe"
         "kdePackages.qtProbe"
         "libProbe"
         "probeNonScope.direct"
@@ -11707,6 +11728,19 @@ let
         == packagesSet.topside.kdePackages.topside-kdePackages.qtProbe.drvPath
       && packages.topside.drvPath == packagesSet.topside.topside.drvPath
       && packagesLib.caisson-core.libManifest.pkgOverlays ? default;
+
+    # A `sourceDirs` entry is a path, so `lib.fileset.toSource` takes it
+    # as `root` and narrows it to some of its files.
+    sourceDirsNarrowWithFileset =
+      let
+        crate = packagesLib.caisson.sourceDirs.crates.probe;
+        narrowed = pkgs.lib.fileset.toSource {
+          root = crate;
+          fileset = crate + "/README";
+        };
+      in
+      builtins.isPath crate
+      && builtins.readDir narrowed.outPath == { README = "regular"; };
 
     # A composition with packages registers their overlay as the
     # package overlay `default`. A `default` the call registers wins

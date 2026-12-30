@@ -156,14 +156,18 @@ packages/greet/package.nix
 `packages/greet/package.nix`:
 
 ```nix
+{ closure-lib, ... }:
 {
   lib,
   writeShellScriptBin,
 }:
 writeShellScriptBin "greet" ''
-  echo ${lib.escapeShellArg (lib.my-project.greeting "world")}
+  echo ${lib.escapeShellArg (closure-lib.my-project.greeting "world")}
 ''
 ```
+
+A package file takes the closure, as a module file does, and
+`closure-lib` is the project's library.
 
 `nix build` builds the `greet` script, and `nix flake check` builds the
 `greeting` check.

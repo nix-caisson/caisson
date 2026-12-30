@@ -1,3 +1,4 @@
+{ ... }:
 {
   innerMember,
   outerMember,

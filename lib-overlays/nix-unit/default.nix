@@ -49,10 +49,11 @@
 #   An eval data directory is the directory itself, named as such a
 #   file is: one registered as a path is a path in the sandbox, and one
 #   registered as a string is the same string with the same context. A
-#   source directory is a copy in the store, named by its
-#   store path and the name of that store path, and the sandbox copies
-#   it to the store again under that name, which gives the same store
-#   path.
+#   source directory registered as a path, as `mkSourceDir` makes it, is
+#   named as such a file is. One registered as a store path that a copy
+#   of a directory made is named by that store path and its name, and
+#   the sandbox copies it to the store again under that name, which
+#   gives the same store path.
 # - The lib overlays applied are named by registry name, in the order
 #   the library applied them.
 #
@@ -383,10 +384,10 @@
               context = if string then builtins.getContext file else { };
             };
 
-          # A source directory is a store path that a copy of a directory
-          # made, as `mkSourceDir` makes it, or a directory below one,
-          # such as `"${mkSourceDir ./crates}/app"` or
-          # `"${dependencies.foo}/sub"`: the sandbox copies the same
+          # A source directory is a path, as `mkSourceDir` makes it, or a
+          # store path that a copy of a directory made, or a directory
+          # below one, such as `"${dependencies.foo}/sub"`: the sandbox
+          # copies the same
           # directory to the store again under the same name, which gives
           # the same store path, and appends the path below it. The
           # record names the store path, its name, and the path of the

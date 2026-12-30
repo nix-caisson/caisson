@@ -1,5 +1,6 @@
 # A Haskell package written as nixpkgs writes them, in the subscope of
 # `haskellPackages`, a set with `extend` and no `overrideScope`.
+{ ... }:
 {
   mkDerivation,
   base,
