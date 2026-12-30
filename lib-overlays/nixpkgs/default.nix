@@ -546,8 +546,10 @@
             # registry; every entry named `default` when absent.
             moduleImports ? null,
             extraModuleImports ? null,
-            # The nixpkgs source tree; resolved from the composition's
-            # declarations when absent.
+            # The nixpkgs source tree: a function of the dependencies
+            # passed to mkLib that returns it, `dependencies:
+            # dependencies.nixpkgs`. When absent, resolved from the
+            # composition's declarations.
             ecosystemSrc ? null,
           }@args:
           finalizeConfiguration args;
