@@ -601,11 +601,11 @@ in
         `core` of the class, which a flake that lists caisson in `projects` reads as
         `closure-lib.caisson.modules.<class>."caisson/core"`.
       '';
-      # The entries of the registries of the library that throw when
-      # they are read. Each is a record of `name`, the entry as
+      # The library's registry entries that throw when they are read.
+      # Each is a record of `name`, the entry as
       # `<registry>.<class>.<name>` or `<registry>.<name>`, a name
-      # quoted where Nix would quote it, and `attribute`, the attribute
-      # of the library under `root` that gives the entry's error.
+      # quoted where Nix would quote it, and `attribute`, the library
+      # attribute under `root` that gives the entry's error.
       registered = final.caisson-core.libManifest or { };
       manifestRoot = "lib.caisson-core.libManifest";
       libRoot = "lib.caisson";
@@ -728,7 +728,7 @@ in
         ).entries;
       unreadableMessage = ''
         caisson: these registry entries throw when they are read or imported. Evaluate
-        each attribute of the library to see its error:
+        each library attribute below to see its error:
 
         ${builtins.concatStringsSep "\n" (builtins.map (entry: "  ${entry.attribute}") unreadable)}
 

@@ -9,12 +9,12 @@
 #
 #   mkEvaluation         a helper that composes an evaluator call from
 #                        `compose` and `evaluate`. No integration uses
-#                        it. The entry points of every integration
-#                        take exactly the caisson-shaped
-#                        arguments (configModule, moduleImports,
+#                        it. Every integration's entry points take
+#                        exactly the caisson-shaped arguments
+#                        (configModule, moduleImports,
 #                        extraModuleImports, defaultPkgs, ecosystemSrc,
-#                        and the few of its ecosystem) and composes the evaluator's
-#                        call from them. Nothing else is forwarded: an
+#                        and the few of its ecosystem) and compose the
+#                        evaluator's call from them. Nothing else is forwarded: an
 #                        evaluator argument handed in directly would be
 #                        silently overwritten, silently dropped, or
 #                        surface as a conflict deep inside the

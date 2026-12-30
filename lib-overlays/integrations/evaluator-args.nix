@@ -233,8 +233,9 @@ in
     No integration uses `mkEvaluation`. Each integration's entry points
     hand their arguments to its configuration constructor. A function
     built with `mkEvaluation { compose, evaluate }` passes `compose` the
-    arguments that the entry point pattern admitted. `compose` returns an attribute set that holds
-    `ecosystemArgs`, the arguments to the evaluator call, as the
+    arguments that the entry point pattern admitted. `compose` returns
+    an attribute set that holds `ecosystemArgs`, the arguments to the
+    evaluator call, as the
     integration composed them. The set also holds anything that
     `evaluate` needs, such as the resolved source. `mkEvaluation` then
     calls `evaluate` with that set and the call to make. Only the

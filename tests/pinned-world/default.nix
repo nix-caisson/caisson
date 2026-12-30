@@ -13051,8 +13051,8 @@ let
     # integration throws when it is read too. No configuration reads
     # the stray entries, so the caisson top lists its checks, and the
     # check `registries` reads them: it fails to build, and its message
-    # names, for each of them, the attribute of the library that gives
-    # its error: under the manifest for an entry that a directory
+    # names each of them by the library attribute that gives its
+    # error: under the manifest for an entry that a directory
     # reader refused, and under `lib.caisson` for the entry of the group
     # that names no integration.
     registriesRefusesAnEntryThatThrowsWhenRead =
@@ -13173,8 +13173,8 @@ let
       askingRegistriesTop.checks.x86_64-linux.registries.message == "";
 
     # The check `registries` names a registry entry whose file throws
-    # when it is imported by the attribute of the library that gives
-    # its error: the module `throws-on-import` under `lib.caisson`,
+    # when it is imported by the library attribute that gives its
+    # error: the module `throws-on-import` under `lib.caisson`,
     # whose entry reads and whose import throws, and the lib overlay
     # `overlay-throws-on-import` under the manifest, whose entry throws
     # when it is read. It skips `throws-in-body`, whose file imports and
