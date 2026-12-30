@@ -8,10 +8,11 @@
 #   tests/self-out-path.sh [<root>]
 #
 # Reading `self` needs the names of the flake's outputs. caisson
-# computes those names from the registries, so a registry or a
-# configuration that reads `self` can recurse. Code reads the tree as
-# `lib.caisson.root.path`, the path that flake.nix gives the root
-# reader.
+# computes those names from the registries, so a read of `self` that
+# a registry depends on recurses. A read in the value of a check does
+# not, but the script does not tell the two apart and refuses both.
+# The checks read the tree as `lib.caisson.root.path`, the path that
+# flake.nix gives the root reader.
 #
 # The script parses each .nix file under <root> with
 # `nix-instantiate --parse`. The parser's output holds no comments, and

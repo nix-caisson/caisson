@@ -16,11 +16,13 @@
 # flake of this configuration.
 #
 # The checks read the source tree of caisson as `root`, the path of
-# the root of the composition, and not from `self`: reading `self`
-# needs the names of the flake's outputs, which come from the
-# registries. The test fixtures that evaluation reads are the eval
-# data directories of the kind `tests`, links in eval-data-dirs/tests
-# to the directories under tests/ that hold them.
+# the root of the composition, which reads nothing of the flake's
+# outputs. Reading `self` needs the names of the flake's outputs,
+# which come from the registries, so a read of `self` that a registry
+# depends on recurses. Five fixtures are read as the eval data
+# directories of the kind `tests`, links in eval-data-dirs/tests to
+# directories under tests/. The other files under tests/ are read
+# under `root`.
 { ... }:
 {
   inputs,

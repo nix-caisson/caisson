@@ -95,14 +95,20 @@ configuration has dependencies that throw when they are read.
 Inside the checks configuration, `inputs` holds the dependencies of the caisson
 top and those of `eval-data-dirs/flake-pins/dev-dependencies`. `self` is the
 flake of the checks configuration. The checks read caisson's source tree as
-`lib.caisson.root.path`, and not from `self`: reading `self` needs the names
-of the flake's outputs, which come from the registries. The test fixtures that
-evaluation reads (the flakes under `tests/integration`,
-`tests/system-manager/sequence.nix`, `tests/pinned-world`,
-`tests/hjem-system`, and `tests/eval-weight/baseline.json`) are read as the eval
-data directories of the kind `tests`, such as
-`lib.caisson.evalDataDirs.tests.integration`. Each is a link in
-`eval-data-dirs/tests` to its directory under `tests/`. The checks read caisson
+`lib.caisson.root.path`, the `./.` that flake.nix gives the root reader.
+Reading it reads nothing of the flake's outputs. Reading `self` needs the
+names of the flake's outputs, which come from the registries, so a read of
+`self` that a registry depends on recurses. A read of `self` in the value of a
+check does not recurse, but the check `self-out-path` refuses both, since it
+does not tell them apart. Five fixtures are read as the eval data
+directories of the kind `tests`, such as
+`lib.caisson.evalDataDirs.tests.integration`: the flakes under
+`tests/integration`, `tests/system-manager/sequence.nix`,
+`tests/pinned-world`, `tests/hjem-system`, and
+`tests/eval-weight/baseline.json`. Each is a link in `eval-data-dirs/tests`
+to its directory under `tests/`. The checks read the other files under
+`tests/`, such as `tests/unit` and the VM tests, under
+`lib.caisson.root.path`. The checks read caisson
 itself as `caisson`, the flake of caisson
 evaluated from that source tree with `callConsumerFlake` over `inputs`, as a
 flake that lists caisson as an input reads it. The module has a full
@@ -367,6 +373,6 @@ its `checks.<system>` attrset, and the caisson top gathers them. `nix flake chec
 | `deferred-errors` | `configs/flake-parts/checks` + `tests/deferred-errors/` | The errors of deferred configurations and the NixOps4 integrations carry their text: `caisson-deferred: needs <path>` with the member path from the root, and the errors that refuse members or outputs named from outputs, a name declared as composite and resource, a root of the `nixops4` integration that is a resource, and a second root |
 | `impure-evaluation` | `configs/flake-parts/checks` + `tests/impure-evaluation/` | `roots.git` gives the revision or the dirty marks of the git working tree that holds a directory, `pins.npins` fetches each pin under the store name npins gives it and replaces a pin with the local path in `NPINS_OVERRIDE_<name>`, and `lib.caisson.nixpkgs.mkTopPkgSet` gives the set of another system, named by `system` or `localSystem`, where the current system has none, and the `self` of a flake-parts caisson top has the source-info names Nix gives a git flake, clean and dirty, and a path flake |
 | `read-only-evaluation` | `configs/flake-parts/checks` + `tests/read-only-evaluation/` | A configuration reads the entries of `evalDataDirs` through their paths, and computes a derivation whose `src` is an entry of `sourceDirs`, in a read-only evaluation with no entry in the store, the conditions of `nix flake check --no-build` |
-| `self-out-path` | `configs/flake-parts/checks` + `tests/self-out-path.sh` | No Nix file reads the source tree through `self`, as `self.outPath` or `self + "/..."`, except the pin reader and the root reader that flake.nix passes its `inputs` to, and the unit test fixtures of the flake caller. Code reads the tree as `lib.caisson.root.path` |
+| `self-out-path` | `configs/flake-parts/checks` + `tests/self-out-path.sh` | No Nix file reads the source tree through `self`, as `self.outPath` or `self + "/..."`, except the pin reader and the root reader that flake.nix passes its `inputs` to, and the unit test fixtures of the flake caller. The checks read the tree as `lib.caisson.root.path` |
 | `nixops4-discovery` | `configs/flake-parts/checks` + `tests/nixops4-discovery/` | The discovery program of a NixOps4 root builds, with one state resource and with two, and prints, from recorded state dumps, the output values at the paths the root names in `argsNeeded` |
 | `eval-weight` | `configs/flake-parts/checks` + `tests/eval-weight/` | Framework evaluation cost held to committed ceilings ([guide](https://nix-caisson.github.io/docs/eval-weight.html)) |
