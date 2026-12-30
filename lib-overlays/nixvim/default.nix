@@ -280,9 +280,20 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the nixvim class, matched by registry key: a function of
+            # the configuration's lib,
+            # `lib: [ lib.caisson.modules.nixvim.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not act beside `moduleImports`.
             excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
             tags ? null,
+            # Tags added to the tags, whichever apply.
             extraTags ? null,
+            # Tags removed from the default tags. It does not act beside
+            # `tags`.
             excludedDefaultTags ? null,
           }@args:
           configuration args;

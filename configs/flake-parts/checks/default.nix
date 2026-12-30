@@ -510,6 +510,12 @@ in
             bash ${rootSource}/tests/source-argument-comments.sh ${rootSource}
             touch $out
           '';
+          # Each argument of the entry point of an integration has a
+          # comment above it (tests/argument-comments.sh).
+          argument-comments = pkgs.runCommand "argument-comments" { } ''
+            bash ${rootSource}/tests/argument-comments.sh ${rootSource}
+            touch $out
+          '';
           minimal-consumer-all-outputs = builtins.seq minimalConsumerOutputs.flakeModule (
             builtins.seq minimalConsumerOutputs.lib (
               pkgs.runCommand "minimal-consumer-all-outputs" { } "touch $out"
