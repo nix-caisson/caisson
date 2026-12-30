@@ -68,9 +68,9 @@
       description = ''
         Registered modules removed from the default selection of a
         class for the direct child configurations of that class: by
-        class, a function of the lib of such a configuration
-        returning registered modules. They reach the configurations
-        that `extraDefaultModuleImports` of this option reaches,
+        class, a function of such a configuration's lib that returns
+        registered modules. They go to the configurations that get the
+        additions of `extraDefaultModuleImports` in this option,
         through structural configurations. Each module is matched by
         its registry key and removed from the default selection as
         `caisson.forChildren.excludedDefaultModuleImports` removes it.

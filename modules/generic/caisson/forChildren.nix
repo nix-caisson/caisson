@@ -62,12 +62,12 @@
       description = ''
         Registered modules removed from the default selection of a
         class for the configurations nested in this configuration, at
-        any depth: by class, a function of the lib of such a
-        configuration returning registered modules. Each module is
-        matched by its registry key and removed from the default
-        selection, the entries named `default` and the additions of
-        `extraDefaultModuleImports` of this option and of
-        `caisson.forNearestChildren` and `caisson.forDirectChildren`,
+        any depth: by class, a function of such a configuration's lib
+        that returns registered modules. Each module is matched by its
+        registry key and removed from the default selection, which
+        holds the entries named `default` and the additions that
+        `extraDefaultModuleImports` gives in this option,
+        `caisson.forNearestChildren`, and `caisson.forDirectChildren`,
         so it never enters the evaluation. Naming a module that the
         default selection does not hold is not an error. A
         configuration that passes `moduleImports` selects its modules

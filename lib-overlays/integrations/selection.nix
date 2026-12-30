@@ -534,13 +534,13 @@ in
   # `caisson.forNearestChildren`, and `caisson.forDirectChildren`),
   # with the record that excluded it, marked `nearest` or `direct` as
   # an addition is (`defaultSelectionOf`), then each module that the
-  # `excludedDefaultModuleImports` argument of the configuration
-  # selects, with a null `entry`. Each selection is applied to `lib`,
-  # the lib of the configuration.
+  # configuration's `excludedDefaultModuleImports` argument selects,
+  # with a null `entry`. Each selection is applied to `lib`, the
+  # configuration's lib.
   #
   # Guard: an exclusion is matched by registry key, so a module with
-  # no registry key, an inline module, is refused with where it was
-  # given. A `refusalModule` stands in its place, and the
+  # no registry key, an inline module, is refused, and the message
+  # names where it was given. A `refusalModule` stands in its place, and the
   # configuration imports it, so its outputs alone fail.
   excludedSelectionOf =
     class:
@@ -630,12 +630,12 @@ in
   # The default selection of `class` for a configuration constructed
   # with `args`, with its exclusions applied: `kept`, the pairs of
   # `defaultSelectionOf` whose module no exclusion
-  # (`excludedSelectionOf`) matches by registry key, in the key of the
-  # registry of `lib` (`readerKeyOf`), then the refusal of each
-  # exclusion that is refused; and `excluded`, the pairs of
+  # (`excludedSelectionOf`) matches by registry key, keyed as the
+  # registry of `lib` keys it (`readerKeyOf`), then the refusal of
+  # each exclusion that is refused; and `excluded`, the pairs of
   # `excludedSelectionOf`. A module that the default selection does
   # not hold excludes nothing. A refused module of the default
-  # selection is kept, so it fails the outputs of the configuration.
+  # selection is kept, so it fails the configuration's outputs.
   keptDefaultSelectionOf =
     class:
     { lib, manifest }:
