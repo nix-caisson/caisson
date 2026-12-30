@@ -277,10 +277,16 @@ default selection of the home-manager configurations that its NixOS
 configuration declares:
 
 ```nix
-caisson.forDirectChildren.extraDefaultModuleImports.homeManager = lib: [
-  lib.caisson.modules.homeManager.gaming
+caisson.forDirectChildren.extraDefaultModuleImports.homeManager = _lib: [
+  closure-lib.caisson.modules.homeManager.gaming
 ];
 ```
+
+The module names its counterpart through `closure-lib`, the library
+of the project that registers it. A project that lists that project
+has the counterpart under a prefixed name, such as
+`"acme/gaming"`, so the library of the home-manager configuration
+does not have it as `gaming`.
 
 `caisson.forNearestChildren` also passes through the configurations of
 other classes in between, such as a structural group or a NixOS
