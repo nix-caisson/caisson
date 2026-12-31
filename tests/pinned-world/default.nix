@@ -111,7 +111,7 @@ let
   # The names caisson adds under `caisson`, beside the names of
   # `caisson-core` that the `framework` overlay mirrors there: the
   # integrations, the pkgs-dependent tooling, the option types, and the
-  # names of the framework a flake that uses caisson writes.
+  # framework names that a flake using caisson writes.
   addedCaissonNames = [
     "caisson-colmena"
     "caisson-disko"

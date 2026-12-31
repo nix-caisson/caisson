@@ -2402,11 +2402,10 @@ in
 
   mirror = {
     # `lib.caisson` holds every name of `lib.caisson-core`, in the
-    # library of the flake, in a library a module evaluation runs on,
-    # and in the library of a package set. The manifests under
-    # `lib.caisson` are the manifests of that library: the evaluation
-    # manifest of the configuration, and the manifest of the package
-    # set.
+    # flake's library, in a library a module evaluation runs on, and in
+    # a package set's library. The manifests under `lib.caisson` are
+    # that library's manifests: the configuration's evaluation manifest
+    # and the package set's manifest.
     "test: lib.caisson mirrors every name of lib.caisson-core" = {
       expr =
         let

@@ -179,9 +179,9 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        # The option types the core module of caisson declares its
+        # The option types that caisson's core module declares its
         # options with (modules/generic/caisson/types.nix), built on the
-        # library of nixpkgs in this library.
+        # nixpkgs library that this library holds.
         types =
           ((prev.caisson or { }).types or { })
           // import ../../modules/generic/caisson/types.nix { lib = final; };
