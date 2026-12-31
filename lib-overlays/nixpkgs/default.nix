@@ -315,7 +315,16 @@
         }:
         {
           systems = lib.mkOption {
-            description = "The systems this package config builds a package set for, one child per system.";
+            description = ''
+              This option lists the systems that a package config builds
+              a package set for. The package config has a child for each
+              system. See [Package configs](../guides/package-configs.md).
+
+              The option exists in a package config, a configuration of
+              the `nixpkgsConfig` class. A package config with no
+              systems is refused.
+            '';
+            example = [ "aarch64-linux" ];
             type = lib.types.listOf lib.types.str;
             default =
               if (parent.systems or null) == null then
@@ -327,18 +336,35 @@
                 ''
               else
                 parent.systems;
-            defaultText = lib.literalMD "the systems of the level the config is declared at";
+            defaultText = lib.literalMD "the `systems` given to `mkLib`, or the systems in force where the package config is declared";
           };
           overlays = lib.mkOption {
-            description = "The package overlay registry entries the sets of this package config apply, each after the entries it imports and each key once. The entries named `core` or `<project>/core` apply before them whatever this selects.";
+            description = ''
+              This option selects the package overlays that the package
+              sets of a package config apply. See
+              [Package configs](../guides/package-configs.md).
+
+              Each entry is a package overlay registry entry. The sets
+              apply each entry after the entries it imports, and each
+              key once. The entries named `core` or `<project>/core`
+              apply before them whatever this option selects. A
+              definition replaces the default.
+            '';
             type = lib.types.listOf lib.types.raw;
             default = defaultPkgOverlays parent;
             defaultText = lib.literalMD "every registry entry named `default` or `<project>/default`";
+            example = lib.literalExpression "[ lib.caisson.pkgOverlays.default ]";
           };
           extraOverlays = lib.mkOption {
-            description = "Package overlay registry entries applied in addition to `overlays`. A definition of `overlays` replaces its default, and a definition here adds to the selection `overlays` holds, its default or its definition.";
+            description = ''
+              This option adds package overlays to the selection that
+              `caisson.nixpkgs.overlays` holds, its default or its
+              definition. See
+              [Package configs](../guides/package-configs.md).
+            '';
             type = lib.types.listOf lib.types.raw;
             default = [ ];
+            example = lib.literalExpression "[ lib.caisson.pkgOverlays.tools ]";
           };
         };
 

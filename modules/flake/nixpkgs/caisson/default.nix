@@ -45,15 +45,36 @@ in
   options.caisson.nixpkgs = {
 
     pkgs = {
-      export.enabled = lib.mkEnableOption "legacyPackages export";
+      export.enabled = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        example = true;
+        description = ''
+          This option says whether a flake-parts configuration publishes
+          the package set that it selects for each system, `pkgs`, as
+          its `legacyPackages` output. The option exists in a
+          flake-parts configuration that imports the `flake` module
+          `caisson/nixpkgs`, which the `flake` module `caisson/default`
+          imports.
+        '';
+      };
     };
 
     packages = {
       export.enabled = lib.mkOption {
-        description = "Whether to export this flake's package scope (pkgs.<namespace>, the namespace the composition declares) as the packages output. Defaults to following pkgs.export.enabled.";
         type = lib.types.bool;
         default = config.caisson.nixpkgs.pkgs.export.enabled;
         defaultText = lib.literalExpression "config.caisson.nixpkgs.pkgs.export.enabled";
+        example = true;
+        description = ''
+          This option says whether a flake-parts configuration publishes
+          the project's package scope as its `packages` output. The
+          scope is `pkgs.<name>`, where `<name>` is the `name` given to
+          `mkLib`, in the package set that the configuration selects for
+          each system. The option exists in a flake-parts configuration
+          that imports the `flake` module `caisson/nixpkgs`, which the
+          `flake` module `caisson/default` imports.
+        '';
       };
     };
   };
