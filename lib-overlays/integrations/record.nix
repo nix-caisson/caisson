@@ -16,31 +16,68 @@ let
     ;
 in
 {
-  # The `declaration` events of a configuration: an event for each
-  # element of `modules`, the list the integration hands the
-  # evaluator, in that order, with the module list of the ecosystem
-  # as the single event of its `ecosystemUnit`. A module selected
-  # from the registry carries its registry key in its module key
-  # (`lib.caisson.modules`): the event is keyed by the registry key,
-  # with the name the registry it was read from gives the entry, and
-  # its origin is the project that registered the module and the
-  # file of the module, where the module has a file. An entry of a
-  # listed project read from the registry of the flake is therefore
-  # `modules.<class>.<project>/<name>`, and the same entry read from
-  # the library of that project is `modules.<class>.<name>`. A
-  # configuration module taken from the registry of configurations
-  # is keyed `configs.<integration>.<name>` (`configModuleOf`): the event
-  # carries that key, and its origin is the project of the lib and
-  # the file of the registered configuration. A module of caisson
-  # itself is keyed `caisson.<…>`, and its project is caisson. A
-  # module given as a path is keyed by the path, and any other
-  # module by its position in the list, `inline/<index>`, with the
-  # file the module names, where it names a file. Every module
-  # caisson adds is keyed, so an `inline/<index>` event is a module
-  # the configuration was given as a value. A file inside
-  # a source in the Nix store is written relative to that source,
-  # the way a project's files are named in the project. `lib` is the
-  # lib the configuration is evaluated over.
+  /**
+    The `declaration` events that record the modules an integration's
+    evaluator receives.
+
+    `declarationEventsOf { lib, modules }` gives an event for each
+    element of `modules`, the list that the integration hands its
+    evaluator, in that order. The ecosystem's module list is the single
+    event of its `ecosystemUnit`.
+    [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
+    records them in the manifest history from the `modules` that
+    `evaluate` returns (see [`manifest`](lib.md#manifest)). `lib`'s
+    project is the `name` that its library manifest records.
+    Each event's `key` and `origin` depend on the module:
+
+    | Module | `key` | `origin.project` | `origin.file` |
+    | --- | --- | --- | --- |
+    | an `ecosystemUnit` | the unit's `key` | the unit's `project` | the unit's `file` |
+    | keyed `modules.<class>.<name>@<project>`, from the module registry | `modules.<class>.<name>` | the project that registered the module, or null where the key gives none | the module's file |
+    | keyed `configs.<integration>.<name>@<project>`, from the registry of configurations | `configs.<integration>.<name>` | the project that registered it, or `lib`'s project | the module's file |
+    | keyed `caisson.<…>`, a module of caisson | the module's key | `caisson` | the module's file |
+    | a path | the path | `lib`'s project | the path |
+    | any other module | `inline/<index>` | `lib`'s project | the module's file, or null |
+
+    A module's file is the path, the `_file` of an attribute set, or
+    the file of the single module that a wrapper imports. A file
+    inside a source in the Nix store is written relative to that
+    source, the way a project's files are named in the project. The
+    registry name in a key is the name that the registry the module
+    was read from gives the entry. An entry of a listed project read
+    from the flake's registry is `modules.<class>.<project>/<name>`,
+    and the same entry read from that project's library is
+    `modules.<class>.<name>`. Every module that caisson adds is keyed,
+    so an `inline/<index>` event is a module that the configuration was
+    given as a value.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `lib` (Lib; _required_)
+
+    : The library that the configuration is evaluated over.
+
+    `modules` ([Module]; _required_)
+
+    : The modules that the integration hands its evaluator, with the
+      ecosystem's module list as an `ecosystemUnit`.
+
+    # Type
+
+    ```
+    declarationEventsOf ::
+      { lib :: Lib; modules :: [Module]; }
+      -> [
+        {
+          operation :: String;
+          key :: String;
+          origin :: { project :: Null | String; file :: Null | String; };
+        }
+      ]
+    ```
+  */
   declarationEventsOf =
     { lib, modules }:
     let
@@ -182,12 +219,36 @@ in
       })
     ) (additionsOf field containerOptions containerConfig);
 
-  # The names of the namespaces of the lib a configuration runs on, as
-  # its manifest records them under `namespaces`: for each entry of
-  # `lib.caisson`, the names of its attributes where it is an
-  # attribute set and null where it is not, and the names of
-  # `lib.caisson-core`. Names only, so nothing is forced past the
-  # keys of the namespaces.
+  /**
+    The attribute names under a library's `lib.caisson` and
+    `lib.caisson-core`, so a manifest records which functions an
+    evaluation had.
+
+    Each configuration manifest records them as `namespaces`, for the
+    library that its evaluation runs on. `caisson` has an entry for
+    each attribute in `lib.caisson`. The entry lists the names in that
+    attribute when it is an attribute set, and is null when it is not.
+    `caisson-core` lists the names in `lib.caisson-core`. They are
+    names alone. Recording them forces each attribute of `lib.caisson`
+    only far enough to tell whether it is an attribute set, and forces
+    no attribute of `lib.caisson-core`.
+    `namespaces.caisson.nixos` lists `mkConfiguration`,
+    `mkConfigurationWithEcosystemArgs`, `mkModule`, and the other names
+    under `lib.caisson.nixos`.
+
+    # Inputs
+
+    `lib`
+
+    : The library that an evaluation runs on.
+
+    # Type
+
+    ```
+    namespacesOf ::
+      Lib -> { caisson :: AttrSet; caisson-core :: [String]; }
+    ```
+  */
   namespacesOf =
     lib:
     let

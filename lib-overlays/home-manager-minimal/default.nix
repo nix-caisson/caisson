@@ -46,12 +46,90 @@
             integration = final.caisson.integrations.mkAltIntegration {
               name = "home-manager-minimal";
               inherit over;
-              # The arguments of `lib.caisson.home-manager.mkConfiguration`,
-              # documented there, and the same result: a configuration,
-              # called with `{ name, parent }`. This entry point evaluates
-              # with the necessary modules alone;
-              # lib.caisson.home-manager.mkConfiguration evaluates with
-              # home-manager's whole module tree.
+              /**
+                Builds a home-manager-minimal configuration, a home-manager
+                configuration evaluated with home-manager's minimal
+                module list, so it imports the modules it uses beyond
+                that list from `modulesPath`.
+
+                It takes the same arguments as
+                [`lib.caisson.home-manager.mkConfiguration`](lib.md#lib.caisson.home-manager.mkConfiguration)
+                and returns the same result. The configuration is a
+                home-manager configuration: it is declared under
+                `caisson.children.home-manager` and published under
+                `homeConfigurations`. When `configModule` is null, the
+                config module is the configuration registered under the
+                configuration name,
+                `lib.caisson.configs.home-manager-minimal.<name>`.
+
+                # Inputs
+
+                Takes an attribute set with these attributes:
+
+                `configModule` (Null | Module; default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `tags` (Null | [String]; default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `extraTags` (Null | [String]; default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `excludedDefaultTags` (Null | [String]; default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `osConfig` (Null | AttrSet; default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                `check` (Null | Bool; default `null`)
+
+                : As for `lib.caisson.home-manager.mkConfiguration`.
+
+                # Type
+
+                ```
+                mkConfiguration ::
+                  {
+                    configModule? :: Null | Module;
+                    ecosystemSrc? :: Null | (AttrSet -> Source);
+                    defaultPkgs? :: Null | (AttrSet -> Pkgs);
+                    moduleImports? :: Null | (Lib -> [Module]);
+                    extraModuleImports? :: Null | (Lib -> [Module]);
+                    excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+                    tags? :: Null | [String];
+                    extraTags? :: Null | [String];
+                    excludedDefaultTags? :: Null | [String];
+                    osConfig? :: Null | AttrSet;
+                    check? :: Null | Bool;
+                  }
+                  -> Configuration
+                ```
+              */
               mkConfiguration =
                 {
                   configModule ? null,
@@ -67,6 +145,86 @@
                   check ? null,
                 }@args:
                 configuration args;
+              /**
+                The variant of
+                [`mkConfiguration`](lib.md#lib.caisson.home-manager-minimal.mkConfiguration)
+                that also takes `ecosystemArgs`, as
+                [`lib.caisson.home-manager.mkConfigurationWithEcosystemArgs`](lib.md#lib.caisson.home-manager.mkConfigurationWithEcosystemArgs)
+                takes it.
+
+                # Inputs
+
+                Takes an attribute set with these attributes:
+
+                `configModule` (Null | Module; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `tags` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `extraTags` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `excludedDefaultTags` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `osConfig` (Null | AttrSet; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `check` (Null | Bool; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `ecosystemArgs` (Null | AttrSet; default `null`)
+
+                : Merged over the composed evaluator call, last.
+
+                # Type
+
+                ```
+                mkConfigurationWithEcosystemArgs ::
+                  {
+                    configModule? :: Null | Module;
+                    ecosystemSrc? :: Null | (AttrSet -> Source);
+                    defaultPkgs? :: Null | (AttrSet -> Pkgs);
+                    moduleImports? :: Null | (Lib -> [Module]);
+                    extraModuleImports? :: Null | (Lib -> [Module]);
+                    excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+                    tags? :: Null | [String];
+                    extraTags? :: Null | [String];
+                    excludedDefaultTags? :: Null | [String];
+                    osConfig? :: Null | AttrSet;
+                    check? :: Null | Bool;
+                    ecosystemArgs? :: Null | AttrSet;
+                  }
+                  -> Configuration
+                ```
+              */
               mkConfigurationWithEcosystemArgs =
                 {
                   configModule ? null,

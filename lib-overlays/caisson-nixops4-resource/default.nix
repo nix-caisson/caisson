@@ -82,22 +82,95 @@
         ];
       };
 
-      # The NixOps4 source of a configuration: `explicit` when given,
-      # else what the composition declares or pins under the name
-      # `nixops4`, as recorded on `manifest`.
+      /**
+        The NixOps4 source of a configuration, checked to hold the
+        NixOps4 component modules.
+
+        The source is `explicit` when it is given. Otherwise it is what
+        the composition declares or pins under the name `nixops4`, as
+        `manifest` records it.
+
+        # Inputs
+
+        Takes an attribute set with these attributes:
+
+        `explicit` (Null | (AttrSet -> AttrSet); _required_)
+
+        : The configuration's `ecosystemSrc` selection, or null.
+
+        `manifest` (AttrSet; _required_)
+
+        : The configuration's manifest.
+
+        # Type
+
+        ```
+        ecosystemSrcOf ::
+          {
+            explicit :: Null | (AttrSet -> AttrSet);
+            manifest :: AttrSet;
+          }
+          -> AttrSet
+        ```
+      */
       ecosystemSrcOf =
         { explicit, manifest }:
         resolveEcosystemSrc {
           inherit explicit manifest;
         };
 
-      # A component module of NixOps4, by its file name under
-      # `nix/component`.
+      /**
+        A NixOps4 component module: the file
+        `nix/component/<name>.nix` in the NixOps4 source. A resource
+        evaluates the components `resource`, `provider-values`, and
+        `provider-declarations`.
+
+        # Inputs
+
+        `src`
+
+        : The NixOps4 source.
+
+        `name`
+
+        : The file name of the component, less `.nix`.
+
+        # Type
+
+        ```
+        componentModule :: AttrSet -> String -> String
+        ```
+
+        # Examples
+
+        ```nix
+        componentModule src "resource"
+        => "${src}/nix/component/resource.nix"
+        ```
+      */
       componentModule = src: name: "${src}/nix/component/${name}.nix";
 
-      # The package set of a deploying system: the set that the selection
-      # applying to the configuration of `manifest` returns, for that
-      # system.
+      /**
+        The package set for a deploying system: the set that the
+        package set selection for the configuration that `manifest`
+        describes returns, for that system.
+
+        # Inputs
+
+        `manifest`
+
+        : The configuration's manifest.
+
+        `system`
+
+        : The deploying system, such as `"x86_64-linux"`.
+
+        # Type
+
+        ```
+        pkgsFor :: AttrSet -> String -> AttrSet
+        ```
+      */
       pkgsFor =
         manifest: system:
         let
@@ -106,7 +179,29 @@
         in
         final.caisson.integrations.pkgSetOf { inherit context what; } manifest pkgSets;
 
-      # The member path of a component, as NixOps4 writes it.
+      /**
+        A member path, as NixOps4 writes it in its messages: the names
+        joined with `.`, or "the root" for the empty path.
+
+        # Inputs
+
+        `path`
+
+        : The member path, a list of names.
+
+        # Type
+
+        ```
+        showPath :: [String] -> String
+        ```
+
+        # Examples
+
+        ```nix
+        showPath [ "web" "db" ]
+        => "web.db"
+        ```
+      */
       showPath = path: if path == [ ] then "the root" else builtins.concatStringsSep "." path;
 
       # The integrations whose configurations are composites: the
@@ -117,12 +212,30 @@
         "nixops4"
       ];
 
-      # The member path of the component `manifest` describes, from the
-      # root, as NixOps4's `absoluteMemberPath` holds it: empty for a
-      # component whose parent is not a composite, which is the root,
-      # else the path of the parent, the childless manifest of the
-      # composite, and the name of the component. It is built from the
-      # attribute names of the components (`db` for `members.db`).
+      /**
+        The member path of a component from the root, as the NixOps4
+        option `absoluteMemberPath` holds it.
+
+        The path is empty for a component whose parent is not a
+        composite, which is the root. Otherwise it is the path of the
+        parent, read from the childless manifest of the composite,
+        followed by the name of the component. It is built from the
+        attribute names that the components are declared under, such
+        as `nas-1` for
+        `caisson.children.caisson-nixops4-resource.nas-1`.
+
+        # Inputs
+
+        `manifest`
+
+        : The manifest of the component.
+
+        # Type
+
+        ```
+        absoluteMemberPathOf :: AttrSet -> [String]
+        ```
+      */
       absoluteMemberPathOf =
         manifest:
         if builtins.elem (manifest.parent.type or null) compositeTypes then
@@ -130,10 +243,42 @@
         else
           [ ];
 
-      # The NixOS configuration a resource named `resource` deploys, from
-      # the NixOS configurations nested in that resource (`declared`): the
-      # only such configuration, evaluated for one system. `context` names the module
-      # that asks, for the errors.
+      /**
+        The NixOS configuration that a resource deploys: the only NixOS
+        configuration nested in the resource, evaluated for one system.
+
+        A resource that declares no NixOS configuration, or more than
+        one, is refused, and so is a NixOS configuration evaluated for
+        more than one system. The messages name each configuration.
+
+        # Inputs
+
+        Takes an attribute set with these attributes:
+
+        `context` (String; _required_)
+
+        : The module that asks, which the messages name.
+
+        `resource` (String; _required_)
+
+        : The name of the resource.
+
+        `declared` (AttrSet; _required_)
+
+        : The NixOS configurations nested in the resource, by name.
+
+        # Type
+
+        ```
+        nixosConfigurationOf ::
+          {
+            context :: String;
+            resource :: String;
+            declared :: AttrSet;
+          }
+          -> AttrSet
+        ```
+      */
       nixosConfigurationOf =
         {
           context,
@@ -164,20 +309,55 @@
             and a resource deploys a single evaluation result. Nest it in a configuration that evaluates its children for a single system.
           '';
 
-      # The discovery program of a root composite for `system`, the
-      # system of the tool that runs it, on the package set selected at
-      # `manifest` for that system: it prints the args NixOps4 recorded.
-      # It runs `nixops4 state dump` for each of `stateResources`, the
-      # member paths of the state resources joined with `.`, in the
-      # working directory, which NixOps4 finds the flake from. It
-      # passes the arguments it is run with to NixOps4, such as `--override-input`,
-      # and prints `{ outputValues, resourceProviderSystem }`. A dump
-      # holds the state of the resources tracked in that state resource,
-      # at their member paths from the root: the resources of the root
-      # under `resources`, and those of a composite `a` under
-      # `composites.a`, in the same shape. Only tracked resources have
-      # recorded outputs. NixOps4 refuses to dump a state resource that
-      # does not exist yet, and the program fails with it.
+      /**
+        The discovery program of a root composite, which prints the
+        args that NixOps4 recorded.
+
+        The program runs `nixops4 state dump` for each state resource,
+        in the working directory, which NixOps4 finds the flake from.
+        It passes the arguments it is run with on to NixOps4, such as
+        `--override-input`. It prints
+        `{ outputValues, resourceProviderSystem }`, with `system` as
+        `resourceProviderSystem`. Only tracked resources have recorded
+        outputs. NixOps4 refuses to dump a state resource that does not
+        exist yet, so the program fails until an apply creates every
+        state resource. It is built with the package set that the
+        selection for the root picks for `system`.
+
+        # Inputs
+
+        Takes an attribute set with these attributes:
+
+        `manifest` (AttrSet; _required_)
+
+        : The manifest of the root composite.
+
+        `src` (AttrSet; _required_)
+
+        : The NixOps4 source, which provides the `nixops4` package.
+
+        `stateResources` ([String]; _required_)
+
+        : The member paths of the state resources, each joined with
+          `.`.
+
+        `system` (String; _required_)
+
+        : The system of the tool that runs the program.
+
+        # Type
+
+        ```
+        discoverArgsOf ::
+          {
+            manifest :: AttrSet;
+            src :: AttrSet;
+            stateResources :: [String];
+            system :: String;
+          }
+          -> Derivation
+        ```
+      */
       discoverArgsOf =
         {
           manifest,
@@ -218,7 +398,23 @@
         description = "The system NixOps4 runs providers and the programs of resources on.";
       };
 
-      # The options of the class beside the options NixOps4 declares.
+      /**
+        The module that declares the options of the
+        `caisson-nixops4-resource` class beside the options that
+        NixOps4 declares.
+
+        It declares `cacheableOutputs`, the names of the outputs of the
+        resource that a tool which evaluates the components ahead of
+        time may keep in a cache that only its user can read. NixOps4
+        marks no output as secret, so an output is not cacheable unless
+        the list names it. It defaults to `[ ]`.
+
+        # Type
+
+        ```
+        resourceOptions :: Module
+        ```
+      */
       resourceOptions =
         { lib, ... }:
         {
@@ -254,13 +450,52 @@
           config.ecosystemSrc = src;
         };
 
-      # A resource configuration of the module class `class`, evaluated
-      # with the modules `baseModules` returns for the NixOps4 source
-      # and the member path, and the settings the constructor received.
-      # The native integration evaluates its class with NixOps4's
-      # resource, provider-value and provider-declaration modules; the
-      # upstream-compatible integration builds on this with NixOps4's
-      # class and the modules of that integration.
+      /**
+        Builds a NixOps4 resource of another module class. The
+        `nixops4` integration builds its resources with it, with its
+        class and its modules.
+
+        The resource is evaluated with the modules that `baseModules`
+        returns. The native integration evaluates its class with the
+        NixOps4 `resource`, `provider-values`, and
+        `provider-declarations` components.
+
+        # Inputs
+
+        The first argument is an attribute set with these attributes:
+
+        `class` (String; _required_)
+
+        : The module class of the resource.
+
+        `type` (String; default `"caisson-nixops4-resource"`)
+
+        : The integration that the configuration manifest records as
+          `type`.
+
+        `baseModules` (AttrSet -> [Module]; _required_)
+
+        : The modules the resource is evaluated with before the
+          framework modules. It receives the NixOps4 source and the
+          member path.
+
+        The second argument takes the arguments of
+        [`mkConfiguration`](lib.md#lib.caisson.caisson-nixops4-resource.mkConfiguration),
+        and `ecosystemArgs`.
+
+        # Type
+
+        ```
+        mkResourceConfiguration ::
+          {
+            class :: String;
+            type? :: String;
+            baseModules :: AttrSet -> [Module];
+          }
+          -> AttrSet
+          -> DeferredConfiguration
+        ```
+      */
       mkResourceConfiguration =
         {
           class,
@@ -432,11 +667,91 @@
       integration = final.caisson.integrations.mkIntegration {
         name = resourceType;
         class = resourceType;
-        # What these return is a deferred configuration, an attribute set
-        # that holds the integration as `type` and, as `configuration`, a
-        # function of `{ name, parent, args }`: the composite that declares it under
-        # `caisson.children.caisson-nixops4-resource.<name>`
-        # finalizes it with its part of the composite's args.
+        /**
+          Builds a NixOps4 resource in caisson's form, as a deferred
+          configuration (see
+          [Deferred configurations](lib.md#deferred-configurations)).
+
+          The composite that declares it under
+          `caisson.children.caisson-nixops4-resource.<name>` finalizes
+          it with its part of the args that the composite was given.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The resource's module: its `type`, `inputs`, the options of
+            the modules it selects, and the caisson configurations
+            nested in the resource. When null, the configuration
+            registered under its name in
+            `configs/caisson-nixops4-resource`, if any.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the configurations nested in
+            the resource: a function that receives the package sets
+            available, by package config name, and returns the set to
+            run on.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The NixOps4 flake, as a function of the dependencies passed
+            to `mkLib`, such as `dependencies: dependencies.nixops4`.
+            When null, it is resolved from the composition under the
+            name `nixops4`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `caisson-nixops4-resource` class of
+            `lib.caisson.modules`, as a function of the library that
+            the configuration is evaluated with. It replaces the
+            default selection.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key. A module that the default does not
+            hold is not an error. It removes no module beside
+            `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The tags of the configuration, in place of its default
+            tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes no tag
+            beside `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> DeferredConfiguration
+          ```
+        */
         mkConfiguration =
           {
             # The resource's module: its `type`, `inputs`, the options
@@ -475,10 +790,78 @@
             excludedDefaultTags ? null,
           }@settings:
           configuration settings;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special arguments caisson supplies,
-        # which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.caisson-nixops4-resource.mkConfiguration)
+          with `ecosystemArgs`, which is merged last over the
+          `evalModules` call for the resource. Its `specialArgs` join
+          the special arguments that caisson supplies, `lib` and
+          `resourceProviderSystem`, which it may not name.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the `evalModules` call, merged over the
+            call that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> DeferredConfiguration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -508,8 +891,35 @@
             discoverArgsOf
             systemArg
             ;
-          # Where the NixOps4 source of a configuration came from, as a
-          # manifest records it under `ecosystems.nixops4`.
+          /**
+            Where the NixOps4 source of a configuration came from, as a
+            manifest records it under `ecosystems.nixops4`. It takes
+            the arguments of
+            [`ecosystemSrcOf`](lib.md#lib.caisson.caisson-nixops4-resource.ecosystemSrcOf).
+
+            # Inputs
+
+            Takes an attribute set with these attributes:
+
+            `explicit` (Null | (AttrSet -> AttrSet); _required_)
+
+            : The configuration's `ecosystemSrc` selection, or null.
+
+            `manifest` (AttrSet; _required_)
+
+            : The configuration's manifest.
+
+            # Type
+
+            ```
+            ecosystemAccountOf ::
+              {
+                explicit :: Null | (AttrSet -> AttrSet);
+                manifest :: AttrSet;
+              }
+              -> AttrSet
+            ```
+          */
           ecosystemAccountOf = { explicit, manifest }: ecosystemAccountOf { inherit explicit manifest; };
         };
       };

@@ -76,9 +76,28 @@
         ];
       };
 
-      # The manifest of an evaluated user, as hjem's OS modules write
-      # it: version 3, with an entry for every enabled file of the
-      # user's file sets.
+      /**
+        An evaluated hjem user's manifest, as hjem's OS modules write
+        it: version 3, with an entry for every enabled file in the
+        user's file sets (`files` and the `xdg` cache, config, data, and
+        state files).
+
+        # Inputs
+
+        `hjemLib`
+
+        : The hjem library, which provides `fileToJson`.
+
+        `config`
+
+        : The user module's evaluated `config`.
+
+        # Type
+
+        ```
+        manifestOf :: AttrSet -> AttrSet -> { version :: Int; files :: [AttrSet]; }
+        ```
+      */
       manifestOf =
         hjemLib: config:
         let
@@ -483,11 +502,111 @@
         name = "hjem";
         class = "hjem";
         inherit top;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.hjem.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top.
+        /**
+          Builds a hjem configuration, which describes the files and
+          packages for a single user, written with the hjem user module's
+          options.
+
+          `mkConfiguration` returns a configuration, called with
+          `{ name, parent }`. A parent that declares it under
+          `caisson.children.hjem.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a caisson top. When
+          `configModule` is null, the config module is the configuration
+          registered under the configuration name,
+          `lib.caisson.configs.hjem.<name>`.
+
+          A hjem configuration is evaluated per system, once for each
+          system that its parent evaluates its children for. It runs on
+          the package set selected for it: `defaultPkgs`, else what the
+          nearest configuration above selected, else the package set
+          named `default`. `user` defaults to its attribute name.
+          `clobberFiles` defaults to false, as in the hjem NixOS module.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's top-level module. When it is null,
+            the configuration registered under the configuration name.
+            Further modules of the class come from `moduleImports`.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : The hjem flake or source tree: a function of the dependencies
+            passed to `mkLib` that returns it, such as
+            `dependencies: dependencies.hjem`. When it is null, the
+            source resolves from the composition under the name `hjem`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : The package set that the configuration runs on: a function
+            that receives the package sets available for its system, by
+            package config name, and returns the set to run on. When it
+            is null, the selection that the nearest configuration above
+            makes applies, and the package set named `default` where none
+            above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `hjem` class in
+            `lib.caisson.modules`, a function of the library that the
+            configuration is evaluated with. It replaces the class's
+            default selection, which is every entry named `default`
+            followed by what the configurations above added.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : A selection added to that selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the class's default
+            selection, matched by registry key, such as
+            `lib: [ lib.caisson.modules.hjem.<name> ]`. A module that the
+            default does not contain is not an error. It removes nothing
+            from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing from
+            `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+
+          # Examples
+
+          ```nix
+          {
+            caisson.children.hjem.alice = lib.caisson.hjem.mkConfiguration { };
+          }
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
@@ -532,10 +651,81 @@
             excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special arguments caisson supplies,
-        # which it may not name.
+        /**
+          The variant of
+          [`mkConfiguration`](lib.md#lib.caisson.hjem.mkConfiguration)
+          that also takes `ecosystemArgs`, the `evalModules` call's
+          arguments, merged over the composed call last (`modules`). Its
+          `specialArgs` join the special arguments that caisson supplies.
+          Those are `lib`, `pkgs`, and `hjem-lib`; the user `name` when
+          there is one; `osConfig` and `osOptions` inside a system
+          configuration; and `utils` inside a NixOS or system-manager
+          configuration whose module arguments include it. A special
+          argument with one of those names is refused.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : Merged over the composed `evalModules` call, last.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -551,8 +741,6 @@
           }@args:
           configuration args;
         extra = {
-          # The manifest of an evaluated user, from hjem's library and
-          # the user's `config`.
           inherit manifestOf;
         };
       };
