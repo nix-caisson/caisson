@@ -447,7 +447,7 @@ in
       of its `mkConfiguration`, null by default. The other
       integrations leave the argument out. The manifest of a
       configuration given dependencies that are not null records
-      `dependencies` and `shadowedDependencies`. Its value is read
+      `dependencies` and `shadowedDependencies`. The argument is read
       when those fields are read, so a configuration whose manifest
       nothing reads reads no pin file.
 

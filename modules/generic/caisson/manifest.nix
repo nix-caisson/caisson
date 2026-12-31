@@ -28,12 +28,13 @@ in
         wins over an entry from `projects` with the same name.
 
       Every configuration that an integration evaluates has a manifest.
-      A module reads it from this option in each of them other than a
-      package config, such as in a structural, flake-parts, NixOS, or
-      home-manager configuration. Reading the option type-checks the
-      manifest. The `flake.modules` and `flake.overlays` outputs are
-      taken from the manifest. The flake-parts `systems` option defaults to the
-      `systems` list in the manifest
+      In each of them other than a package config, such as a
+      structural, flake-parts, NixOS, or home-manager configuration, a
+      module reads the manifest from this option. Reading the option
+      type-checks the manifest. The `flake.modules` and
+      `flake.overlays` outputs are taken from the manifest. The
+      flake-parts `systems` option defaults to the `systems` list in
+      the manifest
       (`modules/flake/core/caisson/systems.nix`). When the composition
       declares no systems, the manifest holds null as `systems`, the
       option defaults to the empty list, and the flake has no per-system

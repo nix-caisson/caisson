@@ -34,14 +34,15 @@ in
     description = ''
       With this option, a configuration declares its checks, or changes
       its integration's default checks. The caisson top gathers them
-      into its `checks` output. It gathers none from a deferred
-      configuration, or from a configuration nested in one (see
+      into its `checks` output. It gathers none from a package config,
+      a deferred configuration, or a configuration nested in a deferred
+      configuration (see
       [Deferred configurations](lib.md#deferred-configurations)). See
       [Checks](../guides/checks-and-topside.md#checks).
 
       The option holds the checks of this evaluation result, by name,
       for its system. The option exists in every class other than the
-      structural and flake classes and the package config class
+      structural class, the flake class, and the package config class
       `nixpkgsConfig`, such as in a NixOS or home-manager
       configuration. A structural or flake-parts configuration declares
       its checks under `perSystem`. An entry with a `derivation`

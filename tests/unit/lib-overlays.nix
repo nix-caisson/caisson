@@ -11687,9 +11687,10 @@ in
         expected = true;
       };
 
-      # `mkModuleConfiguration` takes `dependencies = null`, its
-      # default, as it takes no `dependencies`, at the caisson top.
-      "test: mkModuleConfiguration given dependencies = null at the caisson top evaluates as without it" =
+      # A caisson top from `mkModuleConfiguration` given
+      # `dependencies = null`, its default, evaluates as one given no
+      # `dependencies`.
+      "test: mkModuleConfiguration as the caisson top given dependencies = null evaluates as without it" =
         {
           expr =
             let
