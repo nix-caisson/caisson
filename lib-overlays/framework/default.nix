@@ -332,8 +332,9 @@ let
   conventions = builtins.import ./conventions.nix;
   defaultPkgSets = builtins.import ./default-pkg-sets.nix;
 
-  # The `projects` of a `lib.caisson.mkLib` call that leaves `projects`
-  # out: caisson, the dependency named `caisson`. caisson-core reads the
+  # The default `projects`, which a `lib.caisson.mkLib` call that leaves
+  # `projects` out gets: caisson, the dependency named `caisson`.
+  # caisson-core reads the
   # names that `projects` returns before it reads their values, so the
   # name `caisson` is there whatever `dependencies` holds. Its value
   # throws where `dependencies` has no `caisson`, when the library reads
@@ -751,9 +752,9 @@ let
         `projects` that the call gives replaces the default. A library
         whose projects leave caisson out has no `lib.caisson`, so a call
         that lists another project lists caisson too:
-        `dependencies: { inherit (dependencies) caisson my-dep; }`. A
-        `projects` that the call gives reaches caisson-core's `mkLib`
-        unchanged. caisson-core's `mkLib` lists no projects where
+        `dependencies: { inherit (dependencies) caisson my-dep; }`.
+        `lib.caisson.mkLib` passes a `projects` that the call gives to
+        caisson-core's `mkLib` unchanged. caisson-core's `mkLib` lists no projects where
         `projects` is `null` or left out, so a call that gives
         `projects = null` lists no projects. The default lists the
         dependency itself, which is the project under `pins.flake` and

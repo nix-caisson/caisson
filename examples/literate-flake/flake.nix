@@ -68,7 +68,7 @@
           exported modules. `caisson.mkLib` lists caisson, the input
           named `caisson`, where the call leaves `projects` out, as this
           call does. A `projects` that a call gives replaces that
-          default, so it lists caisson too.
+          default, so such a call lists caisson in it too.
         - `modules` receives the bootstrap library, which holds the
           selected overlays and the integrations, and returns the
           class-keyed registration. `mkModules` derives it from the
