@@ -48,33 +48,89 @@ in
       functionArgs mkConfiguration
     );
 
-  # `findsModuleByName : (pattern -> configuration) -> bool`
-  #
-  # Whether an integration's `mkConfiguration` takes `configModule` as
-  # optional. A constructor that takes it as optional finds the module
-  # registered under the configuration's name. The result is true for
-  # such a constructor, and false for one that requires `configModule`
-  # or does not take it. It reads the argument pattern alone and calls
-  # nothing. Where it holds, `mkIntegration` and `mkAltIntegration`
-  # give the integration a `mkConfigurations`, built by
-  # `configurationsOf`.
+  /**
+    Whether an integration's `mkConfiguration` finds its module under
+    the configuration's name.
+
+    The result is true when `mkConfiguration` takes `configModule` as
+    optional, and false when it requires `configModule` or does not
+    take it. It reads the argument pattern and calls nothing.
+    [`mkIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkIntegration)
+    and
+    [`mkAltIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkAltIntegration)
+    give an integration whose `mkConfiguration` passes it a
+    `mkConfigurations`, built by
+    [`configurationsOf`](lib-caisson-integrations.md#lib.caisson.integrations.configurationsOf).
+
+    # Inputs
+
+    `mkConfiguration`
+
+    : An integration's entry point, a pattern function.
+
+    # Type
+
+    ```
+    findsModuleByName :: (AttrSet -> a) -> Bool
+    ```
+  */
   findsModuleByName = mkConfiguration: (functionArgs mkConfiguration).configModule or false;
 
-  # `configurationsOf : str -> (pattern -> configuration) -> (pattern -> attrsOf configuration)`
-  #
-  # The `mkConfigurations` of the integration `name`, built from its
-  # `mkConfiguration`. It is a function that returns, by name, a
-  # configuration for every configuration registered for the
-  # integration (`lib.caisson.configs.<name>`, which is
-  # `configs/<name>/<configuration>` in the conventional layout). It
-  # builds each as `mkConfiguration` builds it without `configModule`.
-  # The arguments apply to all of them. A flake that wants only some
-  # of them, or a configuration that differs, declares those with
-  # `mkConfiguration`. The function has `mkConfiguration`'s argument
-  # pattern without `configModule`, and it refuses a call that passes
-  # `configModule`. `mkIntegration` and
-  # `mkAltIntegration` use it, keyed by the integration's name, for an
-  # integration whose `mkConfiguration` passes `findsModuleByName`.
+  /**
+    Builds the `mkConfigurations` of an integration whose
+    `mkConfiguration` finds its module under the configuration's name.
+
+    `configurationsOf name mkConfiguration` returns a function with
+    `mkConfiguration`'s argument pattern without `configModule`. Called
+    with arguments, it returns, by name, a configuration for each
+    configuration registered for the integration
+    (`lib.caisson.configs.<name>`, which is
+    `configs/<name>/<configuration>` in the conventional layout). It
+    builds each as `mkConfiguration` builds it from those arguments,
+    so each configuration has the module registered under its name.
+    The arguments apply to all of them. A flake that wants only some
+    of them, or a configuration that differs, declares those with
+    `mkConfiguration`. The function refuses a call that passes
+    `configModule`.
+
+    `mkIntegration` and `mkAltIntegration` give the integration they
+    build `mkConfigurations = configurationsOf name mkConfiguration`
+    when
+    [`findsModuleByName`](lib-caisson-integrations.md#lib.caisson.integrations.findsModuleByName)
+    `mkConfiguration` holds, with the integration's name as `name`. An
+    integration written without them can give itself the same
+    `mkConfigurations` with `findsModuleByName` and `configurationsOf`.
+
+    # Inputs
+
+    `name`
+
+    : The integration's name, its key under `lib.caisson`.
+
+    `mkConfiguration`
+
+    : The integration's entry point, a pattern function.
+
+    # Type
+
+    ```
+    configurationsOf ::
+      String -> (AttrSet -> Configuration) -> AttrSet -> AttrSet
+    ```
+
+    # Examples
+
+    In a project that registers `configs/nixos/laptop` and
+    `configs/nixos/nas-1`:
+
+    ```nix
+    configurationsOf "nixos" lib.caisson.nixos.mkConfiguration { }
+    => {
+      laptop = lib.caisson.nixos.mkConfiguration { };
+      nas-1 = lib.caisson.nixos.mkConfiguration { };
+    }
+    ```
+  */
   configurationsOf =
     name: mkConfiguration:
     setFunctionArgs (
@@ -90,21 +146,45 @@ in
         builtins.mapAttrs (_: _: mkConfiguration args) (final.caisson.configs.${name} or { })
     ) (builtins.removeAttrs (functionArgs mkConfiguration) [ "configModule" ]);
 
-  # The class a module states it belongs to, or null where it
-  # states none. A module states its class in one of two ways. A
-  # module with `_class` states it as the module system reads it,
-  # and a registered configuration (`lib.caisson.configs.<integration>.<name>`)
-  # has the class of its integration as its `_class` (`keyedConfigs`
-  # in lib-overlays/framework). A module read from the registry
-  # (`lib.caisson.modules.<class>.<name>`) carries the class in its
-  # key, `modules.<class>.<name>@<project>`, and the module that
-  # entry wraps carries it in the key
-  # `registered.modules.<class>.<name>@<project>` (`keyedModules` in
-  # lib-overlays/framework). A module with both `_class` and such a
-  # key states the class of its `_class`. A module registered in the
-  # class generic states no class, since a module of any class may
-  # import it. A function or a path states no class, because reading
-  # one would call the function or import the file.
+  /**
+    The class that a module states, or null for a module that states
+    none. An integration that checks modules uses it.
+
+    A module with `_class` states that class. A registered
+    configuration (`lib.caisson.configs.<integration>.<name>`) has the
+    class of its integration as its `_class`. A module read from the
+    registry (`lib.caisson.modules.<class>.<name>`) states the class in
+    its key, `modules.<class>.<name>@<project>`, and the module that
+    the registry entry wraps states it in the key
+    `registered.modules.<class>.<name>@<project>`. A module with both
+    `_class` and such a key states the class of its `_class`. A module
+    registered in the class `generic` states no class, since a module
+    of any class may import it. A function or a path states no class,
+    since reading one would call the function or import the file.
+
+    # Inputs
+
+    `module`
+
+    : The module to read.
+
+    # Type
+
+    ```
+    classOfModule :: Module -> Null | String
+    ```
+
+    # Examples
+
+    ```nix
+    classOfModule lib.caisson.modules.nixos.default
+    => "nixos"
+    classOfModule { _class = "homeManager"; }
+    => "homeManager"
+    classOfModule ./module.nix
+    => null
+    ```
+  */
   classOfModule =
     module:
     let
@@ -173,13 +253,32 @@ in
     in
     classChecked lib.types.deferredModule;
 
-  # The integration a plain function of `{ name, parent }` belongs
-  # to, read from what finalizing it returned: the type of the
-  # manifest, of the evaluations of a configuration evaluated per
-  # system, or of the no evaluations such a configuration returns
-  # where no system is in force (`caisson-core.isNoEvaluations`),
-  # which hold its integration without evaluating any system. Null
-  # where what it returned holds none.
+  /**
+    The integration that a configuration belongs to, read from what
+    calling it returned, so an option can refuse a configuration of
+    the wrong integration.
+
+    The integration is the `type` of a manifest, of a deferred entry,
+    of a per-system configuration's evaluation results, or of what a
+    per-system configuration returns where no system is in force (see
+    [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration)).
+    Reading it evaluates no system. It returns null for any other
+    value. The configuration option type uses it to read the
+    integration of a plain function of `{ name, parent }`.
+    `lib.caisson.mkLib` uses it the same way for a `pkgSets` entry.
+
+    # Inputs
+
+    `finalized`
+
+    : What calling a configuration with `{ name, parent }` returned.
+
+    # Type
+
+    ```
+    typeOfFinalized :: a -> Null | String
+    ```
+  */
   typeOfFinalized =
     finalized:
     if !builtins.isAttrs finalized then
@@ -268,12 +367,55 @@ in
       merge = loc: defs: lib.mergeOneOption loc (map (checked loc) defs);
     };
 
-  # The option types of the integration `name`, whose modules are of
-  # the class `class`, built on the library of nixpkgs in `lib`:
-  # `module` (`moduleTypeOf`) and `configuration`
-  # (`configurationTypeOf`). `mkIntegration` publishes them as
-  # `lib.caisson.<name>.types`, built on the library the
-  # integration is composed into.
+  /**
+    Builds an integration's option types, which
+    [`mkIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkIntegration)
+    publishes as `lib.caisson.<name>.types`.
+
+    `typesOf lib { name, class }` gives the option types of the
+    integration `name`, whose modules are of the class `class`, built
+    on the nixpkgs library in `lib`.
+
+    - `module` is the nixpkgs `deferredModule` type, which refuses a
+      definition whose module states another class
+      ([`classOfModule`](lib-caisson-integrations.md#lib.caisson.integrations.classOfModule)).
+      A module that states no class is taken as it is, and the module
+      evaluation it is imported into checks what it declares.
+    - `configuration` is the type of a configuration or a deferred
+      configuration of `name`, which refuses a configuration of another
+      integration when it is finalized
+      ([`typeOfFinalized`](lib-caisson-integrations.md#lib.caisson.integrations.typeOfFinalized)).
+
+    `mkIntegration` builds them on the library that the integration is
+    composed into, and
+    [Integration namespaces](lib.md#integration-namespaces) describes
+    how they read a definition.
+
+    # Inputs
+
+    `lib`
+
+    : A library that holds the nixpkgs library.
+
+    The second argument is an attribute set with these attributes:
+
+    `name` (String; _required_)
+
+    : The integration's name.
+
+    `class` (String; _required_)
+
+    : The module class of the integration's modules.
+
+    # Type
+
+    ```
+    typesOf ::
+      Lib
+      -> { name :: String; class :: String; }
+      -> { module :: OptionType; configuration :: OptionType; }
+    ```
+  */
   typesOf =
     lib:
     { name, class }:
@@ -282,45 +424,170 @@ in
       configuration = configurationTypeOf lib name;
     };
 
-  # An integration that owns a module class, declared. The
-  # declaration carries the entry points as pattern functions,
-  # `mkConfiguration` and its `WithEcosystemArgs` variant, and the
-  # result holds `namespace`, the value of `lib.caisson.<name>`: the
-  # entry points, the class, the registration form `mkModule` bound to the
-  # class, the option types `types` (`typesOf`) built from the
-  # name and the class, `childrenModule`, and whatever
-  # `extra` adds beside them (variants, and the composition an alt
-  # over the class reads). The types in `extra.types` are added to
-  # `types`. The overlay file writes the namespace under its key,
-  # since the output attribute names of an overlay must not depend
-  # on `final`. The namespace merges the one in `prev`, and so does
-  # its `types`:
-  #
-  #   overlay = final: prev:
-  #     let
-  #       integration = final.caisson.integrations.mkIntegration { ... };
-  #       prevNs = (prev.caisson or { }).nixos or { };
-  #     in
-  #     {
-  #       caisson = (prev.caisson or { }) // {
-  #         nixos = prevNs // integration.namespace // {
-  #           types = (prevNs.types or { }) // integration.namespace.types;
-  #         };
-  #       };
-  #     };
+  /**
+    Builds an integration's namespace, such as `lib.caisson.nixos`,
+    from a declaration of its module class and its entry points. The
+    guide
+    [Writing an integration](../guides/writing-an-integration.md#mkintegration)
+    walks through one.
+
+    `mkIntegration` builds an integration that owns a module class.
+    The result has the attribute `namespace`, the value to publish as
+    `lib.caisson.<name>`. It holds `class`, `mkConfiguration`,
+    `mkConfigurationWithEcosystemArgs`, `mkModule`, `types`, and
+    `childrenModule`. It also holds `mkConfigurations` when
+    `mkConfiguration` takes `configModule` as optional,
+    `mkTopConfiguration` when the declaration gives `top`, and each
+    attribute of `extra`. The integration sections of the
+    [Library Reference](lib.md#integration-namespaces) link here for
+    the members that every integration has.
+
+    - `class` is the `class` given in the declaration. The registry of
+      configurations states it as the `_class` of each configuration
+      registered for the integration.
+    - `mkConfiguration` and `mkConfigurationWithEcosystemArgs` come
+      from the declaration. Each is a pattern function that hands the
+      admitted arguments to the integration's configuration
+      constructor, such as one built with
+      [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration).
+      The `mkConfiguration` pattern names the arguments that the entry
+      point takes. They are drawn from `ecosystemSrc`, `configModule`,
+      `moduleImports`, `extraModuleImports`,
+      `excludedDefaultModuleImports`, `tags`, `extraTags`,
+      `excludedDefaultTags`, and `defaultPkgs`, plus the few arguments
+      its ecosystem adds. An integration that resolves no ecosystem
+      source (`structural`, `nemacs`, `caisson-facter`, and `nix-unit`)
+      takes no `ecosystemSrc`. colmena takes its hive as `hive` and has
+      no `configModule`. A package config runs on no package set, so
+      `nixpkgs` takes no `defaultPkgs`. A package config of the
+      nixpkgs integration records no declaration and takes no tags.
+      The required arguments are bare, and the others default to
+      `null`. A comment beside each argument says what it is, and the
+      `at` line of the Nix argument error points to that block.
+    - The `WithEcosystemArgs` variant repeats the entry point pattern
+      and adds `ecosystemArgs`. `ecosystemArgs` is merged over the
+      composed call before evaluating, so the caller can set or
+      replace anything that the evaluator takes.
+    - `mkModule` is
+      [`lib.caisson.mkModule`](lib-caisson.md#lib.caisson.mkModule)
+      bound to `class`. A module registered with it states the class.
+    - `mkConfigurations` is built by
+      [`configurationsOf`](lib-caisson-integrations.md#lib.caisson.integrations.configurationsOf).
+      It takes the `mkConfiguration` arguments without `configModule`.
+      It returns, by name, a configuration for each configuration
+      registered for the integration (`lib.caisson.configs.<name>`),
+      built as `mkConfiguration` builds it without `configModule`. So
+      each returned configuration has the module registered under its
+      name. A call that passes `configModule` is refused.
+    - `mkTopConfiguration` takes the same arguments as
+      `mkConfiguration`, and its argument pattern is the pattern that
+      `mkConfiguration` has. It finalizes the configuration with no
+      parent, with
+      [`lib.caisson.finalizeTop`](lib-caisson.md#lib.caisson.finalizeTop),
+      and applies `top` to the manifest.
+    - `types` holds `module`, the option type of a module of `class`,
+      and `configuration`, the option type of a configuration of
+      `name`. They come from
+      [`typesOf`](lib-caisson-integrations.md#lib.caisson.integrations.typesOf).
+      The types that `extra.types` holds are added beside them.
+    - `childrenModule` is the module that lets a configuration declare
+      child configurations of this integration. It declares
+      `caisson.children.<name>`, `caisson.exported.<name>`, and
+      `caisson.exportNote.<name>`. An integration written outside
+      caisson registers a module that imports it where its
+      configurations may be declared. The caisson integrations have
+      their options declared by the `core` module, through
+      [`childrenModuleOfLib`](lib-caisson-integrations.md#lib.caisson.integrations.childrenModuleOfLib),
+      so importing the `childrenModule` of one of them into a caisson
+      evaluation declares its options a second time.
+
+    The constructor returns values, not an overlay, because the
+    attribute names that an overlay produces must not depend on
+    `final`. The overlay file writes the key itself, as the example
+    shows. The namespace merges over what an earlier overlay put under
+    its name, so an attribute that the earlier overlay added stays
+    beside the integration's attributes. Its `types` merges the same
+    way, so a type an earlier overlay added stays beside `module` and
+    `configuration`.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `name` (String; _required_)
+
+    : The namespace, `lib.caisson.<name>`.
+
+    `class` (String; _required_)
+
+    : The module class that this integration owns.
+
+    `mkConfiguration` (AttrSet -> a; _required_)
+
+    : The entry point, a pattern function.
+
+    `mkConfigurationWithEcosystemArgs` (AttrSet -> a; _required_)
+
+    : The entry point with the same pattern plus `ecosystemArgs`.
+
+    `top` (Null | (AttrSet -> b); default `null`)
+
+    : What a configuration of this integration that has no parent
+      returns, as a function of its finalized manifest. An integration
+      whose configurations are always children of other configurations
+      gives none, and has no `mkTopConfiguration`.
+
+    `extra` (AttrSet; default `{ }`)
+
+    : Further members of the namespace: the attributes that a
+      declaration cannot generate, such as a variant entry point, an
+      adapter, or the composition that an alternative integration over
+      this class builds on.
+
+    # Type
+
+    ```
+    mkIntegration ::
+      {
+        name :: String;
+        class :: String;
+        mkConfiguration :: AttrSet -> a;
+        mkConfigurationWithEcosystemArgs :: AttrSet -> a;
+        top? :: Null | (AttrSet -> b);
+        extra? :: AttrSet;
+      }
+      -> { namespace :: AttrSet; }
+    ```
+
+    # Examples
+
+    ```nix
+    overlay =
+      final: prev:
+      let
+        integration = final.caisson.integrations.mkIntegration {
+          # ...
+        };
+        prevNs = (prev.caisson or { }).nixos or { };
+      in
+      {
+        caisson = (prev.caisson or { }) // {
+          nixos =
+            prevNs
+            // integration.namespace
+            // {
+              types = (prevNs.types or { }) // integration.namespace.types;
+            };
+        };
+      };
+    ```
+  */
   mkIntegration =
     {
       name,
       class,
       mkConfiguration,
       mkConfigurationWithEcosystemArgs,
-      # What a configuration of this integration that has no parent
-      # returns, as a function of its finalized manifest. When
-      # given, the integration has a `mkTopConfiguration`: it takes
-      # the arguments of `mkConfiguration`, finalizes the
-      # configuration with no parent, and applies this function to
-      # the manifest. An integration whose configurations are always
-      # children of other configurations gives none.
       top ? null,
       extra ? { },
     }:
@@ -374,8 +641,33 @@ in
   # options twice.
   childrenModuleOf = name: childrenModuleFor [ name ];
 
-  # The module that declares the options `childrenModuleOf`
-  # declares, for several integrations at once.
+  /**
+    A single module that declares the children options of several
+    integrations, so a configuration can declare
+    [nested configurations](../concepts/nested-configurations.md) of
+    them.
+
+    For each integration it declares `caisson.children.<integration>`,
+    `caisson.exported.<integration>`, and
+    `caisson.exportNote.<integration>`. The module is keyed
+    `caisson-children:<names>`, with the names joined by commas. The
+    caisson `core` module imports
+    [`childrenModuleOfLib`](lib-caisson-integrations.md#lib.caisson.integrations.childrenModuleOfLib),
+    which is `childrenModuleFor` applied to the integrations of the
+    composed library.
+
+    # Inputs
+
+    `names`
+
+    : The integration names.
+
+    # Type
+
+    ```
+    childrenModuleFor :: [String] -> Module
+    ```
+  */
   childrenModuleFor = names: {
     key = "caisson-children:${builtins.concatStringsSep "," names}";
     imports = [
@@ -514,15 +806,36 @@ in
       };
     };
 
-  # The integrations of a composed library that own their
-  # configurations: the names under `lib.caisson` whose value has the
-  # `childrenModule` that `mkIntegration` publishes. An alt
-  # integration has none, since its configurations are declared
-  # under the integration it evaluates the class of. The registries
-  # are left out, since reading `lib.caisson.configs` checks the
-  # registry against the integrations of the library. A project adds
-  # an integration with a library overlay that sets
-  # `lib.caisson.<name>` to the `namespace` of `mkIntegration`.
+  /**
+    The integrations of a library that own their configurations. The
+    caisson `core` module declares the children options for each of
+    them.
+
+    `integrationsOfLib lib` lists the names under `lib.caisson` whose
+    value is an attribute set that holds `childrenModule`. An
+    alternative integration has no `childrenModule`, since its
+    configurations are declared under the integration that owns its
+    class. An integration written outside caisson is among them when
+    its library overlay sets `lib.caisson.<name>` to the `namespace`
+    that
+    [`mkIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkIntegration)
+    returns. The registries `modules`, `configs`, `libOverlays`,
+    `pkgOverlays`, `evalDataDirs`, and `sourceDirs` are left out
+    unread, because reading `lib.caisson.configs` checks that registry
+    against the library's integrations.
+
+    # Inputs
+
+    `lib`
+
+    : A composed library.
+
+    # Type
+
+    ```
+    integrationsOfLib :: Lib -> [String]
+    ```
+  */
   integrationsOfLib =
     lib:
     let
@@ -546,20 +859,52 @@ in
       )
     ) (builtins.attrNames lib.caisson);
 
-  # The module that declares `caisson.children`, `caisson.exported`,
-  # and `caisson.exportNote` for every integration of this library, which the core module of caisson
-  # imports in every configuration evaluated over the library. It is
-  # a value of the library, so the integrations are found once for
-  # each composed library and not once for each evaluation, and it
-  # is one module for all of them, as one module costs the module
-  # system less than a module for each.
+  /**
+    The module that declares `caisson.children`, `caisson.exported`,
+    and `caisson.exportNote` for every integration in the library. The
+    caisson `core` module imports it in every configuration evaluated
+    over the library.
+
+    It is
+    [`childrenModuleFor`](lib-caisson-integrations.md#lib.caisson.integrations.childrenModuleFor)
+    applied to
+    [`integrationsOfLib`](lib-caisson-integrations.md#lib.caisson.integrations.integrationsOfLib)
+    of the composed library. It is a value of the library, so the
+    integrations are found once for each composed library and not once
+    for each evaluation. It is one module for all the integrations,
+    keyed `caisson-children:<names>`, since one module costs the
+    module system less than a module for each.
+
+    # Type
+
+    ```
+    childrenModuleOfLib :: Module
+    ```
+  */
   childrenModuleOfLib = childrenModuleFor (integrationsOfLib final);
 
-  # The classes of the configurations of the integrations of this
-  # library, each once: the `class` of each integration that
-  # `integrationsOfLib` finds. These are the keys an option keyed by
-  # the class of a configuration takes
-  # (modules/generic/caisson/classKeys.nix).
+  /**
+    The configuration classes of the integrations in the library, each
+    once, such as `nixos` and `homeManager`.
+
+    It is the `class` of each integration that
+    [`integrationsOfLib`](lib-caisson-integrations.md#lib.caisson.integrations.integrationsOfLib)
+    lists for the composed library. The caisson `core` module takes the
+    keys for the class-keyed options under `forChildren`,
+    `forNearestChildren`, and `forDirectChildren` from these classes,
+    from the caisson integration classes, and from the classes other
+    than `generic` with a registered module.
+    `caisson.forChildren.extraDefaultModuleImports` is such an option.
+    The `core` module takes the keys of `caisson.modules` from the
+    classes other than `generic` with a registered module (see the
+    [options reference](options.md#caissonforchildrenextradefaultmoduleimports)).
+
+    # Type
+
+    ```
+    configurationClasses :: [String]
+    ```
+  */
   configurationClasses = final.lists.unique (
     builtins.concatMap (
       name:
@@ -570,24 +915,61 @@ in
     ) (integrationsOfLib final)
   );
 
-  # The integrations whose configurations a configuration can
-  # declare as child configurations: those whose `childrenModule` its modules
-  # import, read from its options: the names under
-  # `caisson.children`.
+  /**
+    The integrations whose configurations a configuration can declare
+    as [nested configurations](../concepts/nested-configurations.md).
+
+    `integrationsIn` takes `options` from an evaluation result. Those
+    integrations are the ones whose `childrenModule` the configuration
+    imports. That module declares `caisson.children.<integration>`,
+    `caisson.exported.<integration>`, and
+    `caisson.exportNote.<integration>`. `integrationsIn` reads the names
+    under `caisson.children`.
+
+    # Inputs
+
+    `options`
+
+    : The options of an evaluated configuration.
+
+    # Type
+
+    ```
+    integrationsIn :: AttrSet -> [String]
+    ```
+  */
   integrationsIn = options: builtins.attrNames (options.caisson.children or { });
 
-  # Of `integrationsIn options`, the integrations whose
-  # `caisson.children.<integration>` a module of the configuration
-  # defines. Those are the integrations whose option holds a
-  # definition beside its declared default `{ }`. Such an option has a
-  # highest priority below 1500, the priority of an option default.
-  # Where a module defines the option with that priority, as
-  # `lib.mkOptionDefault` does, the option instead has more than one
-  # definition, the declared default among them. The others hold no
-  # configurations, so neither their configurations nor their
-  # `exported` selector is read, which spares merging those options in
-  # every configuration for every integration the configuration could
-  # hold. Reading the priority and the definitions merges no value.
+  /**
+    The integrations whose `caisson.children.<integration>` some module
+    in a configuration defines.
+
+    `integrationsDeclaringIn options` lists the integrations from
+    [`integrationsIn`](lib-caisson-integrations.md#lib.caisson.integrations.integrationsIn)
+    whose option holds a definition beside its declared default `{ }`.
+    Such an option has a highest priority below 1500, the priority of
+    an option default. Where a module defines the option with that
+    priority, as `lib.mkOptionDefault` does, the option has more than
+    one definition, the declared default among them.
+    [`childrenOf`](lib-caisson-integrations.md#lib.caisson.integrations.childrenOf)
+    and the export of child configurations read only those
+    integrations. So caisson does not merge the options for an
+    integration when the configuration declares no configurations for
+    it. Reading the option priority and the definitions merges no
+    value.
+
+    # Inputs
+
+    `options`
+
+    : The options of an evaluated configuration.
+
+    # Type
+
+    ```
+    integrationsDeclaringIn :: AttrSet -> [String]
+    ```
+  */
   integrationsDeclaringIn =
     options:
     builtins.filter (
@@ -598,12 +980,40 @@ in
       option.highestPrio < 1500 || builtins.length option.definitionsWithLocations > 1
     ) (integrationsIn options);
 
-  # The child configurations of an evaluated configuration,
-  # by integration and then name, as the `children` an
-  # integration's `evaluate` returns: the values of its
-  # `caisson.children.<integration>` options, which finalize
-  # each entry when read. An integration with none declared is left
-  # out.
+  /**
+    The child configurations of an evaluated configuration, by
+    integration and then attribute name.
+
+    `childrenOf` takes the options and `config` from an evaluated
+    configuration. It returns the values of its
+    `caisson.children.<integration>` options, which finalize each
+    entry when read. It leaves out an integration with no child
+    configurations. The result is the `children` that
+    [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
+    passes to
+    [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration).
+    `childrenOf` reads only the options that some module in the
+    configuration defines
+    ([`integrationsDeclaringIn`](lib-caisson-integrations.md#lib.caisson.integrations.integrationsDeclaringIn)).
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `options` (AttrSet; _required_)
+
+    : The options of the evaluated configuration.
+
+    `config` (AttrSet; _required_)
+
+    : The `config` of the evaluated configuration.
+
+    # Type
+
+    ```
+    childrenOf :: { options :: AttrSet; config :: AttrSet; } -> AttrSet
+    ```
+  */
   childrenOf =
     { options, config }:
     filterAttrs (_: declared: declared != { }) (
@@ -659,32 +1069,103 @@ in
       genAttrs (integrationsDeclaringIn options) declarationsOf
     );
 
-  # An integration that evaluates a class another integration
-  # owns, declared: `over` is the owning integration, read
-  # through the lib (`final.caisson.nixos`), and the class and its
-  # registration form belong to that integration; the entry points
-  # build on the composition that integration publishes, so the
-  # evaluators cannot express different configurations from the
-  # same arguments. The result is the value of `lib.caisson.<name>`:
-  # the entry points, the `class` and the `types` of the owner,
-  # `mkConfigurations` where the `mkConfiguration` given here finds
-  # its module under the configuration's name, as for `mkIntegration`
-  # but keyed by `name` (`configs/<name>/<configuration>`),
-  # `mkTopConfiguration` where `top` is given, built from `top` and
-  # the `mkConfiguration` given here, and the other attributes of
-  # `extra`. The types in `extra.types` are added to the owner's
-  # `types`, as `mkIntegration` adds them. It holds no `mkModule` and
-  # no class declaration.
+  /**
+    Builds a second integration over a module class that another
+    integration owns, such as `caisson.nixos-minimal` over the `nixos`
+    class.
+
+    The result is the value to publish as `lib.caisson.<name>`. It
+    holds the entry points from the declaration, which are pattern
+    functions as for an owner, and the `class` and the `types` from
+    the owner. The types that `extra.types` holds are added beside the
+    owner's types, as for
+    [`mkIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkIntegration).
+    It also holds `mkConfigurations` when `mkConfiguration` takes
+    `configModule` as optional, `mkTopConfiguration` when the
+    declaration gives `top`, and each other attribute of `extra`.
+    `mkConfigurations` is built as `mkIntegration` builds it, keyed by
+    `name`. It returns a configuration for each configuration
+    registered for this integration (`lib.caisson.configs.<name>`),
+    such as `configs/nixos-minimal/<name>` for `caisson.nixos-minimal`.
+    The result has no `mkModule`, because modules of the class are
+    registered through the owner. It has no `childrenModule`, because
+    its configurations belong to the owner.
+
+    The composition that its entry points evaluate over should build
+    on the composition that the owner publishes. Then the evaluators
+    cannot produce different configurations from the same arguments.
+    `caisson.nixos-minimal` composes through `caisson.nixos.compose`.
+    `caisson.home-manager-minimal` composes through
+    `caisson.home-manager.configuration`, which builds on
+    `caisson.home-manager.compose`.
+
+    Each integration that caisson ships is declared with these
+    constructors. `mkIntegration` declares the owners of a class:
+    nixos, nixos-test, nix-unit, flake-parts, structural, home-manager,
+    colmena, caisson-colmena, disko, caisson-disko, terranix,
+    system-manager, nix-darwin, hjem, caisson-facter, caisson-microvm,
+    caisson-nixops4-composite, caisson-nixops4-resource, nixops4,
+    treefmt-nix, nvf, nixvim, nemacs, nix-topology, kubenix, nixidy,
+    and nixpkgs. `mkAltIntegration` declares `caisson.nixos-minimal`,
+    `caisson.microvm`, and `caisson.home-manager-minimal`.
+    `caisson.nixos-minimal` and `caisson.microvm` evaluate the class
+    that nixos owns, and `caisson.home-manager-minimal` the class that
+    home-manager owns. Each overlay file holds the composition, the
+    evaluator step, the patterns, and the extras for its integration,
+    and nothing else.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `name` (String; _required_)
+
+    : This integration's name, such as `"nixos-minimal"`. It is the
+      integration's key under `lib.caisson`, and the registry of
+      configurations holds its configurations under it.
+
+    `over` (AttrSet; _required_)
+
+    : The integration that owns the class, read through the lib, such
+      as `final.caisson.nixos`.
+
+    `mkConfiguration` (AttrSet -> a; _required_)
+
+    : The entry point, a pattern function.
+
+    `mkConfigurationWithEcosystemArgs` (AttrSet -> a; _required_)
+
+    : The entry point with the same pattern plus `ecosystemArgs`.
+
+    `top` (Null | (AttrSet -> b); default `null`)
+
+    : As for `mkIntegration`.
+
+    `extra` (AttrSet; default `{ }`)
+
+    : Further members of the namespace.
+
+    # Type
+
+    ```
+    mkAltIntegration ::
+      {
+        name :: String;
+        over :: AttrSet;
+        mkConfiguration :: AttrSet -> a;
+        mkConfigurationWithEcosystemArgs :: AttrSet -> a;
+        top? :: Null | (AttrSet -> b);
+        extra? :: AttrSet;
+      }
+      -> AttrSet
+    ```
+  */
   mkAltIntegration =
     {
-      # This integration's name, such as `nixos-minimal`. It is the
-      # integration's key under `lib.caisson`, and the registry of
-      # configurations holds its configurations under it.
       name,
       over,
       mkConfiguration,
       mkConfigurationWithEcosystemArgs,
-      # As for `mkIntegration`.
       top ? null,
       extra ? { },
     }:

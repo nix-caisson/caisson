@@ -559,31 +559,190 @@
       integration = selection.mkIntegration {
         name = "nixpkgs";
         class = "nixpkgsConfig";
+        /**
+          Declares one package config, in the `pkgSets` passed to
+          `mkLib`. A package config sets nixpkgs options, such as
+          `allowUnfree`, and the integration builds a package set for
+          each of its systems from it.
+
+          It returns a configuration that `mkLib` calls as a function
+          `{ name, parent }: manifest`. The manifest has these
+          attributes:
+
+          - `type = "nixpkgs"`;
+          - `name`, the package config name;
+          - `systems`;
+          - `value`, the evaluation result;
+          - `config`, the config passed to nixpkgs;
+          - a package set for each system under
+            `children.nixpkgs.<system>`, whose `value` is the package
+            set.
+
+          A package config takes the names that the nixpkgs `config`
+          takes. The nixpkgs `config.nix` declares options such as
+          `allowUnfree`, and it keeps any other name as a free-form
+          value. The options under `caisson` are not free-form. A
+          definition under `caisson` that no option declares is refused.
+          The module system reports it with its error for an option that
+          does not exist. The error names the undeclared option. It
+          suggests a declared option when one has a close name. These
+          options under `caisson.nixpkgs` declare the package sets:
+
+          - `caisson.nixpkgs.systems` is the systems to build a package
+            set for. It defaults to the `systems` given to `mkLib`. A
+            package config that ends up with no systems is an error,
+            which says to declare them.
+          - `caisson.nixpkgs.overlays` is the entries of the package
+            overlay registry that the package sets apply. Each entry
+            comes after the entries it imports, and each key appears
+            once. It defaults to each entry named `default` or
+            `<project>/default`, and a definition replaces that default.
+          - `caisson.nixpkgs.extraOverlays` is entries applied in
+            addition to `overlays`, whichever selection that is. A
+            package config that adds an entry with it keeps the default:
+            `caisson.nixpkgs.extraOverlays = [ lib.caisson.pkgOverlays.<name> ];`.
+
+          `pkgs/top-level/default.nix` in the nixpkgs source builds each
+          package set. A package set is checked, refused, or warned about
+          as `import nixpkgs` at the same revision checks, refuses, or
+          warns about it. caisson passes `pkgs/top-level/default.nix` the
+          stdenv stages, and each stage builds `stage.nix` on the library
+          for the package set. That library is the composed library with
+          `pkgsManifest` filled in and with the package-set libraries of
+          the source merged over it.
+          [Ecosystem sources](../concepts/ecosystem-sources.md#the-nixpkgs-keys)
+          describes that merge. `pkgs.lib` is that library, and
+          `pkgs.lib.caisson.pkgsManifest` is the manifest for the package
+          set. The derivations are those that
+          `import nixpkgs { system; config; overlays; }` produces.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The module of the package config, of class `nixpkgsConfig`:
+            the nixpkgs options at the configuration root, and the
+            caisson options under `caisson.nixpkgs`. When it is null, the
+            configuration registered under the same attribute name as the
+            package config, such as `lib.caisson.configs.nixpkgs.stable`
+            for `pkgSets.stable`. The package config `default` with
+            neither evaluates with no module from the flake. Another
+            package config with neither is refused, and passes
+            `configModule = { }` to evaluate with no module from the
+            flake.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection over the `nixpkgsConfig` class of
+            `lib.caisson.modules`. When it is null, every entry named
+            `default`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : A selection added to that selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key. A module with no registry key is
+            refused.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : A function that takes `dependencies` and returns the nixpkgs
+            source tree for this package config. It replaces the
+            `nixpkgs` key for this evaluation and nothing else. A value
+            given in place of the function is refused. When it is null,
+            the source tree resolves from what the composition declares
+            (see [Ecosystem sources](../concepts/ecosystem-sources.md)).
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+            }
+            -> Configuration
+          ```
+
+          # Examples
+
+          A package config on another nixpkgs revision:
+
+          ```nix
+          pkgSets = lib: {
+            stable = lib.caisson.nixpkgs.mkConfiguration {
+              ecosystemSrc = dependencies: dependencies.nixpkgs-stable;
+            };
+          };
+          ```
+        */
         mkConfiguration =
           {
-            # The package config's module, of class nixpkgsConfig:
-            # nixpkgs' options at the top level, caisson's under
-            # `caisson.nixpkgs`. When absent, the configuration
-            # registered under the config's name
-            # (`lib.caisson.configs.nixpkgs.<name>`), if any.
-            # Further modules of the class are selected with
-            # `moduleImports`, from the registry.
             configModule ? null,
-            # The selection over the nixpkgsConfig class of the
-            # registry; every entry named `default` when absent.
             moduleImports ? null,
             extraModuleImports ? null,
             excludedDefaultModuleImports ? null,
-            # The nixpkgs source tree: a function of the dependencies
-            # passed to mkLib that returns it, `dependencies:
-            # dependencies.nixpkgs`. When absent, resolved from the
-            # composition's declarations.
             ecosystemSrc ? null,
           }@args:
           finalizeConfiguration args;
-        # The same arguments and `ecosystemArgs`, the instantiation's
-        # arguments (`crossSystem`, `crossOverlays`, `stdenvStages`)
-        # merged over the composed arguments last, for every set.
+        /**
+          The variant of
+          [`mkConfiguration`](lib.md#lib.caisson.nixpkgs.mkConfiguration)
+          that also takes `ecosystemArgs`, merged into each instantiation
+          of a package set over the composed arguments, last, such as
+          `crossSystem`, `crossOverlays`, and `stdenvStages`.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : Merged into each instantiation, last.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -602,40 +761,94 @@
           # mkLib has recorded them.
           pkgSets = final.caisson-core.libManifest.pkgSets or { };
 
-          # A package config as what the legacy readers take (`import
-          # ./. { }`, `nix-build -A`, `nix-shell -p`, `nix-env -f`,
-          # `nix repl -f`): the set for the current system, with
-          # `__functor` taking the legacy arguments and returning the
-          # set for the system asked for. The commands that evaluate a
-          # file (`nix-build`, `nix-instantiate`, `nix repl -f`, and
-          # `nix eval -f`) call a functor the way they call a lambda,
-          # with the arguments of `--arg` and `--argstr`, in every Nix
-          # release since 1.11 and in Lix. So `nix-build -A hello`
-          # builds from the set the functor returns for the current
-          # system, and `nix-build -A hello --argstr system aarch64-linux`
-          # from the set for that system. An expression that imports the
-          # file and does not call it reads the set for the current
-          # system, and `import ./. { system = "aarch64-linux"; }` calls
-          # the functor. `builtins.currentSystem` is the legacy default
-          # and absent in pure evaluation. There the result is the
-          # functor alone, and a call without `system` is refused, so a
-          # command passes `--argstr system` and an expression passes
-          # `system`. The result is the functor alone as well where the
-          # package config builds no set for the current system, so a
-          # call for a system it builds a set for still gives that set.
-          #
-          # `localSystem` takes the place of `system`, as in
-          # `import nixpkgs`, which refuses the two together. Its
-          # `system` picks the set, and a `localSystem` that elaborates
-          # to another platform, such as one with `gcc.arch`, builds a
-          # set from it with the `nixpkgsFun` of the set, as `pkgsCross`
-          # is built. `crossSystem` builds the set that cross-compiles
-          # for it the same way, unless it elaborates to the local
-          # platform. `overlays` are applied over the config's
-          # selection with the set's `appendOverlays`; a `config` is
-          # refused, since the config is the package config's module.
-          # Nothing beyond `__functor` is added: the set carries its
-          # manifest in `pkgs.lib`.
+          /**
+            Makes a repository that is a package set readable the way a
+            nixpkgs checkout is, such as with `nix-build -A`. It turns a
+            package config into what the tools that read a nixpkgs
+            checkout take. The repository's `default.nix` ends with
+            `lib.caisson.nixpkgs.mkTopPkgSet lib.caisson.nixpkgs.pkgSets.default`.
+
+            The result is the package set for the current system, with a
+            `__functor`. The functor takes `system`, `localSystem`,
+            `crossSystem`, `config`, and `overlays`, the `import nixpkgs`
+            arguments that a package set is built from. It returns the
+            package set for the platforms asked for.
+
+            The commands that evaluate a file, such as `nix-build`,
+            `nix-instantiate`, `nix repl -f`, and `nix eval -f`, call a
+            functor the way they call a lambda. They pass it the arguments
+            given with `--arg` and `--argstr`. Nix has done this since
+            1.11, and Lix does the same. So `nix-build -A hello` builds
+            `hello` from the package set that the functor returns for the
+            current system. `nix-build -A hello --argstr system aarch64-linux`
+            builds it from the package set for `aarch64-linux`. An
+            expression that imports the file and does not call it, such as
+            `(import ./.).hello`, reads the package set for the current
+            system. `import ./. { system = "aarch64-linux"; }` calls the
+            functor.
+
+            The package set carries its manifest in
+            `pkgs.lib.caisson.pkgsManifest`, whose parent is the package
+            config, so nothing else is added to it.
+
+            # Inputs
+
+            `packageConfig`
+
+            : The manifest of a package config, such as
+              `lib.caisson.nixpkgs.pkgSets.default`.
+
+            The functor takes an attribute set with these attributes:
+
+            `system` (Null | String; default `null`)
+
+            : The system. Null means `builtins.currentSystem`. Pure
+              evaluation has no current system. The result is then the
+              functor alone, and a call without `system` is refused. A
+              command passes `--argstr system`, and an expression passes
+              `system`. A system that the package config builds no package
+              set for is refused, with the systems it does build. The
+              result is the functor alone as well when the package config
+              builds no package set for the current system. A call for a
+              system that it does build gives that package set. The
+              refusals name `lib.caisson.nixpkgs.mkTopPkgSet`.
+
+            `localSystem` (Null | String | AttrSet; default `null`)
+
+            : Takes the place of `system`, as a system string or an
+              attribute set that `lib.systems.elaborate` takes. A call
+              that passes both is refused, as `import nixpkgs` refuses it.
+              Its `system` picks the package set. A `localSystem` that
+              elaborates to another platform than that `system`, such as
+              one that sets `gcc.arch`, gives the package set built from
+              it with the arguments from the package config.
+
+            `crossSystem` (Null | String | AttrSet; default `null`)
+
+            : Gives the package set that cross-compiles for it. That
+              package set is built with the arguments from the package
+              config, as the package sets in `pkgsCross` are built. A
+              `crossSystem` that elaborates to the local platform gives
+              the package set for the local platform. The derivations are
+              those that `import nixpkgs { system; crossSystem; config; overlays; }`
+              produces.
+
+            `config` (AttrSet; default `{ }`)
+
+            : Must be empty. The nixpkgs config is the package config,
+              declared in `configs/nixpkgs/<name>`.
+
+            `overlays` ([Overlay]; default `[ ]`)
+
+            : Applied over what the package config selects, through
+              `appendOverlays` in the package set.
+
+            # Type
+
+            ```
+            mkTopPkgSet :: AttrSet -> Pkgs
+            ```
+          */
           mkTopPkgSet =
             packageConfig:
             let
@@ -722,11 +935,51 @@
             in
             current // { __functor = _self: call; };
 
-          # The trace of a package of a traced set (`traced` on a
-          # package config manifest) as plain data: the steps from the
-          # last down to the `callPackage`, each with the `drvPath` it
-          # made, and `from` as the `drvPath` of the derivation it was
-          # applied to. Null for a value that carries no trace.
+          /**
+            Reads the trace that a package in a traced package set
+            carries, as plain data. A package config records `traced` in
+            its manifest, as [`traced`](lib.md#traced) describes.
+
+            The steps run from the last step back to the `callPackage`,
+            and each gives the derivation it made by its `drvPath`. `from`
+            is the `drvPath` of the derivation the step was applied to.
+            It returns null for a value that carries no trace.
+
+            Take a `hello` made by
+            `(hello.override { }).overrideAttrs (_: { pname = "hello-traced"; })`
+            in the traced package set for the `default` package config.
+            Its steps are `overrideAttrs`, `override`, and `callPackage`.
+            The `callPackage` step names `pkgs/by-name/he/hello/package.nix`
+            and `{ config = "default"; system = "x86_64-linux"; }`.
+
+            # Inputs
+
+            `value`
+
+            : A package from a traced package set, or any other value.
+
+            # Type
+
+            ```
+            traceChainOf :: a -> Null | [Step]
+
+            Step :: {
+              step ::
+                "callPackage"
+                | "override"
+                | "overrideAttrs"
+                | "overrideDerivation";
+              drvPath :: String;
+              from :: Null | String;
+              touched :: Null | [String];
+              position :: Null | { file :: String; line :: Int; ... };
+              # on the callPackage step:
+              file :: Null | String;
+              resolved :: [String];
+              set :: { config :: String; system :: String; };
+            }
+            ```
+          */
           traceChainOf =
             value:
             let
@@ -748,10 +1001,72 @@
             in
             if builtins.isAttrs value && value ? caissonTrace then chain value else null;
 
+          /**
+            Calls `makeScope` over a package set, and passes the scope
+            function the `callPackage` of the scope.
+
+            # Inputs
+
+            `pkgs`
+
+            : The package set whose `newScope` the scope is made with.
+
+            `scopeFunction`
+
+            : A function that takes `callPackage` and returns the
+              packages of the scope.
+
+            # Type
+
+            ```
+            mkScope :: Pkgs -> ((AttrSet -> a) -> AttrSet) -> Scope
+            ```
+          */
           mkScope = (
             pkgs: scopeFunction: final.makeScope pkgs.newScope (scope: scopeFunction scope.callPackage)
           );
 
+          /**
+            Turns a scope function, or the path of a file that holds one,
+            into a nixpkgs overlay that a project registers as a package
+            overlay. The overlay merges the scope under the attribute
+            `name`, over what an earlier overlay put there.
+
+            The function takes `callPackage`, or named arguments from
+            `{ callPackage, lib }`, and gets the ones it names. `lib` is
+            the composed library, so the function reads the sources that
+            the composition pins as `lib.caisson.dependencies.<name>`.
+
+            # Inputs
+
+            `pkgs`
+
+            : The scope function, or a path to import it from.
+
+            `name`
+
+            : The attribute of the package set that the scope is merged
+              under.
+
+            # Type
+
+            ```
+            mkPackagesOverlay :: (Path | Function) -> String -> Overlay
+            ```
+
+            # Examples
+
+            ```nix
+            {
+              overlay = closure-lib.caisson.nixpkgs.mkPackagesOverlay (
+                { callPackage, ... }:
+                {
+                  hello-site = callPackage ./hello-site.nix { };
+                }
+              ) "my-project";
+            }
+            ```
+          */
           mkPackagesOverlay = (
             pkgs:
             let
@@ -781,6 +1096,31 @@
             })
           );
 
+          /**
+            Wraps a nixpkgs overlay, or the path of a file that holds
+            one, for registration beside package overlays. The overlay
+            can take the named argument `{ lib }`, the composed library,
+            and reads the pinned sources as
+            `lib.caisson.dependencies.<name>`. The name is ignored.
+
+            # Inputs
+
+            `overlayFn`
+
+            : The overlay, a function that takes `{ lib }` and returns
+              an overlay, or a path to import either from.
+
+            `name`
+
+            : Ignored. It gives the result the shape that
+              `mkPackagesOverlay` returns.
+
+            # Type
+
+            ```
+            mkPolyfillOverlay :: (Path | Function) -> String -> Overlay
+            ```
+          */
           mkPolyfillOverlay = (
             overlayFn:
             let

@@ -304,65 +304,198 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "colmena";
         class = "colmena";
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.children.colmena.<name>` finalizes it.
+        /**
+          Builds a colmena configuration from a hive in the format
+          that colmena reads. Each node becomes a NixOS configuration
+          nested in the colmena configuration.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.colmena.<name>` finalizes it. Messages from
+          the hive name `lib.caisson.colmena`. The expression that
+          `colmena eval` evaluates receives `meta.nixpkgs` as `pkgs`
+          when the hive names it. Otherwise it receives the package set
+          that
+          [`lib.caisson.caisson-colmena.introspectPkgsOf`](lib.md#lib.caisson.caisson-colmena.introspectPkgsOf)
+          picks.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `hive` (AttrSet | (AttrSet -> AttrSet); _required_)
+
+          : The hive, in the format that colmena reads: `meta` (or
+            `network`, its older name), `defaults`, and a module or
+            list of modules for each node. It is an attribute set, or a
+            function that returns one, as colmena accepts. An evaluated
+            hive, such as `colmenaHive`, is refused.
+
+          `system` (Null | String; default `null`)
+
+          : The system that the colmena configuration is evaluated
+            for, as in `caisson-colmena`. Its nodes are evaluated for
+            it. Where the hive names no `meta.nixpkgs`, the expression
+            that `colmena eval` evaluates receives the package set for
+            it.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for a node for which the hive
+            names no package set: a function that receives the package
+            sets available to the node, by package config name, and
+            returns the set to run on.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The colmena flake, as a function of the dependencies passed
+            to `mkLib`, such as `dependencies: dependencies.colmena`.
+            When null, it is resolved from the composition.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `colmena` class of
+            `lib.caisson.modules`, as a function of the library that
+            the configuration is evaluated with. It replaces the
+            default selection, which is every entry named `default`
+            followed by what the configurations above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.colmena.<name> ]`. A module
+            that the default does not hold is not an error. It removes
+            no module beside `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The tags of the configuration, in place of its default
+            tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes no tag
+            beside `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              hive :: AttrSet | (AttrSet -> AttrSet);
+              system? :: Null | String;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
-            # The hive, in the format colmena reads: `meta`, `defaults`
-            # and a module or list of modules per node. An attribute
-            # set, or a function returning one.
             hive,
-            # The system the colmena configuration is evaluated for,
-            # `"x86_64-linux"`, from the systems in force where it is
-            # declared, or null for none. When the hive names no
-            # `meta.nixpkgs`, `colmena eval` hands its expression the
-            # package set for this system, and the nodes are evaluated
-            # for it. A colmena configuration with neither takes the
-            # system of the evaluating machine for `colmena eval`,
-            # which needs `--impure`.
             system ? null,
-            # The package set the nodes run on when the hive names
-            # none: a function that receives the package sets available
-            # to each, by package config name, and returns the set to
-            # run on. `colmena eval` hands its expression `meta.nixpkgs`,
-            # else the set this selects for the system of the colmena
-            # configuration.
             defaultPkgs ? null,
-            # The colmena flake: a function of the dependencies passed
-            # to mkLib that returns it, `dependencies:
-            # dependencies.colmena`. When absent, resolved from what the
-            # composition declares.
             ecosystemSrc ? null,
-            # The selection over the colmena class of the registry. It
-            # replaces the default of the class, which is every entry
-            # named `default` followed by what the configurations above
-            # added.
             moduleImports ? null,
-            # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Registered modules removed from the default selection of
-            # the colmena class, matched by registry key: a function of
-            # the configuration's lib,
-            # `lib: [ lib.caisson.modules.colmena.<name> ]`. Naming a
-            # module the default does not hold is not an error. It does
-            # not remove a module beside `moduleImports`.
             excludedDefaultModuleImports ? null,
-            # The tags of the configuration, a list of strings, in place
-            # of its default tags.
             tags ? null,
-            # Tags added to the tags, whichever apply.
             extraTags ? null,
-            # Tags removed from the default tags. It does not remove a tag beside
-            # `tags`.
             excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special argument caisson supplies,
-        # `lib`, which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.colmena.mkConfiguration)
+          with `ecosystemArgs`, which is merged over the `evalModules`
+          call for the colmena configuration last. Its `specialArgs`
+          join the special argument that caisson supplies, `lib`, which
+          it may not name.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `hive` (AttrSet | (AttrSet -> AttrSet); _required_)
+
+          : As for `mkConfiguration`.
+
+          `system` (Null | String; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the `evalModules` call, merged over the
+            call that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              hive :: AttrSet | (AttrSet -> AttrSet);
+              system? :: Null | String;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             hive,

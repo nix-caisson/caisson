@@ -31,28 +31,70 @@ let
     ;
 in
 {
-  # True when `entry`, an entry of `caisson.exports.configurations`
-  # of a configuration, belongs to that configuration as a reader of
-  # the configurations of the integration `type`: no configuration
-  # of `type` sits between the two, so the nearest configuration
-  # above the entry that a reader of `type` stops at is that
-  # configuration. The path of the entry runs from the children of that
-  # configuration down to the entry, so the entry belongs to it
-  # when no segment of the path before the last is of `type`.
-  # Segments of other integrations and systems do not count. A
-  # colmena configuration builds its nodes from the NixOS
-  # configurations that belong to it in this sense:
-  # `belongsHere "nixos"` keeps a NixOS configuration nested in a disk layout or a
-  # structural group and leaves out a NixOS configuration nested
-  # in a node.
+  /**
+    Whether an entry that a configuration exports belongs to it, for a
+    reader of one integration's configurations.
+
+    `belongsHere type entry` takes `entry`, an entry of a
+    configuration's `caisson.exports.configurations`. It is true when
+    no configuration of the integration `type` sits between the entry
+    and that configuration. The entry's path runs from that
+    configuration's children down to the entry. So the entry belongs
+    to the configuration when no segment of the path before the last
+    is of `type`. Segments of other integrations and systems do not
+    count.
+
+    The caisson-colmena integration builds its nodes from the NixOS
+    configurations that belong to it in this sense.
+    `belongsHere "nixos"` keeps a NixOS configuration nested in a disk
+    layout or a structural group, and leaves out a NixOS configuration
+    that a node declares, such as an image. The nix-topology
+    integration reads entries the same way.
+
+    # Inputs
+
+    `type`
+
+    : The integration whose configurations the reader reads.
+
+    `entry`
+
+    : An entry of `caisson.exports.configurations`.
+
+    # Type
+
+    ```
+    belongsHere :: String -> AttrSet -> Bool
+    ```
+  */
   belongsHere = type: entry: !(builtins.any (segment: segment.type == type) (init entry.path));
 
-  # The nearest configuration above `manifest` whose integration is
-  # one of `types`, null when there is none. The manifest records
-  # the nearest ancestor of each integration; of those, the nearest
-  # is the ancestor with the most ancestors itself. A home-manager
-  # configuration finds its parent NixOS, nix-darwin, or
-  # system-manager configuration this way.
+  /**
+    The nearest configuration above a manifest whose integration is
+    one of a list, or null when there is none.
+
+    The manifest records the nearest ancestor of each integration. Of
+    those, the nearest is the ancestor with the most ancestors itself.
+    The home-manager and hjem integrations find the NixOS, nix-darwin,
+    or system-manager configuration above a configuration with
+    `nearestOf [ "nixos" "nix-darwin" "system-manager" ]`.
+
+    # Inputs
+
+    `types`
+
+    : The integration names.
+
+    `manifest`
+
+    : The manifest of the configuration to look above.
+
+    # Type
+
+    ```
+    nearestOf :: [String] -> Manifest -> Null | Manifest
+    ```
+  */
   nearestOf =
     types: manifest:
     builtins.foldl' (
@@ -68,12 +110,37 @@ in
         found
     ) null types;
 
-  # The nearest configuration above `manifest` that has an
-  # activation (`mkModuleConfiguration`'s `activation`), as its
-  # childless manifest, or null when there is none. A home-manager
-  # configuration nested in a NixOS configuration finds the NixOS
-  # configuration. An nvf configuration nested in that home-manager
-  # configuration finds the home-manager configuration.
+  /**
+    The nearest configuration above a manifest that has an activation.
+
+    This function and its neighbours say which configuration activates
+    a nested configuration, and which configurations its standalone
+    activation checks for drift, as
+    [Drift detection](lib.md#drift-detection-caissonactivation-marker-moduleshomemanagercaissonactivation-drift)
+    describes. The activation and profile modules of caisson read
+    them, and so does an integration whose configurations are
+    activated.
+
+    The activation is the `activation` that
+    [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
+    records. The result is that configuration's childless manifest, or
+    null when there is none. A home-manager configuration nested in a
+    NixOS configuration finds the NixOS configuration. An nvf
+    configuration nested in that home-manager configuration finds the
+    home-manager configuration.
+
+    # Inputs
+
+    `manifest`
+
+    : The manifest of the configuration to look above.
+
+    # Type
+
+    ```
+    activatingAncestorOf :: Manifest -> Null | Manifest
+    ```
+  */
   activatingAncestorOf =
     manifest:
     let
@@ -83,20 +150,44 @@ in
     in
     if found == [ ] then null else last found;
 
-  # The `activation` of a NixOS, nix-darwin or system-manager
-  # configuration. Its identity is its system, `toplevel`. The
-  # identity is null for a configuration whose outputs hold no system.
-  # Its marker is a file under `/etc`, which the module
-  # `activation-marker` of its class writes. The nixos-minimal
-  # integration passes no activation, as it builds no system. A
-  # nixos-minimal configuration therefore activates no home-manager
-  # or hjem configuration nested in it.
-  #
-  # Such a configuration is activated on the computer it describes.
-  # A NixOS configuration nested in another NixOS configuration, such as an image,
-  # is applied on a different computer than the configuration above,
-  # and the marker under `/etc` that it finds there is the marker it
-  # wrote, so it checks nothing above it: `standsAlone`.
+  /**
+    The activation of a NixOS, nix-darwin, or system-manager
+    configuration.
+
+    An integration whose configurations are activated describes the
+    activation with this value and its neighbours, and the marker
+    modules write the marker with them. The `activation` that an
+    integration passes to
+    [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
+    holds `identity` and `marker`, each a function of a manifest. It
+    also holds `standsAlone`, true for a configuration that is applied
+    on the computer it describes.
+
+    `systemConfigurationActivation` is that value for a NixOS,
+    nix-darwin, or system-manager configuration. Its identity is the
+    store path of the configuration's system, `outputs.toplevel`, and
+    null for a configuration that builds none. Its marker is
+    `/etc/caisson/marker.json`, which the module `activation-marker`
+    of its class writes. It stands alone. A NixOS configuration nested
+    in another NixOS configuration, such as an image, is applied on a
+    different computer, and the marker under `/etc` that it finds
+    there is the marker it wrote. So it checks nothing above it. The
+    nixos, nix-darwin, system-manager, and microvm integrations pass
+    it. The nixos-minimal integration passes no activation, as it
+    builds no system. A nixos-minimal configuration therefore activates
+    no home-manager or hjem configuration nested in it.
+
+    # Type
+
+    ```
+    systemConfigurationActivation ::
+      {
+        standsAlone :: Bool;
+        identity :: Manifest -> Null | String;
+        marker :: Manifest -> String;
+      }
+    ```
+  */
   systemConfigurationActivation = {
     standsAlone = true;
     identity =
@@ -104,10 +195,41 @@ in
     marker = _manifest: "/etc/caisson/marker.json";
   };
 
-  # The file name of the marker of a configuration activated for a
-  # user: the integration and the attribute name of the configuration
-  # (`alice` for `caisson.children.home-manager.alice`), with the characters the shell would read inside double
-  # quotes, and the path separator, replaced.
+  /**
+    The file name of the marker of a configuration that is activated
+    for a user.
+
+    The name is `<integration>-<name>.json`. `<name>` is the
+    configuration's attribute name, such as `alice` for
+    `caisson.children.home-manager.alice`, or `default` when it has
+    none. Each `/`, `"`, `$`, backtick, and `\` in it is replaced by
+    `_`, since the shell reads those inside double quotes. The
+    home-manager and hjem integrations name their markers with it, and
+    a NixOS configuration's marker records the profiles of a nested
+    configuration under it.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration's manifest.
+
+    # Type
+
+    ```
+    markerFileName :: Manifest -> String
+    ```
+
+    # Examples
+
+    ```nix
+    markerFileName {
+      type = "home-manager";
+      name = "alice";
+    }
+    => "home-manager-alice.json"
+    ```
+  */
   markerFileName =
     manifest:
     "${manifest.type}-${
@@ -123,11 +245,32 @@ in
   # is compared and not read as a path.
   digestOf = identity: builtins.hashString "sha256" identity;
 
-  # What the activation of the configuration of `manifest` writes
-  # into its marker: the digest of the identity in the result of its
-  # childless evaluation (`digestOf`). `path` is the shell text of the path of
-  # the marker. Null when the configuration has no activation or no
-  # identity.
+  /**
+    What a configuration's activation writes into its marker, computed
+    from its childless manifest.
+
+    `path` is the shell text of the marker's path. `identity` is the
+    SHA-256 digest of the store path of the identity. Computing the
+    store path runs the childless evaluation and builds nothing, and
+    the digest refers to no store path, so a marker that holds it
+    depends on nothing. `text` is the JSON
+    `{ "identity": "<digest>" }`. The result is null when the
+    configuration has no activation or no identity.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration's manifest.
+
+    # Type
+
+    ```
+    markerOf ::
+      Manifest
+      -> Null | { path :: String; identity :: String; text :: String; }
+    ```
+  */
   markerOf =
     manifest:
     let
@@ -144,16 +287,32 @@ in
         text = builtins.toJSON { identity = digestOf identity; };
       };
 
-  # The profiles of the configuration of `manifest` that a switch of
-  # the NixOS or nix-darwin configuration above sets,
-  # `setBy = "systemConfiguration"` in its profile adapter (`profileAdapter` of
-  # `activation`), by profile name. Each is the digest of the store
-  # path the profile holds once the configuration is applied
-  # (`digestOf`). The marker of the configuration above records
-  # these digests for each configuration whose profiles it sets, and
-  # the drift check of the configuration compares them
-  # (`driftCheckOf`). Empty for a configuration without a profile
-  # adapter, or whose profiles the configuration above does not set.
+  /**
+    The profiles of a configuration that a switch of the NixOS or
+    nix-darwin configuration above sets, by profile name.
+
+    Those are the profiles with `setBy = "systemConfiguration"` in the
+    configuration's profile adapter, `activation.profileAdapter`. Each
+    value is the SHA-256 digest of the store path that the profile
+    holds once the configuration is applied. The result is empty for a
+    configuration without a profile adapter, or whose profiles the
+    configuration above does not set. The marker of the configuration
+    above records these digests, and the drift check of the
+    configuration compares them
+    ([`driftCheckOf`](lib-caisson-integrations.md#lib.caisson.integrations.driftCheckOf)).
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration's manifest.
+
+    # Type
+
+    ```
+    profilesSetBySystemConfiguration :: Manifest -> AttrSet
+    ```
+  */
   profilesSetBySystemConfiguration =
     manifest:
     let
@@ -164,11 +323,33 @@ in
       final.filterAttrs (_: profile: profile.setBy == "systemConfiguration") profiles
     );
 
-  # True when `entry`, an entry of `caisson.exports.configurations`
-  # of the configuration of `manifest`, is activated by that
-  # configuration: the entry has an activation, and the
-  # configuration is the nearest one above it that has an
-  # activation.
+  /**
+    Whether a configuration activates an entry that it exports.
+
+    `activatedByOf manifest entry` takes `entry`, an entry of the
+    `caisson.exports.configurations` of the configuration of
+    `manifest`. It is true when that configuration activates the entry:
+    the entry has an activation that does not stand alone, and the
+    configuration is the nearest one above the entry with an
+    activation
+    ([`activatingAncestorOf`](lib-caisson-integrations.md#lib.caisson.integrations.activatingAncestorOf)).
+
+    # Inputs
+
+    `manifest`
+
+    : The manifest of the configuration that exports the entry.
+
+    `entry`
+
+    : An entry of its `caisson.exports.configurations`.
+
+    # Type
+
+    ```
+    activatedByOf :: Manifest -> AttrSet -> Bool
+    ```
+  */
   activatedByOf =
     manifest: entry:
     let
@@ -179,26 +360,41 @@ in
     && ancestor != null
     && placeOf ancestor == placeOf manifest;
 
-  # The configurations above the configuration of `manifest` that
-  # its standalone activation checks for drift, nearest first.
-  #
-  # An activation that starts at a configuration also activates the
-  # configurations nested in it, and those check nothing: they are
-  # part of the same activation. The configurations above it are not
-  # activated, and each of them can hold another version than the
-  # source this configuration was built from. A configuration reads
-  # more than its parent: `caisson.forChildren` of any configuration
-  # above it adds to it, so a configuration two levels up can change
-  # it without changing its parent. The check therefore covers each
-  # configuration with an activation above it, and not only the
-  # nearest. It stops at the first that stands alone, such as a NixOS
-  # configuration, which is applied on the computer it describes;
-  # what is above that one is applied on another computer.
-  #
-  # Empty for a configuration that has no activation, stands alone,
-  # or cannot be activated apart from the configurations above it
-  # (`activatedApartOf`): then only an activation that starts above
-  # it activates it, and there is nothing to check.
+  /**
+    The configurations above a configuration that its standalone
+    activation checks for drift, nearest first.
+
+    They are the configurations with an activation above it, up to and
+    including the first that stands alone, such as a NixOS
+    configuration. An activation that starts at a configuration also
+    activates the configurations nested in it, and those check
+    nothing. The configurations above it are not activated, and each
+    of them can hold another version than the source this
+    configuration was built from. `caisson.forChildren` of any
+    configuration above adds to a configuration, so a configuration
+    two levels up can change it without changing its parent. The check
+    therefore covers each configuration with an activation above it,
+    and not only the nearest. What is above the first that stands
+    alone is applied on another computer.
+
+    The list is empty for a configuration that has no activation, that
+    stands alone, or that cannot be activated apart
+    ([`activatedApartOf`](lib-caisson-integrations.md#lib.caisson.integrations.activatedApartOf)).
+    Only an activation that starts above such a configuration
+    activates it, and there is nothing to check.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration's manifest.
+
+    # Type
+
+    ```
+    checkedAncestorsOf :: Manifest -> [Manifest]
+    ```
+  */
   checkedAncestorsOf =
     manifest:
     let
@@ -227,25 +423,37 @@ in
     else
       upToStandingAlone activating;
 
-  # True when the configuration of `manifest` can be activated apart
-  # from the configurations above it: the caisson top publishes it,
-  # and with it its standalone activation, which every integration
-  # with an activation publishes beside what it publishes of the
-  # configuration (`homeConfigurations.<name>.activationPackage`,
-  # `hjemConfigurations.<name>.caisson.activationPackage`, and
-  # `activationPackage` of an nvf, nixvim, or nemacs configuration).
-  #
-  # The configuration is published under a name (`exportsOf`), and
-  # the caisson top publishes the configurations exported to it. A
-  # caisson top does so when it is not published under a name
-  # itself, as a structural or flake-parts configuration. A caisson
-  # top that is, such as a NixOS or a hjem configuration, publishes
-  # its evaluated configuration and none of the configurations
-  # nested in it.
-  #
-  # The `exported` selectors of the configurations above are not
-  # read here, so a configuration that a selector leaves out on the
-  # way up counts as published.
+  /**
+    Whether a configuration can be activated apart from the
+    configurations above it.
+
+    It is true when the caisson top publishes the configuration, and
+    with it the standalone activation that every integration with an
+    activation publishes beside the configuration, such as
+    `homeConfigurations.<name>.activationPackage`. The configuration is
+    published under a name
+    ([`exportsOf`](lib-caisson-integrations.md#lib.caisson.integrations.exportsOf)).
+    The caisson top, the first configuration above it other than the
+    library and the systems, is not published under a name, as a
+    structural or flake-parts configuration is not. A caisson top that
+    is published under a name, such as a NixOS or a hjem
+    configuration, publishes none of the configurations nested in it.
+    The `caisson.exported.<integration>` selectors of the
+    configurations in between are not read, so a configuration that a
+    selector leaves out counts as published.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration's manifest.
+
+    # Type
+
+    ```
+    activatedApartOf :: Manifest -> Bool
+    ```
+  */
   activatedApartOf =
     manifest:
     let
@@ -264,11 +472,32 @@ in
     && exportsOf manifest != [ ]
     && exportsOf (builtins.head configurations) == [ ];
 
-  # True when `entry`, an entry of `caisson.exports.configurations`
-  # of the configuration of `manifest`, checks the marker of that
-  # configuration when it is activated on its own: the configuration
-  # is one of those the standalone activation of the entry checks
-  # (`checkedAncestorsOf`).
+  /**
+    Whether the standalone activation of an exported entry checks the
+    marker of the configuration that exports it.
+
+    `checksMarkerOf manifest entry` is true when the configuration of
+    `manifest` is in
+    [`checkedAncestorsOf`](lib-caisson-integrations.md#lib.caisson.integrations.checkedAncestorsOf)
+    of the entry's manifest. The `activation-marker` modules write the
+    marker only then.
+
+    # Inputs
+
+    `manifest`
+
+    : The manifest of the configuration that exports the entry.
+
+    `entry`
+
+    : An entry of its `caisson.exports.configurations`.
+
+    # Type
+
+    ```
+    checksMarkerOf :: Manifest -> AttrSet -> Bool
+    ```
+  */
   checksMarkerOf =
     manifest: entry:
     builtins.any (ancestor: placeOf ancestor == placeOf manifest) (checkedAncestorsOf entry.manifest);
@@ -286,34 +515,70 @@ in
       (manifest.ancestors or [ ]) ++ [ manifest ]
     );
 
-  # The shell text with which the standalone activation of the
-  # configuration of `manifest` checks for drift: for each
-  # configuration above it that the activation does not activate
-  # (`checkedAncestorsOf`), it compares the marker of that
-  # configuration against the identity of that configuration as this
-  # configuration was built for it, and prints a warning to standard
-  # error when the marker is missing or names another identity. It
-  # does not stop the activation. Empty when there is no such
-  # configuration with an identity. `jq` is the path of a jq
-  # executable, and `optionText` names the option that turns the
-  # warning off, for the message.
-  #
-  # The activation that a configuration above runs as part of its
-  # own activation holds no check: it activates this configuration
-  # in the version it was built with.
-  #
-  # `profiles` are the profiles of this configuration that a switch
-  # of the configuration above sets (`profilesSetBySystemConfiguration`),
-  # the NixOS, nix-darwin, or system-manager configuration that
-  # stands alone. The identity of the configuration above leaves out
-  # its child configurations, so the identity is the same when this
-  # configuration changes. For each such profile, the check also
-  # compares the digest that the marker of the configuration above
-  # records for this configuration with the digest of what the
-  # profile holds in this configuration, and prints a warning when
-  # they differ: then this configuration was built from another
-  # version than the switch applied, and the profile holds what the
-  # switch applied.
+  /**
+    The shell text with which a configuration's standalone activation
+    checks for drift.
+
+    An integration whose configurations are activated builds its
+    standalone activation with this function and
+    [`standaloneActivationOf`](lib-caisson-integrations.md#lib.caisson.integrations.standaloneActivationOf).
+
+    For each configuration in
+    [`checkedAncestorsOf`](lib-caisson-integrations.md#lib.caisson.integrations.checkedAncestorsOf)
+    `manifest` that has an identity, the check compares that
+    configuration's marker with the digest of its identity as this
+    configuration was built for it. It prints a warning to standard
+    error when the marker is missing or holds another identity, and
+    does not stop the activation. The text is empty when no
+    configuration above has an identity to check. The activation that
+    a configuration above runs as part of its activation holds no
+    check: it activates this configuration in the version it was built
+    with.
+
+    The identity of the configuration above leaves out its child
+    configurations, so the identity is the same when this
+    configuration changes. For each profile in `profiles`, the check
+    therefore also compares the digest that the marker above records
+    with the digest of what the profile holds in this configuration.
+    It prints a warning when they differ: then this configuration was
+    built from another version than the switch applied, and the
+    profile holds what the switch applied.
+
+    # Inputs
+
+    The first argument is an attribute set with these attributes:
+
+    `jq` (String; _required_)
+
+    : The path of a jq executable.
+
+    `optionText` (String; _required_)
+
+    : The option that turns the warning off, for the message.
+
+    `profiles` (AttrSet; default `{ }`)
+
+    : The profiles of this configuration that the configuration above,
+      which stands alone, sets
+      ([`profilesSetBySystemConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.profilesSetBySystemConfiguration)).
+
+    `manifest`
+
+    : The configuration's manifest.
+
+    # Type
+
+    ```
+    driftCheckOf ::
+      {
+        jq :: String;
+        optionText :: String;
+        profiles? :: AttrSet;
+      }
+      -> Manifest
+      -> String
+    ```
+  */
   driftCheckOf =
     {
       jq,
@@ -388,22 +653,64 @@ in
     in
     final.concatStrings (builtins.map checkAgainst (checkedAncestorsOf manifest));
 
-  # The standalone activation of a configuration: `package`, the
-  # activation of the configuration without a check, with
-  # `activate` replaced by a program that runs
-  # `check` and then `activate` of `package` with the same
-  # arguments. `check` is the text of the drift check
-  # (`driftCheckOf`). The other entries of `package` are links to
-  # those of `package`, so a tool that reads more than `activate`
-  # finds them. `package` itself when `check` is empty, so a
-  # configuration with nothing above it to check has one activation.
-  # `activate` of the standalone activation is its `passthru`
-  # attribute `activate`, whose `text` is the program.
-  #
-  # `omit` names entries of `package` the standalone activation
-  # leaves out. `arguments` is shell text that the program runs
-  # after `check` and before `activate` of `package`, which can
-  # change the arguments with `set --`.
+  /**
+    Builds a configuration's standalone activation from its activation
+    without a check.
+
+    The result's `activate` is a program that runs `check`, then
+    `arguments`, then `activate` from `package` with the same
+    arguments. The other entries are links to those of `package`,
+    except the entries that `omit` names, so a tool that reads more
+    than `activate` finds them. The program is also the `passthru`
+    attribute `activate`, whose `text` is the program. When `check` is
+    empty, the result is `package`, so a configuration with nothing
+    above it to check has one activation. The home-manager integration
+    omits `gen-version`, so that `home-manager switch` does not set the
+    profile itself.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `pkgs` (AttrSet; _required_)
+
+    : The package set that builds the activation.
+
+    `package` (Derivation; _required_)
+
+    : The activation without a check.
+
+    `check` (String; _required_)
+
+    : The drift check, as
+      [`driftCheckOf`](lib-caisson-integrations.md#lib.caisson.integrations.driftCheckOf)
+      gives it.
+
+    `omit` ([String]; default `[ ]`)
+
+    : The entries of `package` that the standalone activation leaves
+      out.
+
+    `arguments` (String; default `""`)
+
+    : Shell text that the program runs after `check` and before
+      `activate` of `package`. It can change the arguments with
+      `set --`.
+
+    # Type
+
+    ```
+    standaloneActivationOf ::
+      {
+        pkgs :: AttrSet;
+        package :: Derivation;
+        check :: String;
+        omit? :: [String];
+        arguments? :: String;
+      }
+      -> Derivation
+    ```
+  */
   standaloneActivationOf =
     {
       pkgs,
@@ -443,55 +750,138 @@ in
           ln -s ${activate} $out/activate
         '';
 
-  # The attribute name of a configuration, with the characters
-  # the shell would read inside double quotes, and the path
-  # separator, replaced, for use in a path.
+  /**
+    A configuration's attribute name for use in a path.
+
+    The result is `default` for null. Each `/`, `"`, `$`, backtick,
+    and `\` is replaced by `_`, since the shell reads those inside
+    double quotes.
+
+    # Inputs
+
+    `name`
+
+    : The attribute name, or null.
+
+    # Type
+
+    ```
+    safeName :: Null | String -> String
+    ```
+
+    # Examples
+
+    ```nix
+    safeName "work/laptop"
+    => "work_laptop"
+    safeName null
+    => "default"
+    ```
+  */
   safeName =
     name:
     builtins.replaceStrings [ "/" "\"" "$" "`" "\\" ] [ "_" "_" "_" "_" "_" ] (
       if name == null then "default" else name
     );
 
-  # A configuration that is a program a person runs, such as a
-  # Neovim, kept in a separate Nix profile, the way a home-manager
-  # configuration keeps its generations in the home-manager profile.
-  #
-  # `activationPackage` holds `activate`, which points the profile at
-  # `package` with `nix build --profile`, which also makes the
-  # profile a garbage-collector root. When the profile already
-  # points at `package`, it changes nothing, so activating the same
-  # generation again adds no generation to the profile. When the
-  # profile has a `share/fonts` directory, `activate` refreshes the
-  # fontconfig cache of it after a switch: every store directory has
-  # the same modification time, so fontconfig keeps trusting the cache
-  # of the directory that the profile held before, and lists no font
-  # of the new one.
-  #
-  # Where the profile is depends on the configuration above. Nested
-  # in a NixOS, nix-darwin, or system-manager configuration, it is a
-  # profile of the system, `/nix/var/nix/profiles/caisson/<kind>/<name>`,
-  # which that configuration activates as root. Nested in a home-manager configuration or a hjem
-  # configuration, or as a caisson top, it is a profile of the user,
-  # `$HOME/.local/state/caisson/profiles/<kind>/<name>`. The path
-  # names `$HOME` and not `$XDG_STATE_HOME`: the units of a NixOS
-  # configuration run without `$XDG_STATE_HOME`, and a shell may set it, and the
-  # profile must be the same file for both. The
-  # configuration above activates it each time it is activated
-  # itself, so activating the configuration above puts the profile
-  # back to what that configuration declares.
-  #
-  # `standaloneActivationPackage` is the activation of the profile on
-  # its own (`standaloneActivationOf`): it checks for drift against
-  # the configurations above (`driftCheckOf`, when `warn`), and
-  # then runs `activate` of `activationPackage`. The configuration
-  # above runs `activationPackage`, which checks nothing.
-  #
-  # `profile` is what the configuration above reads from the
-  # manifest: the shell text of the path of the profile, whether it
-  # is a profile of the system or of the user, and the `package` the
-  # profile points at. The configuration above adds the `bin`
-  # directory of the profile to the `PATH` of its shells, so every
-  # program of the package is there.
+  /**
+    The outputs of a configuration that is a program a person runs,
+    such as a Neovim, kept in a Nix profile, the way a home-manager
+    configuration keeps its generations in the home-manager profile.
+
+    The nvf, nixvim, and nemacs integrations keep their programs in
+    Nix profiles with this function and its neighbours, as
+    [Profiles](lib.md#profiles-caissonprofile-activation) describes.
+    The profile activation modules of caisson activate the profiles
+    with them.
+
+    The profile's path depends on the nearest configuration above with
+    an activation
+    ([`activatingAncestorOf`](lib-caisson-integrations.md#lib.caisson.integrations.activatingAncestorOf)).
+    When that configuration stands alone, as a NixOS, nix-darwin, or
+    system-manager configuration does, the profile is a system
+    profile, `/nix/var/nix/profiles/caisson/<kind>/<name>`, with
+    `scope = "system"`. That configuration activates it as root.
+    Otherwise, and for a caisson top, it is a user profile,
+    `$HOME/.local/state/caisson/profiles/<kind>/<name>`, with
+    `scope = "user"`. The path names `$HOME` and not
+    `$XDG_STATE_HOME`, since the units of a NixOS configuration run
+    without `$XDG_STATE_HOME`, and a shell may set it. `<name>` is
+    [`safeName`](lib-caisson-integrations.md#lib.caisson.integrations.safeName)
+    of the configuration's attribute name. The configuration above
+    activates the profile each time it is activated, so activating it
+    puts the profile back to what it declares.
+
+    The result has these attributes:
+
+    - `activationPackage` holds `activate`, which points the profile at
+      `package` with `nix build --profile` when the profile points
+      elsewhere. That also makes the profile a garbage-collector root.
+      Activating the same generation again adds no generation. After
+      such a switch, `activate` refreshes the fontconfig cache of the
+      profile's `share/fonts` directory, when there is one.
+    - `standaloneActivationPackage` is
+      [`standaloneActivationOf`](lib-caisson-integrations.md#lib.caisson.integrations.standaloneActivationOf)
+      over `activationPackage`, with the check that
+      [`driftCheckOf`](lib-caisson-integrations.md#lib.caisson.integrations.driftCheckOf)
+      gives with ``optionText = "`caisson.drift.warn`"``. With
+      `warn = false`, it has no check. The configuration above runs
+      `activationPackage`, which checks nothing.
+    - `profile` is what the configuration above reads from the
+      manifest: `path`, the shell text of the profile path, `kind`,
+      `name`, `scope`, and `package`, what the profile points at. The
+      configuration above adds the `bin` directory of the profile to
+      the `PATH` of its shells.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `pkgs` (AttrSet; _required_)
+
+    : The package set that builds the activation.
+
+    `manifest` (Manifest; _required_)
+
+    : The configuration's manifest.
+
+    `kind` (String; _required_)
+
+    : The kind of program, the directory of its profiles, such as
+      `"nvf"`.
+
+    `package` (Derivation; _required_)
+
+    : What the profile points at.
+
+    `warn` (Bool; default `true`)
+
+    : Whether the standalone activation checks for drift.
+
+    # Type
+
+    ```
+    profileOf ::
+      {
+        pkgs :: AttrSet;
+        manifest :: Manifest;
+        kind :: String;
+        package :: Derivation;
+        warn? :: Bool;
+      }
+      -> {
+        activationPackage :: Derivation;
+        standaloneActivationPackage :: Derivation;
+        profile :: {
+          path :: String;
+          kind :: String;
+          name :: String;
+          package :: Derivation;
+          scope :: String;
+        };
+      }
+    ```
+  */
   profileOf =
     {
       pkgs,
@@ -552,13 +942,35 @@ in
       };
     };
 
-  # The entries of `caisson.exports.configurations` of the
-  # configuration of `manifest` that it activates as profiles
-  # (`profileOf`): those with a `profile`, evaluated for the system
-  # of the configuration, whose nearest configuration above with an
-  # activation is this configuration. A home-manager configuration
-  # nested in this configuration activates the profiles nested in
-  # that home-manager configuration, so those profiles are left out.
+  /**
+    The exported entries that a configuration activates as profiles
+    ([`profileOf`](lib-caisson-integrations.md#lib.caisson.integrations.profileOf)).
+
+    `profilesActivatedBy manifest configurations` gives the entries of
+    `configurations`, the configuration's
+    `caisson.exports.configurations`, with a `profile` output,
+    evaluated for the configuration's system, that the configuration
+    activates
+    ([`activatedByOf`](lib-caisson-integrations.md#lib.caisson.integrations.activatedByOf)).
+    A home-manager configuration nested in this configuration
+    activates the profiles nested in it, so those are left out.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration's manifest.
+
+    `configurations`
+
+    : Its `caisson.exports.configurations`.
+
+    # Type
+
+    ```
+    profilesActivatedBy :: Manifest -> [AttrSet] -> [AttrSet]
+    ```
+  */
   profilesActivatedBy =
     manifest: configurations:
     builtins.filter (
@@ -568,16 +980,45 @@ in
       && activatedByOf manifest entry
     ) configurations;
 
-  # The assertion with which a configuration refuses `profiles`, the
-  # entries it activates (`profilesActivatedBy`), when more than one
-  # of them has the same profile path. The path of a profile is made
-  # of its kind and its name (`profileOf`), so two configurations of
-  # the same kind and name nested at different places under the
-  # configuration of `manifest` would share the profile and its unit.
-  # `what` names that configuration in the message, which lists each
-  # such path with the places of the configurations that share it,
-  # from below that configuration and without the nodes of the
-  # systems.
+  /**
+    The assertion with which a configuration refuses the profiles it
+    activates when more than one of them has the same profile path.
+
+    `profileClashAssertionOf manifest what profiles` checks
+    `profiles`, the entries the configuration activates
+    ([`profilesActivatedBy`](lib-caisson-integrations.md#lib.caisson.integrations.profilesActivatedBy)).
+    The path of a profile is made of its kind and its name, so two
+    configurations of the same kind and name, nested in different
+    places under the configuration, would share the profile and its
+    unit. `what` names the configuration in the message. The message
+    lists each such path with the places of the configurations that
+    share it, from below the configuration and without the system
+    nodes, and says to give each a different name.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration's manifest.
+
+    `what`
+
+    : The configuration's name in the message.
+
+    `profiles`
+
+    : The entries that the configuration activates as profiles.
+
+    # Type
+
+    ```
+    profileClashAssertionOf ::
+      Manifest
+      -> String
+      -> [AttrSet]
+      -> { assertion :: Bool; message :: String; }
+    ```
+  */
   profileClashAssertionOf =
     manifest: what: profiles:
     let
@@ -609,11 +1050,33 @@ in
       '';
     };
 
-  # The fontconfig directory entries for the profiles in `paths`, the
-  # paths of the profiles as shell text that may name `$HOME`: an
-  # entry for the `share/fonts` directory of each, with `~` written
-  # for `$HOME`, which fontconfig expands. A profile with no such
-  # directory adds no font, and fontconfig ignores the entry.
+  /**
+    The fontconfig `<dir>` elements for the fonts of some profiles.
+
+    `profileFontDirsOf paths` gives an element for the `share/fonts`
+    directory of each profile in `paths`. It writes `~` for `$HOME`,
+    which fontconfig expands. A profile with no such directory adds no
+    font, and fontconfig ignores the element.
+
+    # Inputs
+
+    `paths`
+
+    : The profile paths, as shell text that may name `$HOME`.
+
+    # Type
+
+    ```
+    profileFontDirsOf :: [String] -> String
+    ```
+
+    # Examples
+
+    ```nix
+    profileFontDirsOf [ "$HOME/.local/state/caisson/profiles/nvf/default" ]
+    => "<dir>~/.local/state/caisson/profiles/nvf/default/share/fonts</dir>\n"
+    ```
+  */
   profileFontDirsOf =
     paths:
     builtins.concatStringsSep "" (
@@ -622,8 +1085,24 @@ in
       ) paths
     );
 
-  # The same entries as a fontconfig file, for a configuration that
-  # has no option for them.
+  /**
+    The elements that
+    [`profileFontDirsOf`](lib-caisson-integrations.md#lib.caisson.integrations.profileFontDirsOf)
+    gives, as a whole fontconfig file, for a configuration that has no
+    option to add them to.
+
+    # Inputs
+
+    `paths`
+
+    : The profile paths, as shell text that may name `$HOME`.
+
+    # Type
+
+    ```
+    profileFontsConfOf :: [String] -> String
+    ```
+  */
   profileFontsConfOf = paths: ''
     <?xml version="1.0"?>
     <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">

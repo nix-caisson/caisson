@@ -154,65 +154,203 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "disko";
         class = "disko";
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.children.disko.<name>` finalizes it.
+        /**
+          Builds a standalone disk layout in the form that disko reads:
+          a module of the `disko` class that sets `disko.devices`, as a
+          file written for the disko `diskoConfigurations` sets it.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.disko.<name>` finalizes it. Its outputs are
+          those of `caisson-disko`, without assertions.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The disko configuration's module: `disko.devices`, as a
+            file written for disko sets it. When null, the
+            configuration registered under its name in `configs/disko`,
+            if any.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the scripts of the layout on
+            each system: a function that receives the package sets
+            available for a system, by package config name, and returns
+            the set to run on. When null, the selection of the nearest
+            configuration above applies, and the package set named
+            `default` where none above selects.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The disko source, a disko flake or source tree, as a
+            function of the dependencies passed to `mkLib`, such as
+            `dependencies: dependencies.disko`. When null, it is
+            resolved from the composition.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `disko` class of
+            `lib.caisson.modules`, as a function of the library that
+            the configuration is evaluated with. It replaces the
+            default selection, which is every entry named `default`
+            followed by what the configurations above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.disko.<name> ]`. A module that
+            the default does not hold is not an error. It removes no
+            module beside `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The tags of the configuration, in place of its default
+            tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes no tag
+            beside `tags`.
+
+          `rootMountPoint` (Null | String; default `null`)
+
+          : The directory that the mount script mounts the layout
+            under. When null, `/mnt`.
+
+          `checked` (Null | Bool; default `null`)
+
+          : Whether the scripts are checked with shellcheck when they
+            are built. When null, they are not.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              rootMountPoint? :: Null | String;
+              checked? :: Null | Bool;
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
-            # The disko configuration's module: `disko.devices`, as a
-            # file written for disko sets it. When absent, the
-            # configuration registered under the configuration's name
-            # (`lib.caisson.configs.disko.<name>`), if any. Further
-            # modules of the class are selected with `moduleImports`,
-            # from the registry.
             configModule ? null,
-            # The package set the layout's scripts are built with on
-            # each system: a function that receives the package sets
-            # available for a system, by package config name, and
-            # returns the set to run on. When absent, the selection of
-            # the nearest configuration above, and the set named
-            # `default` where none above selects.
             defaultPkgs ? null,
-            # The disko source, a disko flake or source tree: a function
-            # of the dependencies passed to mkLib that returns it,
-            # `dependencies: dependencies.disko`. When absent, resolved
-            # from the composition's declarations.
             ecosystemSrc ? null,
-            # The selection over the disko class of the registry. It
-            # replaces the default of the class, which is every entry
-            # named `default` followed by what the configurations above
-            # added.
             moduleImports ? null,
-            # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Registered modules removed from the default selection of
-            # the disko class, matched by registry key: a function of
-            # the configuration's lib,
-            # `lib: [ lib.caisson.modules.disko.<name> ]`. Naming a
-            # module the default does not hold is not an error. It does
-            # not remove a module beside `moduleImports`.
             excludedDefaultModuleImports ? null,
-            # The tags of the configuration, a list of strings, in place
-            # of its default tags.
             tags ? null,
-            # Tags added to the tags, whichever apply.
             extraTags ? null,
-            # Tags removed from the default tags. It does not remove a tag beside
-            # `tags`.
             excludedDefaultTags ? null,
-            # The directory the mount script mounts the layout under;
-            # "/mnt" when absent.
             rootMountPoint ? null,
-            # Whether the scripts are checked with shellcheck when they
-            # are built; false when absent.
             checked ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special argument caisson supplies,
-        # `lib`, which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.disko.mkConfiguration)
+          with `ecosystemArgs`, which is merged over the `evalModules`
+          call last. Its `specialArgs` join the special argument that
+          caisson supplies, `lib`, which it may not name.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `rootMountPoint` (Null | String; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `checked` (Null | Bool; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the `evalModules` call, merged over the
+            call that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              rootMountPoint? :: Null | String;
+              checked? :: Null | Bool;
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,

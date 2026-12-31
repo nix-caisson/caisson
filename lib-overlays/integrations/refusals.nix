@@ -18,9 +18,30 @@ let
     ;
 in
 {
-  # True when `manifest` is the manifest of a caisson top, or of an
-  # evaluation result of a caisson top evaluated per system: a
-  # configuration with no configuration above it.
+  /**
+    Whether a manifest describes a caisson top.
+
+    `isCaissonTop manifest` is true when `manifest` describes a caisson
+    top, or an evaluation result of a caisson top evaluated per system:
+    a configuration with no configuration above it. Its parent is null
+    or the library manifest, or a system node whose parent is one of
+    those. The deferring functions, such as
+    [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck),
+    give a caisson top the evaluation with the check on, and the
+    structural integration reads it as well.
+
+    # Inputs
+
+    `manifest`
+
+    : A configuration manifest.
+
+    # Type
+
+    ```
+    isCaissonTop :: AttrSet -> Bool
+    ```
+  */
   isCaissonTop =
     manifest:
     let
@@ -29,26 +50,81 @@ in
     in
     above == null || (above.type or "lib") == "lib";
 
-  # The module that turns off the check of definitions of options
-  # that do not exist (`_module.check`) in the evaluation it is
-  # added to.
+  /**
+    The module that turns off the check of definitions of options that
+    do not exist (`_module.check`) in the evaluation it is added to.
+
+    `uncheckedModule` defines `_module.check` as `false` with
+    `mkOverride 0`, so its definition wins over any other, including
+    the definition of a
+    [`refusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModule).
+    It is a module, not a function.
+
+    # Type
+
+    ```
+    uncheckedModule :: Module
+    ```
+  */
   uncheckedModule = {
     _file = "caisson:deferOptionCheck";
     _module.check = final.mkOverride 0 false;
   };
 
-  # `deferOptionCheck` for an evaluator whose module list needs the
-  # package set of the configuration (`pkgSetPlaceholder`).
-  # `unchecked` is the evaluation of the modules of `evaluation`
-  # with their lists built over `pkgSetPlaceholder`
-  # (`modulesOverPkgSetPlaceholder`, `moduleOverPkgSetPlaceholder`)
-  # and `uncheckedModule` added. caisson reads `config`, `options`
-  # and `graph` from it, so it finds the nested configurations,
-  # the exports and the names of the checks without the package
-  # set. `value` is `evaluation`, each attribute read after its
-  # check passes, so a package set selection that fails fails each
-  # value read from it. A caisson top gets `deferOptionCheck`, which
-  # does not evaluate `unchecked`.
+  /**
+    [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)
+    for an evaluator whose module list needs the package set of the
+    configuration.
+
+    home-manager and hjem import modules from the path of the package
+    set, and their integrations use `deferOptionCheckBeside`.
+    `unchecked` is the evaluation of the same modules, with the lists
+    built over
+    [`pkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholder)
+    and
+    [`uncheckedModule`](lib-caisson-integrations.md#lib.caisson.integrations.uncheckedModule)
+    added. caisson reads `config`, `options`, and `graph` from
+    `unchecked`, so it finds the nested configurations, the exports,
+    and the check names without the package set. `value` is
+    `evaluation`, and each of its attributes other than `_type`,
+    `class`, `extendModules`, `type`, and `graph` is read after the
+    check of `evaluation` passes. A package set selection that fails
+    then fails each value read from it, and not the listing. `confirm`
+    is as `deferOptionCheck` returns it. A caisson top gets
+    `deferOptionCheck manifest evaluation`, which does not evaluate
+    `unchecked`.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration manifest.
+
+    `unchecked`
+
+    : The evaluation of the modules over the placeholder, with the
+      check off.
+
+    `evaluation`
+
+    : The evaluation over the package set of the configuration.
+
+    # Type
+
+    ```
+    deferOptionCheckBeside ::
+      AttrSet
+      -> AttrSet
+      -> AttrSet
+      -> {
+        value :: AttrSet;
+        config :: AttrSet;
+        options :: AttrSet;
+        graph :: [AttrSet];
+        confirm :: a -> a;
+      }
+    ```
+  */
   deferOptionCheckBeside =
     manifest: unchecked: evaluation:
     let
@@ -71,51 +147,158 @@ in
         confirm = value: afterCheck (assertionsConfirm evaluation value);
       };
 
-  # A module that refuses the configuration it is added to with
-  # `message`, where the check of definitions of options that do
-  # not exist runs (`deferOptionCheck`). It defines that check
-  # (`_module.check`) as an error, at a priority above the default
-  # and below `uncheckedModule`. The evaluation the configuration
-  # publishes runs the check, so each value read from it fails with
-  # `message`. The evaluation with the check off, which caisson
-  # reads the child configurations, the exports and the checks
-  # from, takes `false` from `uncheckedModule` and never reads the
-  # error. An argument of a constructor that caisson refuses but
-  # does not need to find the outputs of a flake is refused this
-  # way, so the refusal fails the outputs of that configuration
-  # alone. Every refusal module has the same key, so a
-  # configuration refused twice reports one of the refusals.
+  /**
+    A module that refuses the configuration it is added to. The
+    refusal fails the outputs of that configuration, and caisson still
+    lists the outputs of the flake.
+
+    `refusalModule message` defines the check of definitions of
+    options that do not exist (`_module.check`) as `throw message`,
+    with `mkOverride 50`. That priority is above the default and below
+    [`uncheckedModule`](lib-caisson-integrations.md#lib.caisson.integrations.uncheckedModule).
+    The evaluation that the configuration publishes runs the check, so
+    each value read from it fails with `message`. The evaluation with
+    the check off takes `false` from `uncheckedModule` and never reads
+    the error. caisson reads the child configurations, the exports,
+    and the checks from that evaluation (see
+    [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)).
+    caisson refuses a constructor argument this way when it does not
+    need the argument to find the outputs of a flake, so the refusal
+    fails the outputs of that configuration alone. Every refusal
+    module has the key `caisson.refusal`, so a configuration refused
+    twice reports one of the refusals.
+
+    `refusalModule message` is
+    [`refusalModuleRaising`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModuleRaising)
+    `(throw message)`.
+
+    # Inputs
+
+    `message`
+
+    : The refusal message.
+
+    # Type
+
+    ```
+    refusalModule :: String -> Module
+    ```
+  */
   refusalModule = message: refusalModuleRaising (throw message);
 
-  # `refusalModule` for an error that is raised when `error` is
-  # evaluated, such as an entry of a registry that throws when it is
-  # read.
+  /**
+    [`refusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModule)
+    for an error that is raised when a value is evaluated.
+
+    `refusalModuleRaising error` is a refusal module whose refusal is
+    the error that evaluating `error` raises, such as a registry entry
+    that throws when it is read.
+
+    # Inputs
+
+    `error`
+
+    : A value whose evaluation raises the refusal.
+
+    # Type
+
+    ```
+    refusalModuleRaising :: a -> Module
+    ```
+  */
   refusalModuleRaising = error: {
     key = "caisson.refusal";
     _file = "caisson:refusal";
     _module.check = final.mkOverride 50 error;
   };
 
-  # True when `module` is a module `refusalModule` made.
+  /**
+    Whether a value is a module that
+    [`refusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModule)
+    or
+    [`refusalModuleRaising`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModuleRaising)
+    made: an attribute set with the key `caisson.refusal`.
+
+    # Inputs
+
+    `value`
+
+    : The value to test.
+
+    # Type
+
+    ```
+    isRefusalModule :: a -> Bool
+    ```
+  */
   isRefusalModule = module: builtins.isAttrs module && (module.key or null) == "caisson.refusal";
 
-  # The error of a module `refusalModule` made, raised.
+  /**
+    The error of a refusal module, raised.
+
+    `raiseRefusal module` evaluates the error of a module that
+    [`refusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModule)
+    or
+    [`refusalModuleRaising`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModuleRaising)
+    made, for a caller that holds the module and raises the refusal
+    itself.
+
+    # Inputs
+
+    `module`
+
+    : A refusal module.
+
+    # Type
+
+    ```
+    raiseRefusal :: Module -> a
+    ```
+  */
   raiseRefusal = module: module._module.check.content;
 
-  # `deferOptionCheck` for an integration whose upstream entry point
-  # returns a result built from its module evaluation, but not the
-  # evaluation, so the evaluation cannot be extended. `evaluate` is
-  # a function from a list of modules to what the entry point
-  # returns for the modules of the configuration with those
-  # added. The result holds `checked`, what the entry point returns
-  # with none added, which the integration publishes, and
-  # `unchecked`, what it returns with `uncheckedModule` added,
-  # which the integration reads the options of caisson from. Each
-  # is evaluated when it is read. A caisson top gets `checked` as
-  # both, as in `deferOptionCheck`. The entry point decides which
-  # read of `checked` checks the definitions and the assertions,
-  # so the integration returns `confirm` itself
-  # (`mkModuleConfiguration`), from a read of `checked` that does.
+  /**
+    [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)
+    for an integration whose upstream entry point returns a result
+    built from its module evaluation, but not the evaluation, so the
+    evaluation cannot be extended.
+
+    The terranix and nixidy integrations use `deferOptionCheckOf`.
+    `evaluate` takes a list of modules, and returns what the entry
+    point returns for the modules of the configuration with those
+    added. `checked` is `evaluate [ ]`, which the integration
+    publishes. `unchecked` is `evaluate [ uncheckedModule ]`, which the
+    integration reads the caisson options from (see
+    [`uncheckedModule`](lib-caisson-integrations.md#lib.caisson.integrations.uncheckedModule)).
+    Each is evaluated when it is read. A caisson top gets `checked` as
+    both. The entry point decides which read of `checked` checks the
+    definitions and the assertions. So the integration returns
+    `confirm` to `mkModuleConfiguration` itself, from a read of
+    `checked` that does.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration manifest.
+
+    `evaluate`
+
+    : A function from a list of modules to what the entry point
+      returns with those modules added.
+
+    # Type
+
+    ```
+    deferOptionCheckOf ::
+      AttrSet
+      -> ([Module] -> a)
+      -> {
+        checked :: a;
+        unchecked :: a;
+      }
+    ```
+  */
   deferOptionCheckOf =
     manifest: evaluate:
     let
@@ -126,40 +309,11 @@ in
       unchecked = if isCaissonTop manifest then checked else evaluate [ uncheckedModule ];
     };
 
-  # A module evaluation that checks for definitions of options that
-  # do not exist when its value or one of its checks is read, and
-  # not when caisson reads the configurations it declares, its
-  # exports or the names of its checks.
-  # `evaluation` is what `evalModules` returns, or a result built on
-  # it that keeps its `extendModules`, such as the result of NixOS'
-  # eval-config.
-  #
-  # The module system checks the definitions of an evaluation on
-  # every read of its `config` or `options`. caisson reads those of
-  # every configuration to find the outputs of a flake, so without
-  # this one misspelled option in one configuration fails every
-  # output. Here the modules are evaluated once more with the check
-  # off (`_module.check`), and that evaluation is read throughout:
-  #
-  # - `value` is `evaluation` with each attribute read from the
-  #   evaluation with the check off, after the check of `evaluation`
-  #   passes. `extendModules`, `type`, `class` and `_type` are those
-  #   of `evaluation`, so an extension of `value` is checked. An
-  #   attribute the extension does not carry, which a wrapper of
-  #   `evalModules` may add to its result alone, is that of
-  #   `evaluation`.
-  # - `config`, `options` and `graph` are those of the evaluation
-  #   with the check off, which `mkModuleConfiguration` reads. The
-  #   import graph holds no option values, so `value` holds it
-  #   without the check too.
-  # - `confirm` is a function that returns its argument after the
-  #   check of `evaluation` passes and every assertion of the
-  #   evaluation holds (`assertionsConfirm`). `mkModuleConfiguration`
-  #   passes the derivation of each check of the configuration
-  #   through it, so a check fails where the configuration fails,
-  #   while its name is read from the evaluation with the check
-  #   off.
-  #
+  # Why the check is deferred: the module system checks the
+  # definitions of an evaluation on every read of its `config` or
+  # `options`. caisson reads those of every configuration to find
+  # the outputs of a flake, so without `deferOptionCheck` one
+  # misspelled option in one configuration fails every output.
   # The check of `evaluation` merges its option tree and reads no
   # option value. Nothing else of `evaluation` is evaluated.
   #
@@ -219,26 +373,122 @@ in
   # be read, and a NixOps4 member that is both a resource and a
   # composite.
   #
-  # `manifest` is the manifest of the configuration. A caisson top
-  # has nothing beside it to keep from failing, since every output is
-  # read from it, so the evaluation of a caisson top is returned as
-  # it is and evaluated once.
+  # A caisson top has nothing beside it to keep from failing, since
+  # every output is read from it, so the evaluation of a caisson top
+  # is returned as it is and evaluated once.
+
+  /**
+    A module evaluation that checks for definitions of options that do
+    not exist when its value or one of its checks is read, and not when
+    caisson lists its nested configurations, its exports, or its check
+    names. So caisson lists the checks and nested configurations of a
+    configuration that misspells an option, and the misspelling fails
+    the checks, not the listing.
+
+    `deferOptionCheck` takes a configuration manifest and the
+    `lib.evalModules` result for it. That result may also be a result
+    built on it that keeps its `extendModules`, such as the result of
+    NixOS' eval-config. The function evaluates the modules once more
+    with the check (`_module.check`) off, and returns:
+
+    - `value`, the evaluation with each attribute read from the
+      evaluation with the check off, after the check of `evaluation`
+      passes. `_type`, `class`, `extendModules`, and `type` are those
+      of `evaluation`, so an extension of `value` is checked. `graph`
+      is read without the check, since the import graph holds no
+      option values. An attribute that the extension does not carry,
+      which a wrapper of `evalModules` may add to its result alone,
+      is that of `evaluation`.
+    - `config`, `options`, and `graph`, read from the evaluation with
+      the check off. `mkModuleConfiguration` reads them.
+    - `confirm`, a function that returns its argument when the check
+      passes and every assertion of the evaluation holds, and fails
+      with the error otherwise. The assertions are the entries of the
+      option `assertions`, as NixOS, home-manager, nix-darwin, and
+      system-manager declare it. `mkModuleConfiguration` passes the
+      derivation of each configuration check through it, so a check
+      fails where the configuration fails, while its name is read from
+      the evaluation with the check off.
+
+    These are what `evaluate` in `mkModuleConfiguration` returns. For
+    a caisson top, `deferOptionCheck` returns the evaluation with the
+    check on. `deferOptionCheck manifest` is
+    `deferOptionCheckFollowing manifest (_: [ ])`.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration manifest.
+
+    `evaluation`
+
+    : What `evalModules` returns for the configuration.
+
+    # Type
+
+    ```
+    deferOptionCheck ::
+      AttrSet
+      -> AttrSet
+      -> {
+        value :: AttrSet;
+        config :: AttrSet;
+        options :: AttrSet;
+        graph :: [AttrSet];
+        confirm :: a -> a;
+      }
+    ```
+  */
   deferOptionCheck = manifest: deferOptionCheckFollowing manifest (_: [ ]);
 
-  # `deferOptionCheck` for an evaluation that holds separate module
-  # evaluations whose check of definitions of options
-  # that do not exist follows the check of the evaluation
-  # (`_module.check`), as `perSystem` of a flake-parts or a
-  # structural configuration does. `following` is a function from
-  # the `config` of an evaluation to the results of those module
-  # evaluations, each a `config`. With the check off, they are
-  # read without their check, so the names of the checks they
-  # declare and the outputs they define are read where one of them
-  # defines an option that does not exist. Each attribute of
-  # `value` and each check of the configuration (`confirm`) is read
-  # after the check of each of them in `evaluation` passes. A
-  # caisson top is evaluated with the check on, as in
-  # `deferOptionCheck`, and reads them with their check.
+  /**
+    [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)
+    for an evaluation that holds separate module evaluations.
+
+    The `_module.check` of each held evaluation follows the
+    `_module.check` of the evaluation that holds it. The `perSystem`
+    evaluations in a flake-parts or structural configuration are such
+    evaluations. `following` takes the outer `config` and returns the
+    `config` of each evaluation it holds. With the check off, they are
+    read without their check too, so the check names they declare and
+    the outputs they define are read where one of them defines an
+    option that does not exist. Each attribute in `value`, and the
+    argument to `confirm`, is read after each of their checks passes
+    in `evaluation`. A caisson top is evaluated with the check on, and
+    reads them with their check.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration manifest.
+
+    `following`
+
+    : A function from the outer `config` to the `config` of each
+      evaluation it holds.
+
+    `evaluation`
+
+    : What `evalModules` returns for the configuration.
+
+    # Type
+
+    ```
+    deferOptionCheckFollowing ::
+      AttrSet
+      -> (AttrSet -> [AttrSet])
+      -> AttrSet
+      -> {
+        value :: AttrSet;
+        config :: AttrSet;
+        options :: AttrSet;
+        graph :: [AttrSet];
+        confirm :: a -> a;
+      }
+    ```
+  */
   deferOptionCheckFollowing =
     manifest: following: evaluation:
     let

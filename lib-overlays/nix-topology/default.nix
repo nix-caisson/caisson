@@ -240,62 +240,182 @@
         # the evaluation result, or the evaluation results by system where the
         # composition declares several systems.
         top = final.caisson.integrations.topValue;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.nix-topology.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top.
+        /**
+          Builds a nix-topology configuration, a diagram of the NixOS
+          configurations nested in it, written as modules of the
+          `topology` class.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.nix-topology.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a caisson top.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's module: the nodes and networks of the
+            diagram, and the NixOS configurations it reads under
+            `caisson.children.nixos`. When null, the configuration
+            registered under its name in `configs/nix-topology`, if
+            any.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The nix-topology flake or source tree, as a function of the
+            dependencies passed to `mkLib`, such as
+            `dependencies: dependencies.nix-topology`. When null, it is
+            resolved from the composition under the name
+            `nix-topology`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the configuration: a function
+            that receives the package sets available where it is
+            declared, by package config name, each for the system the
+            configuration is evaluated for, and returns the set to run
+            on. When null, the selection of the nearest configuration
+            above applies, and the package set named `default` where
+            none above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `topology` class of
+            `lib.caisson.modules`, as a function of the library that
+            the configuration is evaluated with. It replaces the
+            default selection, which is every entry named `default`
+            followed by what the configurations above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.topology.<name> ]`. A module
+            that the default does not hold is not an error. It removes
+            no module beside `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The tags of the configuration, in place of its default
+            tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes no tag
+            beside `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
-            # The configuration's module: the nodes and networks of the
-            # diagram, and the NixOS configurations it reads under
-            # `caisson.children.nixos`. When absent, the
-            # configuration registered under the configuration's name
-            # (`lib.caisson.configs.nix-topology.<name>`), if any. Further
-            # modules of the class are selected with `moduleImports`,
-            # from the registry.
             configModule ? null,
-            # The nix-topology flake or source tree: a function of the
-            # dependencies passed to mkLib that returns it,
-            # `dependencies: dependencies.nix-topology`. When absent,
-            # resolved from the composition's declarations under the
-            # name `nix-topology`.
             ecosystemSrc ? null,
-            # The package set the configuration runs on: a function
-            # that receives the package sets available where it is
-            # declared, by package config name, each for the system the
-            # configuration is evaluated for, and returns the set to run on. When
-            # absent, the selection of the nearest configuration above,
-            # and the set named `default` where none above selects.
             defaultPkgs ? null,
-            # The selection over the topology class of the registry. It
-            # replaces the default of the class, which is every entry
-            # named `default` followed by what the configurations
-            # above added.
             moduleImports ? null,
-            # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
-            # Registered modules removed from the default selection of
-            # the topology class, matched by registry key: a function of
-            # the configuration's lib,
-            # `lib: [ lib.caisson.modules.topology.<name> ]`. Naming a
-            # module the default does not hold is not an error. It does
-            # not remove a module beside `moduleImports`.
             excludedDefaultModuleImports ? null,
-            # The tags of the configuration, a list of strings, in place
-            # of its default tags.
             tags ? null,
-            # Tags added to the tags, whichever apply.
             extraTags ? null,
-            # Tags removed from the default tags. It does not remove a tag beside
-            # `tags`.
             excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special arguments caisson supplies,
-        # which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.nix-topology.mkConfiguration)
+          with `ecosystemArgs`, which is merged over the evaluator call
+          last. Its `specialArgs` join the special arguments that
+          caisson supplies, which it may not name.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the evaluator call, merged over the call
+            that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,

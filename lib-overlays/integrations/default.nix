@@ -287,7 +287,61 @@
             pkgSetOf
             pkgSetsForSystem
             ;
+          /**
+            The entries named `core` in a class registry, which form the
+            framework module of the class. Each integration applies them
+            to each evaluation of its class. See
+            [Core and default](../concepts/module-classes.md#core-and-default).
+
+            `coreModules` takes a class registry,
+            `lib.caisson.modules.<class>`, and returns each entry named
+            `core`: `core` and the `<project>/core` entry of each listed
+            project. These are the keys that
+            [`namedKeys`](lib-caisson.md#lib.caisson.namedKeys) gives over
+            the manifest of the library that the function is read from.
+            An entry that a listed project re-exports, such as
+            `<project>/<other>/core`, is not among them. `coreModules` is
+            [`select "core"`](lib-caisson-integrations.md#lib.caisson.integrations.select).
+
+            # Inputs
+
+            `registry`
+
+            : A class registry, such as `lib.caisson.modules.nixos`.
+
+            # Type
+
+            ```
+            coreModules :: AttrSet -> [Module]
+            ```
+          */
           coreModules = h.select "core";
+          /**
+            The entries named `default` in a class registry, which form
+            the default selection of the class. An evaluation gets the
+            default selection when it passes no `moduleImports`. See
+            [Core and default](../concepts/module-classes.md#core-and-default).
+
+            `defaultModuleImports` takes a class registry,
+            `lib.caisson.modules.<class>`, and returns each entry named
+            `default`: `default` and the `<project>/default` entry of each
+            listed project, the keys that
+            [`namedKeys`](lib-caisson.md#lib.caisson.namedKeys) gives. It
+            is
+            [`select "default"`](lib-caisson-integrations.md#lib.caisson.integrations.select).
+
+            # Inputs
+
+            `registry`
+
+            : A class registry, such as `lib.caisson.modules.nixos`.
+
+            # Type
+
+            ```
+            defaultModuleImports :: AttrSet -> [Module]
+            ```
+          */
           defaultModuleImports = h.select "default";
         };
       };

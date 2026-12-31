@@ -7,27 +7,8 @@
 # Everything caisson does with a dependency is the same under every pin
 # system; a reader is the whole of what a pin system contributes. The
 # `root` of a caisson top comes from the root readers (../roots.nix).
-#
-#   pins.flake inputs            the inputs Nix's flake evaluator resolved
-#                                for the flake being evaluated (the
-#                                `inputs` its `outputs` receives), with
-#                                any `--override-input` passed; it reads
-#                                the lock from `self`
-#   pins.flake-compat ./dir      the flake.lock beside a flake.nix in
-#                                `dir`, resolved the way flake-compat
-#                                does, stopping before the flake's
-#                                `outputs`; nothing overrides it and it
-#                                has no `self`
-#   pins.npins ./npins           npins' sources.json in `dir`, each pin
-#                                fetched as npins' generated default.nix
-#                                fetches it, or replaced by the local
-#                                path in NPINS_OVERRIDE_<name> as that
-#                                default.nix replaces it
-#
-# `pins.flake-compat` and `pins.npins` take the directory as a path
-# value or as an absolute path in a string. Each reader refuses an
-# argument of another type, and a relative path in a string, with its
-# name.
+# The readers `flake`, `flake-compat`, and `npins` carry doc comments
+# at the end of this file.
 #
 # A source is the tree as its pin system hands it over (a flake input
 # keeps its outputs, a fetched tree is { outPath; ... }), so it stands
@@ -235,8 +216,53 @@ let
         }.
       '';
 
-  # `pins.flake`, refusing a value that is not a set before it reads
-  # any input.
+  /**
+    Reads the inputs that the Nix flake evaluator resolved for the flake
+    being evaluated into the dependencies that `mkLib` takes. These are
+    the `inputs` that the flake's `outputs` function receives, with any
+    `--override-input` applied.
+
+    `pins.flake` reads the lock from `self`, so `inputs` holds `self`.
+    Each dependency is the flake input as Nix gives it, with its outputs,
+    and `pin`, the record of how it is pinned that
+    [`pins`](lib.md#pins) describes. The `pin` of a flake input has the
+    fixed names `system`, `files`, `overridden`, `url`, and `follows`,
+    since asking which attributes `self` has forces the outputs being
+    computed. `pin.url` and `pin.follows` are null where they do not
+    apply. `rev`, `narHash`, and `lastModified` appear in the `pin` when
+    the input has them.
+
+    For an input that the lock does not name, `pin.url` is the ref that
+    `flake.nix` declares. That is every input when the flake source holds
+    no `flake.lock`, as when Nix locks the flake in memory with
+    `--no-write-lock-file`. `pins.flake` compares the narHash of each
+    source tree with the lock to set `pin.overridden`. It resolves
+    follows paths as
+    [`pins.flake-compat`](lib-caisson.md#lib.caisson.pins.flake-compat)
+    does.
+
+    `pins.flake` refuses a value that is not an attribute set, and it
+    refuses `inputs` without `self` when it reads the lock.
+
+    # Inputs
+
+    `inputs`
+
+    : The `inputs` that the flake's `outputs` function receives.
+
+    # Type
+
+    ```
+    flake :: AttrSet -> AttrSet
+    ```
+
+    # Examples
+
+    ```nix
+    # flake.nix outputs
+    dependencies = caisson.lib.caisson.pins.flake inputs;
+    ```
+  */
   flake =
     inputs:
     if builtins.isAttrs inputs then
@@ -477,6 +503,111 @@ let
 in
 {
   inherit flake;
+  /**
+    Reads the `flake.lock` beside a `flake.nix` in a directory into the
+    dependencies that `mkLib` takes, resolving it as flake-compat does. A
+    flake-parts partition can take its subflake inputs from this reader
+    when the subflake has a separate lock file.
+
+    Each dependency carries `pin`, the record of how it is pinned that
+    [`pins`](lib.md#pins) describes. As in Nix, a relative path input
+    has the source information of the flake that declares it. It carries
+    the `narHash`, `lastModified`, and `rev` of that flake where that
+    flake has them. For a relative path input that the flake in the
+    directory declares, the reader has no source information beyond the
+    directory, so the input's `sourceInfo` is `{ outPath = dir; }`. Its
+    `outPath` is the input's path under that directory, such as
+    `dir + "/sub"`. The reader evaluates the flake's `outputs` only for
+    an input that follows the flake in the directory. That input is the
+    flake, with its `outputs`, as in flake-compat.
+
+    `pins.flake` and `pins.flake-compat` resolve follows paths in a lock
+    the same way. A follows path that steps into an input that does not
+    exist throws an error, and so do follows paths that form a cycle.
+    Each error names the input and the lock file. The Nix flake evaluator
+    does not see that `flake.nix` and `flake.lock`, so no
+    `--override-input` applies to them. The reader works under read-only
+    evaluation, such as `nix flake check --no-build`.
+
+    The reader takes the directory as a path value or as an absolute path
+    in a string. For a fetched tree `src`, `"${src}"` is such a string.
+    It refuses any other value, including a relative path in a string,
+    and the error names the reader.
+
+    # Inputs
+
+    `dir`
+
+    : The directory that holds `flake.nix` and `flake.lock`.
+
+    # Type
+
+    ```
+    flake-compat :: Path | String -> AttrSet
+    ```
+
+    # Examples
+
+    Test-only pins beside the pins of the flake:
+
+    ```nix
+    dependencies =
+      lib.caisson.pins.flake-compat
+        lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
+    ```
+  */
   flake-compat = readsDirectory "pins.flake-compat" "flake.nix and flake.lock" "./." flake-compat;
+  /**
+    Reads the `sources.json` that npins writes in a directory into the
+    dependencies that `mkLib` takes.
+
+    `pins.npins` reads `sources.json` format 8. It fetches each pin as
+    the `default.nix` that npins 0.5.1 and later generate does, so each
+    pin has the store path that `default.nix` gives it. A `Url` or
+    `MutableUrl` pin with `unpack = false` and a PyPi pin are fetched as
+    files, under the store name `source`. The reader refuses Container
+    pins, which need nixpkgs. Each dependency carries `pin`, the record
+    of how it is pinned that [`pins`](lib.md#pins) describes.
+
+    Like that `default.nix`, the reader replaces a pin with a local path
+    when the environment variable `NPINS_OVERRIDE_<name>` is set. In
+    `<name>`, each byte of the pin name that is not an ASCII letter or
+    digit is written as `_`, so a non-ASCII character gives one `_` per
+    byte. The pin `my-lib.v2` is replaced by `NPINS_OVERRIDE_my_lib_v2`.
+    An absolute value is the path itself. Any other value is relative to
+    the directory in `PWD`. The pin is not fetched. The dependency is
+    `{ outPath; pin; }`, with `outPath` the local path as a path value.
+    Reading `outPath` traces
+    `Overriding path of "<name>" with "<path>" due to set "NPINS_OVERRIDE_<name>"`,
+    as npins does. For a replaced pin, `pin` has `overridden = true`,
+    keeps `url` and `hash` from `sources.json`, and has no `rev` or
+    `narHash`. A pure evaluation reads no environment variable, so the
+    override takes an impure evaluation, such as `nix-build` or
+    `nix eval --impure`.
+
+    The reader takes the directory as a path value or as an absolute path
+    in a string. It refuses any other value, including a relative path in
+    a string, and the error names the reader.
+
+    # Inputs
+
+    `dir`
+
+    : The directory that holds `sources.json`.
+
+    # Type
+
+    ```
+    npins :: Path | String -> AttrSet
+    ```
+
+    # Examples
+
+    A caisson top without a flake, pinned with npins:
+
+    ```nix
+    dependencies = caisson.lib.caisson.pins.npins ./npins;
+    ```
+  */
   npins = readsDirectory "pins.npins" "npins' sources.json" "./npins" npinsReader;
 }

@@ -78,26 +78,130 @@ let
 in
 {
 
-  # Build a check derivation that measures one or more eval scenarios and
-  # gates deterministic metrics against a baseline.
-  #
-  # scenarios: { <name> = { entry = <path>; args ? { }; }; }
-  #   `entry` is imported inside the sandbox and applied to `args` (store
-  #   paths survive as absolute-path strings); the resulting value is
-  #   forced strictly, so the entry decides exactly what evaluation gets
-  #   measured. Entries must be self-contained files (they may import
-  #   call-flake.nix from a caisson store path passed in `args`).
-  #
-  # gates: list of { name; scenario; } or { name; minuend; subtrahend; }.
-  #   A subtraction gate measures the difference between two scenarios,
-  #   which isolates framework overhead from the (much larger, churny)
-  #   cost of the underlying ecosystem: a 2x regression in framework
-  #   machinery is invisible in a whole-nixpkgs total but obvious in the
-  #   delta. Defaults to one gate per scenario.
-  #
-  # baseline: { <gateName> = { <metric> = <int>; }; } or null.
-  #   null runs in measure-only bootstrap mode: metrics are printed
-  #   (including a paste-ready baseline) and the check passes.
+  /**
+    Builds a check derivation that measures how much work evaluating one
+    or more scenarios takes, and fails when a deterministic metric rises
+    above a baseline committed to the repository.
+    [Evaluation weight](../eval-weight.md) describes the metrics and the
+    workflow.
+
+    The check runs the Nix evaluator `nix` on each scenario in a sandbox
+    and records the statistics the evaluator reports. A gate compares
+    the metrics of a scenario, or the difference between the metrics of
+    two scenarios, with the baseline. A deterministic metric may rise by
+    up to `maxGrowth` plus `absSlack`. The metrics in `exactMetrics` may
+    not rise at all. A metric that drops below the baseline by more than
+    `staleShrinkage` plus `absSlack` passes with a note suggesting a
+    tighter baseline. CPU and wall-clock time are reported and never
+    gated.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `pkgs` (AttrSet; _required_)
+
+    : The package set that builds the check.
+
+    `name` (String; _required_)
+
+    : The name of the check.
+
+    `scenarios` (AttrsOf { entry :: Path; args? :: AttrSet; }; _required_)
+
+    : The evaluations to measure, by name. The check imports each
+      `entry`, a self-contained file, inside the sandbox and applies it
+      to `args`, where store paths are absolute-path strings. It forces
+      the result strictly, so the entry decides exactly which evaluation
+      is measured. An entry that evaluates a flake imports
+      `call-flake.nix` from a caisson store path in `args`.
+
+    `gates` ([AttrSet]; default one gate for each scenario)
+
+    : The limits that the check enforces. A gate is
+      `{ name; scenario; }`, or `{ name; minuend; subtrahend; }` for the
+      difference between two scenarios. A subtraction gate separates the
+      cost that caisson adds from the much larger cost of the ecosystem
+      under it. A gate that sets `maxGrowth`, `staleShrinkage`, or
+      `absSlack` uses that value in place of the argument.
+
+    `baseline` (Null | AttrSet; default `null`)
+
+    : The committed metrics, `{ <gate> = { <metric> = <int>; }; }`. With
+      null, the check only measures: it prints the metrics and a baseline
+      ready to paste, and passes.
+
+    `maxGrowth` (Float; default `0.10`)
+
+    : The fraction by which a metric may rise above the baseline.
+
+    `staleShrinkage` (Float; default `0.10`)
+
+    : The fraction by which a metric may drop below the baseline before
+      the check suggests a tighter baseline.
+
+    `absSlack` (Int; default `4096`)
+
+    : A flat allowance added to every ceiling and floor, for byte counts
+      that vary with store path name lengths.
+
+    `gatedMetrics` ([String]; _optional_)
+
+    : The metrics that the gates compare. The default is the
+      deterministic counters (`nrThunks`, `nrValues`, `nrEnvs`,
+      `nrFunctionCalls`, `nrPrimOpCalls`, and `totalAllocBytes`) and the
+      evaluation counts `nixpkgsEvals`, `nixpkgsLibEvals`, and
+      `moduleSystemEvals`.
+
+    `exactMetrics` ([String]; _optional_)
+
+    : The metrics of `gatedMetrics` that may not rise above the baseline.
+      The default is `nixpkgsEvals`, `nixpkgsLibEvals`, and
+      `moduleSystemEvals`.
+
+    `nix` (Derivation; default `pkgs.nix`)
+
+    : The Nix that evaluates the scenarios.
+
+    # Type
+
+    ```
+    mkCheck :: {
+      pkgs :: AttrSet;
+      name :: String;
+      scenarios :: AttrsOf {
+        entry :: Path;
+        args? :: AttrSet;
+      };
+      gates? :: [AttrSet];
+      baseline? :: Null | AttrSet;
+      maxGrowth? :: Float;
+      staleShrinkage? :: Float;
+      absSlack? :: Int;
+      gatedMetrics? :: [String];
+      exactMetrics? :: [String];
+      nix? :: Derivation;
+    } -> Derivation
+    ```
+
+    # Examples
+
+    ```nix
+    checks.eval-weight = lib.caisson.eval-weight.mkCheck {
+      inherit pkgs;
+      name = "my-flake";
+      scenarios.minimal-consumer = {
+        entry = ./tests/eval-weight/minimal-consumer.nix;
+        args = {
+          inherit system;
+        };
+      };
+      baseline = builtins.fromJSON (
+        builtins.readFile ./tests/eval-weight/baseline.json
+      );
+    };
+    ```
+  */
   mkCheck =
     {
       pkgs,
@@ -108,15 +212,10 @@ in
         scenario = n;
       }) (builtins.attrNames scenarios),
       baseline ? null,
-      # Allowed growth over baseline before failing, e.g. 0.10 = 10%.
       maxGrowth ? 0.10,
-      # Shrinkage below baseline that logs a "tighten the baseline" note.
       staleShrinkage ? 0.10,
-      # Flat allowance added to every ceiling/floor, absorbing byte-level
-      # noise from e.g. store path name lengths.
       absSlack ? 4096,
       gatedMetrics ? gatedMetricsDefault,
-      # Subset of gatedMetrics compared exactly (growth/slack ignored).
       exactMetrics ? exactMetricsDefault,
       nix ? pkgs.nix,
     }:
@@ -261,10 +360,50 @@ in
         echo "eval weight within budget"
       '';
 
-  # A shell tool that measures live flake attributes on the current
-  # machine in staged passes and reports where the evaluation weight goes.
-  # This is an information producer, not a test: numbers (especially the
-  # cpu/wall columns) are only comparable on the same machine and store.
+  /**
+    Builds a shell program that measures the live flake attributes on
+    the machine it runs on, in staged passes, and reports where the
+    evaluation weight goes. Its numbers, especially the CPU and wall
+    clock columns, compare only between runs on the same machine and
+    store.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `pkgs` (AttrSet; _required_)
+
+    : The package set that the program is built from.
+
+    `name` (String; default `"eval-weight-report"`)
+
+    : The name of the program.
+
+    `nix` (Derivation; default `pkgs.nix`)
+
+    : The Nix that the program runs.
+
+    # Type
+
+    ```
+    mkReportApp :: {
+      pkgs :: AttrSet;
+      name? :: String;
+      nix? :: Derivation;
+    } -> Derivation
+    ```
+
+    # Examples
+
+    ```nix
+    apps.eval-weight-report = {
+      type = "app";
+      program = lib.getExe (
+        lib.caisson.eval-weight.mkReportApp { inherit pkgs; }
+      );
+    };
+    ```
+  */
   mkReportApp =
     {
       pkgs,
