@@ -2919,6 +2919,26 @@ in
             inherit configModule;
           }
         );
+      # The `excluded` account of a nixos configuration under
+      # `classSelectionTop` whose default holds `nixos.notes`, and
+      # whose exclusions are an inline module, which has no registry
+      # key, followed by `nixos.notes`.
+      keylessAndKeyedExclusions =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.forChildren.extraDefaultModuleImports.nixos = lib: [ lib.caisson.modules.nixos.notes ];
+              caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                excludedDefaultModuleImports = lib: [
+                  { }
+                  lib.caisson.modules.nixos.notes
+                ];
+              };
+            }
+          );
+        in
+        top.children.system.x86_64-linux.children.nixos.host.moduleImports.excluded;
       mkComposition =
         extraOverlays:
         caisson.mkLib {
@@ -5313,6 +5333,40 @@ in
           };
         };
 
+      # The refusal of the key generic in a tag option says to name
+      # the class of the configurations the tags are for, with no
+      # reason about modules.
+      "test: a tag option refuses the key generic with advice about tags" =
+        let
+          top = classSelectionTop {
+            caisson.forChildren.extraDefaultTags.generic = [ "x" ];
+          };
+        in
+        {
+          expr = builtins.attrNames top.value.config.caisson.forChildren;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.extraDefaultTags` has the key `generic`, in the inline module of the structural configuration `[^`]*`, at the caisson top, and no configuration is of the class `generic`, so name the class of the configurations the tags are for\\. The classes are: ";
+          };
+        };
+
+      # The refusal of the key generic in `unsafeCrossChildReferences`
+      # says to name the class of the configurations the setting is
+      # for.
+      "test: unsafeCrossChildReferences refuses the key generic with advice about the setting" =
+        let
+          top = classSelectionTop {
+            caisson.forChildren.unsafeCrossChildReferences.generic = true;
+          };
+        in
+        {
+          expr = builtins.attrNames top.value.config.caisson.forChildren;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.unsafeCrossChildReferences` has the key `generic`, in the inline module of the structural configuration `[^`]*`, at the caisson top, and no configuration is of the class `generic`, so name the class of the configurations the setting is for\\. The classes are: ";
+          };
+        };
+
       # An error of the module system about a definition in the inline
       # module of a configuration names that module as the inline
       # module of the configuration, with its path, as the refusal of a
@@ -5867,8 +5921,9 @@ in
       # module the default does not hold is no error, and
       # `extraModuleImports` adds an excluded module back. A
       # configuration that passes `moduleImports` gets what it selects,
-      # and no exclusion applies to it. The account lists what was
-      # excluded.
+      # and no exclusion applies to it. The account lists the entries
+      # that an exclusion removed from the default, each once, whatever
+      # the act.
       "test: excludedDefaultModuleImports removes modules from the default selection" =
         let
           notesOption = {
@@ -5943,6 +5998,12 @@ in
                     moduleImports = lib: [ lib.caisson.modules.nixos.site ];
                     excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
                   };
+                  caisson.children.nixos.twice = host lib {
+                    excludedDefaultModuleImports = lib: [
+                      lib.caisson.modules.nixos.site
+                      lib.caisson.modules.nixos.site
+                    ];
+                  };
                   caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
                     configModule =
                       { lib, ... }:
@@ -5990,6 +6051,12 @@ in
               default = builtins.map (entry: entry.key) nixos.dropped.moduleImports.default;
               excluded = nixos.dropped.moduleImports.excluded;
             };
+            absentAccount = nixos.absent.moduleImports.excluded;
+            resetAccount = {
+              default = builtins.map (entry: entry.key) nixos.reset.moduleImports.default;
+              excluded = nixos.reset.moduleImports.excluded;
+            };
+            twiceAccount = nixos.twice.moduleImports.excluded;
           };
           expected = {
             kept = [
@@ -6022,6 +6089,30 @@ in
                 }
               ];
             };
+            # An exclusion that matches no entry of the default is not
+            # listed.
+            absentAccount = [ ];
+            # The account is recorded whatever the act.
+            resetAccount = {
+              default = [ "modules.nixos.spare" ];
+              excluded = [
+                {
+                  key = "modules.nixos.site";
+                  level = null;
+                  file = null;
+                  project = null;
+                }
+              ];
+            };
+            # An entry excluded twice is listed once.
+            twiceAccount = [
+              {
+                key = "modules.nixos.site";
+                level = null;
+                file = null;
+                project = null;
+              }
+            ];
           };
         };
 
@@ -6061,6 +6152,101 @@ in
           expectedError = {
             type = "ThrownError";
             msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`\\.";
+          };
+        };
+
+      # In the `excluded` account of a configuration with a keyless
+      # exclusion and a keyed one, the keyed entry reads its key.
+      "test: a keyed entry of the excluded account beside a refused exclusion reads its key" = {
+        expr = (builtins.elemAt keylessAndKeyedExclusions 1).key;
+        expected = "modules.nixos.notes";
+      };
+
+      # In the same account, the entry of the keyless exclusion fails
+      # with its refusal where it is read.
+      "test: the entry of a refused exclusion in the excluded account fails with its refusal" = {
+        expr = (builtins.elemAt keylessAndKeyedExclusions 0).key;
+        expectedError = {
+          type = "ThrownError";
+          msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`\\.";
+        };
+      };
+
+      # A refused exclusion fails the outputs of a configuration that
+      # passes `moduleImports` too, as its account does, whatever the
+      # act.
+      "test: an exclusion beside moduleImports refuses an inline module in the outputs" =
+        let
+          inlineLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "inline-exclusion-reset";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = inlineLib.caisson-core.finalizeTop (
+            inlineLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    moduleImports = _lib: [ ];
+                    excludedDefaultModuleImports = _lib: [ { } ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq (builtins.attrNames host.value.config.caisson) true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "with no\\s+registry key";
+          };
+        };
+
+      # A module with no registry key that a parent adds to the
+      # default selection fails the outputs of a child that passes
+      # `moduleImports` too, as its account does, whatever the act.
+      "test: an addition beside moduleImports refuses an inline module in the outputs" =
+        let
+          inlineLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "inline-addition-reset";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = inlineLib.caisson-core.finalizeTop (
+            inlineLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forChildren.extraDefaultModuleImports.nixos = _lib: [ { } ];
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    moduleImports = _lib: [ ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq (builtins.attrNames host.value.config.caisson) true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The default selection of the nixos class holds a module with no registry key";
           };
         };
 
@@ -6280,6 +6466,117 @@ in
           };
         };
 
+      # A tag argument that is a list with an element that is not a
+      # string is refused, and the message names the position and the
+      # type of the first such element.
+      "test: the tags argument refuses an element that is not a string" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `tags` argument of a structural configuration is a list of strings, but\\s+its element number 2 is of type `int`\\.";
+          };
+        };
+
+      "test: the extraTags argument refuses an element that is not a string" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                extraTags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `extraTags` argument of a structural configuration is a list of strings, but\\s+its element number 2 is of type `int`\\.";
+          };
+        };
+
+      "test: the excludedDefaultTags argument refuses an element that is not a string" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                excludedDefaultTags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `excludedDefaultTags` argument of a structural configuration is a list of strings, but\\s+its element number 2 is of type `int`\\.";
+          };
+        };
+
+      # A tag argument that is not a list is refused with its type.
+      "test: the tags argument refuses a value that is not a list" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = "web";
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `tags` argument of a structural configuration is a list of strings, but\\s+it is of type `string`\\.";
+          };
+        };
+
+      # Beside `tags`, the `excludedDefaultTags` argument removes
+      # nothing and is checked.
+      "test: the excludedDefaultTags argument is checked beside tags" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [ "web" ];
+                excludedDefaultTags = "base";
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `excludedDefaultTags` argument of a structural configuration is a list of strings";
+          };
+        };
+
       # Each declared child has a declaration, the inputs of its
       # evaluation, apart from its evaluation. The parent reads the
       # declarations of its children in its full evaluation, as
@@ -6413,6 +6710,82 @@ in
               ];
               childDeclarations = [ "web" ];
             };
+          };
+        };
+
+      # A child entry under `mkIf` whose condition is false is left
+      # out, as in any `attrsOf` option: it is neither a child nor a
+      # declaration. Its sibling under `mkIf true` is both.
+      "test: a child entry under mkIf false is left out" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.on = lib.mkIf true (lib.caisson.structural.mkConfiguration { });
+              caisson.children.structural.off = lib.mkIf false (lib.caisson.structural.mkConfiguration { });
+            }
+          );
+        in
+        {
+          expr = {
+            names = builtins.attrNames top.children.structural;
+            on = top.children.structural.on.name;
+            declarations = builtins.attrNames top.childDeclarations.structural;
+          };
+          expected = {
+            names = [ "on" ];
+            on = "on";
+            declarations = [ "on" ];
+          };
+        };
+
+      # The names of the child entries depend on their conditions, so
+      # the condition of an entry that reads `caisson.children` of the
+      # same integration recurses infinitely, as in any `attrsOf`
+      # option.
+      "test: a child entry whose condition reads its siblings recurses infinitely" =
+        let
+          top = classSelectionTop (
+            { lib, config, ... }:
+            {
+              caisson.children.structural.a = lib.caisson.structural.mkConfiguration { };
+              caisson.children.structural.b = lib.mkIf (
+                !lib.caisson-core.evalManifest.childless && config.caisson.children.structural ? a
+              ) (lib.caisson.structural.mkConfiguration { });
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural;
+          expectedError = {
+            type = "EvalError";
+            msg = "infinite recursion encountered";
+          };
+        };
+
+      # A condition that reads the children of another integration
+      # recurses infinitely too when a condition of one of those
+      # children reads the children of the first integration.
+      "test: child entry conditions that read each other's integration recurse infinitely" =
+        let
+          top = classSelectionTop (
+            { lib, config, ... }:
+            {
+              caisson.children.structural.a = lib.caisson.structural.mkConfiguration { };
+              caisson.children.structural.b = lib.mkIf (
+                !lib.caisson-core.evalManifest.childless && config.caisson.children.nixos ? x
+              ) (lib.caisson.structural.mkConfiguration { });
+              caisson.children.nixos.x = lib.mkIf (
+                !lib.caisson-core.evalManifest.childless && config.caisson.children.structural ? a
+              ) (lib.caisson.nixos.mkConfiguration { });
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural;
+          expectedError = {
+            type = "EvalError";
+            msg = "infinite recursion encountered";
           };
         };
 

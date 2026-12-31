@@ -488,7 +488,7 @@ in
         '';
       };
       children = lib.mkOption {
-        type = lib.types.lazyAttrsOf (configurationTypeOf lib name);
+        type = lib.types.attrsOf (configurationTypeOf lib name);
         default = { };
         apply = builtins.mapAttrs finalize;
         description = ''
@@ -501,6 +501,15 @@ in
           sees this configuration without its child configurations, so a
           definition that reads one of them is guarded
           with `!lib.caisson-core.evalManifest.childless`.
+
+          An entry under `lib.mkIf` whose condition is false is left out,
+          as in any `attrsOf` option. The names of the entries depend on
+          their conditions, so a condition must not depend on those
+          names, or it recurses infinitely. A condition that reads
+          `caisson.children.${name}` depends on them. So does a
+          condition that reads the children of another integration
+          when a condition of one of those children reads
+          `caisson.children.${name}`.
         '';
       };
     };

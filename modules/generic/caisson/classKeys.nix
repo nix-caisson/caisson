@@ -19,7 +19,10 @@
 # NixOS configuration adds a module for the hjem configurations nested
 # in it, in a library with no hjem integration too. No configuration
 # is of the class generic, so a key `generic` is refused with that
-# reason and with no closest class: a module of the class generic is
+# reason and with no closest class, and the message says to name the
+# class of the configurations the value is for. In
+# `extraDefaultModuleImports` and `excludedDefaultModuleImports`, it
+# also says why: a module of the class generic is
 # taken in a configuration of any class, so it is added under the
 # class of the configurations it is for.
 #
@@ -75,7 +78,13 @@ let
             what = "no integration evaluates configurations of that class, and no module is registered for it";
             # A key that names the class of modules and of no
             # configuration, with what it lacks.
-            generic = "no configuration is of the class `generic`. A module of the class `generic` is taken in a configuration of any class, so add it under the class of the configurations it is for";
+            generic =
+              if name == "extraDefaultModuleImports" || name == "excludedDefaultModuleImports" then
+                "no configuration is of the class `generic`. A module of the class `generic` is taken in a configuration of any class, so add it under the class of the configurations it is for"
+              else if name == "unsafeCrossChildReferences" then
+                "no configuration is of the class `generic`, so name the class of the configurations the setting is for"
+              else
+                "no configuration is of the class `generic`, so name the class of the configurations the tags are for";
           })
           [
             "extraDefaultModuleImports"
