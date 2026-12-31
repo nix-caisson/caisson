@@ -16,9 +16,9 @@
 # and `sourceDirs` are the `defaultDirs path` of caisson-core.
 # `pkgSets` gives a package config for each configuration registered
 # under configs/nixpkgs/<name>. Where that directory registers nothing,
-# or the library composes no nixpkgs integration, it gives the package
-# config `default` of default-pkg-sets.nix, which is the empty set
-# where the library cannot build one. Every name is present whatever
+# or the library composes no nixpkgs integration, it gives what
+# default-pkg-sets.nix gives: the package config `default`, or the
+# empty set where the library cannot build one. Every name is present whatever
 # `path` holds.
 #
 # `lib.caisson.mkLib` takes it as `conventions` where a call gives a

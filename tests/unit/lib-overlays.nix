@@ -3218,7 +3218,7 @@ in
         );
       # The names of the package configs that `mkLib` registers for a
       # composition of the nixpkgs and structural integrations, with the
-      # stub nixpkgs source of tests/unit/nixpkgs-stub and one system,
+      # stub nixpkgs source in tests/unit/nixpkgs-stub and one system,
       # and with the arguments `extra` gives.
       packageConfigNames =
         mkLib: extra:
@@ -4188,7 +4188,7 @@ in
       # `lib.caisson.mkLib` passes the entries of `pkgSets` to
       # caisson-core's `mkLib` as given, and that `mkLib` registers a
       # structural configuration as a package config.
-      "test: a pkgSets entry of a structural configuration is registered" = {
+      "test: a pkgSets entry that is a structural configuration is registered" = {
         expr =
           let
             pkgSets =
@@ -4211,9 +4211,9 @@ in
         };
       };
 
-      # A call that gives `pkgSets` returning the empty set has no
-      # package configs, where the library could build the package
-      # config `default`.
+      # A call whose `pkgSets` returns the empty set has no package
+      # configs, even where the library could build the package config
+      # `default`.
       "test: pkgSets returning the empty set gives no package configs" = {
         expr = packageConfigNames lib.caisson.mkLib { pkgSets = _lib: { }; };
         expected = [ ];
