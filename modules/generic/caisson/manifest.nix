@@ -9,22 +9,43 @@ in
     readOnly = true;
     default =
       if lib.caisson.evalManifest != null then lib.caisson.evalManifest else lib.caisson.libManifest;
-    defaultText = "`lib.caisson.evalManifest` of the composed library, or its `lib.caisson.libManifest` in a module evaluation that carries none";
+    defaultText = lib.literalMD "the composed library's `lib.caisson.evalManifest`, or its `lib.caisson.libManifest` in an evaluation that has none";
     description = ''
-      The manifest of this configuration, which carries the registries
-      and declared facts of the composition that the configuration is
-      evaluated with; in
-      a module evaluation that carries none, the composition's manifest.
-      Of the composition: `dependencies` and `root` as the pin
-      reader gave them to mkLib (each pin recorded against the root),
-      `defaultEcosystemSrc`, `systems` and `projects` as given to mkLib,
-      plus the registered
-      `libOverlays` and `modules` dictionaries (project entries under
-      `<project>/<name>`, locals winning). Checks live on the export
-      side, which is here: reading this option type-checks the
-      manifest, and `caisson.exports` is drawn from it. A producer
-      validates the manifest it publishes in its CI; consumers assume
-      shape.
+      A module reads this configuration's manifest from
+      `caisson.manifest`. The manifest is the data caisson records about
+      the configuration, and topside reads it.
+
+      It is an attribute set that describes the configuration and the
+      library it was evaluated with:
+
+      - `type`, `name`, `parent`, and `children` place the configuration
+        among the other configurations in the project.
+      - `dependencies`, `defaultEcosystemSrc`, `systems`, and `projects`
+        are the values given to `mkLib`.
+      - `libOverlays` and `modules` are the registered library overlays
+        and modules. Entries from `projects` are named
+        `<project>/<name>`, and an entry the project registers itself
+        wins over an entry from `projects` with the same name.
+
+      Every configuration that an integration evaluates has a manifest,
+      such as a structural, flake-parts, NixOS, or home-manager
+      configuration. Reading the option type-checks the manifest. The
+      `flake.modules` and `flake.overlays` outputs are taken from the
+      manifest. The flake-parts `systems` option defaults to the
+      `systems` list in the manifest
+      (`modules/flake/core/caisson/systems.nix`). When the composition
+      declares no systems, the manifest holds null as `systems`, the
+      option defaults to the empty list, and the flake has no per-system
+      outputs.
+
+      The caisson top is the flake-parts or structural configuration
+      that `mkTopConfiguration` evaluates into the outputs. By default
+      it is the configuration registered under the project name, such as
+      `configs/flake-parts/my-project/default.nix`. Its manifest also
+      holds three records. The export record lists what the caisson top
+      publishes, the check record lists the checks it gathers, and the
+      check category record lists the categories declared for those
+      checks.
     '';
   };
 }

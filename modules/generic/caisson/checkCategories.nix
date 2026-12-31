@@ -23,13 +23,46 @@ in
       }
     '';
     description = ''
-      The categories of checks this configuration declares, by name.
-      A category declared by the caisson top or by any configuration
-      nested in the caisson top is declared for every check the caisson
-      top gathers. A name that more than one
-      configuration declares has the same `description` and `volatile`
-      in each.
-      caisson declares `build`, `eval`, `unit`, `vm`, `qemu` and `format`.
+      With this option, a configuration declares a check category, such
+      as a category for checks that need the network. Each check names
+      its category.
+
+      The option holds the check categories this configuration declares,
+      by name. A category declared by the caisson top, or by any
+      configuration nested in the caisson top, is declared for every
+      check the caisson top gathers. So is a category that the test
+      caisson top of an enabled `caisson.checks` entry with a `top`
+      declares. Such a category has the `description` and `volatile`
+      that the test caisson top gives it, as its
+      `caisson.manifest.checkCategories` records them. The manifest that
+      the caisson top publishes as `caisson.manifest` holds every
+      category declared for its checks as `checkCategoryRecord`, by
+      name. Each category there has its `description` and its
+      `volatile`, in the shape of `checkCategories`. The
+      `checkCategories` of that manifest hold the categories that the
+      caisson top and the test caisson tops of its checks declare, and
+      not those of the configurations nested in it.
+
+      A name that more than one configuration declares has the same
+      `description` and `volatile` in each. A category declared with
+      different properties by two configurations, or by a configuration
+      and such a test caisson top, fails every check in that category.
+      The derivation for each such check in `checks` fails, so
+      `nix flake check` reports the conflict. Its entry in the check
+      record fails too, and so does the category's entry in the check
+      category record. The check names are read, and the checks in the
+      other categories evaluate. Two definitions of a category with
+      different properties in one configuration nested in the caisson
+      top fail every check in that configuration, as an option
+      definition the module system refuses does. The checks in the
+      other configurations evaluate, and the check names are read. In
+      the caisson top, two such definitions fail every check in that
+      category.
+
+      caisson declares `build`, `eval`, `unit`, `vm`, `qemu`, and
+      `format`. A check of a volatile category has a fixed-output
+      derivation, such as the derivation `lib.caisson.mkVolatileCheck`
+      returns.
     '';
   };
 

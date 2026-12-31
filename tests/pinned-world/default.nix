@@ -5033,6 +5033,73 @@ let
       && flake.nixosConfigurations.probe.pkgs.pinnedWorldProbe == "the set of the implied config"
       && withoutNixpkgs.caisson-core.libManifest.pkgSets == { };
 
+    # A `lib.caisson.mkLib` call that leaves `projects` out lists
+    # caisson, the dependency named `caisson`. The library has the
+    # integrations of caisson, and its registries hold the entries of
+    # caisson keyed `caisson/<name>`.
+    aMkLibCallThatLeavesProjectsOutListsCaisson =
+      let
+        lib = inputs.caisson.lib.caisson.mkLib {
+          dependencies = { inherit (inputs) nixpkgs-lib caisson; };
+        };
+        manifest = lib.caisson-core.libManifest;
+      in
+      lib ? caisson
+      && lib.caisson ? nixos
+      && lib.caisson ? flake-parts
+      && builtins.attrNames manifest.projects == [ "caisson" ]
+      && manifest.libOverlays ? "caisson/nixos"
+      && lib.caisson.modules.nixos ? "caisson/default";
+
+    # A call that gives `projects = dependencies: { inherit (dependencies) caisson; }`
+    # gives the same library as a call that leaves `projects` out.
+    aMkLibCallThatListsCaissonAloneMatchesTheDefault =
+      let
+        args = {
+          dependencies = { inherit (inputs) nixpkgs-lib caisson; };
+        };
+        omitted = inputs.caisson.lib.caisson.mkLib args;
+        given = inputs.caisson.lib.caisson.mkLib (
+          args
+          // {
+            projects = dependencies: { inherit (dependencies) caisson; };
+          }
+        );
+        registriesOf = lib: {
+          projects = builtins.attrNames lib.caisson-core.libManifest.projects;
+          libOverlays = builtins.attrNames lib.caisson-core.libManifest.libOverlays;
+          modules = builtins.mapAttrs (_: builtins.attrNames) (lib.caisson.modules or { });
+          names = builtins.attrNames (lib.caisson or { });
+        };
+      in
+      registriesOf omitted == registriesOf given;
+
+    # A call that gives `projects` lists the projects it returns and no
+    # others: a call that lists `acme` alone does not list caisson, and
+    # registers the same entries through `lib.caisson.mkLib` as through
+    # caisson-core's `mkLib`.
+    aMkLibCallThatGivesProjectsListsThoseAlone =
+      let
+        args = {
+          dependencies = {
+            inherit (inputs) nixpkgs-lib caisson;
+            acme.evalDataDirs.ssh-keys.admins = ./conventions/with-package-configs/eval-data-dirs/ssh-keys/admins;
+          };
+          projects = dependencies: { inherit (dependencies) acme; };
+        };
+        throughCaisson = inputs.caisson.lib.caisson.mkLib args;
+        throughCore = core.mkLib args;
+        registriesOf = lib: {
+          projects = builtins.attrNames lib.caisson-core.libManifest.projects;
+          libOverlays = builtins.attrNames lib.caisson-core.libManifest.libOverlays;
+          evalDataDirs = lib.caisson-core.libManifest.evalDataDirs;
+        };
+      in
+      registriesOf throughCaisson == registriesOf throughCore
+      && (registriesOf throughCaisson).projects == [ "acme" ]
+      && !(throughCaisson.caisson-core.libManifest.libOverlays ? "caisson/nixos")
+      && (registriesOf throughCaisson).evalDataDirs.ssh-keys ? "acme/admins";
+
     # `lib.caisson.conventions path` gives each mkLib argument that the
     # layout settles, and each gives the registrations and package
     # configs the call site written by hand gives: the same keys, and a

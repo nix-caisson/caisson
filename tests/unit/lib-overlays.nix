@@ -1936,6 +1936,7 @@ in
           };
           myLib = lib.caisson.mkLib {
             dependencies = mockDependencies;
+            projects = _dependencies: { };
             libOverlayImports = given: [
               given.caisson-core.libManifest.libOverlays.probe
               given.caisson-core.libManifest.libOverlays.integrations
@@ -1978,6 +1979,7 @@ in
             (builtins.tryEval (
               lib.caisson.mkLib {
                 dependencies = mockDependencies;
+                projects = _dependencies: { };
                 modules = 42;
               }
             )).success;
@@ -3238,6 +3240,7 @@ in
         lib.caisson.mkLib (
           {
             dependencies = mockDependencies;
+            projects = _dependencies: { };
             libOverlayImports =
               given:
               builtins.filter (entry: entry.project != "caisson-core") (
@@ -3263,6 +3266,7 @@ in
                 nixpkgs = ./nixpkgs-stub;
               };
               systems = [ "x86_64-darwin" ];
+              projects = _dependencies: { };
               libOverlayImports =
                 given:
                 builtins.filter (entry: entry.project != "caisson-core") (
@@ -4301,6 +4305,44 @@ in
             core = names;
           };
       };
+
+      # A `lib.caisson.mkLib` call that leaves `projects` out lists
+      # caisson, the dependency named `caisson`. Where `dependencies`
+      # has no `caisson`, reading the library raises an error that says
+      # what to pass.
+      "test: a call that leaves projects out with no caisson dependency names the fix when the library is read" =
+        {
+          expr = (lib.caisson.mkLib { dependencies = mockDependencies; }).caisson-core.libManifest.projects;
+          expectedError = {
+            type = "ThrownError";
+            msg = "this `lib\\.caisson\\.mkLib` call leaves `projects` out, so it lists[[:space:]]+caisson, the dependency named `caisson`, and `dependencies` has no `caisson`\\.[[:space:]]+Pass `projects`, or pin caisson under the name `caisson`\\.";
+          };
+        };
+
+      # The library of such a call raises its error only when it is
+      # read: an attribute set that holds the library unread evaluates
+      # its other attributes.
+      "test: a call that leaves projects out with no caisson dependency raises nothing until the library is read" =
+        {
+          expr =
+            let
+              outputs = {
+                lib = lib.caisson.mkLib { dependencies = mockDependencies; };
+                value = "read";
+              };
+            in
+            {
+              names = builtins.attrNames outputs;
+              inherit (outputs) value;
+            };
+          expected = {
+            names = [
+              "lib"
+              "value"
+            ];
+            value = "read";
+          };
+        };
 
       # A plain function of `{ name, parent }` that returns a manifest
       # of the nixpkgs integration is a package config.
@@ -10698,7 +10740,11 @@ in
         nixpkgs = tree;
       };
       manifestOf =
-        upgrades: (lib.caisson.mkLib { inherit dependencies upgrades; }).caisson-core.libManifest;
+        upgrades:
+        (lib.caisson.mkLib {
+          inherit dependencies upgrades;
+          projects = _dependencies: { };
+        }).caisson-core.libManifest;
       recorded =
         (manifestOf {
           caisson.updater = "release";
@@ -10783,6 +10829,7 @@ in
                   };
                 };
               };
+              projects = _dependencies: { };
               upgrades.nixpkgs-lib = {
                 updater = "tag";
                 args.pattern = "^v";
@@ -10805,6 +10852,7 @@ in
                   };
                 };
               };
+              projects = _dependencies: { };
             }).caisson-core.libManifest.dependencies.nixpkgs-lib.upgrade;
           expected = {
             updater = "native";
@@ -11004,6 +11052,7 @@ in
       expr =
         (lib.caisson.mkLib {
           dependencies = { };
+          projects = _dependencies: { };
           systems = [
             "x86_64-linux"
             null

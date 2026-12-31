@@ -164,7 +164,7 @@ in
           evaluation result that declares it: the check passes when the
           derivation builds. Null for an entry that annotates a check the
           configuration already has, and for an entry with a `top`. A
-          check of a volatile category (`caisson.checkCategories`) has a
+          check in a volatile category (`caisson.checkCategories`) has a
           fixed-output derivation, such as the derivation
           `lib.caisson.mkVolatileCheck` returns.
         '';
@@ -181,24 +181,24 @@ in
         description = ''
           A test caisson top, as a flake that `lib.caisson.callConsumerFlake`
           evaluates from source returns it, or any value with a `checks`
-          output. Each check of that output for the system of this
-          evaluation result is a check here, named `<name>-<check>`, where
-          `<name>` is the name of this entry. When the value is a caisson
-          top, its `caisson.manifest.checkRecord` gives each check its
-          category and its description, and the check record of the
-          configuration that declares this entry keeps that record entry
-          under `top`. The categories its
+          output. Each check in that output for this evaluation result's
+          system is a check here, named `<name>-<check>`, where `<name>`
+          is the name of this entry. When the value is a caisson top, its
+          `caisson.manifest.checkRecord` gives each check its category and
+          its description, and the check record of the configuration that
+          declares this entry keeps that record entry under `top`. Where
+          this entry is enabled, the categories that its
           `caisson.manifest.checkCategories` records are declared for
-          every check the caisson top above gathers, as the categories of
-          this configuration are, where this entry is enabled. The
-          `category` and `description` of this entry,
-          where they are given, apply to every check of the test caisson
-          top, and a check that neither names falls in the category
-          `build`. An entry with a `top` sets no `derivation`. A test
-          caisson top that has no `checks`, whose `checks` are not an
-          attribute set, or whose checks for the system throw when they
-          are read or are not an attribute set, gives a single check
-          named `<name>`, which fails with that error.
+          every check that the caisson top above gathers, as this
+          configuration's categories are. This entry's `category` and
+          `description`, where they are given, apply to every check in
+          the test caisson top, and a check that neither names falls in
+          the category `build`. An entry with a `top` sets no
+          `derivation`. A test caisson top that has no `checks`, whose
+          `checks` are not an attribute set, or whose checks for the
+          system throw when they are read or are not an attribute set,
+          gives a single check named `<name>`, which fails with that
+          error.
         '';
       };
       category = lib.mkOption {
@@ -206,10 +206,10 @@ in
         default = null;
         example = "eval";
         description = ''
-          The name of the category of the check, a category declared in
+          The name of the check's category, a category declared in
           `caisson.checkCategories`. A check that sets a `derivation` names
           its category. An annotation that leaves it null keeps the
-          category of the check it annotates.
+          category that the check it annotates has.
         '';
       };
       description = lib.mkOption {
@@ -224,9 +224,10 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
+        example = false;
         description = ''
           Whether the check is a check of the configuration. A check with
-          `enable = false` stays in the `checks` record of the manifest with
+          `enable = false` stays in the manifest's `checks` record with
           the definition that turned it off, and it is not gathered. A
           configuration that has no check enabled for a system has the
           check `evaluation` for that system.
@@ -240,22 +241,23 @@ in
     options = {
       description = lib.mkOption {
         type = lib.types.str;
-        description = "A sentence saying what the checks of the category check.";
+        example = "the machine boots on the hardware it is declared for";
+        description = "A sentence saying what the category's checks check.";
       };
       volatile = lib.mkOption {
         type = lib.types.bool;
         default = false;
+        example = true;
         description = ''
-          Whether the result of a check of the category depends on
-          something outside the build, such as a network, a service or a
-          piece of hardware. The derivation of a check of a volatile
-          category is a fixed-output derivation, the kind of derivation
-          Nix lets reach the network, and its output is a pass marker.
+          Whether a check in the category has a result that depends on
+          something outside the build, such as a network, a service, or
+          a piece of hardware. A check in a volatile category has a
+          fixed-output derivation, the kind of derivation that Nix lets
+          use the network, and its output is a pass marker.
           `lib.caisson.mkVolatileCheck` builds it from the program the
-          check runs. The check record of a caisson top refuses a
-          check of a volatile category, when its `volatile` field is
-          read, if the `drvAttrs` of its derivation declare no
-          `outputHash`.
+          check runs. The check record of a caisson top refuses a check
+          in a volatile category, when its `volatile` field is read, if
+          the `drvAttrs` of its derivation declare no `outputHash`.
         '';
       };
     };
@@ -266,6 +268,7 @@ in
     options = {
       description = lib.mkOption {
         type = lib.types.str;
+        example = "the checks a pull request builds before it merges";
         description = "A sentence saying what the checks the stage selects establish.";
       };
       select = lib.mkOption {
@@ -273,8 +276,9 @@ in
         example = lib.literalExpression ''entry: entry.category != "vm"'';
         description = ''
           The function that says whether the stage selects a check. It
-          receives an entry of the `checkRecord` of the manifest of the caisson top and
-          returns true for a check the stage selects.
+          receives an entry of the check record, `checkRecord` in the
+          caisson top's manifest, and returns true for a check the stage
+          selects.
         '';
       };
     };
