@@ -436,26 +436,58 @@ in
     default = [ ];
     example = [ "alice" ];
     description = ''
-      The users that have an account on the computers that run this
-      configuration although `users.users` does not declare it.
+      This option lists the users whose account something other than
+      `users.users` provides, such as systemd-homed. A NixOS
+      configuration activates a listed user's home-manager configuration
+      without an account in `users.users`.
+
+      A NixOS or system-manager configuration declares the option when
+      it imports `caisson/home-manager-activation`, which the `nixos`
+      and `systemManager` modules `caisson/default` import.
 
       A NixOS configuration activates the home-manager configurations
-      nested in the NixOS configuration. It expects the account of the user of each
-      home-manager configuration in `users.users`, and it refuses a
-      home-manager configuration whose user has no account there,
-      because such a home-manager configuration is usually a mistake:
-      a misspelled user name, or a home-manager configuration nested
-      in the wrong NixOS configuration.
+      nested in it under `caisson.children.home-manager`. It expects the
+      user of each home-manager configuration to have an account in
+      `users.users`, and it refuses a home-manager configuration whose
+      user has no account there. Such a home-manager configuration is
+      usually a mistake: a misspelled user name, or a home-manager
+      configuration nested in the wrong NixOS configuration.
 
       An account that systemd-homed manages is not in `users.users`.
-      systemd-homed keeps the record of the account, and the NixOS
-      configuration must not declare it a second time. List the user here. The
-      home-manager configuration of a listed user is not refused. It
-      is activated by a user unit that runs when the user logs in,
-      which is when systemd-homed mounts the home directory.
+      systemd-homed keeps the account record, and the NixOS
+      configuration must not declare it a second time. List the user
+      here:
 
-      A user that is listed here and also declared in `users.users`
-      is refused, because the two statements contradict each other.
+      ```nix
+      { lib, ... }:
+      {
+        services.homed.enable = true;
+
+        caisson.home-manager.activation.usersDeclaredElsewhere = [ "alice" ];
+
+        caisson.children.home-manager = {
+          alice = lib.caisson.home-manager.mkConfiguration {
+            configModule = {
+              home.homeDirectory = "/home/alice";
+              home.stateVersion = "25.11";
+            };
+          };
+        };
+      }
+      ```
+
+      A home-manager configuration whose user is listed is not refused.
+      It is activated by a user unit that runs when the user logs in,
+      which is when systemd-homed mounts the home directory. The
+      home-manager configuration sets its home directory itself, because
+      the NixOS configuration has no account to read it from.
+
+      A user that is listed here and also declared in `users.users` is
+      refused, because the statements contradict each other.
+
+      See
+      [`modules.generic."caisson/home-manager-activation"`](./lib.md#modulesgenericcaissonhome-manager-activation)
+      for the units.
     '';
   };
 

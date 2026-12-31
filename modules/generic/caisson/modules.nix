@@ -77,17 +77,56 @@ in
   options.caisson.modules = lib.mkOption {
     type = lib.types.lazyAttrsOf (lib.types.lazyAttrsOf lib.types.raw);
     default = { };
+    example = lib.literalExpression ''
+      {
+        nixos.exported = modules: { inherit (modules) desktop; };
+        homeManager.export.enabled = false;
+      }
+    '';
     description = ''
-      The export settings of the registered modules, by class.
-      `caisson.modules.<class>.exported` is the function that selects
-      which registered modules of the class to export: it receives the
-      modules registered for the class and returns the modules to
-      export. It defaults to the modules this composition registers
-      itself; a module that came from an entry of `projects`,
-      registered as `<project>/<name>`, is exported only when the
-      function names it. `caisson.modules.<class>.export.enabled`,
-      true unless set, turns the export of the class off. A class with
-      a registered module can be set; any other class is refused.
+      With this option, a project chooses which of its registered
+      modules it exports, class by class. A project that lists this
+      project in `projects` reads those modules.
+
+      The option holds the export settings for each module class in the
+      composition. Each class takes two settings:
+
+      - `caisson.modules.<class>.export.enabled`, a boolean, `true`
+        unless set, turns the export of the class's modules on or off.
+      - `caisson.modules.<class>.exported` is a function from the
+        registered modules of the class to the modules to export. It
+        receives the modules registered for the class and returns the
+        modules to export, which are exported as the function returns
+        them. Its default returns the modules that the composition
+        registers itself for the class. A module that came from an
+        entry of `projects`, registered as `<project>/<name>`, is
+        exported only when the function names it.
+
+      The composition has a class when a module is registered for it,
+      in the module registry in the library or in the registry in this
+      configuration's manifest. An integration can declare a class that
+      has no registered module. The composition does not have such a
+      class. A setting for another class is refused in the configuration
+      that sets it, with an error that names the closest class and lists
+      the classes. The refusal fails only the outputs built from that
+      configuration. A setting other than `export.enabled` and
+      `exported` is refused when the exports are read. A misspelled
+      class name or setting name is therefore an error.
+
+      The settings for every class are held in this single option, an
+      attribute set by class of `lazyAttrsOf raw` values, so a class
+      that no module sets costs nothing to evaluate. Each setting is a
+      plain value: a priority such as `mkDefault` on `exported` takes
+      effect, and `exported` definitions for the same class conflict
+      rather than merge.
+
+      The selected modules are the exported modules. They are in the
+      manifest, and `mkLib` reads them from there for each entry of
+      `projects`. The exported modules are also published under
+      `flake.modules.<class>`, and
+      [`caisson.flakeOutputs.modules`](#caissonflakeoutputsmodules)
+      selects which of them. For the `"flake"` class, the published
+      modules are also copied to `flake.flakeModules`.
     '';
   };
 

@@ -32,26 +32,54 @@ in
       }
     '';
     description = ''
-      The checks of this evaluation result, by name, for its system. An
-      entry with a `derivation` declares a check, and it names its
-      `category`. An entry without a `derivation` annotates the default
-      check of the same name that the configuration's integration
-      declares: it can turn the check off with `enable = false`, give it
-      another `description`, or put it in another `category`. A
-      `description` is a clause that completes "which checks this:", as
-      in the example. It begins in lowercase and has no final period. A
-      check is gathered under `checks.<system>` of the caisson top's
-      outputs, under its name where no other check gathered for any
-      system has that name, and otherwise under the names of the
-      configurations at which the paths of those checks fork and its
-      name, separated by `/`, as configurations are named in an output
-      keyed by system: the check `toplevel` of the NixOS configurations
-      `nas-1` and `nas-2` is `nas-1/toplevel` and `nas-2/toplevel`. A
-      check whose path ends where the paths fork keeps its name: the
-      check `toplevel` of the NixOS configuration `laptop` is
-      `toplevel`, and that of the NixOS configuration `installer`
-      nested in it is `installer/toplevel`. The name is the same under
-      every system.
+      With this option, a configuration declares its checks, or changes
+      its integration's default checks. The caisson top gathers them
+      into its `checks` output. See
+      [Checks](../guides/checks-and-topside.md#checks).
+
+      The option holds the checks of this evaluation result, by name,
+      for its system. The option exists in every class other than the
+      structural and flake classes, such as in a NixOS or home-manager
+      configuration. A structural or flake-parts configuration declares
+      its checks under `perSystem`. An entry with a `derivation`
+      declares a check, and it names its `category`. An entry without a
+      `derivation` changes the default check that the integration
+      declares under the same name. It can turn the check off with
+      `enable = false`, give it another `description`, or put it in
+      another `category`. A `description` is a clause that completes
+      "which checks this:", such as
+      `the system closure of the NixOS configuration builds`. It begins
+      in lowercase and has no final period. An entry with a `top` holds
+      a test caisson top: a flake that `lib.caisson.callConsumerFlake`
+      evaluates, or any value with a `checks` output. Each of its checks
+      for this system is a check here, named `<name>-<check>` after the
+      entry.
+
+      The evaluators of terranix and nixidy return the configuration and
+      not its options, so caisson passes the options through the
+      configuration to read them (see
+      [`caisson.terranix`](lib.md#caissonterranix-module-class-terranix)
+      and [`caisson.nixidy`](lib.md#caissonnixidy-module-class-nixidy)).
+      `caisson.checks.json.enable = false;` in a terranix configuration
+      turns off its default `json` check.
+
+      The caisson top gathers each check under `checks.<system>` in its
+      outputs. When no other gathered check has the same name, for any
+      system, the check keeps its name. Otherwise its name is prefixed
+      with the names of the configurations where the checks' paths fork,
+      separated by `/`. The `toplevel` checks of the NixOS
+      configurations `nas-1` and `nas-2` are gathered as
+      `nas-1/toplevel` and `nas-2/toplevel`. When a configuration and a
+      configuration nested in it both have a check, their paths fork
+      beneath the outer configuration. The outer configuration's check
+      has a path that ends there, so that check keeps its name. The
+      `toplevel` check of a NixOS configuration `laptop` is gathered as
+      `toplevel`, and the `toplevel` check of the NixOS configuration
+      `installer` nested in `laptop` as `installer/toplevel`.
+      [`elide`](lib-caisson.md#lib.caisson.elide) states the rule. The
+      name is the same under every system. Checks that would still share
+      a name are refused, and the refusal prints each path with its
+      systems.
     '';
   };
 }
