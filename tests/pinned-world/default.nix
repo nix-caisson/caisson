@@ -5338,10 +5338,11 @@ let
         caisson = [ "default" ];
         core = [ "default" ];
       }
-      && through ./conventions/with-package-configs == {
-        caisson = [ "probe" ];
-        core = [ "probe" ];
-      };
+      &&
+        through ./conventions/with-package-configs == {
+          caisson = [ "probe" ];
+          core = [ "probe" ];
+        };
 
     # A call with no root gets no `conventions`, and neither does a call
     # whose root has a null path: each evaluates, registers nothing from

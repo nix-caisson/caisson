@@ -41,8 +41,7 @@ defaultDirs path
   pkgSets =
     lib:
     let
-      declared =
-        if (lib.caisson or { }) ? nixpkgs then lib.caisson.nixpkgs.mkConfigurations { } else { };
+      declared = if (lib.caisson or { }) ? nixpkgs then lib.caisson.nixpkgs.mkConfigurations { } else { };
     in
     if declared == { } then defaultPkgSets lib else declared;
 }
