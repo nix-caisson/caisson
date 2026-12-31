@@ -310,8 +310,8 @@ in
 
   # Why the check is deferred: the module system checks the
   # definitions of an evaluation on every read of its `config` or
-  # `options`. caisson reads those of every configuration to find
-  # the outputs of a flake, so without `deferOptionCheck` one
+  # `options`. caisson reads those of each configuration it evaluates
+  # to find the outputs of a flake, so without `deferOptionCheck` one
   # misspelled option in one configuration fails every output.
   # The check of `evaluation` merges its option tree and reads no
   # option value. Nothing else of `evaluation` is evaluated.

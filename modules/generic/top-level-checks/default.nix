@@ -7,7 +7,9 @@
 # each evaluation result declares its checks with the `pkgs` of its
 # system in scope. The integration records them in the `checks` of the
 # manifest, beside the default checks of the integration, and the
-# caisson top gathers them under `checks.<system>` of its outputs.
+# caisson top gathers them under `checks.<system>` of its outputs,
+# unless the configuration is a deferred configuration or is nested in
+# a deferred configuration.
 #
 # The structural and flake classes do not import this module: their
 # evaluation result has no single system, and they declare checks

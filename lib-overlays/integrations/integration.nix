@@ -779,7 +779,9 @@ in
           project exports. A selector or an `export.enabled` set in a
           child configuration has no effect on what the project exports.
           The caisson top gathers checks from the manifest of each
-          configuration nested in it.
+          configuration nested in it other than a package config, a
+          deferred configuration, or a configuration nested in a
+          deferred configuration.
 
           The selected configurations are exported to the parent, each
           with its path. The caisson top publishes them in its
@@ -1085,7 +1087,7 @@ in
     The module that declares `caisson.children`, `caisson.exported`,
     and `caisson.exportNote` for every integration in the library. The
     caisson `core` module imports it in every configuration evaluated
-    over the library.
+    over the library other than a package config.
 
     It is
     [`childrenModuleFor`](lib-caisson-integrations.md#lib.caisson.integrations.childrenModuleFor)

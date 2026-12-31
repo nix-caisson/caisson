@@ -328,8 +328,8 @@
       # `makeSystemConfig` returns the system alone, and checks the
       # assertions of the configuration before it returns it, so
       # nothing of the evaluation can be read when an assertion fails.
-      # caisson reads the evaluation of every configuration to find the
-      # outputs of a flake, so through `makeSystemConfig` one failed
+      # caisson reads the evaluation of each configuration it evaluates
+      # to find the outputs of a flake, so through `makeSystemConfig` one failed
       # assertion in one configuration fails every output. Here the
       # system fails when it is read, and the evaluation can be read
       # either way.

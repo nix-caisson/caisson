@@ -52,9 +52,9 @@ let
 
   # An attribute set of registered entries, merged as one attribute set.
   # The definitions are joined with `//`, and an entry is checked when
-  # it is read. Every configuration defines the exports of its library,
-  # so merging each entry as a separate option would cost a merge per
-  # entry in every configuration.
+  # it is read. Every configuration other than a package config defines
+  # the exports of its library, so merging each entry as a separate
+  # option would cost a merge per entry in each such configuration.
   #
   # caisson defines an option of such a type once, in the module of the
   # selector of the export (exports.nix). Another module of the
