@@ -522,9 +522,10 @@ in
     message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`.";
   };
 
-  # A source that is not a path, a string that starts with `/`, or an
-  # attribute set whose `outPath` is one of them is refused as not a
-  # source tree. A flake reference written as a string is one.
+  # The source of a key that holds files is refused as not a source
+  # tree when it is not a path, a string that starts with `/`, or an
+  # attribute set whose `outPath` is one of them. A flake reference
+  # written as a string is such a source.
   ecosystemSrcThatIsNotASourceTree = {
     value =
       (lib.caisson.structural.mkTopConfiguration {
@@ -557,6 +558,24 @@ in
           };
       }).caisson.manifest.children.flake-parts.inner.value;
     message = "(a lambda)";
+  };
+
+  # The `colmena` key reads only attributes of its source. A source
+  # that is an integer publishes none of them, and the refusal names
+  # the type of the source.
+  colmenaSourceThatIsAnInteger = {
+    value =
+      (lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.caisson-colmena.inner = lib.caisson.caisson-colmena.mkConfiguration {
+              ecosystemSrc = _dependencies: 5;
+            };
+          };
+      }).caisson.manifest.children.caisson-colmena.inner.value;
+    message = "The source is the source that `ecosystemSrc` gives (an int).";
   };
 
   # The `ecosystemSrc` of a configuration is taken before

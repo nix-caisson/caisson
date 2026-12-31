@@ -2,8 +2,9 @@
 #
 # What the selectors chose. A structural caisson top returns the
 # registry parts, the flake-parts integration publishes some of them in
-# the flake outputs (modules/flake/core/caisson/exports.nix), and a
-# configuration exports its `configurations` to its parent. Each part is defined by
+# the flake outputs (modules/flake/core/caisson/exports.nix and
+# modules/flake/nixpkgs/caisson/default.nix), and a configuration
+# exports its `configurations` to its parent. Each part is defined by
 # the module that declares its selector. The registry parts hold what
 # the selectors of this configuration chose, and nothing of what its
 # child configurations export.
@@ -64,8 +65,8 @@ in
         This option holds the registered package overlays that
         [`caisson.pkgOverlays.exported`](#caissonpkgoverlaysexported)
         selected. caisson defines it. A structural caisson top returns
-        it as `pkgOverlays`. A flake-parts caisson top has it only in
-        its manifest, which is in its `lib` output and its
+        it as `pkgOverlays`. A flake-parts caisson top has it in its
+        manifest, which is in its `lib` output and its
         `caisson.manifest` output. A flake-parts caisson top that
         imports the `flake` module `caisson/nixpkgs` also publishes each
         entry as a plain overlay in its `overlays` output. A caisson top

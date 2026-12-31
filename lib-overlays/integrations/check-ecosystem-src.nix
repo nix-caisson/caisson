@@ -67,7 +67,7 @@ let
     else if builtins.isPath path || builtins.isString path then
       " (`${builtins.toString path}`)"
     else
-      " (a ${builtins.typeOf path})";
+      " (${if builtins.isInt path then "an" else "a"} ${builtins.typeOf path})";
 
   isHeld =
     file:
@@ -140,7 +140,7 @@ let
 
   sourceForms =
     if notATree then
-      "A source is a path, a string that starts with `/`, or an attribute set whose `outPath` is one of them, such as a pinned dependency.\n"
+      "A source that holds files is a path, a string that starts with `/`, or an attribute set whose `outPath` is one of them, such as a pinned dependency.\n"
     else
       "";
 
