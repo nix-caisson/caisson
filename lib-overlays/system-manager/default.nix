@@ -575,6 +575,7 @@
       # `specialArgs` and `allowUnsupportedNixpkgs` can be set or
       # replaced there. `overlays` is refused: the selected set is the
       # package set, so an overlay passed there would change nothing.
+      # `extraSpecialArgs` is refused in favor of `specialArgs`.
       evaluate =
         args:
         { lib, manifest }:
@@ -698,6 +699,18 @@
             else
               [ ];
 
+          # system-manager deprecates `extraSpecialArgs` and refuses it
+          # together with `specialArgs`, which caisson always passes. The
+          # configuration is evaluated without `extraSpecialArgs`, and a
+          # `refusalModule` fails its outputs with the refusal.
+          extraSpecialArgsRefusal =
+            if ecosystemArgs ? extraSpecialArgs then
+              [
+                (selection.refusalModule "${context}WithEcosystemArgs: ${what} passes `extraSpecialArgs` in `ecosystemArgs`, which system-manager deprecates. Pass special arguments in `ecosystemArgs.specialArgs`.")
+              ]
+            else
+              [ ];
+
           evaluated =
             systemConfigOf
               {
@@ -711,10 +724,13 @@
               }
               (
                 {
-                  modules = moduleList ++ special.modules ++ overlaysRefusal;
+                  modules = moduleList ++ special.modules ++ overlaysRefusal ++ extraSpecialArgsRefusal;
                   specialArgs = special.value;
                 }
-                // builtins.removeAttrs (selection.ecosystemArgsBeside { } args) [ "overlays" ]
+                // builtins.removeAttrs (selection.ecosystemArgsBeside { } args) [
+                  "overlays"
+                  "extraSpecialArgs"
+                ]
               );
           inherit (evaluated) value;
         in
@@ -817,8 +833,12 @@
           `configModule` (Null | Module; default `null`)
 
           : The configuration's module. When null, the configuration
-            registered under its name in `configs/system-manager`, if
-            any.
+            registered under its name in `configs/system-manager`. A
+            configuration with nothing registered under its name is
+            refused. A caisson top whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none.
 
           `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -892,7 +912,12 @@
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.system-manager.<name>`), if any.
+            # (`lib.caisson.configs.system-manager.<name>`). A
+            # configuration with nothing registered under its name is
+            # refused. A caisson top whose `mkLib` call passes no `name`
+            # is not refused when nothing is registered for the
+            # integration, and has no config module. Pass
+            # `configModule = { };` for none.
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
@@ -939,7 +964,9 @@
           can set `modules` and `allowUnsupportedNixpkgs`, and it is
           refused when it sets `overlays`. Its `specialArgs` join the
           special arguments that caisson supplies, `lib`, `pkgs`, and
-          `userborn`, and may not reuse those names.
+          `userborn`, and may not reuse those names. It is refused when
+          it sets `extraSpecialArgs`; pass special arguments in
+          `specialArgs`.
 
           # Inputs
 

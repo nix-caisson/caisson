@@ -129,7 +129,7 @@
             assertions = [ ];
             inherit rootMountPoint pkgsBySystem;
             devices = evaluated.config.disko.devices;
-            checked = args.checked or false;
+            checked = if (args.checked or null) == null then false else args.checked;
           };
           checkDeclarations = native.checkDeclarationsOf {
             inherit lib;
@@ -172,8 +172,12 @@
 
           : The disko configuration's module: `disko.devices`, as a
             file written for disko sets it. When null, the
-            configuration registered under its name in `configs/disko`,
-            if any.
+            configuration registered under its name in `configs/disko`.
+            A configuration with nothing registered under its name is
+            refused. A caisson top whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none.
 
           `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -260,7 +264,11 @@
             # The disko configuration's module: `disko.devices`, as a
             # file written for disko sets it. When absent, the
             # configuration registered under the configuration's name
-            # (`lib.caisson.configs.disko.<name>`), if any. Further
+            # (`lib.caisson.configs.disko.<name>`). A configuration with
+            # nothing registered under its name is refused. A caisson top
+            # whose `mkLib` call passes no `name` is not refused when
+            # nothing is registered for the integration, and has no
+            # config module. Pass `configModule = { };` for none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,

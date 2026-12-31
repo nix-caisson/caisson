@@ -322,7 +322,9 @@
           `configModule` is null, the config module is the configuration
           registered under the configuration name,
           `lib.caisson.configs.nixos.<name>`. A configuration with
-          nothing registered under its name is refused.
+          nothing registered under its name is refused. A caisson top
+          whose `mkLib` call passes no `name` is not refused when nothing
+          is registered for the integration, and has no config module.
 
           When the source under the `nixos` key is a flake, as a flake
           input is, the configuration gets what `nixosSystem` in the
@@ -379,7 +381,12 @@
 
           : The top-level module of the configuration. When it is null,
             the configuration registered under the configuration name.
-            Further modules of the class come from `moduleImports`.
+            A configuration with nothing registered under its name is
+            refused. A caisson top whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none. Further
+            modules of the class come from `moduleImports`.
 
           `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
 
@@ -466,7 +473,12 @@
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.nixos.<name>`), if any. Further
+            # (`lib.caisson.configs.nixos.<name>`). A configuration
+            # with nothing registered under its name is refused. A
+            # caisson top whose `mkLib` call passes no `name` is not
+            # refused when nothing is registered for the integration,
+            # and has no config module. Pass `configModule = { };` for
+            # none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry. The base module list belongs to the
             # entry point: mkConfiguration and mkConfigurationFull

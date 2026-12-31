@@ -178,6 +178,11 @@
         : The integration that the configuration manifest records as
           `type`.
 
+        `context` (String; default `"lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs"`)
+
+        : The entry point that a refusal of the special arguments
+          names.
+
         `baseModules` (AttrSet -> [Module]; _required_)
 
         : The modules the composite is evaluated with before the
@@ -202,6 +207,7 @@
           {
             class :: String;
             type? :: String;
+            context? :: String;
             baseModules :: AttrSet -> [Module];
             membersArg? :: AttrSet -> AttrSet;
           }
@@ -213,6 +219,7 @@
         {
           class,
           type ? compositeType,
+          context ? "lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs",
           baseModules,
           membersArg ? nativeMembersArg,
         }:
@@ -305,7 +312,7 @@
               special =
                 selection.ecosystemSpecialArgsOf
                   {
-                    context = "lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs";
+                    inherit context;
                   }
                   {
                     inherit lib;
@@ -347,7 +354,7 @@
                 finalized = membersUnknown;
               });
               membersUnknown = throw ''
-                ${context}: the composite at ${showPath path} reads its members, or their
+                lib.caisson.${compositeType}: the composite at ${showPath path} reads its members, or their
                 outputs, where it decides which members it has. Which members a composite
                 has, and whether each is a composite or a resource, must not depend on its
                 members or on their outputs.
@@ -477,7 +484,11 @@
 
           : The composite's module: its providers and members. When
             null, the configuration registered under its name in
-            `configs/caisson-nixops4-composite`, if any.
+            `configs/caisson-nixops4-composite`. A configuration with
+            nothing registered under its name is refused. A caisson top
+            whose `mkLib` call passes no `name` is not refused when
+            nothing is registered for the integration, and has no config
+            module. Pass `configModule = { };` for none.
 
           `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -547,7 +558,11 @@
           {
             # The composite's module: its providers and members. When
             # absent, the configuration registered under the
-            # configuration's name, if any.
+            # configuration's name. A configuration with nothing
+            # registered under its name is refused. A caisson top whose
+            # `mkLib` call passes no `name` is not refused when nothing
+            # is registered for the integration, and has no config
+            # module. Pass `configModule = { };` for none.
             configModule ? null,
             # The package set the composite and its members are
             # evaluated with: a function that receives the package sets

@@ -294,7 +294,11 @@
             `facter.reportPath`, and the NixOS configurations that run
             on the hardware under `caisson.children.nixos`. When null,
             the configuration registered under its name in
-            `configs/caisson-facter`, if any.
+            `configs/caisson-facter`. A configuration with nothing
+            registered under its name is refused. A caisson top whose
+            `mkLib` call passes no `name` is not refused when nothing is
+            registered for the integration, and has no config module.
+            Pass `configModule = { };` for none.
 
           `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -360,8 +364,13 @@
             # `facter.reportPath`, and the NixOS configurations that run
             # on the hardware under `caisson.children.nixos`. When
             # absent, the configuration registered under the
-            # configuration's name (`lib.caisson.configs.caisson-facter.<name>`),
-            # if any. Further modules of the class are selected with
+            # configuration's name (`lib.caisson.configs.caisson-facter.<name>`).
+            # A configuration with nothing registered under its name is
+            # refused. A caisson top whose `mkLib` call passes no `name`
+            # is not refused when nothing is registered for the
+            # integration, and has no config module. Pass
+            # `configModule = { };` for none. Further
+            # modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
             # The package set the child configurations of this

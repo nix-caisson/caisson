@@ -7227,6 +7227,48 @@ let
       evaluates (nixops4UpstreamTopWith { } [ (rootWith { }) ])
       && !(evaluates (nixops4UpstreamTopWith { } [ (rootWith { members.extra = { }; }) ]));
 
+    # A nixops4 root takes the tag arguments and the exclusion from the
+    # default selection, as a native composite root does: its manifest
+    # records the tags and the excluded module, and the selection
+    # leaves that module out.
+    nixops4RootTakesSelectionAndTags =
+      let
+        selectionLib = core.mkLib (
+          hiveLibArgs
+          // {
+            modules = lib: {
+              nixops4Component.default = lib.caisson.nixops4.mkModule ({ ... }: { });
+            };
+          }
+        );
+        top = selectionLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nixops4.nixops4 = lib.caisson.nixops4.mkConfiguration {
+                configModule = { };
+                tags = [ "web" ];
+                extraTags = [ "x" ];
+                excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixops4Component.default ];
+              };
+            };
+        };
+        root = (nixops4Entry top).finalize {
+          args = {
+            resourceProviderSystem = "x86_64-linux";
+            outputValues = { };
+          };
+          argsSource = _: "the probe";
+        };
+      in
+      root.declaration.tags == [
+        "web"
+        "x"
+      ]
+      && map (entry: entry.key) root.moduleImports.excluded == [ "modules.nixops4Component.default" ]
+      && !(builtins.elem "modules.nixops4Component.default" root.moduleImports.selected);
+
     # The allow-list of the nixops4 configuration says which outputs a
     # tool may cache, by member path; every other output is not
     # cacheable.
@@ -7899,6 +7941,20 @@ let
       && !(top ? nixosConfigurations)
       && formatOf top.diskoConfigurations.nas-1 == formatOf complexLayout
       && outputs.scripts.x86_64-linux.format.drvPath == formatOf complexLayout;
+
+    # `checked = null`, the default, builds the scripts that leaving
+    # `checked` out builds, for disko and caisson-disko.
+    diskoCheckedNullIsDefault =
+      let
+        formatOf =
+          integration: args:
+          (layoutManifest integration (layoutTop {
+            inherit integration args;
+            layout = luksLvmLayout;
+          })).outputs.scripts.x86_64-linux.format.drvPath;
+        sameFor = integration: formatOf integration { checked = null; } == formatOf integration { };
+      in
+      sameFor "disko" && sameFor "caisson-disko";
 
     # disko's NixOS form: a NixOS configuration that selects caisson's
     # `disko` NixOS module and writes its layout as `disko.devices`. It
@@ -10403,6 +10459,101 @@ let
           from = "ecosystemSrc";
           source = "kubenix";
         };
+
+    # nixidy gives the modules of a nixidy configuration `lib` and
+    # `pkgs`, so either one in `ecosystemArgs.extraSpecialArgs` is
+    # refused, and the configuration fails where it is read. Its
+    # modules receive the library that nixidy builds, with the
+    # namespaces of nixidy's library and those of the composition.
+    nixidyRefusesLibAndPkgs =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            let
+              probeWith =
+                extraSpecialArgs:
+                lib.caisson.nixidy.mkConfigurationWithEcosystemArgs {
+                  ecosystemSrc = dependencies: dependencies.nixidy;
+                  ecosystemArgs = { inherit extraSpecialArgs; };
+                  configModule =
+                    { lib, pkgs, ... }:
+                    {
+                      options.probe = lib.mkOption {
+                        default = (lib ? probeMarker) || (pkgs ? probeMarker);
+                      };
+                    };
+                };
+            in
+            {
+              caisson.children.nixidy = {
+                with-lib = probeWith {
+                  lib = lib // {
+                    probeMarker = true;
+                  };
+                };
+                with-pkgs = probeWith {
+                  pkgs = pkgs // {
+                    probeMarker = true;
+                  };
+                };
+              };
+            };
+        };
+        envs = top.nixidyEnvs.x86_64-linux;
+        fails = value: !(builtins.tryEval (builtins.deepSeq value true)).success;
+      in
+      fails envs.with-lib.config.probe && fails envs.with-pkgs.config.probe;
+
+    nixidyModulesKeepNixidyLib =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nixidy.plain = lib.caisson.nixidy.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.nixidy;
+                configModule =
+                  { lib, ... }:
+                  {
+                    options.probe = lib.mkOption {
+                      default = lib ? helm && lib ? kube && lib ? caisson;
+                    };
+                  };
+              };
+            };
+        };
+      in
+      top.nixidyEnvs.x86_64-linux.plain.config.probe;
+
+    # `ecosystemArgs.pkgs` replaces the package set of the `mkEnv`
+    # call, and the modules receive it as `pkgs`.
+    nixidyModulesReceiveEcosystemArgsPkgs =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nixidy.marked = lib.caisson.nixidy.mkConfigurationWithEcosystemArgs {
+                ecosystemSrc = dependencies: dependencies.nixidy;
+                ecosystemArgs.pkgs = pkgs // {
+                  probeMarker = true;
+                };
+                configModule =
+                  { lib, pkgs, ... }:
+                  {
+                    options.probe = lib.mkOption {
+                      default = pkgs ? probeMarker;
+                    };
+                  };
+              };
+            };
+        };
+      in
+      top.nixidyEnvs.x86_64-linux.marked.config.probe;
 
     # A nixidy configuration is published as
     # `nixidyEnvs.<system>.<name>`, and its rendered environment is the

@@ -266,7 +266,10 @@
           `mkTopConfiguration` finalizes it in a caisson top. When
           `configModule` is null, the config module is the configuration
           registered under the configuration name,
-          `lib.caisson.configs.nix-darwin.<name>`.
+          `lib.caisson.configs.nix-darwin.<name>`. A configuration with
+          nothing registered under its name is refused. A caisson top
+          whose `mkLib` call passes no `name` is not refused when nothing
+          is registered for the integration, and has no config module.
 
           Like a NixOS configuration, a nix-darwin configuration is
           evaluated per system, for each system that its parent evaluates
@@ -283,7 +286,12 @@
 
           : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
-            Further modules of the class come from `moduleImports`.
+            A configuration with nothing registered under its name is
+            refused. A caisson top whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none. Further
+            modules of the class come from `moduleImports`.
 
           `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
 
@@ -365,7 +373,12 @@
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.nix-darwin.<name>`), if any. Further
+            # (`lib.caisson.configs.nix-darwin.<name>`). A configuration
+            # with nothing registered under its name is refused. A
+            # caisson top whose `mkLib` call passes no `name` is not
+            # refused when nothing is registered for the integration,
+            # and has no config module. Pass `configModule = { };` for
+            # none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,

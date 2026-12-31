@@ -264,7 +264,12 @@
           `configModule` (Null | Module; default `null`)
 
           : The configuration's module. When null, the configuration
-            registered under its name in `configs/nixvim`, if any.
+            registered under its name in `configs/nixvim`. A
+            configuration with nothing registered under its name is
+            refused. A caisson top whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none.
 
           `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -338,7 +343,12 @@
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.nixvim.<name>`), if any. Further
+            # (`lib.caisson.configs.nixvim.<name>`). A configuration
+            # with nothing registered under its name is refused. A
+            # caisson top whose `mkLib` call passes no `name` is not
+            # refused when nothing is registered for the integration,
+            # and has no config module. Pass `configModule = { };` for
+            # none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,

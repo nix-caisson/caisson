@@ -319,6 +319,11 @@
 
           hmSource = resolveOutPath (resolveSrc manifest (args.ecosystemSrc or null));
 
+          # The module tree the evaluation reads: home-manager's
+          # module list, its module files, and the `modulesPath` special
+          # argument its news entries interpolate.
+          modulesPath = "${hmSource}/modules";
+
           # The modules of the composition, which the configuration
           # module imports: the framework module of the class, the
           # modules selected from the registry, the configuration's
@@ -347,7 +352,10 @@
               }
               (
                 {
-                  inherit osConfig;
+                  # `evaluate` gives the modules the `lib` and the
+                  # `modulesPath` of its call, so a special argument
+                  # may not name either.
+                  inherit lib modulesPath osConfig;
                 }
                 # home-manager also hands a home-manager configuration nested
                 # in a system configuration the class of that configuration,
@@ -399,10 +407,7 @@
           # The special arguments home-manager hands its modules
           # (`special`).
           extraSpecialArgs = special.value;
-          # The module tree the evaluation reads: home-manager's
-          # module list, its module files and the `modulesPath` special
-          # argument its news entries interpolate.
-          modulesPath = "${hmSource}/modules";
+          inherit modulesPath;
         };
 
       /**
@@ -555,7 +560,9 @@
 
         `extraSpecialArgs` (AttrSet; default `{ }`)
 
-        : The special arguments that the modules receive.
+        : The special arguments that the modules receive. The `lib`
+          and `modulesPath` of the call take the place of entries with
+          those names.
 
         # Type
 
@@ -632,7 +639,9 @@
               inherit specialArgs;
             };
 
-          specialArgs = {
+          # The `lib` and `modulesPath` of the call come last, so the
+          # modules receive them whatever `extraSpecialArgs` holds.
+          specialArgs = extraSpecialArgs // {
             inherit modulesPath;
             # The `lib` argument every module receives.
             # `evalModules` builds that argument from the `lib` its
@@ -643,8 +652,7 @@
             # here is what puts the composed library, `lib.hm` among
             # its attributes, in front of the modules.
             inherit lib;
-          }
-          // extraSpecialArgs;
+          };
 
           rawModule = evaluationOf ([ configuration ] ++ hmModules);
 
@@ -1113,8 +1121,13 @@
           `configModule` (Null | Module; default `null`)
 
           : The home-manager configuration's module. When it is
-            null, the configuration registered under its name, if any.
-            Further modules of the class come from `moduleImports`.
+            null, the configuration registered under its name. A
+            configuration with nothing registered under its name is
+            refused. A caisson top whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none. Further
+            modules of the class come from `moduleImports`.
 
           `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
 
@@ -1216,7 +1229,12 @@
           {
             # The module of the home-manager configuration. When
             # absent, the configuration registered under its name
-            # (`lib.caisson.configs.home-manager.<name>`), if any.
+            # (`lib.caisson.configs.home-manager.<name>`). A
+            # configuration with nothing registered under its name is
+            # refused. A caisson top whose `mkLib` call passes no `name`
+            # is not refused when nothing is registered for the
+            # integration, and has no config module. Pass
+            # `configModule = { };` for none.
             # Further modules of the class are selected with
             # `moduleImports`, from the registry. home-manager's module
             # list belongs to the entry point: mkConfiguration
@@ -1277,10 +1295,12 @@
           that also takes `ecosystemArgs`, merged over the composed
           evaluator call last. It is how to pass the `lib` argument that
           home-manager takes. Its `extraSpecialArgs` join the special
-          arguments that caisson supplies. Those are `osConfig`; `osClass`
-          inside a NixOS, nix-darwin, or system-manager configuration;
-          and `darwinConfig` inside a nix-darwin configuration. A special
-          argument with one of those names is refused.
+          arguments that caisson supplies. Those are `lib`, `modulesPath`,
+          and `osConfig`; `osClass` inside a NixOS, nix-darwin, or
+          system-manager configuration; and `darwinConfig` inside a
+          nix-darwin configuration. A special argument with one of those
+          names is refused. Pass `ecosystemArgs.lib` or
+          `ecosystemArgs.modulesPath` to replace `lib` or `modulesPath`.
 
           # Inputs
 
@@ -1335,7 +1355,9 @@
           : Merged over the composed evaluator call, last. That call
             passes `configuration`, `pkgs`, `lib`, `modulesPath`,
             `minimal`, and `check`. Its `extraSpecialArgs` join the
-            special arguments that caisson supplies.
+            special arguments that caisson supplies, and may not name
+            `lib` or `modulesPath`. Its `lib` and `modulesPath` replace
+            those that the modules receive.
 
           # Type
 

@@ -516,6 +516,15 @@ in
             bash ${rootSource}/tests/argument-comments.sh ${rootSource}
             touch $out
           '';
+          # The `configModule` comment of each integration says that a
+          # configuration with nothing registered under its name is
+          # refused, and that a caisson top whose `mkLib` call passes no
+          # `name` is not refused when nothing is registered for the
+          # integration (tests/config-module-comments.sh).
+          config-module-comments = pkgs.runCommand "config-module-comments" { } ''
+            bash ${rootSource}/tests/config-module-comments.sh ${rootSource}
+            touch $out
+          '';
           minimal-consumer-all-outputs = builtins.seq minimalConsumerOutputs.flakeModule (
             builtins.seq minimalConsumerOutputs.lib (
               pkgs.runCommand "minimal-consumer-all-outputs" { } "touch $out"

@@ -349,9 +349,10 @@
               );
             evaluate = evaluate args;
           }
-          # Passed only where the configuration is given them, since the
-          # argument being present decides the fields of the manifest.
-          // (if args ? dependencies then { inherit (args) dependencies; } else { })
+          # Passed only where the configuration is given dependencies
+          # that are not null, the default, since the argument being
+          # present decides the fields of the manifest.
+          // (if (args.dependencies or null) != null then { inherit (args) dependencies; } else { })
         );
 
       integration = final.caisson.integrations.mkIntegration {
@@ -388,7 +389,9 @@
           When `configModule` is null, the config module is the
           configuration registered under the configuration name,
           `lib.caisson.configs.flake-parts.<name>`. A configuration with
-          nothing registered under its name is refused.
+          nothing registered under its name is refused. A caisson top
+          whose `mkLib` call passes no `name` is not refused when nothing
+          is registered for the integration, and has no config module.
 
           The flake-parts `inputs` are the pinned `dependencies` from the
           manifest. The integration builds `self` as Nix does for a
@@ -442,7 +445,12 @@
 
           : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
-            Further modules of the class come from `moduleImports`.
+            A configuration with nothing registered under its name is
+            refused. A caisson top whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none. Further
+            modules of the class come from `moduleImports`.
 
           `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
 
@@ -509,8 +517,8 @@
             `shadowedDependencies.<name>`. A configuration that contains a
             flake's checks declares here the pins that only its checks
             need, so the caisson top's pins do not include them. The
-            caisson top refuses `dependencies`, because its pins are
-            those passed to `mkLib` (see
+            caisson top refuses a `dependencies` that is not null,
+            because its pins are those passed to `mkLib` (see
             [Nested configurations](../concepts/nested-configurations.md)).
 
           # Type
@@ -549,7 +557,12 @@
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.flake-parts.<name>`), if any. Further
+            # (`lib.caisson.configs.flake-parts.<name>`). A configuration
+            # with nothing registered under its name is refused. A
+            # caisson top whose `mkLib` call passes no `name` is not
+            # refused when nothing is registered for the integration,
+            # and has no config module. Pass `configModule = { };` for
+            # none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
@@ -605,8 +618,9 @@
             # shadowed. A configuration that holds the checks of a flake
             # declares the pins only its checks need here, so the pin
             # file of the caisson top, which every flake that uses the
-            # caisson top locks, does not hold them. Refused at the
-            # caisson top, whose dependencies are passed to mkLib.
+            # caisson top locks, does not hold them. A caisson top
+            # refuses it unless it is null, since mkLib takes the
+            # dependencies of a caisson top.
             dependencies ? null,
           }@args:
           configuration args;

@@ -2351,6 +2351,40 @@ in
   };
 
   errorPaths = {
+    # Only terranix adds `pkgsArgumentModule`; nixidy gives its modules
+    # the package set as a special argument. The doc comment of
+    # `pkgsArgumentModule` says which integration adds it, and how
+    # nixidy gives its modules the package set.
+    "test: the pkgsArgumentModule doc comment says terranix adds it and nixidy passes pkgs" = {
+      expr =
+        let
+          source = builtins.readFile (inputs.parent.outPath + "/lib-overlays/integrations/pkg-sets.nix");
+          count = pattern: (builtins.length (builtins.split pattern source) - 1) / 2;
+        in
+        {
+          terranix = count "The terranix integration[[:space:]]+adds it";
+          nixidy = count "The nixidy integration gives its modules that set as the special[[:space:]]+argument `pkgs`";
+        };
+      expected = {
+        terranix = 1;
+        nixidy = 1;
+      };
+    };
+
+    # A resource with no NixOS configuration is refused with a message
+    # that says it declares none.
+    "test: nixosConfigurationOf refuses a resource with no NixOS configuration" = {
+      expr = lib.caisson.caisson-nixops4-resource.nixosConfigurationOf {
+        context = "probe";
+        resource = "web";
+        declared = { };
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "probe: the resource .web. declares no NixOS configuration";
+      };
+    };
+
     "test: callConsumerFlake names an input whose follows paths form a cycle" = {
       expr = (lib.caisson.callConsumerFlake { path = ./fixtures/follows-cycle; }).value;
       expectedError = {
@@ -11607,6 +11641,27 @@ in
           msg = "is given `dependencies`\\. A configuration is given\\s+`dependencies` when it is nested in another configuration";
         };
       };
+
+      # `dependencies = null` is the default, and the caisson top takes
+      # it as it takes no `dependencies`.
+      "test: a flake-parts caisson top given dependencies = null evaluates as without it" = {
+        expr =
+          let
+            pinCount =
+              args:
+              builtins.length (
+                builtins.attrNames
+                  (dependenciesLib.caisson.flake-parts.mkTopConfiguration (
+                    {
+                      moduleImports = _lib: [ ];
+                    }
+                    // args
+                  )).caisson.manifest.dependencies
+              );
+          in
+          pinCount { dependencies = null; } == pinCount { };
+        expected = true;
+      };
     };
 
   # The home-manager integration as a library integration: `lib.hm` is
@@ -12122,6 +12177,70 @@ in
           msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `osConfig`, which caisson supplies";
         };
       };
+
+      # caisson supplies `lib` and `modulesPath`, so either one in
+      # `ecosystemArgs.extraSpecialArgs` is refused. `ecosystemArgs.lib`
+      # and `ecosystemArgs.modulesPath` replace them.
+      "test: the caller's extraSpecialArgs may not name lib" = {
+        expr =
+          (topOf myLib (
+            myLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+              configModule = probeModule;
+              check = false;
+              ecosystemArgs.extraSpecialArgs.lib = myLib // {
+                caissonMarker = "from-extraSpecialArgs";
+              };
+            }
+          )).config.seenLib.marker;
+        expectedError = {
+          type = "ThrownError";
+          msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `lib`";
+        };
+      };
+      "test: the caller's extraSpecialArgs may not name modulesPath" = {
+        expr =
+          (topOf myLib (
+            myLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+              configModule = probeModule;
+              check = false;
+              ecosystemArgs.extraSpecialArgs.modulesPath = "/elsewhere";
+            }
+          )).config.seenLib.marker;
+        expectedError = {
+          type = "ThrownError";
+          msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `modulesPath`";
+        };
+      };
+
+      # The `modulesPath` the modules receive is the one the evaluator
+      # call is given, here a copy of the stub's modules directory.
+      "test: the modules receive ecosystemArgs.modulesPath" =
+        let
+          given = toString (
+            builtins.path {
+              path = hmStub + "/modules";
+              name = "modules-copy";
+            }
+          );
+        in
+        {
+          expr =
+            (topOf myLib (
+              myLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+                configModule =
+                  { lib, modulesPath, ... }:
+                  {
+                    options.seenModulesPath = lib.mkOption {
+                      type = lib.types.str;
+                      default = modulesPath;
+                    };
+                  };
+                check = false;
+                ecosystemArgs.modulesPath = given;
+              }
+            )).config.seenModulesPath;
+          expected = given;
+        };
 
       # An `ecosystemSrc` naming the declared source names the source
       # the entry composed `hm` from, and the configuration runs on the
