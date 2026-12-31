@@ -34,7 +34,9 @@ in
     description = ''
       With this option, a configuration declares its checks, or changes
       its integration's default checks. The caisson top gathers them
-      into its `checks` output. See
+      into its `checks` output. It gathers none from a deferred
+      configuration, or from a configuration nested in one (see
+      [Deferred configurations](lib.md#deferred-configurations)). See
       [Checks](../guides/checks-and-topside.md#checks).
 
       The option holds the checks of this evaluation result, by name,
