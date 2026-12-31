@@ -38,8 +38,8 @@ in
       [Checks](../guides/checks-and-topside.md#checks).
 
       The option holds the checks of this evaluation result, by name,
-      for its system. The option exists in a class whose evaluation
-      result has a system, such as a NixOS or home-manager
+      for its system. The option exists in every class other than the
+      structural and flake classes, such as in a NixOS or home-manager
       configuration. A structural or flake-parts configuration declares
       its checks under `perSystem`. An entry with a `derivation`
       declares a check, and it names its `category`. An entry without a

@@ -27,13 +27,16 @@ in
         `<project>/<name>`, and an entry the project registers itself
         wins over an entry from `projects` with the same name.
 
-      Structural, flake-parts, and NixOS configurations have a manifest.
-      Reading the option type-checks the manifest. The `flake.modules`
-      and `flake.overlays` outputs are taken from the manifest. The
-      flake-parts `systems` option defaults to the `systems` list in the
-      manifest (`modules/flake/core/caisson/systems.nix`). When the
-      composition declares no systems, that list is empty, and the flake
-      has no per-system outputs.
+      Every configuration that an integration evaluates has a manifest,
+      such as a structural, flake-parts, NixOS, or home-manager
+      configuration. Reading the option type-checks the manifest. The
+      `flake.modules` and `flake.overlays` outputs are taken from the
+      manifest. The flake-parts `systems` option defaults to the
+      `systems` list in the manifest
+      (`modules/flake/core/caisson/systems.nix`). When the composition
+      declares no systems, the manifest holds null as `systems`, the
+      option defaults to the empty list, and the flake has no per-system
+      outputs.
 
       The caisson top is the flake-parts or structural configuration
       that `mkTopConfiguration` evaluates into the outputs. By default

@@ -34,9 +34,9 @@
         configuration of the class is a nearest configuration when no
         other configuration of the class sits between it and this
         configuration. Configurations of other classes and systems
-        between them do not count, so a NixOS configuration in a
-        structural group, or a disk layout that this configuration
-        declares, gets the additions.
+        between them do not count, so a NixOS configuration nested in a
+        structural group or in a disk layout that this configuration
+        declares gets the additions.
 
         A nearest configuration that passes no `moduleImports` gets
         every entry named `default`, then the
