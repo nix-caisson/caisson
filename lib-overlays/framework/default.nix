@@ -22,8 +22,9 @@
 # `mkLib` is the one shadow: `lib.caisson.mkLib` replaces caisson-core's
 # mirrored `mkLib`. It calls that `mkLib` with the arguments the call
 # gives. It adds a default for `conventions` where the call leaves
-# `conventions` out, and one for `pkgSets` where the call leaves
-# `pkgSets` out and has no `conventions`. Several of its arguments are
+# `conventions` out, one for `pkgSets` where the call leaves
+# `pkgSets` out and has no `conventions`, and one for `projects` where
+# the call leaves `projects` out. Several of its arguments are
 # functions of a library that is still being built (`libOverlays`
 # receives a library that holds caisson-core alone, before any overlay
 # of caisson is composed). `lib.caisson.mkLib` hands each of those
@@ -33,7 +34,6 @@
 #   lib = caisson.lib.caisson.mkLib {
 #     dependencies = caisson.lib.caisson.pins.flake inputs;
 #     root = caisson.lib.caisson.roots.flake inputs ./.;
-#     projects = dependencies: { inherit (dependencies) caisson; };
 #     modules = lib: lib.caisson.mkModules ./modules;
 #     libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
 #   };
@@ -49,7 +49,8 @@
 # `conventions = null`, and a call with no root gets no `conventions`.
 # `lib.caisson.mkLib` hands the functions it returns their library as
 # it hands those of the call. A call with no `conventions` that leaves
-# `pkgSets` out gets the package config `default`.
+# `pkgSets` out gets the package config `default`. A call that leaves
+# `projects` out lists caisson, the dependency named `caisson`.
 # `lib.caisson.root` is the root of the
 # library, as its manifest records it, so an argument that extends a
 # registry reads `lib.caisson.root.path`.
@@ -331,6 +332,22 @@ let
   conventions = builtins.import ./conventions.nix;
   defaultPkgSets = builtins.import ./default-pkg-sets.nix;
 
+  # The default `projects`, which a `lib.caisson.mkLib` call that leaves
+  # `projects` out gets: caisson, the dependency named `caisson`.
+  # caisson-core reads the
+  # names that `projects` returns before it reads their values, so the
+  # name `caisson` is there whatever `dependencies` holds. Its value
+  # throws where `dependencies` has no `caisson`, when the library reads
+  # the project.
+  defaultProjects = dependencies: {
+    caisson =
+      dependencies.caisson or (throw ''
+        caisson: this `lib.caisson.mkLib` call leaves `projects` out, so it lists
+        caisson, the dependency named `caisson`, and `dependencies` has no `caisson`.
+        Pass `projects`, or pin caisson under the name `caisson`.
+      '');
+  };
+
   # Every name of `lib.caisson-core`, under the same name, each value
   # read from `lib.caisson-core` of the same library when it is used.
   # The names are read from the library too, so the names that each
@@ -362,7 +379,7 @@ let
       It takes the same arguments and calls that `mkLib` with every
       argument that the call gives, `conventions` and `pkgSets` among
       them. Each library argument is handed its library with the names
-      under `lib.caisson`. It adds two defaults:
+      under `lib.caisson`. It adds three defaults:
 
       - A call that gives a `root` whose `path` is not null and leaves
         `conventions` out gets
@@ -371,6 +388,8 @@ let
         `conventions = null` turns the default off.
       - A call with no `conventions` that leaves `pkgSets` out gets the
         package config `default`, as the `pkgSets` input describes.
+      - A call that leaves `projects` out lists caisson, the dependency
+        named `caisson`, as the `projects` input describes.
 
       `mkLib` builds a composed library, starting from the empty
       attribute set. It applies these overlays in order:
@@ -720,11 +739,31 @@ let
       : The platforms the project builds on, such as
         `[ "x86_64-linux" ]`.
 
-      `projects` (Null | (AttrSet -> AttrSet); default `null`)
+      `projects` (Null | (AttrSet -> AttrSet); default `dependencies: { inherit (dependencies) caisson; }`)
 
       : A function of `dependencies`, the set that `defaultEcosystemSrc`
         also receives. It returns the upstream projects by name:
-        `dependencies: { inherit (dependencies) my-dep; }`. A project
+        `dependencies: { inherit (dependencies) my-dep; }`.
+
+        A call that leaves `projects` out lists caisson alone, read from
+        `dependencies` under the name `caisson`. Where `dependencies` has
+        no `caisson`, reading the library raises an error that says to
+        pass `projects` or to pin caisson under the name `caisson`. A
+        `projects` that the call gives replaces the default. A library
+        whose projects leave caisson out has no `lib.caisson`, so a call
+        that lists another project lists caisson too:
+        `dependencies: { inherit (dependencies) caisson my-dep; }`.
+        `lib.caisson.mkLib` passes a `projects` that the call gives to
+        caisson-core's `mkLib` unchanged. caisson-core's `mkLib` lists no projects where
+        `projects` is `null` or left out, so a call that gives
+        `projects = null` lists no projects. The default lists the
+        dependency itself, which is the project under `pins.flake` and
+        `pins.flake-compat`. Under `pins.npins` the dependency is a
+        source tree with no manifest, and `mkLib` refuses it as a
+        project. So a call that reads npins pins gives `projects`, as
+        the list below shows.
+
+        A project
         provides the attribute sets `libOverlays`, `pkgOverlays`,
         `modules` (keyed by class), and `evalDataDirs` and `sourceDirs`
         (keyed by kind). For a flake built with caisson, `mkLib` reads
@@ -752,10 +791,13 @@ let
 
         ```nix
         # pins.flake or pins.flake-compat
-        projects = dependencies: { inherit (dependencies) my-dep; };
+        projects = dependencies: { inherit (dependencies) caisson my-dep; };
 
         # pins.npins
-        projects = dependencies: { my-dep = import dependencies.my-dep; };
+        projects = dependencies: {
+          caisson = import dependencies.caisson;
+          my-dep = import dependencies.my-dep;
+        };
         ```
 
         The overlays and package overlays from a project are added to
@@ -827,7 +869,6 @@ let
         root = caisson.lib.caisson.roots.flake inputs ./.;
         name = "my-flake";
         systems = [ "x86_64-linux" ];
-        projects = dependencies: { inherit (dependencies) caisson; };
       };
 
       # default.nix, with npins
@@ -934,7 +975,6 @@ let
         dependencies = caisson.lib.caisson.pins.flake inputs;
         root = caisson.lib.caisson.roots.flake inputs ./.;
         name = "my-flake";
-        projects = dependencies: { inherit (dependencies) caisson; };
       };
 
       # one registry extended
@@ -1328,7 +1368,9 @@ let
   # argument handed the names under `lib.caisson`. A call that leaves
   # `conventions` out gets `lib.caisson.conventions` where a root has
   # a path. A call with no `conventions` that leaves `pkgSets` out gets
-  # the package config `default` that default-pkg-sets.nix gives.
+  # the package config `default` that default-pkg-sets.nix gives. A
+  # call that leaves `projects` out gets `defaultProjects`, and a call
+  # that gives `projects` passes its value as given, null as well.
   mkLibIn =
     lib: args:
     lib.caisson-core.mkLib (
@@ -1365,6 +1407,7 @@ let
         presented
         // (if withConventions then { inherit conventions; } else { })
         // (if args ? pkgSets || withConventions then { } else { pkgSets = defaultPkgSets; })
+        // (if args ? projects then { } else { projects = defaultProjects; })
     );
 
 in
