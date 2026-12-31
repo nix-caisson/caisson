@@ -5418,6 +5418,23 @@ in
           };
         };
 
+      # The refusal of the key generic in an exclusion says to exclude
+      # the module under the class of the configurations it is
+      # excluded from.
+      "test: excludedDefaultModuleImports refuses the key generic and says to exclude under the configurations' class" =
+        let
+          top = classSelectionTop {
+            caisson.forChildren.excludedDefaultModuleImports.generic = _: [ ];
+          };
+        in
+        {
+          expr = builtins.attrNames top.value.config.caisson.forChildren;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.excludedDefaultModuleImports` has the key `generic`, in the inline module of the structural configuration `[^`]*`, at the caisson top, and no configuration is of the class `generic`\\. A module of the class `generic` is taken in a configuration of any class, so exclude it under the class of the configurations it is excluded from\\. The classes are: ";
+          };
+        };
+
       # The refusal of the key generic in a tag option says to name
       # the class of the configurations the tags are for, with no
       # reason about modules.
@@ -5994,6 +6011,84 @@ in
           };
         };
 
+      # Where the parent of a configuration is structural, the
+      # configurations above it add for its direct children too, up to
+      # and including the first that is not structural, or up to the
+      # caisson top. Their entries come before the parent's entries,
+      # with the entries of the configuration furthest up first.
+      "test: forDirectChildren additions through a structural parent list the levels furthest up first" =
+        let
+          orderLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "direct-order";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos.default = lib.caisson.nixos.mkModule ({ ... }: { });
+              nixos.fromTop = lib.caisson.nixos.mkModule ({ ... }: { });
+              nixos.fromG = lib.caisson.nixos.mkModule ({ ... }: { });
+            };
+          };
+          top = orderLib.caisson-core.finalizeTop (
+            orderLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.nixos.fromTop
+                  ];
+                  caisson.children.structural.g = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.fromG
+                        ];
+                        caisson.children.nixos.b = lib.caisson.nixos.mkConfiguration {
+                          configModule = { ... }: { };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          b = top.children.structural.g.children.system.x86_64-linux.children.nixos.b;
+        in
+        {
+          expr = {
+            keys = builtins.map (entry: entry.key) b.moduleImports.default;
+            levels = builtins.map (entry: entry.level) b.moduleImports.default;
+            direct = builtins.map (entry: entry.direct or null) b.moduleImports.default;
+          };
+          expected = {
+            keys = [
+              "modules.nixos.default"
+              "modules.nixos.fromTop"
+              "modules.nixos.fromG"
+            ];
+            levels = [
+              null
+              [ ]
+              [
+                {
+                  name = "g";
+                  type = "structural";
+                }
+              ]
+            ];
+            direct = [
+              null
+              true
+              true
+            ];
+          };
+        };
+
       # `excludedDefaultModuleImports` removes registered modules from
       # the default selection, matched by registry key, so they never
       # enter the evaluation. On `mkConfiguration` it applies to that
@@ -6204,7 +6299,8 @@ in
       # An exclusion is matched by registry key, so it holds registry
       # entries alone. A module with no registry key, an inline module,
       # given in the `excludedDefaultModuleImports` argument is refused,
-      # and the message names the class and where it was given.
+      # and the message names the class, the argument, and the file and
+      # line number of the argument.
       "test: an exclusion refuses an inline module" =
         let
           inlineLib = caisson.mkLib {
@@ -6236,7 +6332,7 @@ in
           expr = builtins.deepSeq host.moduleImports.selected true;
           expectedError = {
             type = "ThrownError";
-            msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`\\.";
+            msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`, in `[^`]*` at line number [0-9]+\\.";
           };
         };
 
@@ -6253,7 +6349,7 @@ in
         expr = (builtins.elemAt keylessAndKeyedExclusions 0).key;
         expectedError = {
           type = "ThrownError";
-          msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`\\.";
+          msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`, in `[^`]*` at line number [0-9]+\\.";
         };
       };
 
@@ -6373,6 +6469,62 @@ in
           expectedError = {
             type = "EvalError";
             msg = "attribute '[^']*sitee[^']*' missing";
+          };
+        };
+
+      # An exclusion is matched by registry key, and the key of a
+      # module registered in another class matches no entry of the
+      # default. Such an exclusion, given in the argument or in a
+      # container of the configuration above, excludes nothing.
+      "test: an exclusion of a module registered in another class excludes nothing" =
+        let
+          crossLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "cross-class-exclusion";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos.gaming = lib.caisson.nixos.mkModule ({ ... }: { });
+              structural.spare = lib.caisson.structural.mkModule ({ ... }: { });
+            };
+          };
+          top = crossLib.caisson-core.finalizeTop (
+            crossLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forChildren.excludedDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.structural.spare
+                  ];
+                  caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
+                  };
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          rack = top.children.structural.rack;
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = {
+            rack = builtins.map (entry: entry.key) rack.moduleImports.excluded;
+            host = builtins.map (entry: entry.key) host.moduleImports.excluded;
+            rackValue = builtins.isList (builtins.attrNames rack.value.config.caisson);
+            hostSelected = builtins.deepSeq host.moduleImports.selected true;
+          };
+          expected = {
+            rack = [ ];
+            host = [ ];
+            rackValue = true;
+            hostSelected = true;
           };
         };
 
@@ -6572,7 +6724,7 @@ in
           expr = top.children.structural.rack.declaration.tags;
           expectedError = {
             type = "ThrownError";
-            msg = "The `tags` argument of a structural configuration is a list of strings, but\\s+its element number 2 is of type `int`\\.";
+            msg = "The `tags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 2 is of type `int`\\.";
           };
         };
 
@@ -6594,7 +6746,7 @@ in
           expr = top.children.structural.rack.declaration.tags;
           expectedError = {
             type = "ThrownError";
-            msg = "The `extraTags` argument of a structural configuration is a list of strings, but\\s+its element number 2 is of type `int`\\.";
+            msg = "The `extraTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 2 is of type `int`\\.";
           };
         };
 
@@ -6616,7 +6768,7 @@ in
           expr = top.children.structural.rack.declaration.tags;
           expectedError = {
             type = "ThrownError";
-            msg = "The `excludedDefaultTags` argument of a structural configuration is a list of strings, but\\s+its element number 2 is of type `int`\\.";
+            msg = "The `excludedDefaultTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 2 is of type `int`\\.";
           };
         };
 
@@ -6636,7 +6788,7 @@ in
           expr = top.children.structural.rack.declaration.tags;
           expectedError = {
             type = "ThrownError";
-            msg = "The `tags` argument of a structural configuration is a list of strings, but\\s+it is of type `string`\\.";
+            msg = "The `tags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+it is of type `string`\\.";
           };
         };
 
@@ -6658,8 +6810,146 @@ in
           expr = top.children.structural.rack.declaration.tags;
           expectedError = {
             type = "ThrownError";
-            msg = "The `excludedDefaultTags` argument of a structural configuration is a list of strings";
+            msg = "The `excludedDefaultTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings";
           };
+        };
+
+      # A tag argument is needed neither to find the configurations
+      # nor to evaluate one, so a refused tag argument is confined as
+      # a refused module selection is: each value read from the
+      # outputs of the configuration fails with the refusal, which
+      # names the argument, the class, and the file and line number of
+      # the argument.
+      "test: a tags argument that is not a list of strings fails the configuration's outputs" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural.rack.value.config.caisson;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `tags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 2 is of type `int`";
+          };
+        };
+
+      "test: an extraTags argument that is not a list of strings fails the configuration's outputs" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                extraTags = [ 1 ];
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural.rack.value.config.caisson;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `extraTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 1 is of type `int`";
+          };
+        };
+
+      "test: an excludedDefaultTags argument that is not a list of strings fails the configuration's outputs" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                excludedDefaultTags = "web";
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural.rack.value.config.caisson;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `excludedDefaultTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+it is of type `string`";
+          };
+        };
+
+      # A NixOS configuration gets its modules through the module
+      # list the nixos integration composes, which holds the refusal
+      # of a tag argument too.
+      "test: a tags argument of a NixOS configuration that is not a list of strings fails its outputs" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                tags = [ 1 ];
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.system.x86_64-linux.children.nixos.host.value.config.caisson;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `tags` argument of a nixos configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 1 is of type `int`";
+          };
+        };
+
+      # The refusal of a tag argument fails only the outputs of the
+      # configuration that passes it: the outputs of its parent and of
+      # its siblings evaluate.
+      "test: a refused tags argument does not fail the outputs of the parent or a sibling" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [
+                  "web"
+                  1
+                ];
+              };
+              caisson.children.structural.shelf = lib.caisson.structural.mkConfiguration { };
+            }
+          );
+        in
+        {
+          expr = {
+            top = builtins.isList (builtins.attrNames top.value.config.caisson);
+            sibling = builtins.isList (builtins.attrNames top.children.structural.shelf.value.config.caisson);
+          };
+          expected = {
+            top = true;
+            sibling = true;
+          };
+        };
+
+      # The `moduleImports` account is the account of the module
+      # selection, which a refused tag argument does not fail.
+      "test: a refused tags argument does not fail the moduleImports account" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.deepSeq top.children.structural.rack.moduleImports.selected true;
+          expected = true;
         };
 
       # Each declared child has a declaration, the inputs of its
