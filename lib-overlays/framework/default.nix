@@ -20,9 +20,10 @@
 # overlay writes nothing under `lib.caisson-core`.
 #
 # `mkLib` is the one shadow: `lib.caisson.mkLib` replaces caisson-core's
-# mirrored `mkLib`. It calls that `mkLib` with defaults added, and it
-# refuses a package config of any integration other than nixpkgs,
-# which caisson-core's `mkLib` accepts. Several of its arguments are
+# mirrored `mkLib`. It calls that `mkLib` with the arguments the call
+# gives. It adds a default for `conventions` where the call leaves
+# `conventions` out, and one for `pkgSets` where the call leaves
+# `pkgSets` out and has no `conventions`. Several of its arguments are
 # functions of a library that is still being built (`libOverlays`
 # receives a library that holds caisson-core alone, before any overlay
 # of caisson is composed). `lib.caisson.mkLib` hands each of those
@@ -40,13 +41,16 @@
 # `conventions` (conventions.nix) gives those functions for the
 # directories under the path of a root, whatever pins it, and a
 # `pkgSets` that declares a package config for each configuration
-# under configs/nixpkgs. `lib.caisson.mkLib` takes it as `conventions`
+# under configs/nixpkgs, or the package config `default`
+# (default-pkg-sets.nix) where that directory registers nothing.
+# `lib.caisson.mkLib` takes it as `conventions`
 # where a call gives a root with a path and leaves `conventions` out,
 # and calls it with `root.path`. A call turns that off with
 # `conventions = null`, and a call with no root gets no `conventions`.
 # `lib.caisson.mkLib` hands the functions it returns their library as
-# it hands those of the call, and gives the package config `default`
-# where neither declares one. `lib.caisson.root` is the root of the
+# it hands those of the call. A call with no `conventions` that leaves
+# `pkgSets` out gets the package config `default`.
+# `lib.caisson.root` is the root of the
 # library, as its manifest records it, so an argument that extends a
 # registry reads `lib.caisson.root.path`.
 #
@@ -66,6 +70,7 @@ let
   callConsumerFlake = builtins.import ./call-consumer-flake.nix;
   realizeInputs = builtins.import ./realize-inputs.nix;
   conventions = builtins.import ./conventions.nix;
+  defaultPkgSets = builtins.import ./default-pkg-sets.nix;
 
   # Every name of `lib.caisson-core`, under the same name, each value
   # read from `lib.caisson-core` of the same library when it is used.
@@ -440,70 +445,6 @@ let
     "pkgSets"
   ];
 
-  # The package configs of a composition. Where `pkgSets` is left out,
-  # is null, or returns an empty attribute set, the composition has the package
-  # config `default`, `lib.caisson.nixpkgs.mkConfiguration { }`: the
-  # source resolved under the `nixpkgs` key, built for the systems of
-  # the mkLib call, with the default selections of the `nixpkgsConfig`
-  # class and of the package overlays. A composition that composes no
-  # nixpkgs integration, resolves no `nixpkgs` source or declares no
-  # `systems` has no package configs.
-  withImpliedPkgSet =
-    declared: lib:
-    let
-      sets = declared lib;
-      nixpkgs = (lib.caisson or { }).nixpkgs or null;
-    in
-    if
-      sets == { }
-      && nixpkgs != null
-      && lib.caisson-core.ecosystemSrc "nixpkgs" != null
-      && (lib.caisson-core.libManifest.systems or null) != null
-    then
-      { default = nixpkgs.mkConfiguration { }; }
-    else if builtins.isAttrs sets then
-      builtins.mapAttrs (checkedPkgSet lib) sets
-    else
-      sets;
-
-  # A package config is a configuration of the nixpkgs integration. An
-  # entry of `pkgSets` that holds another integration as `type` is
-  # refused before it is finalized, with its name and that integration.
-  # A plain function of `{ name, parent }` holds no `type`, so its
-  # integration is read from what finalizing it returns
-  # (`lib.caisson.integrations.typeOfFinalized`). Anything else is
-  # passed as given, for caisson-core to refuse.
-  checkedPkgSet =
-    lib: name: entry:
-    let
-      refusal =
-        type:
-        throw ''
-          mkLib: `pkgSets.${name}` is a ${type} configuration. A package config is a
-          configuration of the nixpkgs integration, as `lib.caisson.nixpkgs.mkConfiguration`
-          returns it.
-        '';
-      typeOfFinalized = ((lib.caisson or { }).integrations or { }).typeOfFinalized or (_: null);
-      isPlainConfiguration =
-        builtins.isFunction entry
-        &&
-          builtins.functionArgs entry == {
-            name = false;
-            parent = false;
-          };
-    in
-    if builtins.isAttrs entry && entry ? __functor && builtins.isString (entry.type or null) then
-      if entry.type == "nixpkgs" then entry else refusal entry.type
-    else if isPlainConfiguration then
-      { name, parent }:
-      let
-        finalized = entry { inherit name parent; };
-        type = typeOfFinalized finalized;
-      in
-      if type == null || type == "nixpkgs" then finalized else refusal type
-    else
-      entry;
-
   # The library arguments of `set` that are functions, each handed its
   # library with the names under `caisson`. A name `set` does not hold
   # stays out, and a value that is not a function is passed as given.
@@ -525,17 +466,12 @@ let
       ) libraryArguments
     );
 
-  # `pkgSets` as caisson-core takes it: a function gives the package
-  # config `default` where it returns none, and anything else is passed
-  # as given, so the errors of caisson-core stay as they are.
-  impliedPkgSets =
-    declared: if builtins.isFunction declared then withImpliedPkgSet declared else declared;
-
   # `lib.caisson.mkLib`, caisson's shadow of caisson-core's `mkLib`:
   # it calls that `mkLib` with the call's arguments, each library
-  # argument handed the names under `lib.caisson`, with
-  # `conventions` where a root has a path, and with the package config
-  # `default` where none is declared.
+  # argument handed the names under `lib.caisson`. A call that leaves
+  # `conventions` out gets `lib.caisson.conventions` where a root has
+  # a path. A call with no `conventions` that leaves `pkgSets` out gets
+  # the package config `default` that default-pkg-sets.nix gives.
   mkLibIn =
     lib: args:
     lib.caisson-core.mkLib (
@@ -558,38 +494,20 @@ let
             else
               null;
           # `conventions` as caisson-core calls it: the functions it
-          # returns are handed their library as those of the call are,
-          # and its `pkgSets`, or no `pkgSets` where it gives none,
-          # gives the package config `default` where it declares none.
-          # A result that is not an attribute set is passed as given, for
-          # caisson-core to refuse.
+          # returns are handed their library as those of the call are.
+          # A result that is not an attribute set is passed as given,
+          # for caisson-core to refuse.
           conventions =
             path:
             let
               result = given path;
-              withNames = presentedArguments result;
             in
-            if !builtins.isAttrs result then
-              result
-            else
-              withNames
-              // {
-                pkgSets = impliedPkgSets (
-                  if (withNames.pkgSets or null) == null then _: { } else withNames.pkgSets
-                );
-              };
+            if builtins.isAttrs result then presentedArguments result else result;
           withConventions = builtins.isFunction given;
         in
         presented
         // (if withConventions then { inherit conventions; } else { })
-        // (
-          if (presented.pkgSets or null) != null then
-            { pkgSets = impliedPkgSets presented.pkgSets; }
-          else if withConventions then
-            { }
-          else
-            { pkgSets = withImpliedPkgSet (_: { }); }
-        )
+        // (if args ? pkgSets || withConventions then { } else { pkgSets = defaultPkgSets; })
     );
 
 in
