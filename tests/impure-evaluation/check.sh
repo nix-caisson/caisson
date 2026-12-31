@@ -165,6 +165,7 @@ cat > "$selfAsInputs/flake.nix" <<EOF
           flake-parts = /. + "$FLAKE_PARTS";
         };
         root = base.caisson.roots.flake self ./.;
+        projects = _dependencies: { };
         name = "probe";
         systems = [ "x86_64-linux" ];
         modules = _: base.caisson-core.libManifest.modules;

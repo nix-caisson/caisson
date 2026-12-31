@@ -303,6 +303,7 @@ let
           (lib.caisson.mkLib {
             dependencies = pins.flake pinsFlakeInputs;
             root = roots.flake pinsFlakeInputs ./fixtures/pins-flake;
+            projects = _dependencies: { };
             upgrades.nixpkgs = {
               updater = "tag";
               args.pattern = "^[0-9]{2}\\.[0-9]{2}$";
@@ -337,6 +338,7 @@ let
               nixpkgs = pinsFlakeInputs.nixpkgs;
             };
             root = roots.flake { self = throw "self forced"; } ./fixtures/pins-flake;
+            projects = _dependencies: { };
             upgrades.nixpkgs.updater = "release";
           }).caisson-core.libManifest;
       in
@@ -357,6 +359,7 @@ let
           (lib.caisson.mkLib {
             dependencies = pins.flake pinsFlakeInputs;
             root = roots.flake pinsFlakeInputs ./fixtures/pins-flake;
+            projects = _dependencies: { };
             upgrades = {
               nixpkgs.updater = "release";
               follower.updater = "tag";
