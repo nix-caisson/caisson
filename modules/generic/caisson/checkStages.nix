@@ -29,8 +29,11 @@ in
       nothing about how to build them: a stage holds when every check it
       selects has been built. Stages are declared in the caisson top,
       the outermost configuration in the project. A stage declared in a
-      configuration nested in the caisson top is refused. The derivation
-      for each check in that configuration fails with the refusal, and
+      configuration nested in the caisson top is refused, unless the
+      configuration is a deferred configuration or is nested in a
+      deferred configuration, which the caisson top does not evaluate.
+      The derivation for each check in that configuration fails with
+      the refusal, and
       so does its entry in the check record. The check names are read,
       and the checks in the other configurations evaluate. A nested
       configuration that declares a stage and has no enabled check fails

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
 # The checks a caisson top publishes: the checks gathered from the
-# caisson top and from the configurations nested in the caisson top,
+# caisson top and from the configurations nested in the caisson top
+# other than a package config, a deferred configuration, or a
+# configuration nested in a deferred configuration (`checkNodesOf`),
 # `outputs.checks` of its manifest, as
 # `caisson.exportedChecks` selects them. A structural caisson top returns
 # them as its `checks`, and the flake-parts integration publishes them

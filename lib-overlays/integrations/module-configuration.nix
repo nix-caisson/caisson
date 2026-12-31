@@ -100,7 +100,9 @@ in
       option then decide. caisson reads the options under `caisson` in
       each configuration of that integration with the check on. A
       refusal or a misspelled option in any such configuration fails
-      every output of the caisson top it is nested in.
+      every output of the caisson top it is nested in, unless the
+      configuration is a deferred configuration or is nested in a
+      deferred configuration, which the caisson top does not evaluate.
     - `modules` is the list of modules that the evaluator received, in
       that order. The builder records a `declaration` event in the
       manifest history for each element (see

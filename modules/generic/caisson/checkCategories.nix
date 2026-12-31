@@ -29,12 +29,15 @@ in
 
       The option holds the check categories this configuration declares,
       by name. A category declared by the caisson top, or by any
-      configuration nested in the caisson top, is declared for every
-      check the caisson top gathers. So is a category that the test
-      caisson top of an enabled `caisson.checks` entry with a `top`
-      declares. Such a category has the `description` and `volatile`
-      that the test caisson top gives it, as its
-      `caisson.manifest.checkCategories` records them. The manifest that
+      configuration nested in the caisson top other than a package
+      config, a deferred configuration, or a configuration nested in a
+      deferred configuration, is declared for every check the caisson
+      top gathers (see
+      [Deferred configurations](lib.md#deferred-configurations)). So
+      is a category that the test caisson top of an enabled
+      `caisson.checks` entry with a `top` declares. Such a category has
+      the `description` and `volatile` that the test caisson top gives
+      it, as its `caisson.manifest.checkCategories` records them. The manifest that
       the caisson top publishes as `caisson.manifest` holds every
       category declared for its checks as `checkCategoryRecord`, by
       name. Each category there has its `description` and its
