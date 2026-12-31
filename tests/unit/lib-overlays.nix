@@ -11225,7 +11225,7 @@ in
         expr = refusal { caisson = { }; };
         expectedError = {
           type = "ThrownError";
-          msg = "mkLib expects `projects` to be a function of `dependencies` returning\n *the consumed projects keyed by project name,\n *`dependencies: \\{ inherit \\(dependencies\\) my-dep; \\}`, but got a\n *set";
+          msg = "mkLib expects `projects` to be a function of `dependencies` returning\n *the consumed projects keyed by project name,\n *`dependencies: \\{ inherit \\(dependencies\\) my-dep; \\}`, but got\n *a set";
         };
       };
 
