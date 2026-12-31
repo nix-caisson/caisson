@@ -1733,6 +1733,38 @@ in
       };
     };
 
+    # A relative string is not a source tree. Its refusal fails only
+    # the configuration it selects the source of: the outputs of the
+    # caisson top that do not read that configuration evaluate.
+    "test: an ecosystem source that is not a source tree fails only its configuration" = {
+      expr =
+        let
+          top = (mkTestLib { systems = [ "x86_64-linux" ]; }).caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.flake-parts.inner = lib.caisson.flake-parts.mkConfiguration {
+                  ecosystemSrc = _dependencies: "not-a-source";
+                  configModule = {
+                    systems = [ "x86_64-linux" ];
+                  };
+                };
+              };
+          };
+        in
+        {
+          modules = builtins.isList (builtins.attrNames top.modules);
+          registries = top.checks.x86_64-linux ? registries;
+          inner = (builtins.tryEval top.caisson.manifest.children.flake-parts.inner.value).success;
+        };
+      expected = {
+        modules = true;
+        registries = true;
+        inner = false;
+      };
+    };
+
     "test: modules.flake attrset receives working modules in flake-parts.mkTopConfiguration" = {
       expr =
         let
@@ -2348,6 +2380,66 @@ in
         outputs ? checks;
       expected = true;
     };
+
+    # A structural caisson top returns the registry parts of
+    # `caisson.exports`. A flake-parts caisson top keeps the flake
+    # outputs in their upstream shapes and has those parts only in its
+    # manifest, in its `lib` output and its `caisson.manifest` output.
+    "test: a structural caisson top returns the registry exports and a flake-parts caisson top has them in its manifest" =
+      {
+        expr =
+          let
+            myLib = mkTestLib { systems = [ "x86_64-linux" ]; };
+            parts = [
+              "evalDataDirs"
+              "libOverlays"
+              "modules"
+              "pkgOverlays"
+              "sourceDirs"
+            ];
+            structural = myLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = { };
+            };
+            flake = myLib.caisson.flake-parts.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                systems = [ "x86_64-linux" ];
+              };
+            };
+            held = set: builtins.filter (name: set ? ${name}) parts;
+          in
+          {
+            structural = held structural;
+            flake = held flake;
+            libManifest = held flake.lib.caisson-core.evalManifest.outputs.exports;
+            outputManifest = held flake.caisson.manifest.outputs.exports;
+          };
+        expected = {
+          structural = [
+            "evalDataDirs"
+            "libOverlays"
+            "modules"
+            "pkgOverlays"
+            "sourceDirs"
+          ];
+          flake = [ "modules" ];
+          libManifest = [
+            "evalDataDirs"
+            "libOverlays"
+            "modules"
+            "pkgOverlays"
+            "sourceDirs"
+          ];
+          outputManifest = [
+            "evalDataDirs"
+            "libOverlays"
+            "modules"
+            "pkgOverlays"
+            "sourceDirs"
+          ];
+        };
+      };
   };
 
   errorPaths = {
