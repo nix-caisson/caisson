@@ -499,8 +499,10 @@
             configurations under `caisson.children.nixos`. When null,
             the configuration registered under the configuration's
             name in `configs/caisson-colmena`. A configuration with
-            nothing registered under its name is refused. Pass
-            `configModule = { };` for none.
+            nothing registered under its name is refused. A caisson top
+            whose `mkLib` call passes no `name` is not refused when
+            nothing is registered for the integration, and has no config
+            module. Pass `configModule = { };` for none.
 
           `system` (Null | String; default `null`)
 
@@ -587,7 +589,10 @@
             # configuration's name
             # (`lib.caisson.configs.caisson-colmena.<name>`). A
             # configuration with nothing registered under its name is
-            # refused. Pass `configModule = { };` for none.
+            # refused. A caisson top whose `mkLib` call passes no `name`
+            # is not refused when nothing is registered for the
+            # integration, and has no config module. Pass
+            # `configModule = { };` for none.
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,

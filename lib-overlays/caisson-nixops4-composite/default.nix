@@ -485,8 +485,10 @@
           : The composite's module: its providers and members. When
             null, the configuration registered under its name in
             `configs/caisson-nixops4-composite`. A configuration with
-            nothing registered under its name is refused. Pass
-            `configModule = { };` for none.
+            nothing registered under its name is refused. A caisson top
+            whose `mkLib` call passes no `name` is not refused when
+            nothing is registered for the integration, and has no config
+            module. Pass `configModule = { };` for none.
 
           `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -557,8 +559,10 @@
             # The composite's module: its providers and members. When
             # absent, the configuration registered under the
             # configuration's name. A configuration with nothing
-            # registered under its name is refused. Pass
-            # `configModule = { };` for none.
+            # registered under its name is refused. A caisson top whose
+            # `mkLib` call passes no `name` is not refused when nothing
+            # is registered for the integration, and has no config
+            # module. Pass `configModule = { };` for none.
             configModule ? null,
             # The package set the composite and its members are
             # evaluated with: a function that receives the package sets

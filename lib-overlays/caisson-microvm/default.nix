@@ -220,8 +220,10 @@
             options and the guests under `caisson.children.nixos`. When
             null, the configuration registered under its name in
             `configs/caisson-microvm`. A configuration with nothing
-            registered under its name is refused. Pass
-            `configModule = { };` for none.
+            registered under its name is refused. A caisson top whose
+            `mkLib` call passes no `name` is not refused when nothing is
+            registered for the integration, and has no config module.
+            Pass `configModule = { };` for none.
 
           `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -296,7 +298,10 @@
             # configuration's name
             # (`lib.caisson.configs.caisson-microvm.<name>`). A
             # configuration with nothing registered under its name is
-            # refused. Pass `configModule = { };` for none.
+            # refused. A caisson top whose `mkLib` call passes no `name`
+            # is not refused when nothing is registered for the
+            # integration, and has no config module. Pass
+            # `configModule = { };` for none.
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,

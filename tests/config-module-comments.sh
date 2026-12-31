@@ -3,10 +3,13 @@
 #
 # Fails when a comment that says what a null or absent `configModule`
 # takes does not say that a configuration with nothing registered
-# under its name is refused. A configuration given no `configModule`
-# takes the configuration registered under its name, and is refused
-# when nothing is registered there, unless it passes
-# `configModule = { };`.
+# under its name is refused, or does not name the caisson top that is
+# not refused. A configuration given no `configModule` takes the
+# configuration registered under its name, and is refused when
+# nothing is registered there, unless it passes `configModule = { };`.
+# A caisson top whose `mkLib` call passes no `name` is not refused
+# when nothing is registered for its integration, and has no config
+# module.
 #
 #   tests/config-module-comments.sh [<root>]
 #
@@ -16,9 +19,11 @@
 # "When it is null", or "When `configModule` is null", followed by
 # "the configuration registered under" or "the config module is the
 # configuration registered under", is a `configModule` comment. It
-# and the 200 characters after it must contain "nothing registered
-# under its name is refused". A file that declares `configModule ?
-# null` must hold at least one such comment. Two files are exempt:
+# and the 400 characters after it must contain "nothing registered
+# under its name is refused. A caisson top whose `mkLib` call passes
+# no `name` is not refused when nothing is registered for the
+# integration, and has no config module". A file that declares
+# `configModule ? null` must hold at least one such comment. Two files are exempt:
 # structural, whose nested configurations take no module when none is
 # registered, and nixpkgs, whose package config `default` takes none.
 set -euo pipefail
@@ -44,9 +49,9 @@ for file in lib-overlays/*/default.nix; do
         rest = text
         while (match(rest, pattern)) {
           found++
-          window = substr(rest, RSTART, RLENGTH + 200)
-          if (window !~ /nothing registered under its name is refused/) {
-            printf "%s: a `configModule` comment does not say that a configuration with nothing registered is refused: %s\n", file, substr(window, 1, 160)
+          window = substr(rest, RSTART, RLENGTH + 400)
+          if (index(window, "nothing registered under its name is refused. A caisson top whose `mkLib` call passes no `name` is not refused when nothing is registered for the integration, and has no config module") == 0) {
+            printf "%s: a `configModule` comment does not say that a configuration with nothing registered is refused, and that a caisson top with no name is not: %s\n", file, substr(window, 1, 160)
           }
           rest = substr(rest, RSTART + RLENGTH)
         }
@@ -63,7 +68,7 @@ for file in lib-overlays/*/default.nix; do
 done
 
 if [ "$failures" -ne 0 ]; then
-  echo "config-module-comments: $failures file(s) have a configModule comment that does not say a configuration with nothing registered is refused"
+  echo "config-module-comments: $failures file(s) have a configModule comment that does not say a configuration with nothing registered is refused, and that a caisson top with no name is not"
   exit 1
 fi
-echo "config-module-comments: every configModule comment says a configuration with nothing registered is refused"
+echo "config-module-comments: every configModule comment says a configuration with nothing registered is refused, and that a caisson top with no name is not"

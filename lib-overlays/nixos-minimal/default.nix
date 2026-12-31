@@ -125,7 +125,9 @@
                 module is the configuration registered under the
                 configuration name, `lib.caisson.configs.nixos-minimal.<name>`.
                 A configuration with nothing registered under its name is
-                refused.
+                refused. A caisson top whose `mkLib` call passes no
+                `name` is not refused when nothing is registered for the
+                integration, and has no config module.
 
                 # Inputs
 

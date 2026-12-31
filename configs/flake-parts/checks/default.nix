@@ -518,7 +518,9 @@ in
           '';
           # The `configModule` comment of each integration says that a
           # configuration with nothing registered under its name is
-          # refused (tests/config-module-comments.sh).
+          # refused, and that a caisson top whose `mkLib` call passes no
+          # `name` is not refused when nothing is registered for the
+          # integration (tests/config-module-comments.sh).
           config-module-comments = pkgs.runCommand "config-module-comments" { } ''
             bash ${rootSource}/tests/config-module-comments.sh ${rootSource}
             touch $out

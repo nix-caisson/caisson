@@ -1123,7 +1123,10 @@
           : The home-manager configuration's module. When it is
             null, the configuration registered under its name. A
             configuration with nothing registered under its name is
-            refused. Pass `configModule = { };` for none. Further
+            refused. A caisson top whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none. Further
             modules of the class come from `moduleImports`.
 
           `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
@@ -1228,7 +1231,10 @@
             # absent, the configuration registered under its name
             # (`lib.caisson.configs.home-manager.<name>`). A
             # configuration with nothing registered under its name is
-            # refused. Pass `configModule = { };` for none.
+            # refused. A caisson top whose `mkLib` call passes no `name`
+            # is not refused when nothing is registered for the
+            # integration, and has no config module. Pass
+            # `configModule = { };` for none.
             # Further modules of the class are selected with
             # `moduleImports`, from the registry. home-manager's module
             # list belongs to the entry point: mkConfiguration
