@@ -792,11 +792,11 @@ in
 
   # A check that names a category declared only in a deferred
   # configuration is refused, and the refusal names the deferred
-  # configurations the caisson top holds, whose categories do not
+  # configurations nested in the caisson top, whose categories do not
   # count. The `message` stands three lines above `value`, so the code
   # that the error shows around `value` leaves the message out.
   undeclaredCategoryNamesDeferredConfigurations = {
-    message = "does not count. The caisson top holds the deferred configuration at children.caisson-nixops4-composite.deploy";
+    message = "does not count. The caisson top nests the deferred configuration at children.caisson-nixops4-composite.deploy";
     # The check `boots` of `inner` names `hardware`, which only the
     # composite `deploy` declares.
     value =

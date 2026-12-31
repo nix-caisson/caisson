@@ -35,8 +35,8 @@ All checks are declared in the **checks configuration**
 3. Defines the resulting `checks.<system>` attrsets, plus a few inline checks
    and the `eval-weight` check, as its `checks` under `perSystem`
 
-The checks of the checks configuration are gathered into the `checks` output of
-the caisson top, so `nix flake check` runs everything the checks configuration
+The caisson top gathers the checks of the checks configuration into its
+`checks` output, so `nix flake check` runs everything the checks configuration
 defines.
 
 ## The Checks Configuration

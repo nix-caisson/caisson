@@ -17,8 +17,8 @@
 # the integrations of caisson. Registered under the
 # class-free `generic` class
 # (flake-parts' name for a module any class may import). The `core`
-# module of every class that has one imports this entry; those of `structural` and
-# `flake` also add `perSystem`. What the modules declared here need
+# module of every class that has one imports this entry; those of
+# `structural` and `flake` also add `perSystem`. What the modules declared here need
 # comes through `lib`, the composed library in specialArgs.
 #
 # In a module evaluation whose library is not a caisson composition the

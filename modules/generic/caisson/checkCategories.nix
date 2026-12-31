@@ -35,9 +35,9 @@ in
       top gathers (see
       [Deferred configurations](lib.md#deferred-configurations)). So
       is a category that the test caisson top of an enabled
-      `caisson.checks` entry with a `top` declares. Such a category has the `description` and `volatile`
-      that the test caisson top gives it, as its
-      `caisson.manifest.checkCategories` records them. The manifest that
+      `caisson.checks` entry with a `top` declares. Such a category has
+      the `description` and `volatile` that the test caisson top gives
+      it, as its `caisson.manifest.checkCategories` records them. The manifest that
       the caisson top publishes as `caisson.manifest` holds every
       category declared for its checks as `checkCategoryRecord`, by
       name. Each category there has its `description` and its

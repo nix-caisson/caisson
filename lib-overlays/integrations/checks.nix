@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
 # The checks of a configuration and of a caisson top: the checks every
-# configuration other than a package config gets, the checks gathered from the configurations
-# nested in a configuration, the `checks` output, and the check record.
+# configuration other than a package config gets, the checks gathered
+# from the configurations nested in a configuration, the `checks`
+# output, and the check record.
 {
   final,
   closure-lib,
@@ -577,11 +578,11 @@ in
     ) declared
   ) { };
 
-  # The direct child configurations of the configuration of
-  # `manifest`, as `{ gathered; deferred; }`. `gathered` holds those
-  # whose checks are gathered: its children, those evaluated per
-  # system inside their systems included, each with its attribute
-  # name and its path from `manifest`. The entry of a deferred
+  # The direct child configurations of the configuration that
+  # `manifest` describes, as `{ gathered; deferred; }`. `gathered`
+  # holds those whose checks are gathered: its children, those
+  # evaluated per system inside their systems included, each with its
+  # attribute name and its path from `manifest`. The entry of a deferred
   # configuration is left out of `gathered`, since nothing in a
   # deferred configuration is evaluated before its args are given.
   # `deferred` holds those entries, in the same shape, so a refusal
@@ -679,9 +680,9 @@ in
       child: checkNodesUnder (namePath ++ child.namePath) child.manifest
     ) (checkChildrenOf manifest).gathered;
 
-  # The paths of the deferred configurations that the configurations
-  # of `nodes`, a list from `checkNodesOf`, hold. Nothing in them is
-  # evaluated, so their categories and checks do not count.
+  # The paths of the deferred configurations nested directly in the
+  # configurations in `nodes`, a list from `checkNodesOf`. Nothing in
+  # them is evaluated, so their categories and checks do not count.
   deferredPathsOf =
     nodes:
     builtins.concatMap (
@@ -723,11 +724,10 @@ in
   # The categories are those the configurations declare, together
   # (`categoriesUnion`). An entry is refused when it is read in
   # three cases: no configuration the caisson top gathers checks
-  # from declares its category, its
-  # category is declared with different properties, or `staged`
-  # holds. The names of the checks are read without the entries,
-  # so the derivation of a refused check fails and the other checks
-  # evaluate. Checks that still share a published name for a system
+  # from declares its category, its category is declared with
+  # different properties, or `staged` holds. The names of the checks
+  # are read without the entries, so the derivation of a refused check
+  # fails and the other checks evaluate. Checks that still share a published name for a system
   # are refused where the names are read.
   gatheredChecksOf =
     manifest:
@@ -737,8 +737,8 @@ in
       # path of `nodes` starts with.
       gatheringPath = final.caisson-core.namePathOf manifest;
       categories = categoriesUnion (builtins.map (node: node.manifest.checkCategories or { }) nodes);
-      # The deferred configurations the nodes hold, which the refusal
-      # of an undeclared category names.
+      # The deferred configurations nested in the nodes, which the
+      # refusal of an undeclared category names.
       deferredPaths = deferredPathsOf nodes;
       systems = unique (
         builtins.concatMap (node: builtins.attrNames (node.manifest.checks or { })) nodes
@@ -821,7 +821,7 @@ in
                 ""
               else
                 ''
-                  A category declared in a deferred configuration, or in a configuration nested in a deferred configuration, does not count. The caisson top holds the deferred ${
+                  A category declared in a deferred configuration, or in a configuration nested in a deferred configuration, does not count. The caisson top nests the deferred ${
                     if builtins.length deferredPaths == 1 then "configuration" else "configurations"
                   } at ${builtins.concatStringsSep ", " (builtins.map showNamePath deferredPaths)}.
                 ''

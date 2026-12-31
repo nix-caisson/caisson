@@ -32,8 +32,8 @@ in
       configuration nested in the caisson top is refused, unless the
       configuration is a deferred configuration or is nested in a
       deferred configuration, which the caisson top does not evaluate.
-      The derivation
-      for each check in that configuration fails with the refusal, and
+      The derivation for each check in that configuration fails with
+      the refusal, and
       so does its entry in the check record. The check names are read,
       and the checks in the other configurations evaluate. A nested
       configuration that declares a stage and has no enabled check fails

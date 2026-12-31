@@ -9142,7 +9142,7 @@ in
       };
 
       # The refusal says which configurations' categories count. A
-      # caisson top that holds no deferred configuration gets no
+      # caisson top that nests no deferred configuration gets no
       # sentence about deferred configurations.
       "test: an undeclared category is refused as declared by no configuration the caisson top gathers checks from" =
         {
