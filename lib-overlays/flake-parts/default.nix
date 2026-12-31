@@ -322,38 +322,33 @@
 
       configuration =
         args:
-        final.caisson.integrations.mkModuleConfiguration (
-          {
-            selection = {
-              class = "flake";
-              inherit args;
-            };
-            type = "flake-parts";
-            defaultPkgs = args.defaultPkgs or null;
-            # A flake-parts configuration checks that each package of its
-            # `packages` output builds, for each system: the check of the
-            # package `foo` is `foo-package`. `nix flake check` evaluates
-            # the packages of a flake and builds none of them, so a
-            # package that is published and never built is checked here.
-            checks =
-              { outputs, system, ... }:
-              builtins.listToAttrs (
-                builtins.map (name: {
-                  name = "${name}-package";
-                  value = {
-                    derivation = outputs.flake.packages.${system}.${name};
-                    category = "build";
-                    description = "the package `${name}` of the flake builds";
-                  };
-                }) (outputs.packageNames.${system} or [ ])
-              );
-            evaluate = evaluate args;
-          }
-          # Passed only where the configuration is given dependencies
-          # that are not null, the default, since the argument being
-          # present decides the fields of the manifest.
-          // (if (args.dependencies or null) != null then { inherit (args) dependencies; } else { })
-        );
+        final.caisson.integrations.mkModuleConfiguration {
+          selection = {
+            class = "flake";
+            inherit args;
+          };
+          type = "flake-parts";
+          defaultPkgs = args.defaultPkgs or null;
+          # A flake-parts configuration checks that each package of its
+          # `packages` output builds, for each system: the check of the
+          # package `foo` is `foo-package`. `nix flake check` evaluates
+          # the packages of a flake and builds none of them, so a
+          # package that is published and never built is checked here.
+          checks =
+            { outputs, system, ... }:
+            builtins.listToAttrs (
+              builtins.map (name: {
+                name = "${name}-package";
+                value = {
+                  derivation = outputs.flake.packages.${system}.${name};
+                  category = "build";
+                  description = "the package `${name}` of the flake builds";
+                };
+              }) (outputs.packageNames.${system} or [ ])
+            );
+          evaluate = evaluate args;
+          dependencies = args.dependencies or null;
+        };
 
       integration = final.caisson.integrations.mkIntegration {
         name = "flake-parts";

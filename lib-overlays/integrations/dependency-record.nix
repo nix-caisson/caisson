@@ -60,8 +60,6 @@ in
             configuration is the caisson top. Pass the dependencies of the caisson top
             to mkLib.
           ''
-        else if dependencies == null then
-          { }
         else if builtins.isAttrs dependencies then
           dependencies
         else

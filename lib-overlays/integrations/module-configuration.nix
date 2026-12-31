@@ -443,13 +443,13 @@ in
 
     : Pinned dependencies that the configuration adds to its parent
       configuration's dependencies, in the shape a pin reader returns them.
-      The flake-parts integration passes them from the `dependencies`
-      argument of its `mkConfiguration`, and an integration that
-      passes none leaves the argument out. The manifest of a
-      configuration given the argument records `dependencies` and
-      `shadowedDependencies`. Its value is read when those fields are
-      read, so a configuration whose manifest nothing reads reads no
-      pin file.
+      The flake-parts integration passes the `dependencies` argument
+      of its `mkConfiguration`, null by default. The other
+      integrations leave the argument out. The manifest of a
+      configuration given dependencies that are not null records
+      `dependencies` and `shadowedDependencies`. The argument is read
+      when those fields are read, so a configuration whose manifest
+      nothing reads reads no pin file.
 
     `evaluate` ({ lib :: Lib; manifest :: Manifest; crossChildFull? :: Null | Manifest; } -> AttrSet; _required_)
 
@@ -594,7 +594,7 @@ in
       ]
       ++ (if selection == null then [ ] else [ "moduleImports" ])
       ++ (
-        if args ? dependencies then
+        if dependencies != null then
           [
             "dependencies"
             "shadowedDependencies"
@@ -1361,7 +1361,7 @@ in
               # The dependencies the configuration and its child
               # configurations at any depth are evaluated with.
               // (
-                if args ? dependencies then
+                if dependencies != null then
                   dependencyRecordOf {
                     inherit what dependencies;
                     inherit (given) manifest;
