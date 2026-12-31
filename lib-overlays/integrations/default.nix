@@ -178,19 +178,13 @@
 
     in
     {
-      # The option types the core module of caisson declares its
-      # options with (modules/generic/caisson/types.nix), built on the
-      # library of nixpkgs in this library. caisson-core is written on
-      # builtins alone, and an option type is built on the library of
-      # nixpkgs, so caisson adds the types to the namespace of
-      # caisson-core here, beside the manifests they type.
-      caisson-core = (prev.caisson-core or { }) // {
-        types =
-          ((prev.caisson-core or { }).types or { })
-          // import ../../modules/generic/caisson/types.nix { lib = final; };
-      };
-
       caisson = (prev.caisson or { }) // {
+        # The option types that caisson's core module declares its
+        # options with (modules/generic/caisson/types.nix), built on the
+        # nixpkgs library that this library holds.
+        types =
+          ((prev.caisson or { }).types or { })
+          // import ../../modules/generic/caisson/types.nix { lib = final; };
         integrations = ((prev.caisson or { }).integrations or { }) // {
           inherit (h)
             checkCategoryRecordOf

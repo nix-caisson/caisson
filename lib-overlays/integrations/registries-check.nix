@@ -607,7 +607,7 @@ in
       # quoted where Nix would quote it, and `attribute`, the library
       # attribute under `root` that gives the entry's error.
       registered = final.caisson-core.libManifest or { };
-      manifestRoot = "lib.caisson-core.libManifest";
+      manifestRoot = "lib.caisson.libManifest";
       libRoot = "lib.caisson";
       showName =
         name: if builtins.match "[a-zA-Z_][a-zA-Z0-9_'-]*" name != null then name else builtins.toJSON name;

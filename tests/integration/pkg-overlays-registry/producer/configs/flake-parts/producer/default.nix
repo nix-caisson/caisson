@@ -32,13 +32,13 @@
         assert pkgs.producerCore == "ok";
         # The registry is exported as registered, local entries only.
         assert
-          builtins.attrNames self.lib.caisson-core.evalManifest.outputs.exports.pkgOverlays == [
+          builtins.attrNames self.lib.caisson.evalManifest.outputs.exports.pkgOverlays == [
             "core"
             "default"
             "extra"
             "shared"
           ];
-        assert self.lib.caisson-core.evalManifest.outputs.exports.pkgOverlays.default.key == "default";
+        assert self.lib.caisson.evalManifest.outputs.exports.pkgOverlays.default.key == "default";
         assert
           builtins.attrNames self.overlays == [
             "core"
@@ -57,7 +57,7 @@
             "unnamed"
           ];
         assert !(lib.any (lib.hasInfix "/") (builtins.attrNames (self.modules.flake or { })));
-        assert self.lib.caisson-core.evalManifest.outputs.exports.libOverlays == { };
+        assert self.lib.caisson.evalManifest.outputs.exports.libOverlays == { };
         pkgs.runCommand "pkg-overlays-registry-producer" { } "touch $out";
     };
 }

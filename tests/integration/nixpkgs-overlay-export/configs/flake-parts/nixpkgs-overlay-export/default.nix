@@ -35,7 +35,7 @@
         assert exportedNames == [ "polyfillOnly" ];
         assert !(self.overlays ? internalOnly);
         assert
-          builtins.attrNames self.lib.caisson-core.evalManifest.outputs.exports.pkgOverlays == [
+          builtins.attrNames self.lib.caisson.evalManifest.outputs.exports.pkgOverlays == [
             "polyfillOnly"
           ];
         assert first == second;

@@ -8,11 +8,8 @@ in
     type = types.manifest;
     readOnly = true;
     default =
-      if lib.caisson-core.evalManifest != null then
-        lib.caisson-core.evalManifest
-      else
-        lib.caisson-core.libManifest;
-    defaultText = "the composed library's caisson-core.evalManifest, or its libManifest in a module evaluation that carries none";
+      if lib.caisson.evalManifest != null then lib.caisson.evalManifest else lib.caisson.libManifest;
+    defaultText = "`lib.caisson.evalManifest` of the composed library, or its `lib.caisson.libManifest` in a module evaluation that carries none";
     description = ''
       The manifest of this configuration, which carries the registries
       and declared facts of the composition that the configuration is

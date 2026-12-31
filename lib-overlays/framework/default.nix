@@ -6,21 +6,23 @@
 # the manifests. With these a flake writes `lib.caisson.<name>` for
 # everything it calls and does not have to write `caisson-core`.
 #
-# caisson-core supplies the machinery. This overlay publishes the part
-# of it that a flake calls, under `lib.caisson`, each name being the
-# value of the same name under `lib.caisson-core` in the same library.
-# The registries are the exception: caisson-core keeps them in the
-# manifest of the library, and `lib.caisson.modules`,
+# caisson-core supplies the machinery. `lib.caisson` mirrors all of
+# `lib.caisson-core`: each name of `lib.caisson-core` is a name of
+# `lib.caisson`, and its value is the value of the same name under
+# `lib.caisson-core` in the same library. caisson adds further names.
+# The registries are among them: caisson-core keeps them in the
+# library's manifest, and `lib.caisson.modules`,
 # `lib.caisson.configs`, `lib.caisson.libOverlays`,
 # `lib.caisson.pkgOverlays`, `lib.caisson.evalDataDirs` and
 # `lib.caisson.sourceDirs` read them from there. So does
 # `lib.caisson.dependencies`, the pinned source trees the library was built
-# from, which a registered file reads through its `closure-lib`. The rest of
-# `lib.caisson-core` is what integrations and caisson itself are
-# written on.
+# from, which a registered file reads through its `closure-lib`. This
+# overlay writes nothing under `lib.caisson-core`.
 #
-# `mkLib` is the exception to "the same value": it is the `mkLib` of
-# caisson-core with one thing added. Several of its arguments are
+# `mkLib` is the one shadow: `lib.caisson.mkLib` replaces caisson-core's
+# mirrored `mkLib`. It calls that `mkLib` with defaults added, and it
+# refuses a package config of any integration other than nixpkgs,
+# which caisson-core's `mkLib` accepts. Several of its arguments are
 # functions of a library that is still being built (`libOverlays`
 # receives a library that holds caisson-core alone, before any overlay
 # of caisson is composed). `lib.caisson.mkLib` hands each of those
@@ -65,9 +67,16 @@ let
   realizeInputs = builtins.import ./realize-inputs.nix;
   conventions = builtins.import ./conventions.nix;
 
-  # The names under `lib.caisson`: those above, and the rest read
-  # from `lib.caisson-core`. Each is read when it is used, so a library
-  # that lacks one fails for that name alone.
+  # Every name of `lib.caisson-core`, under the same name, each value
+  # read from `lib.caisson-core` of the same library when it is used.
+  # The names are read from the library too, so the names that each
+  # stage's manifest overlay adds (`withManifests`,
+  # `withEvaluation`) are mirrored, and the manifests a stage fills in
+  # are the ones its mirror holds.
+  mirrorOf = lib: builtins.mapAttrs (name: _: lib.caisson-core.${name}) (lib.caisson-core or { });
+
+  # The names that caisson adds under `lib.caisson`, and its shadow of
+  # `mkLib`, which replace the mirrored name.
   namesIn = lib: {
     inherit
       pins
@@ -76,32 +85,7 @@ let
       callConsumerFlake
       realizeInputs
       ;
-    inherit (lib.caisson-core)
-      # making entries, and reading them from directories
-      mkModule
-      mkModules
-      mkLibOverlay
-      mkLibOverlays
-      mkPkgOverlay
-      mkPkgOverlays
-      mkEvalDataDir
-      mkEvalDataDirs
-      mkSourceDir
-      mkSourceDirs
-      importApply
-      pkgOverlaysFor
-      # the manifests, which are records, and `manifestOf`, which
-      # reads one; each replaces what an earlier overlay put under
-      # its name
-      libManifest
-      pkgsManifest
-      evalManifest
-      manifestOf
-      # what an integration written outside caisson uses
-      finalizeTop
-      elide
-      ecosystemSrc
-      ;
+    # caisson's shadow of `mkLib`: `mkLibIn` below.
     mkLib = mkLibIn lib;
     # the arguments of a mkLib call that the layout settles
     conventions = conventions lib.caisson-core.defaultDirs;
@@ -439,7 +423,7 @@ let
 
   # The library a function argument of mkLib receives, with the names
   # under `caisson` beside whatever the stage already holds there.
-  present = lib: lib // { caisson = namesIn lib // (lib.caisson or { }); };
+  present = lib: lib // { caisson = mirrorOf lib // namesIn lib // (lib.caisson or { }); };
 
   # The arguments of mkLib that are functions of a library being
   # built. One left out, null, or not a function is passed as given,
@@ -547,6 +531,11 @@ let
   impliedPkgSets =
     declared: if builtins.isFunction declared then withImpliedPkgSet declared else declared;
 
+  # `lib.caisson.mkLib`, caisson's shadow of caisson-core's `mkLib`:
+  # it calls that `mkLib` with the call's arguments, each library
+  # argument handed the names under `lib.caisson`, with
+  # `conventions` where a root has a path, and with the package config
+  # `default` where none is declared.
   mkLibIn =
     lib: args:
     lib.caisson-core.mkLib (
@@ -613,7 +602,8 @@ in
     in
     {
       caisson =
-        prevNs
+        mirrorOf final
+        // prevNs
         // namesIn final
         // {
           # The readers merge over what an earlier overlay put under

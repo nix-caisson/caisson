@@ -13,8 +13,8 @@
         # the manifest of the flake, which a flake that lists this
         # flake in `projects` reads.
         assert self.lib.minimal-consumer.marker == "from-the-minimal-consumer-overlay";
-        assert self.lib.caisson-core.evalManifest._type == "caisson-manifest";
-        assert self.lib.caisson-core.evalManifest.outputs ? exports;
+        assert self.lib.caisson.evalManifest._type == "caisson-manifest";
+        assert self.lib.caisson.evalManifest.outputs ? exports;
         pkgs.runCommand "minimal-consumer-success" { } ''
           echo 'minimal consumer composed successfully' > $out
         '';

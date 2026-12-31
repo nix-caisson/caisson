@@ -2400,16 +2400,96 @@ in
     };
   };
 
+  mirror = {
+    # `lib.caisson` holds every name of `lib.caisson-core`, in the
+    # flake's library, in a library a module evaluation runs on, and in
+    # a package set's library. The manifests under `lib.caisson` are
+    # that library's manifests: the configuration's evaluation manifest
+    # and the package set's manifest.
+    "test: lib.caisson mirrors every name of lib.caisson-core" = {
+      expr =
+        let
+          mirrorOf = given: {
+            missing = builtins.filter (name: !(given.caisson ? ${name})) (
+              builtins.attrNames given.caisson-core
+            );
+            manifests = builtins.all (name: given.caisson.${name} == given.caisson-core.${name}) [
+              "evalManifest"
+              "pkgsManifest"
+              "libManifest"
+            ];
+          };
+          composition = mkTestLib {
+            dependencies = mockDependencies // {
+              inherit (inputs) nixpkgs;
+            };
+            name = "mirror";
+            systems = [ "x86_64-linux" ];
+            libOverlays = _lib: {
+              nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+            };
+            pkgSets = lib: { probe = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; }; };
+          };
+          evaluation = composition.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                options.mirror = lib.mkOption { type = lib.types.raw; };
+                config.mirror = mirrorOf lib // {
+                  name = lib.caisson.evalManifest.type;
+                };
+              };
+          };
+          setLib = composition.caisson-core.libManifest.pkgSets.probe.children.nixpkgs.x86_64-linux.value.lib;
+        in
+        {
+          library = mirrorOf lib;
+          evaluation = evaluation.caisson.manifest.value.config.mirror;
+          packageSet = mirrorOf setLib // {
+            name = setLib.caisson.pkgsManifest.name;
+          };
+        };
+      expected = {
+        library = {
+          missing = [ ];
+          manifests = true;
+        };
+        evaluation = {
+          missing = [ ];
+          manifests = true;
+          name = "structural";
+        };
+        packageSet = {
+          missing = [ ];
+          manifests = true;
+          name = "x86_64-linux";
+        };
+      };
+    };
+
+    # caisson adds names under `lib.caisson` alone. The names of
+    # `lib.caisson-core` in a library that composes caisson are the
+    # names of `lib.caisson-core` in a library that composes
+    # caisson-core alone.
+    "test: caisson adds no name to lib.caisson-core" = {
+      expr =
+        let
+          coreAlone = lib.caisson-core.mkLib { dependencies = { }; };
+        in
+        builtins.filter (name: !(coreAlone.caisson-core ? ${name})) (builtins.attrNames lib.caisson-core);
+      expected = [ ];
+    };
+  };
+
   types = {
     "test: libOverlay type accepts a built overlay" = {
-      expr = lib.caisson-core.types.libOverlay.check (
-        mkLibOverlay ({ ... }: { overlay = final: prev: { }; })
-      );
+      expr = lib.caisson.types.libOverlay.check (mkLibOverlay ({ ... }: { overlay = final: prev: { }; }));
       expected = true;
     };
 
     "test: libOverlay type accepts nested imports" = {
-      expr = lib.caisson-core.types.libOverlay.check {
+      expr = lib.caisson.types.libOverlay.check {
         imports = [
           {
             imports = [ ];
@@ -2422,12 +2502,12 @@ in
     };
 
     "test: libOverlay type rejects a bare overlay function" = {
-      expr = lib.caisson-core.types.libOverlay.check (final: prev: { });
+      expr = lib.caisson.types.libOverlay.check (final: prev: { });
       expected = false;
     };
 
     "test: libOverlay type rejects a malformed import" = {
-      expr = lib.caisson-core.types.libOverlay.check {
+      expr = lib.caisson.types.libOverlay.check {
         imports = [ (final: prev: { }) ];
         overlay = final: prev: { };
       };
@@ -2437,7 +2517,7 @@ in
     # Two lib overlays that import each other: a cycle of keys, which
     # caisson-core composes.
     "test: libOverlay type accepts imports that form a cycle of keys" = {
-      expr = lib.caisson-core.types.libOverlay.check cyclicLibOverlays.a;
+      expr = lib.caisson.types.libOverlay.check cyclicLibOverlays.a;
       expected = true;
     };
 
@@ -2453,7 +2533,7 @@ in
             overlay = final: prev: { };
           };
         in
-        lib.caisson-core.types.libOverlay.check (entryNamed "a" "b");
+        lib.caisson.types.libOverlay.check (entryNamed "a" "b");
       expected = true;
     };
 
@@ -2477,7 +2557,7 @@ in
             overlay = final: prev: { };
           };
         in
-        lib.caisson-core.types.libOverlay.check a;
+        lib.caisson.types.libOverlay.check a;
       expected = false;
     };
 
@@ -2500,7 +2580,7 @@ in
             overlay = final: prev: { };
           };
         in
-        lib.caisson-core.types.libOverlay.check (entry 0);
+        lib.caisson.types.libOverlay.check (entry 0);
       expected = true;
     };
 
@@ -2509,7 +2589,7 @@ in
     "test: an exported lib overlay whose imports form a cycle of keys is read" = {
       expr =
         builtins.map (imported: imported.key)
-          (lib.caisson-core.types.libOverlays.merge
+          (lib.caisson.types.libOverlays.merge
             [
               "caisson"
               "exports"
@@ -13493,7 +13573,7 @@ in
           )).children.structural.reader.value.config.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.children\\.structural\\.quiet` was read in the childless evaluation[\\s\\S]*leaves out the child configurations of the structural\\s+configuration[\\s\\S]*Guard such a definition with `!lib\\.caisson-core\\.evalManifest\\.childless`";
+          msg = "`caisson\\.children\\.structural\\.quiet` was read in the childless evaluation[\\s\\S]*leaves out the child configurations of the structural\\s+configuration[\\s\\S]*Guard such a definition with `!lib\\.caisson\\.evalManifest\\.childless`";
         };
       };
 
