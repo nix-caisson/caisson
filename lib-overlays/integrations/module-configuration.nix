@@ -446,8 +446,8 @@ in
       The flake-parts integration passes them from the `dependencies`
       argument of its `mkConfiguration`, and an integration that
       passes none leaves the argument out. The manifest of a
-      configuration given the argument records `dependencies` and
-      `shadowedDependencies`. Its value is read when those fields are
+      configuration given dependencies that are not null records
+      `dependencies` and `shadowedDependencies`. Its value is read when those fields are
       read, so a configuration whose manifest nothing reads reads no
       pin file.
 
@@ -594,7 +594,7 @@ in
       ]
       ++ (if selection == null then [ ] else [ "moduleImports" ])
       ++ (
-        if args ? dependencies then
+        if dependencies != null then
           [
             "dependencies"
             "shadowedDependencies"
@@ -1361,7 +1361,7 @@ in
               # The dependencies the configuration and its child
               # configurations at any depth are evaluated with.
               // (
-                if args ? dependencies then
+                if dependencies != null then
                   dependencyRecordOf {
                     inherit what dependencies;
                     inherit (given) manifest;
