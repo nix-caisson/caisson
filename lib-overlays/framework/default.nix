@@ -464,9 +464,9 @@ let
       # Inputs
 
       Takes an attribute set with these attributes. An argument passed
-      as null is treated as left out, except `conventions` and
-      `pkgSets`. Their defaults apply only to a call that leaves them
-      out.
+      as null is treated as left out, except `conventions`, `pkgSets`,
+      and `projects`. Their defaults apply only to a call that leaves
+      them out.
 
       `dependencies` (AttrSet; _required_)
 
