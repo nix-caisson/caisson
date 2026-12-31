@@ -9141,6 +9141,32 @@ in
         };
       };
 
+      # The refusal says which configurations' categories count. A
+      # caisson top that holds no deferred configuration gets no
+      # sentence about deferred configurations.
+      "test: an undeclared category is refused as declared by no configuration the caisson top gathers checks from" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.children.nixos.nas-1 = nixosConfiguration lib {
+                    caisson.checks.smoke = {
+                      derivation = check "smoke";
+                      category = "undeclared";
+                    };
+                  };
+                }
+              );
+            in
+            top.checks.x86_64-linux.smoke.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^(?![\\s\\S]*deferred)[\\s\\S]*names the category `undeclared`, which no\\s+configuration the caisson top gathers checks from declares\\.\\s+Declare it in";
+          };
+        };
+
       "test: checks that still share a name are refused with their paths" = {
         expr =
           let

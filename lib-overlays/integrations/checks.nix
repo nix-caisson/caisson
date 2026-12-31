@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # The checks of a configuration and of a caisson top: the checks every
-# configuration gets, the checks gathered from the configurations
+# configuration other than a package config gets, the checks gathered from the configurations
 # nested in a configuration, the `checks` output, and the check record.
 {
   final,
@@ -15,6 +15,7 @@ let
     checkNodesOf
     checkNodesUnder
     definitionCodeOf
+    deferredPathsOf
     gatheredChecksOf
     integrationsDeclaringIn
     namedByPath
@@ -577,12 +578,15 @@ in
   ) { };
 
   # The direct child configurations of the configuration of
-  # `manifest` whose checks are gathered: its children, those
-  # evaluated per system inside their systems included, each with
-  # its attribute name and its path from `manifest`. The entry of
-  # a deferred configuration is left out, since nothing in a
+  # `manifest`, as `{ gathered; deferred; }`. `gathered` holds those
+  # whose checks are gathered: its children, those evaluated per
+  # system inside their systems included, each with its attribute
+  # name and its path from `manifest`. The entry of a deferred
+  # configuration is left out of `gathered`, since nothing in a
   # deferred configuration is evaluated before its args are given.
-  # A package config is left out too, since its sets are not checks.
+  # `deferred` holds those entries, in the same shape, so a refusal
+  # can name them. A package config is left out of both, since its
+  # sets are not checks.
   checkChildrenOf =
     manifest:
     let
@@ -614,9 +618,14 @@ in
         ) (builtins.attrNames (node.children or { }))
       ) (builtins.attrNames (children.system or { }));
     in
-    builtins.filter (child: isManifest child.manifest && child.manifest.type != "nixpkgs") (
-      direct ++ bySystem
-    );
+    {
+      gathered = builtins.filter (child: isManifest child.manifest && child.manifest.type != "nixpkgs") (
+        direct ++ bySystem
+      );
+      deferred = builtins.filter (child: final.caisson-core.isDeferred child.manifest) (
+        direct ++ bySystem
+      );
+    };
 
   /**
     The configurations whose checks a configuration gathers, for an
@@ -666,9 +675,18 @@ in
         inherit manifest namePath;
       }
     ]
-    ++ builtins.concatMap (child: checkNodesUnder (namePath ++ child.namePath) child.manifest) (
-      checkChildrenOf manifest
-    );
+    ++ builtins.concatMap (
+      child: checkNodesUnder (namePath ++ child.namePath) child.manifest
+    ) (checkChildrenOf manifest).gathered;
+
+  # The paths of the deferred configurations that the configurations
+  # of `nodes`, a list from `checkNodesOf`, hold. Nothing in them is
+  # evaluated, so their categories and checks do not count.
+  deferredPathsOf =
+    nodes:
+    builtins.concatMap (
+      node: builtins.map (child: node.namePath ++ child.namePath) (checkChildrenOf node.manifest).deferred
+    ) nodes;
 
   # The checks gathered at the configuration of `manifest`, by
   # system and then published name: the checks with `enable` that
@@ -704,7 +722,8 @@ in
   #
   # The categories are those the configurations declare, together
   # (`categoriesUnion`). An entry is refused when it is read in
-  # three cases: no configuration declares its category, its
+  # three cases: no configuration the caisson top gathers checks
+  # from declares its category, its
   # category is declared with different properties, or `staged`
   # holds. The names of the checks are read without the entries,
   # so the derivation of a refused check fails and the other checks
@@ -718,6 +737,9 @@ in
       # path of `nodes` starts with.
       gatheringPath = final.caisson-core.namePathOf manifest;
       categories = categoriesUnion (builtins.map (node: node.manifest.checkCategories or { }) nodes);
+      # The deferred configurations the nodes hold, which the refusal
+      # of an undeclared category names.
+      deferredPaths = deferredPathsOf nodes;
       systems = unique (
         builtins.concatMap (node: builtins.attrNames (node.manifest.checks or { })) nodes
       );
@@ -787,12 +809,24 @@ in
             builtins.seq declared.volatile (entry // { inherit (declared) volatile; })
           )
         else
-          throw ''
-            caisson: the check `${entry.checkName}` of the configuration at ${showNamePath entry.namePath},
-            declared at ${showCode entry.check.code}, names the category `${category}`, which no
-            configuration declares. Declare it in `caisson.checkCategories.${category}`, or name
-            a declared category: ${builtins.concatStringsSep ", " (builtins.attrNames categories)}.
-          '';
+          throw (
+            ''
+              caisson: the check `${entry.checkName}` of the configuration at ${showNamePath entry.namePath},
+              declared at ${showCode entry.check.code}, names the category `${category}`, which no
+              configuration the caisson top gathers checks from declares. Declare it in
+              `caisson.checkCategories.${category}`, or name a declared category: ${builtins.concatStringsSep ", " (builtins.attrNames categories)}.
+            ''
+            + (
+              if deferredPaths == [ ] then
+                ""
+              else
+                ''
+                  A category declared in a deferred configuration, or in a configuration nested in a deferred configuration, does not count. The caisson top holds the deferred ${
+                    if builtins.length deferredPaths == 1 then "configuration" else "configurations"
+                  } at ${builtins.concatStringsSep ", " (builtins.map showNamePath deferredPaths)}.
+                ''
+            )
+          );
       named = namedByPath entries;
       publishFor =
         system:
