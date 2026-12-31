@@ -554,9 +554,7 @@ let
         in
         presented
         // (if withConventions then { inherit conventions; } else { })
-        // (
-          if pkgSetsGiven || withConventions then { } else { pkgSets = withImpliedPkgSet (_: { }); }
-        )
+        // (if pkgSetsGiven || withConventions then { } else { pkgSets = withImpliedPkgSet (_: { }); })
     );
 
 in
