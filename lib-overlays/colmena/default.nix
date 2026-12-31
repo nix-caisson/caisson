@@ -407,15 +407,52 @@
         */
         mkConfiguration =
           {
+            # The hive, in the format colmena reads: `meta`, `defaults`
+            # and a module or list of modules per node. An attribute
+            # set, or a function returning one.
             hive,
+            # The system the colmena configuration is evaluated for,
+            # `"x86_64-linux"`, from the systems in force where it is
+            # declared, or null for none. When the hive names no
+            # `meta.nixpkgs`, `colmena eval` hands its expression the
+            # package set for this system, and the nodes are evaluated
+            # for it. A colmena configuration with neither takes the
+            # system of the evaluating machine for `colmena eval`,
+            # which needs `--impure`.
             system ? null,
+            # The package set the nodes run on when the hive names
+            # none: a function that receives the package sets available
+            # to each, by package config name, and returns the set to
+            # run on. `colmena eval` hands its expression `meta.nixpkgs`,
+            # else the set this selects for the system of the colmena
+            # configuration.
             defaultPkgs ? null,
+            # The colmena flake: a function of the dependencies passed
+            # to mkLib that returns it, `dependencies:
+            # dependencies.colmena`. When absent, resolved from what the
+            # composition declares.
             ecosystemSrc ? null,
+            # The selection over the colmena class of the registry. It
+            # replaces the default of the class, which is every entry
+            # named `default` followed by what the configurations above
+            # added.
             moduleImports ? null,
+            # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the colmena class, matched by registry key: a function of
+            # the configuration's lib,
+            # `lib: [ lib.caisson.modules.colmena.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not remove a module beside `moduleImports`.
             excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
             tags ? null,
+            # Tags added to the tags, whichever apply.
             extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
             excludedDefaultTags ? null,
           }@args:
           configuration args;

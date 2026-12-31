@@ -356,13 +356,40 @@
         */
         mkConfiguration =
           {
+            # The facter configuration's module: `facter.report` or
+            # `facter.reportPath`, and the NixOS configurations that run
+            # on the hardware under `caisson.children.nixos`. When
+            # absent, the configuration registered under the
+            # configuration's name (`lib.caisson.configs.caisson-facter.<name>`),
+            # if any. Further modules of the class are selected with
+            # `moduleImports`, from the registry.
             configModule ? null,
+            # The package set the child configurations of this
+            # configuration run on: a function that receives the package sets available
+            # to each, by package config name, and returns the set to
+            # run on.
             defaultPkgs ? null,
+            # The selection over the caisson-facter class of the
+            # registry. It replaces the default of the class, which is
+            # every entry named `default` followed by what the
+            # configurations above added.
             moduleImports ? null,
+            # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the caisson-facter class, matched by registry key: a
+            # function of the configuration's lib,
+            # `lib: [ lib.caisson.modules.caisson-facter.<name> ]`.
+            # Naming a module the default does not hold is not an
+            # error. It does not remove a module beside `moduleImports`.
             excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
             tags ? null,
+            # Tags added to the tags, whichever apply.
             extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
             excludedDefaultTags ? null,
           }@args:
           configuration args;

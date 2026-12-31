@@ -289,15 +289,52 @@
               */
               mkConfiguration =
                 {
+                  # The guest's module, a module of the nixos class that sets
+                  # the `microvm.*` options as microvm.nix's guest module
+                  # declares them. When absent, the configuration registered
+                  # under the configuration's name for this integration
+                  # (`lib.caisson.configs.microvm.<name>`), if any. Further
+                  # modules of the class are selected with `moduleImports`,
+                  # from the registry.
                   configModule ? null,
+                  # The nixpkgs source tree: a function of the dependencies
+                  # passed to mkLib that returns it, `dependencies:
+                  # dependencies.nixpkgs`. When absent, resolved from the
+                  # composition's declarations.
                   ecosystemSrc ? null,
+                  # The microvm.nix flake or source tree: a function of the
+                  # dependencies passed to mkLib that returns it,
+                  # `dependencies: dependencies.microvm`. When absent,
+                  # resolved from the composition's declarations under the
+                  # name `microvm`.
                   microvmSrc ? null,
+                  # The package set the guest runs on: a function that
+                  # receives the package sets available where it is
+                  # declared, by package config name, and returns the set to
+                  # run on. When absent, the selection of the nearest
+                  # configuration above.
                   defaultPkgs ? null,
+                  # The selection over the nixos class of the registry. It
+                  # replaces the default of the class, which is every entry
+                  # named `default` followed by what the configurations
+                  # above added.
                   moduleImports ? null,
+                  # A selection added to that selection, whichever it is.
                   extraModuleImports ? null,
+                  # Registered modules removed from the default
+                  # selection of the nixos class, matched by registry
+                  # key: a function of the configuration's lib,
+                  # `lib: [ lib.caisson.modules.nixos.<name> ]`. Naming
+                  # a module the default does not hold is not an
+                  # error. It does not remove a module beside `moduleImports`.
                   excludedDefaultModuleImports ? null,
+                  # The tags of the configuration, a list of strings,
+                  # in place of its default tags.
                   tags ? null,
+                  # Tags added to the tags, whichever apply.
                   extraTags ? null,
+                  # Tags removed from the default tags. It does not remove a tag
+                  # beside `tags`.
                   excludedDefaultTags ? null,
                 }@args:
                 configuration args;

@@ -434,15 +434,48 @@
         */
         mkConfiguration =
           {
+            # The module of the root component, a root module as
+            # NixOps4's `mkRoot` takes root modules. When absent, the
+            # configuration registered under the configuration's name
+            # (`lib.caisson.configs.nixops4.nixops4`), if any. Further
+            # modules of the class are selected with `moduleImports`,
+            # from the registry.
             configModule ? null,
+            # The outputs a tool that evaluates the components ahead of
+            # time may cache, by member path, the names from the root
+            # joined with `.`: `{ "web.address" = [ "stdout" ]; }`.
+            # NixOps4 marks no output as secret, so none is cacheable
+            # unless listed.
             cacheableOutputs ? { },
+            # The package set the components of the root are evaluated
+            # with: a function that receives the package sets available,
+            # by package config name, and returns the set to run on.
             defaultPkgs ? null,
+            # The NixOps4 flake: a function of the dependencies passed
+            # to mkLib that returns it, `dependencies:
+            # dependencies.nixops4`. When absent, resolved from the
+            # composition's declarations.
             ecosystemSrc ? null,
+            # The selection over the nixops4Component class of the
+            # registry for the root, replacing the default of the
+            # class.
             moduleImports ? null,
+            # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the nixops4Component class for the root, matched by
+            # registry key: a function of the configuration's lib,
+            # `lib: [ lib.caisson.modules.nixops4Component.<name> ]`.
+            # Naming a module the default does not hold is not an
+            # error. It does not remove a module beside `moduleImports`.
             excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
             tags ? null,
+            # Tags added to the tags, whichever apply.
             extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
             excludedDefaultTags ? null,
           }@settings:
           configuration settings;

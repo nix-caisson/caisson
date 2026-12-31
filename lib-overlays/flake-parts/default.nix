@@ -550,15 +550,69 @@
         */
         mkConfiguration =
           {
+            # The configuration's module. When absent, the configuration
+            # registered under the configuration's name
+            # (`lib.caisson.configs.flake-parts.<name>`), if any. Further
+            # modules of the class are selected with `moduleImports`,
+            # from the registry.
             configModule ? null,
+            # The package set perSystem runs on, its `pkgs`: a function
+            # that receives the package sets available for each system,
+            # as an attribute set by package config name, and returns
+            # the set to run on. A configuration nested in the
+            # flake runs on it unless it or a configuration between them
+            # selects another. When absent, the selection of
+            # the nearest configuration above, and the set named
+            # `default` where none above selects.
             defaultPkgs ? null,
+            # The flake-parts flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.flake-parts`. When absent,
+            # resolved from the composition's declarations.
             ecosystemSrc ? null,
+            # The selection over the flake class of the registry. It
+            # replaces the default of the class, which is every entry
+            # named `default` followed by what the configurations
+            # above added.
             moduleImports ? null,
+            # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the flake class, matched by registry key: a function of
+            # the configuration's lib,
+            # `lib: [ lib.caisson.modules.flake.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not remove a module beside `moduleImports`.
             excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
             tags ? null,
+            # Tags added to the tags, whichever apply.
             extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
             excludedDefaultTags ? null,
+            # Pinned dependencies added to those of the parent
+            # configuration, as a pin reader returns them:
+            #
+            #   inherit
+            #     (lib.caisson.pins.flake-compat
+            #       lib.caisson.evalDataDirs.flake-pins.dev-dependencies
+            #     )
+            #     dependencies
+            #     ;
+            #
+            # The flake's `inputs` are then both, for this configuration
+            # and the configurations nested in it, and every integration
+            # resolves the ecosystem sources of those configurations
+            # from both. A name the configuration above already pins
+            # keeps the dependency of that configuration, and the
+            # manifest records the added dependency of that name as
+            # shadowed. A configuration that holds the checks of a flake
+            # declares the pins only its checks need here, so the pin
+            # file of the caisson top, which every flake that uses the
+            # caisson top locks, does not hold them. Refused at the
+            # caisson top, whose dependencies are passed to mkLib.
             dependencies ? null,
           }@args:
           configuration args;

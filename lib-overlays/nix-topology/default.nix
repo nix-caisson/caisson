@@ -334,14 +334,48 @@
         */
         mkConfiguration =
           {
+            # The configuration's module: the nodes and networks of the
+            # diagram, and the NixOS configurations it reads under
+            # `caisson.children.nixos`. When absent, the
+            # configuration registered under the configuration's name
+            # (`lib.caisson.configs.nix-topology.<name>`), if any. Further
+            # modules of the class are selected with `moduleImports`,
+            # from the registry.
             configModule ? null,
+            # The nix-topology flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.nix-topology`. When absent,
+            # resolved from the composition's declarations under the
+            # name `nix-topology`.
             ecosystemSrc ? null,
+            # The package set the configuration runs on: a function
+            # that receives the package sets available where it is
+            # declared, by package config name, each for the system the
+            # configuration is evaluated for, and returns the set to run on. When
+            # absent, the selection of the nearest configuration above,
+            # and the set named `default` where none above selects.
             defaultPkgs ? null,
+            # The selection over the topology class of the registry. It
+            # replaces the default of the class, which is every entry
+            # named `default` followed by what the configurations
+            # above added.
             moduleImports ? null,
+            # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the topology class, matched by registry key: a function of
+            # the configuration's lib,
+            # `lib: [ lib.caisson.modules.topology.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not remove a module beside `moduleImports`.
             excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
             tags ? null,
+            # Tags added to the tags, whichever apply.
             extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
             excludedDefaultTags ? null,
           }@args:
           configuration args;

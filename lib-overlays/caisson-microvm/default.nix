@@ -288,14 +288,44 @@
         */
         mkConfiguration =
           {
+            # The caisson-microvm configuration's module: the start
+            # options and the guests under `caisson.children.nixos`.
+            # When absent, the configuration registered under the
+            # configuration's name
+            # (`lib.caisson.configs.caisson-microvm.<name>`), if any.
+            # Further modules of the class are selected with
+            # `moduleImports`, from the registry.
             configModule ? null,
+            # The package set the guests run on: a function that
+            # receives the package sets available to each, by package
+            # config name, and returns the set to run on.
             defaultPkgs ? null,
+            # The microvm.nix flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.microvm`. When absent,
+            # resolved from the composition's declarations.
             ecosystemSrc ? null,
+            # The selection over the caisson-microvm class of the
+            # registry. It replaces the default of the class, which is
+            # every entry named `default` followed by what the
+            # configurations above added.
             moduleImports ? null,
+            # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the caisson-microvm class, matched by registry key: a
+            # function of the configuration's lib,
+            # `lib: [ lib.caisson.modules.caisson-microvm.<name> ]`.
+            # Naming a module the default does not hold is not an
+            # error. It does not remove a module beside `moduleImports`.
             excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
             tags ? null,
+            # Tags added to the tags, whichever apply.
             extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
             excludedDefaultTags ? null,
           }@args:
           configuration args;
