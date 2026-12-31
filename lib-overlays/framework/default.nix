@@ -748,16 +748,19 @@ let
         `dependencies` under the name `caisson`. Where `dependencies` has
         no `caisson`, reading the library raises an error that says to
         pass `projects` or to pin caisson under the name `caisson`. A
-        `projects` that the call gives replaces the default, so a call
+        `projects` that the call gives replaces the default. A library
+        whose projects leave caisson out has no `lib.caisson`, so a call
         that lists another project lists caisson too:
         `dependencies: { inherit (dependencies) caisson my-dep; }`. A
         `projects` that the call gives reaches caisson-core's `mkLib`
-        unchanged, `null` as well. caisson-core's `mkLib` has no default
-        for `projects`, and a call to it that leaves `projects` out lists
-        no projects. The default lists the dependency itself, which is
-        the project under `pins.flake` and `pins.flake-compat`. Under
-        `pins.npins` the dependency is a source tree, so a call that
-        reads npins pins gives `projects`, as the list below shows.
+        unchanged. caisson-core's `mkLib` lists no projects where
+        `projects` is `null` or left out, so a call that gives
+        `projects = null` lists no projects. The default lists the
+        dependency itself, which is the project under `pins.flake` and
+        `pins.flake-compat`. Under `pins.npins` the dependency is a
+        source tree with no manifest, and `mkLib` refuses it as a
+        project. So a call that reads npins pins gives `projects`, as
+        the list below shows.
 
         A project
         provides the attribute sets `libOverlays`, `pkgOverlays`,
