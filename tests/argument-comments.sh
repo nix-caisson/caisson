@@ -14,8 +14,8 @@
 # `tags ? null,`, `cacheableOutputs ? { },`, or `hive,`, has a comment
 # line directly above it. A later pattern repeats the arguments of
 # the first and is not read. Three files are exempt: nixos-minimal and
-# home-manager-minimal, whose pattern is documented by the pattern of
-# the integration it repeats, and nixpkgs, whose configurations are
+# home-manager-minimal, whose patterns repeat the commented patterns
+# of nixos and home-manager, and nixpkgs, whose configurations are
 # package configs.
 set -euo pipefail
 

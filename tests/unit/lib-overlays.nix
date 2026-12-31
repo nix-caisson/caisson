@@ -6556,7 +6556,7 @@ in
         };
 
       # Beside `tags`, the `excludedDefaultTags` argument removes
-      # nothing, and it is still checked.
+      # nothing and is checked.
       "test: the excludedDefaultTags argument is checked beside tags" =
         let
           top = classSelectionTop (
@@ -6715,7 +6715,7 @@ in
 
       # A child entry under `mkIf` whose condition is false is left
       # out, as in any `attrsOf` option: it is neither a child nor a
-      # declaration, and its siblings read as before.
+      # declaration. Its sibling under `mkIf true` is both.
       "test: a child entry under mkIf false is left out" =
         let
           top = classSelectionTop (

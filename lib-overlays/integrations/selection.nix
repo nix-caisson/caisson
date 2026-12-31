@@ -802,9 +802,9 @@ in
   # applied to the lib of the configuration. The modules the
   # exclusions match are removed from that default before it is
   # imported (`keptDefaultSelectionOf`). Beside `moduleImports`, the
-  # refused modules of that default, and the refusals of its
-  # exclusions, are imported after what `moduleImports` selects, so
-  # the outputs fail where the account of the selection fails.
+  # refused modules of that default and the refused exclusions are
+  # imported after what `moduleImports` selects, so the outputs fail
+  # where the `moduleImports` account fails.
   #
   # `extraModuleImports` of the configuration is appended to
   # either: it adds to the selection where `moduleImports`
@@ -861,12 +861,12 @@ in
   # whichever applies. Excluding a tag that the default tags do not
   # hold is not an error. A configuration with no class gets no
   # default tags. Beside `tags`, the `excludedDefaultTags` argument
-  # removes nothing, and it is still checked.
+  # removes nothing and is checked.
   #
   # Guard: each of the three arguments is a list of strings. Another
   # value is refused, and the message names the argument, the class,
-  # and the type of the value, or for a list the position and the
-  # type of its first element that is not a string.
+  # and the type of the value. For a list, it names the position and
+  # type of the first element that is not a string.
   tagsOf =
     class:
     { manifest }:

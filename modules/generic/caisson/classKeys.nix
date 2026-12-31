@@ -20,8 +20,9 @@
 # in it, in a library with no hjem integration too. No configuration
 # is of the class generic, so a key `generic` is refused with that
 # reason and with no closest class, and the message says to name the
-# class of the configurations the value is for. In the two options
-# of modules, it also says why: a module of the class generic is
+# class of the configurations the value is for. In
+# `extraDefaultModuleImports` and `excludedDefaultModuleImports`, it
+# also says why: a module of the class generic is
 # taken in a configuration of any class, so it is added under the
 # class of the configurations it is for.
 #
