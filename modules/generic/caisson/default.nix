@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MIT
 #
-# The options of caisson: the part of every framework module that is
-# the same for every class that has a framework module. It declares the composition's manifest, the
+# The options of caisson: the part of the framework module that is the
+# same for every class other than `nixpkgsConfig`, the class of a
+# package config. It declares the composition's manifest, the
 # registry selectors (`caisson.libOverlays`, `caisson.pkgOverlays`,
 # `caisson.modules.<class>`, `caisson.evalDataDirs`,
 # `caisson.sourceDirs`),

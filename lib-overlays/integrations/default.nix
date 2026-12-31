@@ -289,8 +289,8 @@
             ;
           /**
             The entries named `core` in a class registry, which form the
-            class's framework module. Each integration other than
-            nixpkgs applies them to each evaluation of its class. See
+            class's framework module. Each integration applies them
+            to each evaluation of its class. See
             [Core and default](../concepts/module-classes.md#core-and-default).
 
             `coreModules` takes a class registry,
