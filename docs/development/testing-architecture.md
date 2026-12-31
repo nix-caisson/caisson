@@ -136,7 +136,7 @@ expression and applies its `outputs` function to explicitly constructed
 inputs. Each input the flake declares resolves by name: an entry in
 `overrides` wins, then a `follows` chain, then the `pool`; a name that
 resolves nowhere throws. `follows = ""` is the flake itself, as in Nix. Nothing is fetched and no lockfile is read or
-written. The [library reference](https://nix-caisson.github.io/docs/reference/lib.html) documents the full
+written. The [library reference](https://nix-caisson.org/docs/reference/lib.html) documents the full
 signature.
 
 The imported `flake.nix` is not a resolved flake: it has no resolved inputs, no
@@ -376,4 +376,4 @@ its `checks.<system>` attrset, and the caisson top gathers them. `nix flake chec
 | `self-out-path` | `configs/flake-parts/checks` + `tests/self-out-path.sh` | No Nix file reads the source tree through `self`, as `self.outPath` or `self + "/..."`, except the pin reader and the root reader that flake.nix passes its `inputs` to, and the flake caller's unit test fixtures. The checks read the tree as `lib.caisson.root.path` |
 | `source-argument-comments` | `configs/flake-parts/checks` + `tests/source-argument-comments.sh` | The comment beside each source argument that an entry point takes, such as `ecosystemSrc ? null`, calls the argument a function of the dependencies passed to mkLib |
 | `nixops4-discovery` | `configs/flake-parts/checks` + `tests/nixops4-discovery/` | The discovery program of a NixOps4 root builds, with one state resource and with two, and prints, from recorded state dumps, the output values at the paths the root names in `argsNeeded` |
-| `eval-weight` | `configs/flake-parts/checks` + `tests/eval-weight/` | Framework evaluation cost held to committed ceilings ([guide](https://nix-caisson.github.io/docs/eval-weight.html)) |
+| `eval-weight` | `configs/flake-parts/checks` + `tests/eval-weight/` | Framework evaluation cost held to committed ceilings ([guide](https://nix-caisson.org/docs/eval-weight.html)) |
