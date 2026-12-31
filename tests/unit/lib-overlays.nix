@@ -1734,8 +1734,8 @@ in
     };
 
     # A relative string is not a source tree. Its refusal fails only
-    # the configuration it selects the source of: the outputs of the
-    # caisson top that do not read that configuration evaluate.
+    # the configuration whose source it is: the outputs of the caisson
+    # top that do not read that configuration evaluate.
     "test: an ecosystem source that is not a source tree fails only its configuration" = {
       expr =
         let

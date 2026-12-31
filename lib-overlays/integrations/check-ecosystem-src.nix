@@ -8,7 +8,8 @@
 # source the key takes. The source of a key that holds files is refused
 # unless it is a source tree: a path, a string that starts with `/`, or
 # an attribute set whose `outPath` is one of them. The check reads no
-# other source as a path, so its message is a value and not an error.
+# other source as a path, so such a source gets the message and raises
+# no evaluation error.
 #
 # `resolveEcosystemSrc` and `ecosystemSrcRefusalOf` of the
 # integrations entry apply it to every source they resolve, with the
