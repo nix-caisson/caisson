@@ -4984,8 +4984,8 @@ let
     # under the `nixpkgs` key with the package overlays named `default`
     # applied. A NixOS configuration runs on its set, and so does the
     # `perSystem` of a flake-parts configuration. A call that passes
-    # `pkgSets = null` has it as well. A call that resolves no
-    # `nixpkgs` source has no package configs.
+    # `pkgSets = null` and no `conventions` has no package configs.
+    # A call that resolves no `nixpkgs` source has no package configs.
     aMkLibCallWithoutPackageConfigsHasTheDefault =
       let
         lib = inputs.caisson.lib.caisson.mkLib {
@@ -5028,7 +5028,7 @@ let
         };
       in
       builtins.attrNames lib.caisson-core.libManifest.pkgSets == [ "default" ]
-      && builtins.attrNames withNull.caisson-core.libManifest.pkgSets == [ "default" ]
+      && withNull.caisson-core.libManifest.pkgSets == { }
       && flake.legacyPackages.x86_64-linux.probe == "the set of the implied config"
       && flake.nixosConfigurations.probe.pkgs.pinnedWorldProbe == "the set of the implied config"
       && withoutNixpkgs.caisson-core.libManifest.pkgSets == { };

@@ -3216,6 +3216,31 @@ in
           }
           // extra
         );
+      # The names of the package configs that `mkLib` registers for a
+      # composition of the nixpkgs and structural integrations, with the
+      # stub nixpkgs source of tests/unit/nixpkgs-stub and one system,
+      # and with the arguments `extra` gives.
+      packageConfigNames =
+        mkLib: extra:
+        builtins.attrNames
+          (mkLib (
+            {
+              dependencies = mockDependencies // {
+                nixpkgs = ./nixpkgs-stub;
+              };
+              systems = [ "x86_64-darwin" ];
+              libOverlayImports =
+                given:
+                builtins.filter (entry: entry.project != "caisson-core") (
+                  builtins.attrValues given.caisson-core.libManifest.libOverlays
+                );
+              libOverlays = _lib: {
+                structural = structuralOverlay;
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+            }
+            // extra
+          )).caisson-core.libManifest.pkgSets;
       # A composition that declares a single system, a stand-in package
       # config, and a NixOS configuration registered under the name
       # `probe`, which records the name and the system of its
@@ -4160,108 +4185,88 @@ in
           expected = { };
         };
 
-      # A package config is a configuration of the nixpkgs integration.
-      # An entry of `pkgSets` of another integration is refused with its
-      # name and its integration: a constructor's result before it is
-      # finalized, and a plain function of `{ name, parent }` from what
-      # finalizing it returns, whatever systems are in force.
-      "test: a pkgSets entry of a structural configuration is refused with its name and integration" = {
+      # `lib.caisson.mkLib` passes the entries of `pkgSets` to
+      # caisson-core's `mkLib` as given, and that `mkLib` registers a
+      # structural configuration as a package config.
+      "test: a pkgSets entry of a structural configuration is registered" = {
         expr =
-          (pkgSetsLib {
-            pkgSets = lib: {
-              default = lib.caisson.structural.mkConfiguration {
-                moduleImports = throw "evaluated";
-              };
-            };
-          }).caisson-core.libManifest.pkgSets.default.type;
-        expectedError = {
-          type = "ThrownError";
-          msg = "mkLib: `pkgSets\\.default` is a structural configuration\\. A package config is a";
-        };
-      };
-
-      "test: a pkgSets entry of a per-system configuration is refused with its name and integration" = {
-        expr =
-          (pkgSetsLib {
-            systems = [ "x86_64-linux" ];
-            pkgSets = lib: {
-              stable = lib.caisson.terranix.mkConfiguration { configModule = throw "evaluated"; };
-            };
-          }).caisson-core.libManifest.pkgSets.stable.type;
-        expectedError = {
-          type = "ThrownError";
-          msg = "mkLib: `pkgSets\\.stable` is a terranix configuration\\.";
-        };
-      };
-
-      "test: a pkgSets entry that is a plain function returning another integration's configuration is refused with any systems" =
-        {
-          expr =
-            let
-              refusedWith =
-                extra: pkgSet:
-                (builtins.tryEval
-                  (pkgSetsLib (extra // { pkgSets = lib: { default = pkgSet lib; }; }))
-                  .caisson-core.libManifest.pkgSets.default.type
-                ).success;
-              structural =
-                lib:
-                { name, parent }:
-                lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; } { inherit name parent; };
-              terranix =
-                lib:
-                { name, parent }:
-                lib.caisson.terranix.mkConfiguration { configModule = throw "evaluated"; } {
-                  inherit name parent;
+          let
+            pkgSets =
+              (pkgSetsLib {
+                pkgSets = lib: {
+                  odd = lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; };
+                  plain =
+                    { name, parent }:
+                    lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; } { inherit name parent; };
                 };
-            in
-            {
-              structural = refusedWith { } structural;
-              terranixAbsent = refusedWith { } terranix;
-              terranixNone = refusedWith { systems = [ ]; } terranix;
-              terranixOne = refusedWith { systems = [ "x86_64-linux" ]; } terranix;
+              }).caisson-core.libManifest.pkgSets;
+          in
+          {
+            odd = pkgSets.odd.type;
+            plain = pkgSets.plain.type;
+          };
+        expected = {
+          odd = "structural";
+          plain = "structural";
+        };
+      };
+
+      # A call that gives `pkgSets` returning the empty set has no
+      # package configs, where the library could build the package
+      # config `default`.
+      "test: pkgSets returning the empty set gives no package configs" = {
+        expr = packageConfigNames lib.caisson.mkLib { pkgSets = _lib: { }; };
+        expected = [ ];
+      };
+
+      # A call that leaves `pkgSets` out has the package config
+      # `default`, where the library can build it.
+      "test: a call that leaves pkgSets out has the package config default" = {
+        expr = packageConfigNames lib.caisson.mkLib { };
+        expected = [ "default" ];
+      };
+
+      # A call that gives `pkgSets` registers the same package configs
+      # through `lib.caisson.mkLib` as through caisson-core's `mkLib`.
+      "test: a call that gives pkgSets registers the same package configs through either mkLib" = {
+        expr =
+          let
+            calls = {
+              empty = {
+                pkgSets = _lib: { };
+              };
+              givenNull = {
+                pkgSets = null;
+              };
+              nixpkgs = {
+                pkgSets = lib: { stable = lib.caisson.nixpkgs.mkConfiguration { }; };
+              };
+              structural = {
+                pkgSets = lib: {
+                  odd = lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; };
+                };
+              };
             };
-          expected = {
-            structural = false;
-            terranixAbsent = false;
-            terranixNone = false;
-            terranixOne = false;
+            through = mkLib: builtins.mapAttrs (_: packageConfigNames mkLib) calls;
+          in
+          {
+            caisson = through lib.caisson.mkLib;
+            core = through lib.caisson-core.mkLib;
           };
-        };
-
-      "test: a pkgSets entry that is a plain function returning a structural configuration names the entry and the integration" =
-        {
-          expr =
-            (pkgSetsLib {
-              pkgSets = lib: {
-                default =
-                  { name, parent }:
-                  lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; } { inherit name parent; };
-              };
-            }).caisson-core.libManifest.pkgSets.default.type;
-          expectedError = {
-            type = "ThrownError";
-            msg = "mkLib: `pkgSets\\.default` is a structural configuration\\.";
+        expected =
+          let
+            names = {
+              empty = [ ];
+              givenNull = [ ];
+              nixpkgs = [ "stable" ];
+              structural = [ "odd" ];
+            };
+          in
+          {
+            caisson = names;
+            core = names;
           };
-        };
-
-      "test: a pkgSets entry that is a plain function returning a per-system configuration with no systems names the entry and the integration" =
-        {
-          expr =
-            (pkgSetsLib {
-              pkgSets = lib: {
-                default =
-                  { name, parent }:
-                  lib.caisson.terranix.mkConfiguration { configModule = throw "evaluated"; } {
-                    inherit name parent;
-                  };
-              };
-            }).caisson-core.libManifest.pkgSets.default.type;
-          expectedError = {
-            type = "ThrownError";
-            msg = "mkLib: `pkgSets\\.default` is a terranix configuration\\.";
-          };
-        };
+      };
 
       # A plain function of `{ name, parent }` that returns a manifest
       # of the nixpkgs integration is a package config.

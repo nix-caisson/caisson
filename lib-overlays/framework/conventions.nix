@@ -17,8 +17,8 @@
 # `pkgSets` gives a package config for each configuration registered
 # under configs/nixpkgs/<name>. Where that directory registers nothing,
 # or the library composes no nixpkgs integration, it gives the empty
-# set, and `lib.caisson.mkLib` then gives the package config `default`
-# where the library can build one. Every name is present whatever
+# set, and a `lib.caisson.mkLib` call that leaves `pkgSets` out then
+# gets the package config `default` where the library can build one. Every name is present whatever
 # `path` holds.
 #
 # `lib.caisson.mkLib` takes it as `conventions` where a call gives a
