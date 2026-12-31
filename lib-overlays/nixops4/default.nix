@@ -340,8 +340,8 @@
         class = upstreamClass;
         /**
           Builds a NixOps4 root from a root module, as the NixOps4
-          function `mkRoot` takes it. The root is a composite and a
-          deferred configuration of the class `nixops4Component` (see
+          `mkRoot` function takes it. The root is a composite and a
+          deferred configuration of the `nixops4Component` class (see
           [Deferred configurations](lib.md#deferred-configurations)).
 
           The root is declared as `caisson.children.nixops4.nixops4`,
@@ -364,14 +364,14 @@
             ahead of time may cache, by member path, which is the names
             from the root joined with `.`. The value
             `{ "web.address" = [ "stdout" ]; }` lets a tool cache the
-            output `stdout` of the member `address` of the composite
-            `web`. NixOps4 marks no output as secret, so no output is
+            `stdout` output of the `web` composite's `address` member.
+            NixOps4 marks no output as secret, so no output is
             cacheable unless it is listed.
 
           `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
 
-          : The package set selection for the components of the root:
-            a function that receives the package sets available, by
+          : The package set selection for the root's components: a
+            function that receives the package sets available, by
             package config name, and returns the set to run on.
 
           `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
@@ -382,9 +382,9 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection from the `nixops4Component` class of
-            `lib.caisson.modules` for the root, as a function of the
-            library that the configuration is evaluated with. It
+          : The root's selection from
+            `lib.caisson.modules.nixops4Component`, as a function of
+            the library that the configuration is evaluated with. It
             replaces the default selection.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
@@ -396,13 +396,12 @@
           : Registered modules removed from the default selection for
             the root, matched by registry key, such as
             `lib: [ lib.caisson.modules.nixops4Component.<name> ]`. A
-            module that the default does not hold is not an error. It
-            removes no module beside `moduleImports`.
+            module missing from the default selection is not an error.
+            It removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default
-            tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -410,8 +409,8 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag
-            beside `tags`.
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
 
           # Type
 
@@ -485,7 +484,7 @@
           last. Its `ecosystemArgs.specialArgs` are the special
           arguments that every component gets, as `mkRoot` takes them
           for the root. They join those that caisson supplies, `lib`
-          and `resourceProviderSystem`, which they may not name.
+          and `resourceProviderSystem`, and may not reuse those names.
 
           # Inputs
 

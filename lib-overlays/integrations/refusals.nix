@@ -28,7 +28,7 @@ in
     those. The deferring functions, such as
     [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck),
     give a caisson top the evaluation with the check on, and the
-    structural integration reads it as well.
+    structural integration calls it as well.
 
     # Inputs
 
@@ -51,12 +51,12 @@ in
     above == null || (above.type or "lib") == "lib";
 
   /**
-    The module that turns off the check of definitions of options that
+    The module that turns off the check for definitions of options that
     do not exist (`_module.check`) in the evaluation it is added to.
 
     `uncheckedModule` defines `_module.check` as `false` with
     `mkOverride 0`, so its definition wins over any other, including
-    the definition of a
+    the definition in a
     [`refusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModule).
     It is a module, not a function.
 
@@ -73,11 +73,11 @@ in
 
   /**
     [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)
-    for an evaluator whose module list needs the package set of the
-    configuration.
+    for an evaluator whose module list needs the configuration's
+    package set.
 
-    home-manager and hjem import modules from the path of the package
-    set, and their integrations use `deferOptionCheckBeside`.
+    home-manager and hjem import modules from the package set's path,
+    and their integrations use `deferOptionCheckBeside`.
     `unchecked` is the evaluation of the same modules, with the lists
     built over
     [`pkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholder)
@@ -87,8 +87,8 @@ in
     `unchecked`, so it finds the nested configurations, the exports,
     and the check names without the package set. `value` is
     `evaluation`, and each of its attributes other than `_type`,
-    `class`, `extendModules`, `type`, and `graph` is read after the
-    check of `evaluation` passes. A package set selection that fails
+    `class`, `extendModules`, `type`, and `graph` is read after
+    `evaluation`'s check passes. A package set selection that fails
     then fails each value read from it, and not the listing. `confirm`
     is as `deferOptionCheck` returns it. A caisson top gets
     `deferOptionCheck manifest evaluation`, which does not evaluate
@@ -107,7 +107,7 @@ in
 
     `evaluation`
 
-    : The evaluation over the package set of the configuration.
+    : The evaluation over the configuration's package set.
 
     # Type
 
@@ -149,10 +149,10 @@ in
 
   /**
     A module that refuses the configuration it is added to. The
-    refusal fails the outputs of that configuration, and caisson still
-    lists the outputs of the flake.
+    refusal fails that configuration's outputs and does not stop
+    caisson from listing the flake's outputs.
 
-    `refusalModule message` defines the check of definitions of
+    `refusalModule message` defines the check for definitions of
     options that do not exist (`_module.check`) as `throw message`,
     with `mkOverride 50`. That priority is above the default and below
     [`uncheckedModule`](lib-caisson-integrations.md#lib.caisson.integrations.uncheckedModule).
@@ -163,8 +163,8 @@ in
     and the checks from that evaluation (see
     [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)).
     caisson refuses a constructor argument this way when it does not
-    need the argument to find the outputs of a flake, so the refusal
-    fails the outputs of that configuration alone. Every refusal
+    need the argument to find a flake's outputs, so the refusal fails
+    that configuration's outputs alone. Every refusal
     module has the key `caisson.refusal`, so a configuration refused
     twice reports one of the refusals.
 
@@ -240,7 +240,7 @@ in
     [`refusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModule)
     or
     [`refusalModuleRaising`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModuleRaising)
-    made, for a caller that holds the module and raises the refusal
+    made, for a caller that has the module and raises the refusal
     itself.
 
     # Inputs
@@ -265,9 +265,8 @@ in
 
     The terranix and nixidy integrations use `deferOptionCheckOf`.
     `evaluate` takes a list of modules, and returns what the entry
-    point returns for the modules of the configuration with those
-    added. `checked` is `evaluate [ ]`, which the integration
-    publishes. `unchecked` is `evaluate [ uncheckedModule ]`, which the
+    point returns for the configuration's modules with those added.
+    `checked` is `evaluate [ ]`, which the integration publishes. `unchecked` is `evaluate [ uncheckedModule ]`, which the
     integration reads the caisson options from (see
     [`uncheckedModule`](lib-caisson-integrations.md#lib.caisson.integrations.uncheckedModule)).
     Each is evaluated when it is read. A caisson top gets `checked` as
@@ -387,26 +386,26 @@ in
 
     `deferOptionCheck` takes a configuration manifest and the
     `lib.evalModules` result for it. That result may also be a result
-    built on it that keeps its `extendModules`, such as the result of
-    NixOS' eval-config. The function evaluates the modules once more
+    built on it that keeps its `extendModules`, such as what NixOS'
+    eval-config returns. The function evaluates the modules once more
     with the check (`_module.check`) off, and returns:
 
     - `value`, the evaluation with each attribute read from the
-      evaluation with the check off, after the check of `evaluation`
-      passes. `_type`, `class`, `extendModules`, and `type` are those
-      of `evaluation`, so an extension of `value` is checked. `graph`
-      is read without the check, since the import graph holds no
-      option values. An attribute that the extension does not carry,
-      which a wrapper of `evalModules` may add to its result alone,
-      is that of `evaluation`.
+      evaluation with the check off, after `evaluation`'s check
+      passes. `_type`, `class`, `extendModules`, and `type` are taken
+      from `evaluation`, so an extension of `value` is checked.
+      `graph` is read without the check, since the import graph
+      contains no option values. An attribute that the extension
+      lacks, which an `evalModules` wrapper may add to its result
+      alone, is taken from `evaluation`.
     - `config`, `options`, and `graph`, read from the evaluation with
       the check off. `mkModuleConfiguration` reads them.
     - `confirm`, a function that returns its argument when the check
       passes and every assertion of the evaluation holds, and fails
       with the error otherwise. The assertions are the entries of the
       option `assertions`, as NixOS, home-manager, nix-darwin, and
-      system-manager declare it. `mkModuleConfiguration` passes the
-      derivation of each configuration check through it, so a check
+      system-manager declare it. `mkModuleConfiguration` passes each
+      configuration check's derivation through it, so a check
       fails where the configuration fails, while its name is read from
       the evaluation with the check off.
 
@@ -444,13 +443,13 @@ in
 
   /**
     [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)
-    for an evaluation that holds separate module evaluations.
+    for an evaluation that contains separate module evaluations.
 
-    The `_module.check` of each held evaluation follows the
-    `_module.check` of the evaluation that holds it. The `perSystem`
-    evaluations in a flake-parts or structural configuration are such
-    evaluations. `following` takes the outer `config` and returns the
-    `config` of each evaluation it holds. With the check off, they are
+    Each inner evaluation's `_module.check` follows the outer
+    evaluation's `_module.check`. The `perSystem` evaluations in a
+    flake-parts or structural configuration are such evaluations.
+    `following` takes the outer `config` and returns each inner
+    evaluation's `config`. With the check off, they are
     read without their check too, so the check names they declare and
     the outputs they define are read where one of them defines an
     option that does not exist. Each attribute in `value`, and the
@@ -466,8 +465,8 @@ in
 
     `following`
 
-    : A function from the outer `config` to the `config` of each
-      evaluation it holds.
+    : A function from the outer `config` to each inner evaluation's
+      `config`.
 
     `evaluation`
 

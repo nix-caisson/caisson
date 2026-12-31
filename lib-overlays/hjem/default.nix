@@ -77,10 +77,10 @@
       };
 
       /**
-        The manifest of an evaluated hjem user, as the hjem OS modules
-        write it: version 3, with an entry for every enabled file in the
-        file sets of the user (`files` and the `xdg` cache, config,
-        data, and state files).
+        An evaluated hjem user's manifest, as hjem's OS modules write
+        it: version 3, with an entry for every enabled file in the
+        user's file sets (`files` and the `xdg` cache, config, data, and
+        state files).
 
         # Inputs
 
@@ -90,7 +90,7 @@
 
         `config`
 
-        : The evaluated `config` of the user module.
+        : The user module's evaluated `config`.
 
         # Type
 
@@ -503,9 +503,9 @@
         class = "hjem";
         inherit top;
         /**
-          Builds a hjem configuration, which holds the files and packages
-          for a single user, written with the options of the hjem user
-          module.
+          Builds a hjem configuration, which describes the files and
+          packages for a single user, written with the hjem user module's
+          options.
 
           `mkConfiguration` returns a configuration, called with
           `{ name, parent }`. A parent that declares it under
@@ -528,7 +528,7 @@
 
           `configModule` (Null | Module; default `null`)
 
-          : The top-level module of the configuration. When it is null,
+          : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
             Further modules of the class come from `moduleImports`.
 
@@ -544,16 +544,16 @@
           : The package set that the configuration runs on: a function
             that receives the package sets available for its system, by
             package config name, and returns the set to run on. When it
-            is null, the selection of the nearest configuration above
-            applies, and the package set named `default` where none
+            is null, the selection that the nearest configuration above
+            makes applies, and the package set named `default` where none
             above selects.
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection over the `hjem` class of
+          : The selection from the `hjem` class in
             `lib.caisson.modules`, a function of the library that the
-            configuration is evaluated with. It replaces the default
-            selection of the class, which is every entry named `default`
+            configuration is evaluated with. It replaces the class's
+            default selection, which is every entry named `default`
             followed by what the configurations above added.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
@@ -562,15 +562,15 @@
 
           `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : Registered modules removed from the default selection of the
-            class, matched by registry key, such as
+          : Registered modules removed from the class's default
+            selection, matched by registry key, such as
             `lib: [ lib.caisson.modules.hjem.<name> ]`. A module that the
-            default does not hold is not an error. It removes no module
-            beside `moduleImports`.
+            default does not contain is not an error. It removes nothing
+            from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -578,7 +578,7 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag beside
+          : Tags removed from the default tags. It removes nothing from
             `tags`.
 
           # Type
@@ -654,14 +654,14 @@
         /**
           The variant of
           [`mkConfiguration`](lib.md#lib.caisson.hjem.mkConfiguration)
-          that also takes `ecosystemArgs`, the arguments of the
-          `evalModules` call merged over the composed call last
-          (`modules`). Its `specialArgs` join the special arguments that
-          caisson supplies. Those are `lib`, `pkgs`, and `hjem-lib`, the
-          user `name` when there is one, `osConfig` and `osOptions`
-          inside a system configuration, and `utils` inside a NixOS or
-          system-manager configuration whose module arguments hold it. A
-          special argument that names one of them is refused.
+          that also takes `ecosystemArgs`, the `evalModules` call's
+          arguments, merged over the composed call last (`modules`). Its
+          `specialArgs` join the special arguments that caisson supplies.
+          Those are `lib`, `pkgs`, and `hjem-lib`; the user `name` when
+          there is one; `osConfig` and `osOptions` inside a system
+          configuration; and `utils` inside a NixOS or system-manager
+          configuration whose module arguments include it. A special
+          argument with one of those names is refused.
 
           # Inputs
 

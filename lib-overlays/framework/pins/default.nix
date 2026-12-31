@@ -222,10 +222,10 @@ let
     the `inputs` that the flake's `outputs` function receives, with any
     `--override-input` applied.
 
-    `pins.flake` reads the lock from `self`, so `inputs` holds `self`.
+    `pins.flake` reads the lock from `self`, so `inputs` contains `self`.
     Each dependency is the flake input as Nix gives it, with its outputs,
     and `pin`, the record of how it is pinned that
-    [`pins`](lib.md#pins) describes. The `pin` of a flake input has the
+    [`pins`](lib.md#pins) describes. A flake input's `pin` has the
     fixed names `system`, `files`, `overridden`, `url`, and `follows`,
     since asking which attributes `self` has forces the outputs being
     computed. `pin.url` and `pin.follows` are null where they do not
@@ -233,10 +233,10 @@ let
     the input has them.
 
     For an input that the lock does not name, `pin.url` is the ref that
-    `flake.nix` declares. That is every input when the flake source holds
+    `flake.nix` declares. That is every input when the flake source contains
     no `flake.lock`, as when Nix locks the flake in memory with
-    `--no-write-lock-file`. `pins.flake` compares the narHash of each
-    source tree with the lock to set `pin.overridden`. It resolves
+    `--no-write-lock-file`. `pins.flake` compares each source tree's
+    narHash with the lock to set `pin.overridden`. It resolves
     follows paths as
     [`pins.flake-compat`](lib-caisson.md#lib.caisson.pins.flake-compat)
     does.
@@ -509,11 +509,11 @@ in
     flake-parts partition can take its subflake inputs from this reader
     when the subflake has a separate lock file.
 
-    Each dependency carries `pin`, the record of how it is pinned that
+    Each dependency has `pin`, the record of how it is pinned that
     [`pins`](lib.md#pins) describes. As in Nix, a relative path input
-    has the source information of the flake that declares it. It carries
-    the `narHash`, `lastModified`, and `rev` of that flake where that
-    flake has them. For a relative path input that the flake in the
+    has the source information of the flake that declares it. It has
+    that flake's `narHash`, `lastModified`, and `rev` where that flake
+    has them. For a relative path input that the flake in the
     directory declares, the reader has no source information beyond the
     directory, so the input's `sourceInfo` is `{ outPath = dir; }`. Its
     `outPath` is the input's path under that directory, such as
@@ -538,7 +538,7 @@ in
 
     `dir`
 
-    : The directory that holds `flake.nix` and `flake.lock`.
+    : The directory that contains `flake.nix` and `flake.lock`.
 
     # Type
 
@@ -548,7 +548,7 @@ in
 
     # Examples
 
-    Test-only pins beside the pins of the flake:
+    Test-only pins beside the flake's pins:
 
     ```nix
     dependencies =
@@ -566,7 +566,7 @@ in
     pin has the store path that `default.nix` gives it. A `Url` or
     `MutableUrl` pin with `unpack = false` and a PyPi pin are fetched as
     files, under the store name `source`. The reader refuses Container
-    pins, which need nixpkgs. Each dependency carries `pin`, the record
+    pins, which need nixpkgs. Each dependency has `pin`, the record
     of how it is pinned that [`pins`](lib.md#pins) describes.
 
     Like that `default.nix`, the reader replaces a pin with a local path
@@ -593,7 +593,7 @@ in
 
     `dir`
 
-    : The directory that holds `sources.json`.
+    : The directory that contains `sources.json`.
 
     # Type
 

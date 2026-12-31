@@ -256,8 +256,8 @@
 
           `configModule` (Null | Module; default `null`)
 
-          : The configuration's module: the nodes and networks of the
-            diagram, and the NixOS configurations it reads under
+          : The configuration's module: the diagram's nodes and
+            networks, and the NixOS configurations it reads under
             `caisson.children.nixos`. When null, the configuration
             registered under its name in `configs/nix-topology`, if
             any.
@@ -282,11 +282,11 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection from the `topology` class of
-            `lib.caisson.modules`, as a function of the library that
-            the configuration is evaluated with. It replaces the
-            default selection, which is every entry named `default`
-            followed by what the configurations above add.
+          : The selection from `lib.caisson.modules.topology`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -297,13 +297,12 @@
           : Registered modules removed from the default selection,
             matched by registry key, such as
             `lib: [ lib.caisson.modules.topology.<name> ]`. A module
-            that the default does not hold is not an error. It removes
-            no module beside `moduleImports`.
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default
-            tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -311,8 +310,8 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag
-            beside `tags`.
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
 
           # Type
 
@@ -383,7 +382,7 @@
           [`mkConfiguration`](lib.md#lib.caisson.nix-topology.mkConfiguration)
           with `ecosystemArgs`, which is merged over the evaluator call
           last. Its `specialArgs` join the special arguments that
-          caisson supplies, which it may not name.
+          caisson supplies and may not reuse their names.
 
           # Inputs
 

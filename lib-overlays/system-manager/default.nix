@@ -839,11 +839,11 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection from the `systemManager` class of
-            `lib.caisson.modules`, as a function of the library that
-            the configuration is evaluated with. It replaces the
-            default selection, which is every entry named `default`
-            followed by what the configurations above add.
+          : The selection from `lib.caisson.modules.systemManager`, as
+            a function of the library that the configuration is
+            evaluated with. It replaces the default selection, which is
+            every entry named `default` followed by what the
+            configurations above add.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -854,13 +854,12 @@
           : Registered modules removed from the default selection,
             matched by registry key, such as
             `lib: [ lib.caisson.modules.systemManager.<name> ]`. A
-            module that the default does not hold is not an error. It
-            removes no module beside `moduleImports`.
+            module missing from the default selection is not an error.
+            It removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default
-            tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -868,8 +867,8 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag
-            beside `tags`.
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
 
           # Type
 
@@ -936,11 +935,11 @@
         /**
           [`mkConfiguration`](lib.md#lib.caisson.system-manager.mkConfiguration)
           with `ecosystemArgs`, which is merged last over the arguments
-          of caisson's reproduction of `makeSystemConfig`. It can set
-          `modules` and `allowUnsupportedNixpkgs`, and it is refused
-          when it sets `overlays`. Its `specialArgs` join the special
-          arguments that caisson supplies, which are `lib`, `pkgs`, and
-          `userborn`, and which it may not name.
+          that caisson's reproduction of `makeSystemConfig` takes. It
+          can set `modules` and `allowUnsupportedNixpkgs`, and it is
+          refused when it sets `overlays`. Its `specialArgs` join the
+          special arguments that caisson supplies, `lib`, `pkgs`, and
+          `userborn`, and may not reuse those names.
 
           # Inputs
 

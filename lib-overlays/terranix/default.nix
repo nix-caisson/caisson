@@ -311,11 +311,11 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection from the `terranix` class of
-            `lib.caisson.modules`, as a function of the library that
-            the configuration is evaluated with. It replaces the
-            default selection, which is every entry named `default`
-            followed by what the configurations above add.
+          : The selection from `lib.caisson.modules.terranix`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -326,13 +326,12 @@
           : Registered modules removed from the default selection,
             matched by registry key, such as
             `lib: [ lib.caisson.modules.terranix.<name> ]`. A module
-            that the default does not hold is not an error. It removes
-            no module beside `moduleImports`.
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default
-            tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -340,8 +339,8 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag
-            beside `tags`.
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
 
           # Type
 
@@ -411,7 +410,7 @@
           core call (`pkgs`, `modules`, `extraArgs`, `strip_nulls`). Its
           `extraArgs`, the special arguments that terranix takes, join
           the special arguments that caisson supplies, `lib` and
-          `_class`, which it may not name.
+          `_class`, and may not reuse those names.
 
           # Inputs
 

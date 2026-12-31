@@ -117,7 +117,7 @@ in
     a nested configuration, and which configurations its standalone
     activation checks for drift, as
     [Drift detection](lib.md#drift-detection-caissonactivation-marker-moduleshomemanagercaissonactivation-drift)
-    describes. The activation and profile modules of caisson read
+    describes. Caisson's activation and profile modules read
     them, and so does an integration whose configurations are
     activated.
 
@@ -159,16 +159,16 @@ in
     modules write the marker with them. The `activation` that an
     integration passes to
     [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
-    holds `identity` and `marker`, each a function of a manifest. It
-    also holds `standsAlone`, true for a configuration that is applied
+    has `identity` and `marker`, each a function of a manifest. It
+    also has `standsAlone`, true for a configuration that is applied
     on the computer it describes.
 
     `systemConfigurationActivation` is that value for a NixOS,
     nix-darwin, or system-manager configuration. Its identity is the
     store path of the configuration's system, `outputs.toplevel`, and
     null for a configuration that builds none. Its marker is
-    `/etc/caisson/marker.json`, which the module `activation-marker`
-    of its class writes. It stands alone. A NixOS configuration nested
+    `/etc/caisson/marker.json`, which its class's `activation-marker`
+    module writes. It stands alone. A NixOS configuration nested
     in another NixOS configuration, such as an image, is applied on a
     different computer, and the marker under `/etc` that it finds
     there is the marker it wrote. So it checks nothing above it. The
@@ -250,9 +250,9 @@ in
     from its childless manifest.
 
     `path` is the shell text of the marker's path. `identity` is the
-    SHA-256 digest of the store path of the identity. Computing the
+    SHA-256 digest of the identity's store path. Computing the
     store path runs the childless evaluation and builds nothing, and
-    the digest refers to no store path, so a marker that holds it
+    the digest refers to no store path, so a marker that contains it
     depends on nothing. `text` is the JSON
     `{ "identity": "<digest>" }`. The result is null when the
     configuration has no activation or no identity.
@@ -288,17 +288,17 @@ in
       };
 
   /**
-    The profiles of a configuration that a switch of the NixOS or
+    The profiles of a configuration that switching the NixOS or
     nix-darwin configuration above sets, by profile name.
 
     Those are the profiles with `setBy = "systemConfiguration"` in the
     configuration's profile adapter, `activation.profileAdapter`. Each
     value is the SHA-256 digest of the store path that the profile
-    holds once the configuration is applied. The result is empty for a
+    points at once the configuration is applied. The result is empty for a
     configuration without a profile adapter, or whose profiles the
-    configuration above does not set. The marker of the configuration
-    above records these digests, and the drift check of the
-    configuration compares them
+    configuration above does not set. The configuration above records
+    these digests in its marker, and the configuration's drift check
+    compares them
     ([`driftCheckOf`](lib-caisson-integrations.md#lib.caisson.integrations.driftCheckOf)).
 
     # Inputs
@@ -326,12 +326,12 @@ in
   /**
     Whether a configuration activates an entry that it exports.
 
-    `activatedByOf manifest entry` takes `entry`, an entry of the
-    `caisson.exports.configurations` of the configuration of
-    `manifest`. It is true when that configuration activates the entry:
-    the entry has an activation that does not stand alone, and the
-    configuration is the nearest one above the entry with an
-    activation
+    `activatedByOf manifest entry` takes `entry`, an entry of
+    `caisson.exports.configurations` in the configuration that
+    `manifest` describes. It is true when that configuration activates
+    the entry: the entry has an activation that does not stand alone,
+    and the configuration is the nearest configuration above the entry
+    with an activation
     ([`activatingAncestorOf`](lib-caisson-integrations.md#lib.caisson.integrations.activatingAncestorOf)).
 
     # Inputs
@@ -366,13 +366,13 @@ in
 
     They are the configurations with an activation above it, up to and
     including the first that stands alone, such as a NixOS
-    configuration. An activation that starts at a configuration also
+    configuration. An activation that starts from a configuration also
     activates the configurations nested in it, and those check
     nothing. The configurations above it are not activated, and each
-    of them can hold another version than the source this
-    configuration was built from. `caisson.forChildren` of any
-    configuration above adds to a configuration, so a configuration
-    two levels up can change it without changing its parent. The check
+    of them can be built from another version of the source than this
+    configuration. Any configuration above can add to a configuration
+    through its `caisson.forChildren`, so a configuration two levels up
+    can change it without changing its parent. The check
     therefore covers each configuration with an activation above it,
     and not only the nearest. What is above the first that stands
     alone is applied on another computer.
@@ -473,11 +473,11 @@ in
     && exportsOf (builtins.head configurations) == [ ];
 
   /**
-    Whether the standalone activation of an exported entry checks the
+    Whether an exported entry's standalone activation checks the
     marker of the configuration that exports it.
 
-    `checksMarkerOf manifest entry` is true when the configuration of
-    `manifest` is in
+    `checksMarkerOf manifest entry` is true when the configuration that
+    `manifest` describes is in
     [`checkedAncestorsOf`](lib-caisson-integrations.md#lib.caisson.integrations.checkedAncestorsOf)
     of the entry's manifest. The `activation-marker` modules write the
     marker only then.
@@ -528,10 +528,10 @@ in
     `manifest` that has an identity, the check compares that
     configuration's marker with the digest of its identity as this
     configuration was built for it. It prints a warning to standard
-    error when the marker is missing or holds another identity, and
+    error when the marker is missing or records another identity, and
     does not stop the activation. The text is empty when no
     configuration above has an identity to check. The activation that
-    a configuration above runs as part of its activation holds no
+    a configuration above runs as part of its activation includes no
     check: it activates this configuration in the version it was built
     with.
 
@@ -539,10 +539,10 @@ in
     configurations, so the identity is the same when this
     configuration changes. For each profile in `profiles`, the check
     therefore also compares the digest that the marker above records
-    with the digest of what the profile holds in this configuration.
+    with the digest of what the profile points at in this configuration.
     It prints a warning when they differ: then this configuration was
     built from another version than the switch applied, and the
-    profile holds what the switch applied.
+    profile points at what the switch applied.
 
     # Inputs
 
@@ -660,7 +660,7 @@ in
     The result's `activate` is a program that runs `check`, then
     `arguments`, then `activate` from `package` with the same
     arguments. The other entries are links to those of `package`,
-    except the entries that `omit` names, so a tool that reads more
+    except the entries that `omit` lists, so a tool that reads more
     than `activate` finds them. The program is also the `passthru`
     attribute `activate`, whose `text` is the program. When `check` is
     empty, the result is `package`, so a configuration with nothing
@@ -694,7 +694,7 @@ in
     `arguments` (String; default `""`)
 
     : Shell text that the program runs after `check` and before
-      `activate` of `package`. It can change the arguments with
+      `package`'s `activate`. It can change the arguments with
       `set --`.
 
     # Type
@@ -792,8 +792,8 @@ in
     The nvf, nixvim, and nemacs integrations keep their programs in
     Nix profiles with this function and its neighbours, as
     [Profiles](lib.md#profiles-caissonprofile-activation) describes.
-    The profile activation modules of caisson activate the profiles
-    with them.
+    Caisson's profile activation modules activate the profiles with
+    them.
 
     The profile's path depends on the nearest configuration above with
     an activation
@@ -804,7 +804,7 @@ in
     `scope = "system"`. That configuration activates it as root.
     Otherwise, and for a caisson top, it is a user profile,
     `$HOME/.local/state/caisson/profiles/<kind>/<name>`, with
-    `scope = "user"`. The path names `$HOME` and not
+    `scope = "user"`. The path uses `$HOME` and not
     `$XDG_STATE_HOME`, since the units of a NixOS configuration run
     without `$XDG_STATE_HOME`, and a shell may set it. `<name>` is
     [`safeName`](lib-caisson-integrations.md#lib.caisson.integrations.safeName)
@@ -814,7 +814,7 @@ in
 
     The result has these attributes:
 
-    - `activationPackage` holds `activate`, which points the profile at
+    - `activationPackage` contains `activate`, which points the profile at
       `package` with `nix build --profile` when the profile points
       elsewhere. That also makes the profile a garbage-collector root.
       Activating the same generation again adds no generation. After
@@ -830,8 +830,8 @@ in
     - `profile` is what the configuration above reads from the
       manifest: `path`, the shell text of the profile path, `kind`,
       `name`, `scope`, and `package`, what the profile points at. The
-      configuration above adds the `bin` directory of the profile to
-      the `PATH` of its shells.
+      configuration above adds the profile's `bin` directory to its
+      shells' `PATH`.
 
     # Inputs
 
@@ -987,7 +987,7 @@ in
     `profileClashAssertionOf manifest what profiles` checks
     `profiles`, the entries the configuration activates
     ([`profilesActivatedBy`](lib-caisson-integrations.md#lib.caisson.integrations.profilesActivatedBy)).
-    The path of a profile is made of its kind and its name, so two
+    A profile's path is made of its kind and its name, so two
     configurations of the same kind and name, nested in different
     places under the configuration, would share the profile and its
     unit. `what` names the configuration in the message. The message

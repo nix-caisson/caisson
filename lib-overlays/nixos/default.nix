@@ -87,9 +87,9 @@
         framework and selected modules, the config module, the package
         set module, the system, and the resolved nixpkgs source.
 
-        Each entry point of `lib.caisson.nixos` builds on it. An
+        Each entry point of `lib.caisson.nixos` calls it. An
         integration that evaluates the `nixos` class with another
-        evaluator reads it too, so the evaluators cannot build different
+        evaluator calls it too, so the evaluators cannot build different
         NixOS systems from the same arguments.
 
         It returns the module list, the special arguments, the system,
@@ -107,8 +107,8 @@
 
         `nixpkgsModule` (Bool; default `true`)
 
-        : Whether the evaluation carries the nixpkgs module that NixOS
-          has. With it, the package set is defined as `nixpkgs.pkgs`.
+        : Whether the evaluation includes NixOS's nixpkgs module. With
+          it, the package set is defined as `nixpkgs.pkgs`.
           With `false`, the package set is the `pkgs` module argument,
           for an evaluation without that module.
 
@@ -402,11 +402,11 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection over the `nixos` class of
-            `lib.caisson.modules`, a function of the library that the
-            configuration is evaluated with. It replaces the default
-            selection of the class, which is every entry named `default`
-            followed by what the configurations above added.
+          : The selection over `lib.caisson.modules.nixos`, a function
+            of the library that the configuration is evaluated with. It
+            replaces the class's default selection, which is every entry
+            named `default` followed by what the configurations above
+            added.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -414,11 +414,11 @@
 
           `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : Registered modules removed from the default selection of the
-            class, matched by registry key, such as
-            `lib: [ lib.caisson.modules.nixos.<name> ]`. A module that
-            the default does not hold is not an error. It removes no
-            module beside `moduleImports`.
+          : Registered modules removed from the class's default
+            selection, matched by registry key, such as
+            `lib: [ lib.caisson.modules.nixos.<name> ]`. Listing a module
+            that the default selection does not contain is not an error.
+            It removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
@@ -430,7 +430,7 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag beside
+          : Tags removed from the default tags. It removes nothing from
             `tags`.
 
           # Type
@@ -520,9 +520,9 @@
           that also takes `ecosystemArgs`, the arguments of the
           `eval-config.nix` call merged over the composed call last. The
           eval-config argument `baseModules` is one of the arguments it
-          can set. Its `specialArgs` join the special argument that
-          caisson supplies, `lib`. A special argument named `lib` is
-          refused.
+          can set. Its `specialArgs` are added to `lib`, the special
+          argument that caisson supplies. A special argument named `lib`
+          is refused.
 
           # Inputs
 

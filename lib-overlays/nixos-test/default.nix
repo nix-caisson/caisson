@@ -304,7 +304,7 @@
 
           `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
 
-          : The nixpkgs source tree that holds the test framework in
+          : The nixpkgs source tree that contains the test framework in
             `nixos/lib/testing`, as a function of the dependencies
             passed to `mkLib`, such as
             `dependencies: dependencies.nixpkgs`. When null, it is
@@ -318,16 +318,16 @@
             system the test is evaluated for, and returns the set. When
             null, the selection of the nearest configuration above
             applies, which for a test nested in a NixOS configuration
-            is the set of that NixOS configuration, and the package set
+            is that NixOS configuration's set, and the package set
             named `default` where none above selects.
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection from the `nixosTest` class of
-            `lib.caisson.modules`, as a function of the library that
-            the configuration is evaluated with. It replaces the
-            default selection, which is every entry named `default`
-            followed by what the configurations above add.
+          : The selection from `lib.caisson.modules.nixosTest`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -338,13 +338,12 @@
           : Registered modules removed from the default selection,
             matched by registry key, such as
             `lib: [ lib.caisson.modules.nixosTest.<name> ]`. A module
-            that the default does not hold is not an error. It removes
-            no module beside `moduleImports`.
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default
-            tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -352,8 +351,8 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag
-            beside `tags`.
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
 
           # Type
 

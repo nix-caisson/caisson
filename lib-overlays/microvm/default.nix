@@ -184,18 +184,16 @@
               name = "microvm";
               over = nixos;
               /**
-                Builds a microvm.nix guest written as users of
-                microvm.nix write one: a NixOS configuration whose
-                modules set the `microvm.*` options of the microvm.nix
-                guest module.
+                Builds a microvm.nix guest written as microvm.nix
+                users write guests: a NixOS configuration whose modules
+                set the microvm.nix guest module's `microvm.*` options.
 
                 The result is a configuration of the `nixos`
                 integration, called with `{ name, parent }`. The
                 configuration that declares it under
                 `caisson.children.nixos.<name>` finalizes it. It is
-                evaluated with the module list of
-                `lib.caisson.nixos.compose` and the microvm.nix guest
-                module after it.
+                evaluated with `lib.caisson.nixos.compose`'s module
+                list, followed by the microvm.nix guest module.
 
                 # Inputs
 
@@ -222,7 +220,7 @@
                   of the dependencies passed to `mkLib`, such as
                   `dependencies: dependencies.microvm`. When null, it
                   is resolved from the composition under the name
-                  `microvm`. A refusal of that source names
+                  `microvm`. If that source is refused, the error names
                   `microvmSrc` and `lib.caisson.microvm.mkConfiguration`.
 
                 `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
@@ -235,12 +233,11 @@
 
                 `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-                : The selection from the `nixos` class of
-                  `lib.caisson.modules`, as a function of the library
-                  that the configuration is evaluated with. It replaces
-                  the default selection, which is every entry named
-                  `default` followed by what the configurations above
-                  add.
+                : The selection from `lib.caisson.modules.nixos`, as a
+                  function of the library that the configuration is
+                  evaluated with. It replaces the default selection,
+                  which is every entry named `default` followed by what
+                  the configurations above add.
 
                 `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -251,13 +248,13 @@
                 : Registered modules removed from the default
                   selection, matched by registry key, such as
                   `lib: [ lib.caisson.modules.nixos.<name> ]`. A module
-                  that the default does not hold is not an error. It
-                  removes no module beside `moduleImports`.
+                  missing from the default selection is not an error.
+                  It removes nothing from `moduleImports`.
 
                 `tags` (Null | [String]; default `null`)
 
-                : The tags of the configuration, in place of its
-                  default tags.
+                : The configuration's tags, in place of its default
+                  tags.
 
                 `extraTags` (Null | [String]; default `null`)
 
@@ -265,8 +262,8 @@
 
                 `excludedDefaultTags` (Null | [String]; default `null`)
 
-                : Tags removed from the default tags. It removes no tag
-                  beside `tags`.
+                : Tags removed from the default tags. It removes
+                  nothing from `tags`.
 
                 # Type
 
@@ -342,8 +339,8 @@
                 [`mkConfiguration`](lib.md#lib.caisson.microvm.mkConfiguration)
                 with `ecosystemArgs`, which is merged over the NixOS
                 `eval-config.nix` call last. Its `specialArgs` join the
-                special argument that caisson supplies, `lib`, which it
-                may not name.
+                special argument that caisson supplies, `lib`, and may
+                not use the name `lib`.
 
                 # Inputs
 

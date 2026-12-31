@@ -289,7 +289,7 @@
             ;
           /**
             The entries named `core` in a class registry, which form the
-            framework module of the class. Each integration applies them
+            class's framework module. Each integration applies them
             to each evaluation of its class. See
             [Core and default](../concepts/module-classes.md#core-and-default).
 
@@ -318,7 +318,7 @@
           coreModules = h.select "core";
           /**
             The entries named `default` in a class registry, which form
-            the default selection of the class. An evaluation gets the
+            the class's default selection. An evaluation gets the
             default selection when it passes no `moduleImports`. See
             [Core and default](../concepts/module-classes.md#core-and-default).
 

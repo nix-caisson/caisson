@@ -25,8 +25,8 @@ in
     The package sets available to an evaluation, by package config
     name.
 
-    `pkgSetsForSystem` returns the package configs that the manifest
-    holds, each as its package set for `system`. A package config that
+    `pkgSetsForSystem` returns the package configs in the manifest's
+    `pkgSets`, each as its package set for `system`. A package config that
     builds no package set for `system` fails only when the
     configuration selects it or reads it by name. Its error names the
     entry point `context` and the configuration `what`.
@@ -49,7 +49,7 @@ in
 
     `manifest`
 
-    : The configuration manifest, whose `pkgSets` holds the package
+    : The configuration manifest, whose `pkgSets` contains the package
       configs.
 
     `system`
@@ -218,7 +218,7 @@ in
     configuration selected it. Each configuration manifest records it
     as `pkgSet`.
 
-    The account has two attributes:
+    The account has these attributes:
 
     - `name` names the package config whose package set the selection
       returns. It is read by applying the selection to the available
@@ -240,8 +240,7 @@ in
     A configuration evaluated once for all systems, such as a
     structural configuration or a flake, runs on no single package
     set. Its `name` is null, and `pkgSets` is not read. Its `level`
-    still says which configuration selected for its nested
-    configurations.
+    says which configuration selected for its nested configurations.
 
     # Inputs
 
@@ -257,8 +256,8 @@ in
 
     `what` (String; _required_)
 
-    : The configuration, which the error context of the selection
-      names, as it does for `pkgSetOf`.
+    : The configuration, which the selection's error context names, as
+      it does for `pkgSetOf`.
 
     The second and third arguments:
 
@@ -356,7 +355,7 @@ in
       selectionLevelAbove parent;
 
   /**
-    A package set that holds `path` alone,
+    A package set whose only attribute is `path`,
     `/caisson-pkg-set-placeholder`, a path that no file is under.
 
     home-manager and hjem import modules from the path of the package
@@ -365,8 +364,8 @@ in
     that set before any option can be read. The evaluation with the
     check off builds those lists over this set instead
     ([`deferOptionCheckBeside`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheckBeside)).
-    caisson reads the nested configurations, the exports, and the
-    checks of such a configuration from that evaluation, so a package
+    caisson reads such a configuration's nested configurations,
+    exports, and checks from that evaluation, so a package
     set selection that fails fails that configuration alone.
     `pkgSetPlaceholder` is an attribute set, not a function.
 
@@ -388,7 +387,7 @@ in
     library of the package set it is given, as terranix and nixidy do.
     The evaluation with the check off gets this set, and
     [`pkgsArgumentModule`](lib-caisson-integrations.md#lib.caisson.integrations.pkgsArgumentModule)
-    gives its modules the package set of the configuration.
+    gives its modules the configuration's package set.
 
     # Inputs
 
@@ -410,22 +409,22 @@ in
   pkgSetPlaceholderWithLib = lib: pkgSetPlaceholder // { inherit lib; };
 
   /**
-    The module that gives the modules of an evaluation a package set as
-    the module argument `pkgs`.
+    The module that gives an evaluation's modules a package set as the
+    module argument `pkgs`.
 
     `pkgsArgumentModule pkgs` defines `_module.args.pkgs` as `pkgs`,
     with `mkForce`, over the set that the evaluator gives them, which
     is
     [`pkgSetPlaceholderWithLib`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholderWithLib)
     in the evaluation with the check off. The terranix and nixidy
-    integrations add it so that their modules get the package set of
-    the configuration.
+    integrations add it so that their modules get the configuration's
+    package set.
 
     # Inputs
 
     `pkgs`
 
-    : The package set of the configuration.
+    : The configuration's package set.
 
     # Type
 
@@ -458,7 +457,7 @@ in
     The module list for the evaluation with the check off, built over
     [`pkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholder).
 
-    Each file of `placeholder` under the placeholder path becomes a
+    Each file in `placeholder` under the placeholder path becomes a
     module with no options and no definitions. Every other module is
     taken from `real`, from the same position. The evaluation has the
     check off, so it drops the definitions of the options that such a
@@ -471,7 +470,7 @@ in
 
     `real` ([Module]; _required_)
 
-    : The list built over the package set of the configuration.
+    : The list built over the configuration's package set.
 
     `placeholder` ([Module]; _required_)
 

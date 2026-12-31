@@ -365,8 +365,8 @@
         top = manifest: manifest.outputs.flake;
         /**
           Builds a flake-parts configuration, which evaluates flake-parts
-          modules into flake outputs. A flake's caisson top is usually
-          one.
+          modules into flake outputs. A flake's caisson top is usually a
+          flake-parts configuration.
 
           `mkConfiguration` returns a configuration, called with
           `{ name, parent }`, built with
@@ -377,7 +377,7 @@
           evaluator call is `evalFlakeModule` from flake-parts, over the
           library that the current evaluation runs on.
 
-          The configuration manifest holds:
+          The configuration manifest contains:
 
           - `value`, the evaluation result (`config`, `options`);
           - `outputs.flake`, what `mkFlake` from flake-parts returns
@@ -395,11 +395,11 @@
           flake. `self` is the evaluation outputs, with the root's source
           info beside them, and with the dependencies as `self.inputs`.
           The source info is the root's fields less `path`, `dirty`, and
-          every field that is null. So `self` and `self.sourceInfo` hold
-          the source-info names that Nix gives the `self` of the same
-          flake. A composition with no root names no source tree, so its
-          `self` holds no source info. Reading that `self.outPath` is
-          refused. The flake-parts `inputs` hold `self`, and
+          every field that is null. So `self` and `self.sourceInfo`
+          contain the source-info names that Nix gives the same flake's
+          `self`. A composition with no root has no source tree, so its
+          `self` has no source info. Reading that `self.outPath` is
+          refused. The flake-parts `inputs` contain `self`, and
           `self.inputs` does not. So flake-parts modules receive `self`,
           `self'`, and `inputs` as they would under Nix flake evaluation.
           The configuration name sets `moduleLocation`, so the module
@@ -429,7 +429,7 @@
           `caisson.checks` entry with a `derivation`. The refusal comes
           when the checks are read. The error names the entry and where
           it is defined. It also names the package whose check has that
-          name. The entry takes another name.
+          name. Give the entry another name.
           `caisson.checks.hello-package` without a `derivation` annotates
           the check for the package `hello`, and
           `caisson.checks.hello-package.enable = false` turns it off.
@@ -440,7 +440,7 @@
 
           `configModule` (Null | Module; default `null`)
 
-          : The top-level module of the configuration. When it is null,
+          : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
             Further modules of the class come from `moduleImports`.
 
@@ -466,10 +466,10 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection over the `flake` class of
+          : The selection from the `flake` class in
             `lib.caisson.modules`, a function of the library that the
-            configuration is evaluated with. It replaces the default
-            selection of the class, which is every entry named `default`
+            configuration is evaluated with. It replaces the class's
+            default selection, which is every entry named `default`
             followed by what the configurations above added.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
@@ -478,15 +478,15 @@
 
           `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : Registered modules removed from the default selection of the
-            class, matched by registry key, such as
+          : Registered modules removed from the class's default
+            selection, matched by registry key, such as
             `lib: [ lib.caisson.modules.flake.<name> ]`. A module that
-            the default does not hold is not an error. It removes no
-            module beside `moduleImports`.
+            the default does not contain is not an error. It removes
+            nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -494,23 +494,23 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag beside
+          : Tags removed from the default tags. It removes nothing from
             `tags`.
 
           `dependencies` (Null | AttrSet; default `null`)
 
-          : Pins added to those of the parent, as a pin reader returns
+          : Pins added to the parent's pins, as a pin reader returns
             them, such as
             `lib.caisson.pins.flake-compat lib.caisson.evalDataDirs.flake-pins.dev-dependencies`.
-            The flake-parts `inputs` hold both. So do the dependencies
+            The flake-parts `inputs` contain both. So do the dependencies
             that the configurations nested in it resolve their ecosystem
             sources from. A name that the parent already pins keeps the
             parent's pin, and the manifest records the added pin under
-            `shadowedDependencies.<name>`. A configuration that holds the
-            checks of a flake declares here the pins that only its checks
-            need, so the pins of the caisson top do not hold them. The
-            caisson top refuses `dependencies`, because its pins are the
-            ones passed to `mkLib` (see
+            `shadowedDependencies.<name>`. A configuration that contains a
+            flake's checks declares here the pins that only its checks
+            need, so the caisson top's pins do not include them. The
+            caisson top refuses `dependencies`, because its pins are
+            those passed to `mkLib` (see
             [Nested configurations](../concepts/nested-configurations.md)).
 
           # Type
@@ -615,8 +615,8 @@
           [`mkConfiguration`](lib.md#lib.caisson.flake-parts.mkConfiguration)
           that also takes `ecosystemArgs`, the arguments of the
           `evalFlakeModule` call merged over the composed call last. Its
-          `specialArgs` join the special argument that caisson supplies,
-          `lib`. A special argument named `lib` is refused.
+          `specialArgs` are merged with the special argument that caisson
+          supplies, `lib`. A special argument named `lib` is refused.
 
           # Inputs
 

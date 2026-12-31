@@ -41,14 +41,14 @@ in
       string;
 
   /**
-    The project whose source holds a file, as the library manifest
+    The project whose source contains a file, as the library manifest
     knows the sources.
 
     It is
     [`lib.caisson.projectOfFile`](lib-caisson.md#lib.caisson.projectOfFile)
-    applied to the library manifest. The project is named as the
-    `origin` of a `declaration` event names it. The result is null
-    where no source holds the file. A composition with no manifest
+    applied to the library manifest. The project is named as a
+    `declaration` event's `origin` names it. The result is null
+    when no source contains the file. A composition with no manifest
     knows no source.
 
     # Inputs
@@ -73,7 +73,7 @@ in
     This function and its neighbours give positions in the shape that
     the manifests record, and write positions and paths in messages.
     `positionAt file line` is a position in `file`: the project whose
-    source holds the file
+    source contains the file
     ([`projectOfFile`](lib-caisson-integrations.md#lib.caisson.integrations.projectOfFile)),
     the file as the record writes it, and `line`, which may be null. A
     file inside a source in the Nix store is written relative to that
@@ -106,7 +106,7 @@ in
   };
 
   /**
-    The file that holds a definition that the module system records as
+    The file that contains a definition that the module system records as
     coming from a file, written as the record writes files.
 
     The module system records a module imported from a directory under
@@ -143,7 +143,7 @@ in
 
     It is the position
     ([`positionAt`](lib-caisson-integrations.md#lib.caisson.integrations.positionAt))
-    of the file that holds the definition
+    of the file that contains the definition
     ([`definitionFileOf`](lib-caisson-integrations.md#lib.caisson.integrations.definitionFileOf)),
     with a null `line`.
 
@@ -167,9 +167,9 @@ in
     A path of `{ type; name; }` segments as a refusal prints it.
 
     Each segment is written `<type> <name>`, and the segments are
-    separated by ` / `, as the refusals of
+    separated by ` / `, as the refusals that
     [`publish`](lib-caisson-integrations.md#lib.caisson.integrations.publish)
-    print a path.
+    raises print a path.
 
     # Inputs
 
@@ -225,13 +225,13 @@ in
   positionOf = position: if position == null then null else positionAt position.file position.line;
 
   /**
-    The positions of the definitions of an entry of an option whose
-    value is an attribute set.
+    The positions where an entry of an option whose value is an
+    attribute set is defined.
 
     `definitionCodeOf option name` gives, for each definition of
     `option` that defines the entry `name`, the position where the
     definition writes the name: the project, the file, and the line
-    number. A definition that carries no position for the name,
+    number. A definition that has no position for the name,
     because a function built the attribute set, has the file that the
     module system records for it and a null `line`
     ([`definitionPositionOf`](lib-caisson-integrations.md#lib.caisson.integrations.definitionPositionOf)).
@@ -323,14 +323,14 @@ in
 
   /**
     A path by the attribute names of configurations, written as an
-    address under the `children` of the manifests.
+    address under the manifests' `children`.
 
     The empty path is written as "the caisson top", so a caller passes
     a path from the caisson top, such as
     [`lib.caisson.namePathOf`](lib-caisson.md#lib.caisson.namePathOf)
     gives and
     [`checkNodesOf`](lib-caisson-integrations.md#lib.caisson.integrations.checkNodesOf)
-    holds.
+    returns.
 
     # Inputs
 
@@ -372,13 +372,13 @@ in
       );
 
   /**
-    The file that caisson gives the inline module of a configuration,
+    The file that caisson gives a configuration's inline module,
     so that error messages can say where its definitions came from.
 
     An inline module is a `configModule` given as a function, or as an
     attribute set with no `_file` and no `key`
     ([`configModuleOf`](lib-caisson-integrations.md#lib.caisson.integrations.configModuleOf)).
-    The module system names the definitions of that module with this
+    The module system labels that module's definitions with this
     file, and so do the refusals that caisson raises.
 
     # Inputs
@@ -412,7 +412,7 @@ in
 
     A path is shown in backticks. An inline module file
     ([`inlineModuleFile`](lib-caisson-integrations.md#lib.caisson.integrations.inlineModuleFile))
-    is shown as it reads, since it holds backticks.
+    is shown as it reads, since it contains backticks.
 
     # Inputs
 

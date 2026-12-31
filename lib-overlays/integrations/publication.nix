@@ -35,18 +35,18 @@ let
 in
 {
   /**
-    How a configuration is published: a list that holds the export that
-    its manifest records in `exportsTo`.
+    How a configuration is published: a list that contains the export
+    that its manifest records in `exportsTo`.
 
     The list is empty when `only` returns false for the manifest. A
     configuration that is not published under a name, such as a
     structural or flake-parts configuration, has none. A list recorded
     as `exportsTo` is refused, since a configuration is published once.
-    The entry of a deferred configuration
+    A deferred configuration's entry
     ([`lib.caisson.deferChild`](lib-caisson.md#lib.caisson.deferChild))
-    is published in the same way, from the `exportsTo` that its
-    `record` holds. `value` and `only` receive the entry, which holds
-    its name, type, class, and parent.
+    is published in the same way, from the `exportsTo` in its `record`.
+    `value` and `only` receive the entry, which has its name, type,
+    class, and parent.
 
     # Inputs
 
@@ -151,13 +151,13 @@ in
     values are among `configurations`. A value is a manifest, a
     deferred entry, or the evaluation results by system of a
     configuration declared there. A configuration of the same name from
-    another integration, or one nested elsewhere, is not among them.
+    another integration, or nested elsewhere, is not among them.
 
     Anything else is refused. The message names the option, the
-    configuration that declares it, the file of the definition, the
-    name, and what the selector returned. The names of the selected
-    configurations are part of the output names, so the refusal fails
-    every output of the caisson top.
+    configuration that declares it, the definition's file, the name,
+    and what the selector returned. The selected configurations' names
+    are part of the output names, so the refusal fails every output of
+    the caisson top.
 
     # Inputs
 
@@ -384,7 +384,7 @@ in
     The entries that a configuration exports to its parent for the
     configurations nested in it.
 
-    This function and its neighbours name and publish the
+    The functions in this file name and publish the
     configurations in a flake, such as each NixOS configuration under
     `configurations.nixos` and `nixosConfigurations`, and record where
     each published name came from.
@@ -392,28 +392,28 @@ in
     `entriesOf levels selected` gives an entry for each configuration
     nested in that configuration, at any depth, whose manifest records
     `exportsTo`. Every configuration contributes the entries it exports
-    in turn, with its segments in front. The configuration that passes
-    a child up makes the entry, because it knows the attribute name the
-    child is declared under, such as `laptop` in
+    in turn, with its segments in front. The entry is made by the
+    configuration that passes a child up, since that configuration
+    declares the child under an attribute name, such as `laptop` in
     `caisson.children.nixos.laptop`. The caisson core module defines
     `caisson.exports.configurations` with `entriesOf`.
 
-    An entry carries all that a caisson top needs to publish it:
+    An entry has everything a caisson top needs to publish it:
 
-    - `manifest`, `value`, and `system`. `value` is what the `value`
-      function of the `exportsTo` returns for the manifest;
+    - `manifest`, `value`, and `system`. `value` is what
+      `exportsTo`'s `value` function returns for the manifest;
     - `integration`, the integration the child is declared under, and
       `upstream`, its upstream mapping (`exportsTo.upstream`, null when
       the integration gives none);
     - `path`, the path from that configuration to the child, a list of
       `{ type, name }` segments. The structural and flake-parts
-      configurations on the way, and the systems, are segments of the
-      path. An evaluation result of a configuration evaluated per
+      configurations between them, and the systems, are segments of
+      the path. An evaluation result of a configuration evaluated per
       system has its system above its name. When the integration
       defines `exportsTo.name`, the last segment is the name that it
       returns. A name that contains `/` is refused.
-    - `namePath`, the same path by the attribute names of the
-      configurations, before any `caisson.exported.<integration>`
+    - `namePath`, the same path by the configurations' attribute
+      names, before any `caisson.exported.<integration>`
       renamed them;
     - `notes` and `code`, which
       [`recordOf`](lib-caisson-integrations.md#lib.caisson.integrations.recordOf)
@@ -426,8 +426,8 @@ in
     : What the configuration adds to the entries it passes up, by
       integration, nested configurations included. `notes` is its
       `caisson.exportNote.<integration>`, as a list. `code` is the
-      positions of the definitions of its
-      `caisson.exported.<integration>`. A selector left at its default
+      positions of its `caisson.exported.<integration>` definitions.
+      A selector left at its default
       adds no position.
 
     `selected`
@@ -542,26 +542,26 @@ in
     `configurations.<integration>.<name>`, each value one evaluation
     result. A name that is alone stays bare, and names that collide
     gain the segments that tell them apart, systems included. Entries
-    that still share a name are refused, with their paths. The caisson
-    top reads nothing but the entries.
+    that share a name after that are refused, with their paths. The
+    caisson top reads nothing but the entries.
 
-    It then derives the compatibility outputs, those named as the
-    upstream tools of an integration read them, such as
+    It then derives the compatibility outputs, those named as an
+    integration's upstream tools read them, such as
     `nixosConfigurations`, from `configurations`. It groups the entries
-    that carry an upstream mapping by the mapping's `attrset`, names
+    that have an upstream mapping by the mapping's `attrset`, names
     them in the same way, and gives each name the value it has in
-    `configurations`. An attribute set that holds the entries of one
-    integration therefore has the same names as
+    `configurations`. An attribute set that contains the entries of a
+    single integration therefore has the same names as
     `configurations.<integration>`.
 
-    - An output whose mapping says `single`, such as `colmenaHive`,
-      holds a single value, the value of its one entry. A second entry
-      for that output is refused, since the output has no names to hold
-      it under.
-    - An output whose mapping says `bySystem` is keyed by the system of
-      each evaluation result first, as flakes key `packages` and
-      `formatter`: `<attrset>.<system>` holds the entries evaluated for
-      that system, or the single value there. The entries are named
+    - An output whose mapping says `single`, such as `colmenaHive`, is
+      a single value: the value of its entry. A second entry for that
+      output is refused, since the output has no names to put it
+      under.
+    - An output whose mapping says `bySystem` is keyed first by each
+      evaluation result's system, as flakes key `packages` and
+      `formatter`: `<attrset>.<system>` contains the entries evaluated
+      for that system, or the single value there. The entries are named
       over their paths without the systems, from the entries of every
       system together, so an entry has the same name under each system.
 
@@ -601,13 +601,13 @@ in
     checks that `rootChecks` returns. For an output whose mapping says
     `bySystem`, only the entries evaluated for `system` count.
     `rootChecks` receives `{ manifest, value, root, system }`, with the
-    manifest and the value of the first such entry. It returns checks
-    by name, each `{ derivation; category; description; }`. The check
-    names are read from that call, so they do not depend on whether the
-    output refuses its entries. The derivation of each check fails with
-    the output's refusal when the output takes more than one
-    configuration. The `code` of a check is the position of
-    `rootChecks` in the mapping, followed by the `code` of the entry.
+    first such entry's manifest and value. It returns checks by name,
+    each `{ derivation; category; description; }`. The check names are
+    read from that call, so they do not depend on whether the output
+    refuses its entries. Each check's derivation fails with the
+    output's refusal when the output takes more than one
+    configuration. A check's `code` is the position of `rootChecks` in
+    the mapping, followed by the entry's `code`.
 
     The result is empty when `root` is null, and when no entry's
     mapping gives `rootChecks`. Among the integrations caisson
@@ -617,8 +617,8 @@ in
     A mapping that gives `rootChecks` without `single = true` is
     refused. The message names the output attribute set and says to
     give `single = true` or to leave out `rootChecks`. A check name
-    that the `rootChecks` of two outputs give is refused where the
-    names are read. The message names the check and both outputs, and
+    that two outputs' `rootChecks` give is refused where the names are
+    read. The message names the check and both outputs, and
     says to rename the check in one of them. A check over the root
     named `registries`, or named as a default check of the caisson
     top's integration, is refused too.
@@ -720,7 +720,7 @@ in
       } (unique (builtins.map (entry: entry.upstream.attrset) holding))).checks;
 
   /**
-    The export record of a caisson top for the entries exported to it,
+    A caisson top's export record for the entries exported to it,
     keyed as
     [`publish`](lib-caisson-integrations.md#lib.caisson.integrations.publish)
     keys the values.
@@ -732,16 +732,16 @@ in
       `caisson.exported.<integration>` renamed them. So it addresses
       the configuration manifest under `children` in the caisson top
       manifest.
-    - `notes` holds the sentence that `exportsTo.name` in the
-      integration wrote, when it wrote one. Then it holds the
+    - `notes` lists the sentence that `exportsTo.name` in the
+      integration wrote, when it wrote one, followed by the
       `caisson.exportNote.<integration>` from each configuration that
       the entry passed through.
-    - `code` holds the positions of the definitions of
-      `caisson.exported.<integration>` in each of those configurations,
-      in the same order, from the configuration up to the caisson top.
-      The position where the integration gives its `exportsTo` follows
-      the positions of the first of those configurations, the one that
-      holds the exported configuration.
+    - `code` lists the positions of the
+      `caisson.exported.<integration>` definitions in each of those
+      configurations, in the same order, from the configuration up to
+      the caisson top. The position where the integration gives its
+      `exportsTo` follows the positions from the exported
+      configuration's parent, the first of those configurations.
 
     For each name in a compatibility output, the record has
     `from.namePath`, as above, and `derivedFrom`, the path of the value
@@ -754,12 +754,12 @@ in
     A position is `{ project; file; line; }`, with the line number in
     `line`. A file inside a source in the Nix store is written relative
     to that source, such as `configs/flake-parts/proj/default.nix`.
-    `project` names the project whose source holds the file, as
+    `project` names the project whose source contains the file, as
     [`projectOfFile`](lib-caisson-integrations.md#lib.caisson.integrations.projectOfFile)
     names it from the library manifest: `caisson` for a file of caisson
-    that the library lists under that name, and the `name` of the
-    library for a file under its `root`. `project` is null for a file
-    that no source the library knows holds. Every position that caisson
+    that the library lists under that name, and the library's `name`
+    for a file under its `root`. `project` is null for a file that is
+    in no source the library knows. Every position that caisson
     records in a manifest has this shape: the `code` of an export
     record entry, of a check, of a check category, and of a check
     stage, the positions in `childrenCode`, `exportsToPosition`, the
@@ -767,13 +767,13 @@ in
     `position` of an `upgrade`.
 
     For a `caisson.exported.<integration>` selector, the position names
-    the file that holds its definition. The module system records a
+    the file that contains its definition. The module system records a
     module imported from a directory under the directory, and the
     position names the `default.nix` in that directory, the file Nix
-    reads. The module system records the file that holds each
+    reads. The module system records the file that contains each
     definition of an option and not the attribute set the definition
     is written in. Nix gives the position of an attribute only from the
-    attribute set that holds it, through `builtins.unsafeGetAttrPos`,
+    attribute set that contains it, through `builtins.unsafeGetAttrPos`,
     and has no builtin that gives the position of a function. A
     selector is a function, so its position has a null `line`.
 
@@ -836,13 +836,13 @@ in
     `bySystem`, then by name. The value there is `derive` applied to
     the path of the value in `configurations`, such as
     `[ "configurations" "nixos" "laptop" ]`, and to that value. A
-    compatibility output whose mapping says `single` holds that value
-    for its one entry with no name key, under each system for an output
-    keyed by system.
+    compatibility output whose mapping says `single` is that value for
+    its entry with no name key, under each system for an output keyed
+    by system.
 
     It refuses what `publish` refuses: an output keyed by system with
     an entry that lacks `bySystem` or a system, an output with `single`
-    that would hold more than one entry, and entries that would share a
+    that would get more than one entry, and entries that would share a
     name in one output or in `configurations.<integration>`. It also
     refuses an upstream mapping that names the output
     `configurations`. `publish` is
@@ -1147,8 +1147,8 @@ in
 
     It is
     [`topValue`](lib-caisson-integrations.md#lib.caisson.integrations.topValue)
-    of the evaluations, where each evaluated configuration has the
-    standalone activation of its profile as `activationPackage` and the
+    of the evaluations, where each evaluated configuration has its
+    profile's standalone activation as `activationPackage` and the
     profile as `profile`
     ([`profileOf`](lib-caisson-integrations.md#lib.caisson.integrations.profileOf)),
     as those configurations are published where they are nested. The

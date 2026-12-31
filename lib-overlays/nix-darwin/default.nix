@@ -281,7 +281,7 @@
 
           `configModule` (Null | Module; default `null`)
 
-          : The top-level module of the configuration. When it is null,
+          : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
             Further modules of the class come from `moduleImports`.
 
@@ -289,8 +289,8 @@
 
           : The nix-darwin flake or source tree: a function of the
             dependencies passed to `mkLib` that returns it, such as
-            `dependencies: dependencies.nix-darwin`. When it is null, the
-            source resolves from the composition under the name
+            `dependencies: dependencies.nix-darwin`. When it is null, it
+            is resolved from the composition under the name
             `nix-darwin`.
 
           `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
@@ -304,11 +304,10 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection over the `darwin` class of
-            `lib.caisson.modules`, a function of the library that the
-            configuration is evaluated with. It replaces the default
-            selection of the class, which is every entry named `default`
-            followed by what the configurations above added.
+          : The selection over `lib.caisson.modules.darwin`, a function
+            of the library that the configuration is evaluated with. It
+            replaces the default selection, which is every entry named
+            `default` followed by what the configurations above added.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -316,15 +315,15 @@
 
           `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : Registered modules removed from the default selection of the
-            class, matched by registry key, such as
-            `lib: [ lib.caisson.modules.darwin.<name> ]`. A module that
-            the default does not hold is not an error. It removes no
-            module beside `moduleImports`.
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.darwin.<name> ]`. A module
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -332,8 +331,8 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag beside
-            `tags`.
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
 
           # Type
 

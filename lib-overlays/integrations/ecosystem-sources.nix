@@ -162,7 +162,7 @@ in
 
     `holds` ([String | [String]]; _required_)
 
-    : The files the source holds. Each is a path relative to the source
+    : The files the source must contain. Each is a path relative to the source
       root, such as `"nixos/lib/eval-config.nix"`. An entry that is a
       list of paths is satisfied by any one of them.
 
@@ -235,7 +235,7 @@ in
   /**
     The message that refuses the source that
     [`resolveEcosystemSrc`](lib-caisson-integrations.md#lib.caisson.integrations.resolveEcosystemSrc)
-    resolves from the same arguments, or null for a source that holds
+    resolves from the same arguments, or null for a source that contains
     and publishes everything listed.
 
     A selection that is not a function is refused before any source is
@@ -271,7 +271,7 @@ in
 
     `holds` ([String | [String]]; _required_)
 
-    : The files the source holds. Each is a path relative to the source
+    : The files the source must contain. Each is a path relative to the source
       root. An entry that is a list of paths is satisfied by any one of
       them.
 
@@ -457,7 +457,7 @@ in
     - `from` names the declaration that supplied the source. It is the
       record's `argument` (`ecosystemSrc` unless the record names
       another) for the configuration's selection, `defaultEcosystemSrc`
-      for the selection on `mkLib`, and `dependencies` for the source
+      for the selection in the `mkLib` call, and `dependencies` for the source
       that the flake pins under exactly that name.
     - `source` names that source among the pinned dependencies, where
       `dependencies.<name>.pin` records its revision. It is null where a
@@ -481,11 +481,11 @@ in
     Every configuration manifest records `ecosystems`, an account for
     each part of the stack that the configuration used, keyed as the
     parts are resolved. `nixpkgs-lib` is always there, since every
-    evaluation runs on the lib. An integration adds the ecosystems it
+    evaluation uses the lib. An integration adds the ecosystems it
     resolves, and its `evaluate` returns them as `ecosystems`. A package
     config records `nixpkgs-lib` and `nixpkgs`. Its `nixpkgs` entry also
-    holds `libraries`: the names in the `lib` that the package set
-    carries and that come from its source. They are the libraries there,
+    has `libraries`: the names in the package set's `lib` that come
+    from its source. They are the libraries there,
     their tables, and the functions from them that nixpkgs publishes
     directly under `lib`.
 
@@ -605,13 +605,13 @@ in
       account;
 
   /**
-    A stand-in for the module list of an ecosystem, in the `modules`
+    A stand-in for an ecosystem's module list, in the `modules`
     that an integration's `evaluate` returns.
 
     [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
     records a `declaration` event in the manifest history for each
     element of `modules`. Where the evaluator receives the ecosystem
-    module list, the list holds an `ecosystemUnit` in place of those
+    module list, the list contains an `ecosystemUnit` in place of those
     modules, so the module list is a single event. The nixos
     integration records the unit in the example before the modules that
     the composition adds, because eval-config adds its module list
@@ -631,7 +631,7 @@ in
 
     `file` (Null | String; _required_)
 
-    : The file that holds the list, inside the source, or null when
+    : The file that contains the list, inside the source, or null when
       the list has no single file.
 
     # Type

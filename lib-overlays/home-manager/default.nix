@@ -406,16 +406,16 @@
         };
 
       /**
-        The class composition for the current evaluation of a
-        home-manager configuration, and the evaluator call built from
-        it. An integration that evaluates the `homeManager` class with
+        The class composition for evaluating a home-manager
+        configuration, and the evaluator call built from it. An
+        integration that evaluates the `homeManager` class with
         another module list, such as `lib.caisson.home-manager-minimal`,
         reads it.
 
-        The result holds the composition and `ecosystemArgs`, the
+        The result contains the composition and `ecosystemArgs`, the
         evaluator call: `configuration`, `pkgs`, `lib`, `modulesPath`,
         `minimal`, `check`, and `extraSpecialArgs`. The `ecosystemArgs`
-        of a `mkConfigurationWithEcosystemArgs` call can set or replace
+        passed to `mkConfigurationWithEcosystemArgs` can set or replace
         each of them except `extraSpecialArgs`. Its `extraSpecialArgs`
         join the special arguments that caisson supplies.
 
@@ -446,13 +446,13 @@
 
         `manifest` (AttrSet; _required_)
 
-        : The manifest of the evaluation for one system.
+        : The evaluation's manifest for one system.
 
         The third argument follows them:
 
         `args` (AttrSet)
 
-        : The arguments of the entry point.
+        : The entry point's arguments.
 
         # Type
 
@@ -494,8 +494,8 @@
         };
 
       /**
-        Evaluates a home-manager configuration over the composed
-        library, as the standalone entry point of home-manager,
+        Evaluates a home-manager configuration with the composed
+        library, as home-manager's standalone entry point,
         `modules/default.nix`, evaluates it.
 
         The module list, the module files, the class name, and
@@ -504,20 +504,20 @@
         library that the evaluation runs on, it differs from the
         upstream entry point in the package set: `useNixpkgsModule`
         defaults to false, so `pkgs` is the set that the home-manager
-        configuration is given, as it is where the NixOS module of
-        home-manager sets `useGlobalPkgs`.
+        configuration is given, as it is where home-manager's NixOS
+        module sets `useGlobalPkgs`.
 
-        The result holds the evaluation as the upstream entry point
+        The result contains the evaluation as the upstream entry point
         returns it, as `value`, beside the `config`, `options`, and
         `graph` that caisson reads. The value checks the assertions and
-        the option definitions when it is read. Those three check
-        neither.
+        the option definitions when it is read. `config`, `options`,
+        and `graph` check neither.
 
         # Inputs
 
         `manifest`
 
-        : The manifest of the evaluation for one system.
+        : The evaluation's manifest for one system.
 
         The second argument is an attribute set with these attributes,
         the evaluator call that
@@ -526,7 +526,7 @@
 
         `configuration` (Module; _required_)
 
-        : The module that imports the modules of the configuration.
+        : The module that imports the configuration's modules.
 
         `pkgs` (Pkgs; _required_)
 
@@ -538,11 +538,11 @@
 
         `modulesPath` (String; _required_)
 
-        : The `modules` directory of the home-manager source.
+        : The `modules` directory in the home-manager source.
 
         `minimal` (Bool; default `false`)
 
-        : Whether the module list holds only the necessary modules.
+        : Whether the module list contains only the necessary modules.
 
         `check` (Bool; default `true`)
 
@@ -550,8 +550,8 @@
 
         `useNixpkgsModule` (Bool; default `false`)
 
-        : Whether the module list holds the nixpkgs module of
-          home-manager.
+        : Whether the module list contains home-manager's nixpkgs
+          module.
 
         `extraSpecialArgs` (AttrSet; default `{ }`)
 
@@ -953,9 +953,9 @@
         Builds a configuration of the home-manager integration from
         [`compose`](lib.md#lib.caisson.home-manager.compose) and
         [`evaluate`](lib.md#lib.caisson.home-manager.evaluate). The
-        entry points of `lib.caisson.home-manager` and
-        `lib.caisson.home-manager-minimal` build their configurations
-        with it, and differ in the module list alone.
+        `lib.caisson.home-manager` and `lib.caisson.home-manager-minimal`
+        entry points build their configurations with it, and differ in
+        the module list alone.
 
         The configuration is a home-manager configuration: it is declared
         under `caisson.children.home-manager`, published under
@@ -969,7 +969,7 @@
 
         `args`
 
-        : The arguments of the entry point, as
+        : The entry point's arguments, as
           [`mkConfiguration`](lib.md#lib.caisson.home-manager.mkConfiguration)
           takes them.
 
@@ -1078,8 +1078,8 @@
           that the NixOS configuration runs on, unless the NixOS
           configuration sets `caisson.forChildren.defaultPkgs`. `pkgs` in
           the home-manager configuration is that package set. The
-          evaluation leaves out the nixpkgs module in home-manager, as
-          the NixOS module from home-manager does under `useGlobalPkgs`.
+          evaluation leaves out home-manager's nixpkgs module, as
+          home-manager's NixOS module does under `useGlobalPkgs`.
           So `nixpkgs.config` and `nixpkgs.overlays` belong in the
           package config. The modules can also use any package set for
           that system by package config name, from
@@ -1112,7 +1112,7 @@
 
           `configModule` (Null | Module; default `null`)
 
-          : The module of the home-manager configuration. When it is
+          : The home-manager configuration's module. When it is
             null, the configuration registered under its name, if any.
             Further modules of the class come from `moduleImports`.
 
@@ -1130,20 +1130,20 @@
           : The package set that the configuration runs on: a function
             that receives the package sets available for its system, by
             package config name, and returns the set to run on. When it
-            is null, the selection of the nearest configuration above
-            applies, which inside a NixOS configuration is the package
-            set of that configuration, and the package set named
+            is null, the selection that the nearest configuration above
+            makes applies, which inside a NixOS configuration is that
+            configuration's package set, and the package set named
             `default` where none above selects.
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection over the `homeManager` class of
+          : The selection from the `homeManager` class in
             `lib.caisson.modules`, a function of the library that the
-            configuration is evaluated with. It replaces the default
-            selection of the class, which is every entry named `default`
+            configuration is evaluated with. It replaces the class's
+            default selection, which is every entry named `default`
             followed by what the configurations above added. A selection
             given here gets `modules."caisson/nixos-parent"` and
-            `modules."caisson/activation-drift"` only if it names them.
+            `modules."caisson/activation-drift"` only if it lists them.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -1151,15 +1151,15 @@
 
           `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : Registered modules removed from the default selection of the
-            class, matched by registry key, such as
+          : Registered modules removed from the class's default
+            selection, matched by registry key, such as
             `lib: [ lib.caisson.modules.homeManager.<name> ]`. A module
-            that the default does not hold is not an error. It removes no
-            module beside `moduleImports`.
+            that the default does not contain is not an error. It removes
+            nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -1167,7 +1167,7 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag beside
+          : Tags removed from the default tags. It removes nothing from
             `tags`.
 
           `osConfig` (Null | AttrSet; default `null`)
@@ -1175,12 +1175,12 @@
           : The value of the module argument `osConfig`. When it is null,
             a home-manager configuration nested in a NixOS, nix-darwin,
             or system-manager configuration gets the `config` of the
-            nearest one, and any other home-manager configuration gets
-            null.
+            nearest such configuration, and any other home-manager
+            configuration gets null.
 
           `check` (Null | Bool; default `null`)
 
-          : The `check` argument of home-manager, which checks option
+          : home-manager's `check` argument, which checks option
             definitions. Null passes `true`.
 
           # Type
@@ -1280,7 +1280,7 @@
           arguments that caisson supplies. Those are `osConfig`; `osClass`
           inside a NixOS, nix-darwin, or system-manager configuration;
           and `darwinConfig` inside a nix-darwin configuration. A special
-          argument that names one of them is refused.
+          argument with one of those names is refused.
 
           # Inputs
 
@@ -1333,7 +1333,7 @@
           `ecosystemArgs` (Null | AttrSet; default `null`)
 
           : Merged over the composed evaluator call, last. That call
-            holds `configuration`, `pkgs`, `lib`, `modulesPath`,
+            passes `configuration`, `pkgs`, `lib`, `modulesPath`,
             `minimal`, and `check`. Its `extraSpecialArgs` join the
             special arguments that caisson supplies.
 

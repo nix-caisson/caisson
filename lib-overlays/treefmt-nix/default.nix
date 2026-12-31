@@ -262,11 +262,11 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection from the `treefmt` class of
-            `lib.caisson.modules`, as a function of the library that
-            the configuration is evaluated with. It replaces the
-            default selection, which is every entry named `default`
-            followed by what the configurations above add.
+          : The selection from `lib.caisson.modules.treefmt`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -277,13 +277,12 @@
           : Registered modules removed from the default selection,
             matched by registry key, such as
             `lib: [ lib.caisson.modules.treefmt.<name> ]`. A module
-            that the default does not hold is not an error. It removes
-            no module beside `moduleImports`.
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default
-            tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -291,8 +290,8 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag
-            beside `tags`.
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
 
           # Type
 
@@ -361,7 +360,7 @@
           [`mkConfiguration`](lib.md#lib.caisson.treefmt-nix.mkConfiguration)
           with `ecosystemArgs`, which is merged over the `evalModules`
           call last. Its `specialArgs` join the special arguments that
-          caisson supplies, which it may not name.
+          caisson supplies and may not reuse their names.
 
           # Inputs
 

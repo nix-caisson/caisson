@@ -87,8 +87,8 @@ in
 
     The check runs the Nix evaluator `nix` on each scenario in a sandbox
     and records the statistics the evaluator reports. A gate compares
-    the metrics of a scenario, or the difference between the metrics of
-    two scenarios, with the baseline. A deterministic metric may rise by
+    a scenario's metrics, or the difference between two scenarios'
+    metrics, with the baseline. A deterministic metric may rise by
     up to `maxGrowth` plus `absSlack`. The metrics in `exactMetrics` may
     not rise at all. A metric that drops below the baseline by more than
     `staleShrinkage` plus `absSlack` passes with a note suggesting a
@@ -105,7 +105,7 @@ in
 
     `name` (String; _required_)
 
-    : The name of the check.
+    : The check's name.
 
     `scenarios` (AttrsOf { entry :: Path; args? :: AttrSet; }; _required_)
 
@@ -122,7 +122,7 @@ in
       `{ name; scenario; }`, or `{ name; minuend; subtrahend; }` for the
       difference between two scenarios. A subtraction gate separates the
       cost that caisson adds from the much larger cost of the ecosystem
-      under it. A gate that sets `maxGrowth`, `staleShrinkage`, or
+      itself. A gate that sets `maxGrowth`, `staleShrinkage`, or
       `absSlack` uses that value in place of the argument.
 
     `baseline` (Null | AttrSet; default `null`)
@@ -155,7 +155,7 @@ in
 
     `exactMetrics` ([String]; _optional_)
 
-    : The metrics of `gatedMetrics` that may not rise above the baseline.
+    : The metrics in `gatedMetrics` that may not rise above the baseline.
       The default is `nixpkgsEvals`, `nixpkgsLibEvals`, and
       `moduleSystemEvals`.
 
@@ -361,11 +361,11 @@ in
       '';
 
   /**
-    Builds a shell program that measures the NixOS and home-manager
-    configurations of a flake, in staged passes, and reports where the
+    Builds a shell program that measures a flake's NixOS and
+    home-manager configurations, in staged passes, and reports where the
     evaluation weight goes. The counter columns are deterministic for a
-    fixed lock set and Nix version. The CPU and wall clock columns
-    compare only between runs on the same machine and store.
+    fixed lock set and Nix version. The CPU and wall clock columns are
+    comparable only between runs on the same machine and store.
 
     # Inputs
 
@@ -377,7 +377,7 @@ in
 
     `name` (String; default `"eval-weight-report"`)
 
-    : The name of the program.
+    : The program's name.
 
     `nix` (Derivation; default `pkgs.nix`)
 

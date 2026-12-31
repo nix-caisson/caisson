@@ -174,7 +174,7 @@
           registry entries.
 
           `mkConfiguration` returns a configuration, an attribute set
-          that holds the integration as `type` and is called with
+          whose `type` is the integration, called with
           `{ name, parent }`. It is built with
           [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration).
           The parent that declares it under
@@ -197,9 +197,9 @@
           under its name. A structural caisson top has no config module
           when nothing is registered for the structural integration.
           Where configurations are registered for it, a caisson top whose
-          name finds none of them is refused, and the error lists them.
+          name matches none of them is refused, and the error lists them.
 
-          The configuration manifest holds:
+          The configuration manifest contains:
 
           - `value`, the evaluation result as `evalModules` returns it
             (`config`, `options`);
@@ -233,11 +233,11 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection over the `structural` class of
-            `lib.caisson.modules`, a function of the library that the
-            configuration is evaluated with. It replaces the default
-            selection of the class, which is every entry named `default`
-            followed by what the configurations above added.
+          : The selection over `lib.caisson.modules.structural`, a
+            function of the library that the configuration is evaluated
+            with. It replaces the class's default selection, which is
+            every entry named `default` followed by what the
+            configurations above added.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -245,11 +245,11 @@
 
           `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : Registered modules removed from the default selection of the
-            class, matched by registry key, such as
-            `lib: [ lib.caisson.modules.structural.<name> ]`. A module
-            that the default does not hold is not an error. It removes no
-            module beside `moduleImports`.
+          : Registered modules removed from the class's default
+            selection, matched by registry key, such as
+            `lib: [ lib.caisson.modules.structural.<name> ]`. Listing a
+            module that the default selection does not contain is not an
+            error. It removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
@@ -261,7 +261,7 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag beside
+          : Tags removed from the default tags. It removes nothing from
             `tags`.
 
           # Type
@@ -333,8 +333,8 @@
           [`mkConfiguration`](lib.md#lib.caisson.structural.mkConfiguration)
           that also takes `ecosystemArgs`, the arguments of the
           `evalModules` call merged over the composed call last
-          (`class`, `modules`). Its `specialArgs` join the special
-          argument that caisson supplies, `lib`. A special argument
+          (`class`, `modules`). Its `specialArgs` are added to `lib`,
+          the special argument that caisson supplies. A special argument
           named `lib` is refused.
 
           # Inputs

@@ -48,11 +48,11 @@
               inherit over;
               /**
                 Builds a home-manager-minimal configuration, a home-manager
-                configuration evaluated with the minimal module list of
-                home-manager, so it imports the modules it uses beyond
+                configuration evaluated with home-manager's minimal
+                module list, so it imports the modules it uses beyond
                 that list from `modulesPath`.
 
-                It takes the arguments of
+                It takes the same arguments as
                 [`lib.caisson.home-manager.mkConfiguration`](lib.md#lib.caisson.home-manager.mkConfiguration)
                 and returns the same result. The configuration is a
                 home-manager configuration: it is declared under

@@ -68,8 +68,8 @@ let
   roots = builtins.import ./roots.nix;
 
   /**
-    Applies the outputs function of the `flake.nix` in `src` to inputs
-    given as values, and fetches nothing. The flake-parts integration
+    Applies `outputs` from the `flake.nix` in `src` to inputs given as
+    values, and fetches nothing. The flake-parts integration
     instantiates flake-parts with it.
 
     `callFlake` builds `self` as a fixed point and adds the attributes
@@ -88,11 +88,11 @@ let
 
     `src` (Path | String; _required_)
 
-    : The directory that holds the `flake.nix`.
+    : The directory that contains the `flake.nix`.
 
     `inputs` (AttrSet; default `{ }`)
 
-    : The inputs of the flake by name, each a flake or a source tree.
+    : The flake's inputs by name, each a flake or a source tree.
 
     `sourceInfo` (AttrSet; default `{ }`)
 
@@ -148,11 +148,11 @@ let
 
     `path` (Path | String; _required_)
 
-    : The directory that holds the `flake.nix`.
+    : The directory that contains the `flake.nix`.
 
     `pool` (AttrSet; default `{ }`)
 
-    : Inputs that an input of the flake resolves to by its name, after
+    : Inputs that a flake input resolves to by its name, after
       `overrides` and `follows`.
 
     `overrides` (AttrSet; default `{ }`)
@@ -212,16 +212,16 @@ let
     **The problem the function solves.** Some tools evaluate a flake
     from inside a Nix build. nix-unit does this when it runs as a flake
     check. The check is a derivation. Its builder runs nix-unit, and
-    nix-unit evaluates the flake that holds the tests.
+    nix-unit evaluates the flake that contains the tests.
 
     Nix runs every builder in a sandbox. Inside the sandbox, the
     builder can see a path in the Nix store only when the derivation
-    names that path as a dependency. The rest of the store is hidden
+    lists that path as a dependency. The rest of the store is hidden
     from the builder. The builder also has no network access.
 
     So when nix-unit evaluates the flake and the evaluation needs a
     flake input, the evaluation fails. Nix looks for the input in the
-    store and does not see it, because the derivation did not name it.
+    store and does not see it, because the derivation did not list it.
     Nix then tries to download the input and cannot, because the
     builder has no network access. The check fails with the message
     `unable to download`.
@@ -234,7 +234,7 @@ let
     `--override-input <name> <store path>` for each input. The flag
     tells nix-unit to read the input from that store path and not to
     fetch it. The store path is also written in the command that the
-    builder runs, so the derivation names the store path as a
+    builder runs, so the derivation lists the store path as a
     dependency, and the builder can see it. The flake-parts module that
     nix-unit provides writes these flags from the `nix-unit.inputs`
     option, which is an attribute set of names and store paths.
@@ -253,11 +253,11 @@ let
     runs and fails inside the sandbox. `realizeInputs` builds the whole
     set from the resolved inputs.
 
-    **Which inputs to give the function.** Give the function the inputs
-    of the test flake, as the first example shows. The result then
-    names each input of the test flake and each input of those inputs,
-    so the test flake needs no `follows` to point the inputs of its
-    inputs back at inputs it already lists.
+    **Which inputs to give the function.** Give the function the test
+    flake's inputs, as the first example shows. The result then names
+    each of the test flake's inputs and each of their inputs, so the
+    test flake needs no `follows` to point its inputs' inputs back at
+    inputs it already lists.
 
     To return the store path of an input, Nix has to fetch that input.
     The function therefore fetches every input it is given, and every
@@ -267,8 +267,8 @@ let
 
     The cost is large when an input exists to gather many others. The
     unit test flake in caisson has an input of that kind, `deps`, which
-    pins everything any caisson test uses. Given all the inputs of that
-    test flake, the function fetches 24 sources where the unit tests
+    pins everything any caisson test uses. Given all of that test
+    flake's inputs, the function fetches 24 sources where the unit tests
     read 6. In that case, give the function only the inputs that the
     tests evaluate as flakes, and list the other inputs directly, as
     the second example shows.
@@ -279,15 +279,16 @@ let
     the result will name inputs under it that nix-unit reports as
     matching nothing. See also [Testing](../testing.md#unit-tests).
 
-    **Cycles.** An input can lead back to a flake the walk is already
-    inside of. A test flake that sets `sub.inputs.parent.follows = "";`
-    makes the `parent` input of `sub` the test flake itself, and the
-    test flake again holds `sub` as an input. The function walks each
-    input at most once along any path of names, and compares inputs by
-    store path. The function leaves out a name whose input has the
-    store path of an input the walk is inside of, and does not walk its
-    inputs. It does the same for an input with the store path of `self`
-    when the argument holds `self`. The input is already in the result
+    **Cycles.** An input can lead back to a flake whose inputs the
+    function is already walking. A test flake that sets
+    `sub.inputs.parent.follows = "";` makes `sub`'s `parent` input the
+    test flake itself, and the test flake again has `sub` as an input.
+    The function walks each input at most once along any path of names,
+    and compares inputs by store path. The function leaves out a name
+    whose input has the store path of an input whose inputs it is
+    walking, and does not walk its inputs. It does the same for an
+    input with the store path of `self` when the argument contains
+    `self`. The input is already in the result
     under a shorter name, or it is `self`, which needs no flag. So
     `realizeInputs inputs` gives `sub` and no name under `sub/parent`.
     `realizeInputs { inherit (inputs) sub; }` has no `self`, so the
@@ -351,7 +352,7 @@ let
     /**
       Builds a project's library. A project calls it once, in its
       `flake.nix` or `default.nix`, with its pinned dependencies and the
-      directories to read. The library it returns holds the project's
+      directories to read. The library it returns contains the project's
       modules, configurations, overlays, and package sets. The caisson
       top's outputs come from it. How `mkLib` composes the library is
       described in
@@ -396,7 +397,7 @@ let
       `lib.caisson.libManifest`. Each stage exists because some `mkLib`
       argument is a function of it:
 
-      - The **core lib** holds the `caisson-core` entries and nothing
+      - The **core lib** contains the `caisson-core` entries and nothing
         else. The lib overlay registry is added to its manifest.
         `libOverlays`, `libOverlayImports`, and `extraLibOverlayImports`
         receive it.
@@ -419,10 +420,10 @@ let
       `childless = true`.
 
       A registration made with an earlier lib still gets the full lib as
-      `closure-lib`. The constructors that the earlier libs hold
+      `closure-lib`. The constructors that the earlier libs contain
       (`mkModule`, the `mkModule` in each integration, `mkLibOverlay`,
-      and `mkPkgOverlay`) pass the full lib. The full lib holds the
-      registry in its manifest, which `closure-lib.caisson.modules.<class>`
+      and `mkPkgOverlay`) pass the full lib. The full lib's manifest
+      contains the registry, which `closure-lib.caisson.modules.<class>`
       reads, so a module imports another module of the same project by
       name. A registration under a `caisson-core/<name>` key replaces
       that entry from the bootstrap lib on, and the core lib keeps the
@@ -435,7 +436,7 @@ let
       `closure-lib.caisson.dependencies`, so a registered file sees the
       pinned sources under their input names, and no `self`.
 
-      The pattern of caisson-core's `mkLib` has no `...`, and
+      caisson-core's `mkLib` pattern has no `...`, and
       `lib.caisson.mkLib` passes every argument to it. A missing or
       unexpected argument is a Nix error that names `mkLib` and points
       at that pattern. `lib.caisson.mkLib` takes its argument without a
@@ -450,14 +451,14 @@ let
 
       `dependencies` (AttrSet; _required_)
 
-      : The pinned source trees of the project, as a pin reader returns
+      : The project's pinned source trees, as a pin reader returns
         them, such as
         `dependencies = caisson.lib.caisson.pins.flake inputs;` (see
         [`pins`](lib-caisson.md#lib.caisson.pins.flake)).
 
       `root` (Null | Root; default `null`)
 
-      : The identity and location of the project, as a root reader
+      : The project's identity and location, as a root reader
         returns it, such as
         `root = caisson.lib.caisson.roots.flake inputs ./.;` (see
         [`roots`](lib.md#roots)). Null for a composition that is not a
@@ -497,13 +498,13 @@ let
         caisson top uses. When none are, its caisson top has no config
         module.
 
-        Each project entry holds the name in its key. A module in the
+        Each project entry's key contains the name. A module in the
         registry is keyed `modules.<class>.<name>@<project>`, and the
         project is read as what follows the last `@`. An entry from a
-        consumed project is named `<project>/<name>`. A name that holds
-        `/` is read as naming an entry that the project took from
-        another project. `mkLib` therefore refuses a `name` that is
-        empty or that holds `@` or `/`, with an error that gives each
+        consumed project is named `<project>/<name>`. A name that
+        contains `/` is read as naming an entry that the project took
+        from another project. `mkLib` therefore refuses a `name` that is
+        empty or that contains `@` or `/`, with an error that gives each
         reason. It refuses a project that `projects` returns under such
         a name in the same way.
 
@@ -524,8 +525,8 @@ let
         single listing. The error names the projects and the names they
         are listed under. The refusal fails every output of the caisson
         top. A project that a listed project lists is not checked. It is
-        a dependency of that project, and a project of the same name at
-        another revision is the same project.
+        a dependency of that project, and a project with the same name
+        and another revision is the same project.
 
       `modules` (Null | (Lib -> AttrsOf (AttrsOf Module)); default `null`)
 
@@ -569,12 +570,12 @@ let
       `libOverlayImports` (Null | (Lib -> [LibOverlay]); default `null`)
 
       : Selects which registered overlays apply to the flake `lib`. It
-        receives the core lib and names entries from the `libOverlays`
+        receives the core lib and returns entries from the `libOverlays`
         registry.
         `libOverlayImports = lib: [ lib.caisson.libOverlays.my-overlay ];`
         selects the entry registered as `my-overlay`. When it is null,
         the selection is the entries named `default`, first those of the
-        projects listed in `projects` and then the local one. A
+        projects listed in `projects` and then the local entry. A
         selection given here replaces that. The entries named `core`
         apply whatever the selection returns. caisson's `core` imports
         the framework names under `lib.caisson`, the nixpkgs library
@@ -587,7 +588,7 @@ let
       `extraLibOverlayImports` (Null | (Lib -> [LibOverlay]); default `null`)
 
       : Has the same form and adds to the selection, whichever it is. A
-        flake that names a further entry with it keeps the default
+        flake that adds an entry with it keeps the default
         selection. A registered overlay can also be exported, so what is
         registered and what is selected can differ.
 
@@ -622,8 +623,8 @@ let
         nixpkgs integration, such as one that
         `lib.caisson.nixpkgs.mkConfiguration` returns. `mkLib` registers
         the entries without checking their integration. A call that
-        leaves `pkgSets` out, or passes it as null, takes the `pkgSets`
-        of `conventions`. Through either `mkLib`, a call with a
+        leaves `pkgSets` out, or passes it as null, takes `pkgSets` from
+        `conventions`. Through either `mkLib`, a call with a
         `conventions` that gives no `pkgSets` has no package configs
         where it leaves `pkgSets` out or passes it as null.
 
@@ -680,7 +681,7 @@ let
         records each entry on its dependency in the manifest, as
         `dependencies.<name>.upgrade` (see [`manifest`](lib.md#manifest)).
         A dependency that has a `pin` and that `upgrades` does not name
-        is moved by the updater of its pin system, such as
+        is moved by its pin system's updater, such as
         `nix flake update <name>` or `npins update <name>`. The updater
         name is a string and not a registry key, because the updater is
         a program installed on the workstation and not part of the
@@ -689,7 +690,8 @@ let
         `mkLib` refuses these entries:
 
         - an entry that names a dependency that `dependencies` does not
-          hold, with a message that lists the dependencies it holds;
+          contain, with a message that lists the dependencies it
+          contains;
         - an entry with fields other than `updater` and `args`;
         - an updater that is not a non-empty string;
         - an argument that is not a string, a number, or a boolean;
@@ -708,7 +710,7 @@ let
           read. The set of names in `upgrade` is fixed.
 
         A function, a path, a derivation, a list, or a string with a
-        store path in it could hold code for the workstation to run, and
+        store path in it could contain code for the workstation to run, and
         the composition supplies no such code. Only `mkLib` takes
         `upgrades`. A configuration nested in the caisson top, such as a
         NixOS configuration, has no `upgrades`.
@@ -729,7 +731,7 @@ let
         them from the flake manifest, `lib.caisson.evalManifest` in the
         `lib` output, under `outputs.exports`. `mkLib` ignores every
         other output of that flake. A value with no manifest is read as
-        an attribute set that holds these attribute sets itself.
+        an attribute set that contains these attribute sets itself.
 
         What the function returns for a project depends on the pin
         reader that produced `dependencies`:
@@ -744,7 +746,7 @@ let
           [`pins.flake-compat`](lib-caisson.md#lib.caisson.pins.flake-compat)
           describes. An input with `flake = false` is its source tree.
         - Under `pins.npins`, a dependency is the source tree that npins
-          fetched. The tree carries no manifest. The project is what the
+          fetched. The tree has no manifest. The project is what the
           `default.nix` at its root evaluates to. For a caisson project,
           that value is the caisson top.
 
@@ -845,7 +847,7 @@ let
 
       `conventions path` returns the `mkLib` arguments that the layout
       settles for the tree under `path`. Each value is the function that
-      a `mkLib` call site would otherwise write by hand:
+      a `mkLib` call would otherwise pass by hand:
 
       | Name | Value |
       | --- | --- |
@@ -884,7 +886,7 @@ let
 
       `conventions = null` turns the default off. The call then registers
       only what its registry arguments give. A call that also leaves
-      `pkgSets` out gets the package config `default`. A project can hold a
+      `pkgSets` out gets the package config `default`. A project can contain a
       directory that is unrelated to caisson but has a registry's name,
       such as another tool's `modules` directory. That project can turn
       the default off or give that registry argument itself.
@@ -893,7 +895,7 @@ let
 
       Each function takes its reader from the lib `mkLib` hands it, as
       the hand-written form does. Every name is present whatever the root
-      holds. A name whose directory does not exist registers nothing. A
+      contains. A name whose directory does not exist registers nothing. A
       registry argument that the call gives replaces the value from
       `conventions`. To register more in one registry, give that
       argument. It can read the root from the library it receives, as

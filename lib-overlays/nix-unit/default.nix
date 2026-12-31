@@ -767,19 +767,19 @@
             that receives the package sets available where the
             configuration is declared, by package config name, each for
             the system the configuration is evaluated for, and returns
-            the set. Its `nix-unit` is the default of the option
-            `package`, the program that runs the tests, and its
+            the set. Its `nix-unit` is the default of the `package`
+            option, the program that runs the tests, and its
             `runCommand` builds the check. When null, the selection of
             the nearest configuration above applies, and the package
             set named `default` where none above selects.
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection from the `nixUnit` class of
-            `lib.caisson.modules`, as a function of the library that
-            the configuration is evaluated with. It replaces the
-            default selection, which is every entry named `default`
-            followed by what the configurations above add.
+          : The selection from `lib.caisson.modules.nixUnit`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -790,13 +790,12 @@
           : Registered modules removed from the default selection,
             matched by registry key, such as
             `lib: [ lib.caisson.modules.nixUnit.<name> ]`. A module
-            that the default does not hold is not an error. It removes
-            no module beside `moduleImports`.
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
 
           `tags` (Null | [String]; default `null`)
 
-          : The tags of the configuration, in place of its default
-            tags.
+          : The configuration's tags, in place of its default tags.
 
           `extraTags` (Null | [String]; default `null`)
 
@@ -804,8 +803,8 @@
 
           `excludedDefaultTags` (Null | [String]; default `null`)
 
-          : Tags removed from the default tags. It removes no tag
-            beside `tags`.
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
 
           # Type
 
@@ -869,8 +868,8 @@
           [`mkConfiguration`](lib.md#lib.caisson.nix-unit.mkConfiguration)
           with `ecosystemArgs`, the arguments merged over the
           `evalModules` call last. Its `specialArgs` join the special
-          argument that caisson supplies, `lib`, which it may not
-          name.
+          argument that caisson supplies, `lib`, and may not use the
+          name `lib`.
 
           # Inputs
 

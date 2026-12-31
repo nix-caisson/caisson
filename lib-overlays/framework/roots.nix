@@ -91,12 +91,12 @@ let
   # `self`: asking whether `self` holds `self` needs the names of the
   # flake's outputs, and `mkLib` reads `path` while it computes them.
   /**
-    The root of a flake, the `root` argument that `mkLib` takes, from the
-    `outputs` function of the `flake.nix` in the directory `path`.
+    The root of a flake, the `root` argument that `mkLib` takes, from
+    `outputs` in the `flake.nix` in the directory `path`.
 
     `path` is the path given. `outPath`, `dirty`, and the revision fields
     are read from `inputs.self` when they are read, so reading `path`
-    reads nothing of `inputs`. When `inputs` is not a set that holds
+    reads nothing of `inputs`. When `inputs` is not a set that contains
     `self`, `roots.flake` refuses it when `outPath`, `dirty`, or a
     revision field is read. The error names `inputs.self`. The root has
     the fields that [`roots`](lib.md#roots) describes.
@@ -104,7 +104,7 @@ let
     The location comes from `path`, not from `self`. In a flake, `self`
     is the outputs with the source information beside them. A Nix
     attribute set is strict in its names, so reading any attribute of
-    `self` needs the output names. The output names of a caisson top come
+    `self` needs the output names. A caisson top's output names come
     from its registries, so registries read through `self.outPath` would
     make the outputs depend on themselves, and the evaluation would fail
     with infinite recursion.
@@ -120,7 +120,7 @@ let
 
     `path`
 
-    : The directory of the flake, as a path value such as `./.`, or
+    : The flake's directory, as a path value such as `./.`, or
       null.
 
     # Type
@@ -171,7 +171,7 @@ let
     The root has the fields that [`roots`](lib.md#roots) describes. Each
     field that `info` lacks is null, except `dirty`, which is false.
     The root leaves out every other attribute of `info`.
-    `roots.mkRoot` refuses `info` that holds no `outPath`. It also
+    `roots.mkRoot` refuses `info` that contains no `outPath`. It also
     refuses an `outPath` that is null when it is read, and a `path` that
     is neither a path value nor null.
 
@@ -179,12 +179,12 @@ let
 
     `info`
 
-    : The source information of the tree. It holds `outPath`, and it may
-      hold `dirty` and the revision fields.
+    : The tree's source information. It contains `outPath`, and it may
+      contain `dirty` and the revision fields.
 
     `path`
 
-    : The location of the tree, as a path value, or null.
+    : The tree's location, as a path value, or null.
 
     # Type
 
@@ -233,26 +233,26 @@ let
     `roots.git` needs an impure evaluation, as `nix-build` of a
     `default.nix` is, since the working tree is not locked. It fetches
     the whole working tree as git tracks it, so a file that git does not
-    track is not in the copy. The revision and the other fields are those
-    of the working tree, as the `self` of a flake in a subdirectory
-    carries them. `outPath` is the directory in the fetched copy, and
+    track is not in the copy. The revision and the other fields come
+    from the working tree, as they do in the `self` of a flake in a
+    subdirectory. `outPath` is the directory in the fetched copy, and
     `path` is the directory in the working tree. The root has the fields
     that [`roots`](lib.md#roots) describes.
 
-    A clean working tree gives its revision. A dirty one gives
+    A clean working tree gives its revision. A dirty working tree gives
     `dirty = true` and `dirtyRev`, and its `rev`, `shortRev`, and
-    `revCount` are null, since the `self` of a dirty git flake has none
-    of those three. For a directory outside any git working tree,
+    `revCount` are null, since a dirty git flake's `self` has none of
+    them. For a directory outside any git working tree,
     `roots.git` gives the directory as both `path` and `outPath`, with no
     revision. `roots.git` refuses a value that is not a path value. It
-    also refuses a directory that holds no file git tracks, and that
+    also refuses a directory that contains no file git tracks, and that
     error asks for `git add`.
 
     # Inputs
 
     `dir`
 
-    : The directory of the caisson top, as a path value such as `./.`.
+    : The caisson top's directory, as a path value such as `./.`.
 
     # Type
 

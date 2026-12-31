@@ -604,12 +604,12 @@
 
           `pkgs/top-level/default.nix` in the nixpkgs source builds each
           package set. A package set is checked, refused, or warned about
-          as `import nixpkgs` at the same revision checks, refuses, or
+          as `import nixpkgs` from the same revision checks, refuses, or
           warns about it. caisson passes `pkgs/top-level/default.nix` the
-          stdenv stages, and each stage builds `stage.nix` on the library
-          for the package set. That library is the composed library with
-          `pkgsManifest` filled in and with the package-set libraries of
-          the source merged over it.
+          stdenv stages, and each stage builds `stage.nix` with the
+          package set's library. That library is the composed library
+          with `pkgsManifest` filled in and with the source's package-set
+          libraries merged over it.
           [Ecosystem sources](../concepts/ecosystem-sources.md#the-nixpkgs-keys)
           describes that merge. `pkgs.lib` is that library, and
           `pkgs.lib.caisson.pkgsManifest` is the manifest for the package
@@ -635,9 +635,8 @@
 
           `moduleImports` (Null | (Lib -> [Module]); default `null`)
 
-          : The selection over the `nixpkgsConfig` class of
-            `lib.caisson.modules`. When it is null, every entry named
-            `default`.
+          : The selection over `lib.caisson.modules.nixpkgsConfig`. When
+            it is null, every entry named `default`.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -787,7 +786,7 @@
             system. `import ./. { system = "aarch64-linux"; }` calls the
             functor.
 
-            The package set carries its manifest in
+            The package set's manifest is
             `pkgs.lib.caisson.pkgsManifest`, whose parent is the package
             config, so nothing else is added to it.
 
@@ -936,21 +935,22 @@
             current // { __functor = _self: call; };
 
           /**
-            Reads the trace that a package in a traced package set
-            carries, as plain data. A package config records `traced` in
+            Reads the trace attached to a package in a traced package
+            set, as plain data. A package config records `traced` in
             its manifest, as [`traced`](lib.md#traced) describes.
 
             The steps run from the last step back to the `callPackage`,
             and each gives the derivation it made by its `drvPath`. `from`
             is the `drvPath` of the derivation the step was applied to.
-            It returns null for a value that carries no trace.
+            It returns null for a value that has no trace.
 
             Take a `hello` made by
             `(hello.override { }).overrideAttrs (_: { pname = "hello-traced"; })`
             in the traced package set for the `default` package config.
             Its steps are `overrideAttrs`, `override`, and `callPackage`.
-            The `callPackage` step names `pkgs/by-name/he/hello/package.nix`
-            and `{ config = "default"; system = "x86_64-linux"; }`.
+            The `callPackage` step's `file` is
+            `pkgs/by-name/he/hello/package.nix`, and its `set` is
+            `{ config = "default"; system = "x86_64-linux"; }`.
 
             # Inputs
 
@@ -1003,7 +1003,7 @@
 
           /**
             Calls `makeScope` over a package set, and passes the scope
-            function the `callPackage` of the scope.
+            function the scope's `callPackage`.
 
             # Inputs
 
@@ -1028,9 +1028,9 @@
           );
 
           /**
-            Turns a scope function, or the path of a file that holds one,
-            into a nixpkgs overlay that a project registers as a package
-            overlay. The overlay merges the scope under the attribute
+            Turns a scope function, or the path of a file that contains
+            one, into a nixpkgs overlay that a project registers as a
+            package overlay. The overlay merges the scope under the attribute
             `name`, over what an earlier overlay put there.
 
             The function takes `callPackage`, or named arguments from
@@ -1046,8 +1046,7 @@
 
             `name`
 
-            : The attribute of the package set that the scope is merged
-              under.
+            : The package set attribute that the scope is merged under.
 
             # Type
 
@@ -1098,7 +1097,7 @@
           );
 
           /**
-            Wraps a nixpkgs overlay, or the path of a file that holds
+            Wraps a nixpkgs overlay, or the path of a file that contains
             one, for registration beside package overlays. The overlay
             can take the named argument `{ lib }`, the composed library,
             and reads the pinned sources as

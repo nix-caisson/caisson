@@ -88,8 +88,8 @@ in
     `configs/<name>/<configuration>` in the conventional layout). It
     builds each as `mkConfiguration` builds it from those arguments,
     so each configuration has the module registered under its name.
-    The arguments apply to all of them. A flake that wants only some
-    of them, or a configuration that differs, declares those with
+    The arguments apply to all of them. For only some of them, or for
+    a configuration that differs, a flake declares those with
     `mkConfiguration`. The function refuses a call that passes
     `configModule`.
 
@@ -97,7 +97,7 @@ in
     build `mkConfigurations = configurationsOf name mkConfiguration`
     when
     [`findsModuleByName`](lib-caisson-integrations.md#lib.caisson.integrations.findsModuleByName)
-    `mkConfiguration` holds, with the integration's name as `name`. An
+    `mkConfiguration` is true, with the integration's name as `name`. An
     integration written without them can give itself the same
     `mkConfigurations` with `findsModuleByName` and `configurationsOf`.
 
@@ -151,13 +151,13 @@ in
     none. An integration that checks modules uses it.
 
     A module with `_class` states that class. A registered
-    configuration (`lib.caisson.configs.<integration>.<name>`) has the
-    class of its integration as its `_class`. A module read from the
+    configuration (`lib.caisson.configs.<integration>.<name>`) has its
+    integration's class as its `_class`. A module read from the
     registry (`lib.caisson.modules.<class>.<name>`) states the class in
     its key, `modules.<class>.<name>@<project>`, and the module that
     the registry entry wraps states it in the key
     `registered.modules.<class>.<name>@<project>`. A module with both
-    `_class` and such a key states the class of its `_class`. A module
+    `_class` and such a key states the class in its `_class`. A module
     registered in the class `generic` states no class, since a module
     of any class may import it. A function or a path states no class,
     since reading one would call the function or import the file.
@@ -263,8 +263,8 @@ in
     per-system configuration returns where no system is in force (see
     [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration)).
     Reading it evaluates no system. It returns null for any other
-    value. The configuration option type uses it to read the
-    integration of a plain function of `{ name, parent }`.
+    value. The configuration option type uses it to read which
+    integration a plain function of `{ name, parent }` belongs to.
 
     # Inputs
 
@@ -394,7 +394,7 @@ in
 
     `lib`
 
-    : A library that holds the nixpkgs library.
+    : A library that includes the nixpkgs library.
 
     The second argument is an attribute set with these attributes:
 
@@ -432,9 +432,9 @@ in
 
     `mkIntegration` builds an integration that owns a module class.
     The result has the attribute `namespace`, the value to publish as
-    `lib.caisson.<name>`. It holds `class`, `mkConfiguration`,
+    `lib.caisson.<name>`. It contains `class`, `mkConfiguration`,
     `mkConfigurationWithEcosystemArgs`, `mkModule`, `types`, and
-    `childrenModule`. It also holds `mkConfigurations` when
+    `childrenModule`. It also contains `mkConfigurations` when
     `mkConfiguration` takes `configModule` as optional,
     `mkTopConfiguration` when the declaration gives `top`, and each
     attribute of `extra`. The integration sections of the
@@ -484,11 +484,11 @@ in
       parent, with
       [`lib.caisson.finalizeTop`](lib-caisson.md#lib.caisson.finalizeTop),
       and applies `top` to the manifest.
-    - `types` holds `module`, the option type of a module of `class`,
-      and `configuration`, the option type of a configuration of
-      `name`. They come from
+    - `types` contains `module`, the option type of a module of
+      `class`, and `configuration`, the option type of a configuration
+      of `name`. They come from
       [`typesOf`](lib-caisson-integrations.md#lib.caisson.integrations.typesOf).
-      The types that `extra.types` holds are added beside them.
+      The types in `extra.types` are added beside them.
     - `childrenModule` is the module that lets a configuration declare
       child configurations of this integration. It declares
       `caisson.children.<name>`, `caisson.exported.<name>`, and
@@ -503,11 +503,11 @@ in
     The constructor returns values, not an overlay, because the
     attribute names that an overlay produces must not depend on
     `final`. The overlay file writes the key itself, as the example
-    shows. The namespace merges over what an earlier overlay put under
-    its name, so an attribute that the earlier overlay added stays
-    beside the integration's attributes. Its `types` merges the same
-    way, so a type an earlier overlay added stays beside `module` and
-    `configuration`.
+    shows. The example merges the namespace over what an earlier
+    overlay put under its name, so an attribute that the earlier
+    overlay added stays beside the integration's attributes. It merges
+    `types` the same way, so a type an earlier overlay added stays
+    beside `module` and `configuration`.
 
     # Inputs
 
@@ -811,7 +811,7 @@ in
     them.
 
     `integrationsOfLib lib` lists the names under `lib.caisson` whose
-    value is an attribute set that holds `childrenModule`. An
+    value is an attribute set that contains `childrenModule`. An
     alternative integration has no `childrenModule`, since its
     configurations are declared under the integration that owns its
     class. An integration written outside caisson is among them when
@@ -919,7 +919,7 @@ in
     as [nested configurations](../concepts/nested-configurations.md).
 
     `integrationsIn` takes `options` from an evaluation result. Those
-    integrations are the ones whose `childrenModule` the configuration
+    are the integrations whose `childrenModule` the configuration
     imports. That module declares `caisson.children.<integration>`,
     `caisson.exported.<integration>`, and
     `caisson.exportNote.<integration>`. `integrationsIn` reads the names
@@ -945,7 +945,7 @@ in
 
     `integrationsDeclaringIn options` lists the integrations from
     [`integrationsIn`](lib-caisson-integrations.md#lib.caisson.integrations.integrationsIn)
-    whose option holds a definition beside its declared default `{ }`.
+    whose option has a definition beside its declared default `{ }`.
     Such an option has a highest priority below 1500, the priority of
     an option default. Where a module defines the option with that
     priority, as `lib.mkOptionDefault` does, the option has more than
@@ -1074,12 +1074,12 @@ in
     class.
 
     The result is the value to publish as `lib.caisson.<name>`. It
-    holds the entry points from the declaration, which are pattern
+    contains the entry points from the declaration, which are pattern
     functions as for an owner, and the `class` and the `types` from
-    the owner. The types that `extra.types` holds are added beside the
-    owner's types, as for
+    the owner. The types in `extra.types` are added beside the owner's
+    types, as for
     [`mkIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkIntegration).
-    It also holds `mkConfigurations` when `mkConfiguration` takes
+    It also contains `mkConfigurations` when `mkConfiguration` takes
     `configModule` as optional, `mkTopConfiguration` when the
     declaration gives `top`, and each other attribute of `extra`.
     `mkConfigurations` is built as `mkIntegration` builds it, keyed by
@@ -1109,7 +1109,7 @@ in
     `caisson.microvm`, and `caisson.home-manager-minimal`.
     `caisson.nixos-minimal` and `caisson.microvm` evaluate the class
     that nixos owns, and `caisson.home-manager-minimal` the class that
-    home-manager owns. Each overlay file holds the composition, the
+    home-manager owns. Each overlay file contains the composition, the
     evaluator step, the patterns, and the extras for its integration,
     and nothing else.
 
@@ -1121,7 +1121,7 @@ in
 
     : This integration's name, such as `"nixos-minimal"`. It is the
       integration's key under `lib.caisson`, and the registry of
-      configurations holds its configurations under it.
+      configurations lists its configurations under it.
 
     `over` (AttrSet; _required_)
 

@@ -23,7 +23,7 @@
         Reads a file from a derivation's output without building the
         derivation during evaluation. It returns the read value, taken
         from a copy committed to the source tree, and a check that fails
-        when the derivation's output drifts from that copy.
+        when the derivation's output differs from that copy.
 
         Reading `"${drv}/file"` during evaluation builds `drv` during
         evaluation, and `nix flake check --no-build` refuses that. The
@@ -32,9 +32,8 @@
         builds nothing. The `check` derivation builds `drv`, applies
         `canonicalize` to `${drv}/${subpath}`, and compares the result
         with `memo` byte for byte. It fails with a diff when they differ.
-        `memo` is stored in canonical form, so `normalize` and
-        `canonicalize` describe the same equivalence, one in Nix and one
-        in shell.
+        `memo` is stored in canonical form, so `normalize` in Nix and
+        `canonicalize` in shell describe the same equivalence.
 
         # Inputs
 
@@ -50,7 +49,7 @@
 
         `subpath` (String; _required_)
 
-        : The path of the file under the output, such as `".config"`.
+        : The file's path under the output, such as `".config"`.
 
         `memo` (Path; _required_)
 
@@ -98,26 +97,26 @@
       mkMemoizedDerivationRead = import ./mk-memoized-derivation-read.nix { lib = final; };
 
       /**
-        Builds the derivation of a check whose result depends on something
+        Builds the derivation for a check whose result depends on something
         outside the build, such as a service on the network. Such a check
         belongs to a category that the configuration declares volatile.
 
         A configuration declares the check with the derivation this
         function returns. The derivation is a fixed-output derivation.
-        Nix lets the builder of a fixed-output derivation use the
+        Nix lets a fixed-output derivation's builder use the
         network, and in exchange the derivation declares its output hash
         in advance. The builder runs the program with no arguments. When
         the program exits with status 0, the builder writes the pass
-        marker, a file holding the line `pass`, as its output. When the
+        marker, a file containing the line `pass`, as its output. When the
         program fails, the build fails and leaves nothing in the store.
 
-        The builder sets no `PATH`, so the program names the commands it
+        The builder sets no `PATH`, so the program calls the commands it
         runs by store path, or puts them on its `PATH` itself, as
         `pkgs.writeShellApplication` does with `runtimeInputs`. The build
-        sandbox has no CA bundle, so a program that uses TLS names one,
-        such as the bundle of `pkgs.cacert`.
+        sandbox has no CA bundle, so a program that uses TLS passes one,
+        such as the bundle in `pkgs.cacert`.
 
-        Nix computes the output path of a fixed-output derivation from its
+        Nix computes a fixed-output derivation's output path from its
         name and the declared hash alone, and every pass marker has the
         same hash. The marker is named `<name>-<identity>`. The identity
         is a hash of the derivation's other attributes: the system, the
@@ -137,12 +136,12 @@
 
         `pkgs` (AttrSet; _required_)
 
-        : The package set for the system of the check. The builder is its
+        : The package set for the check's system. The builder is its
           bash, and the derivation is built for its host platform.
 
         `name` (String; _required_)
 
-        : The name of the check, the first part of the marker's name.
+        : The check's name, the first part of the marker's name.
 
         `program` (Derivation | String | Path; _required_)
 
@@ -150,7 +149,7 @@
 
           - a derivation with `meta.mainProgram`, such as the derivation
             `pkgs.writeShellApplication` returns, whose executable
-            `lib.getExe` names;
+            `lib.getExe` returns;
           - a derivation without `meta.mainProgram` whose output is an
             executable file, such as the derivation
             `pkgs.writeShellScript` returns;

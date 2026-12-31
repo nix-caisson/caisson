@@ -22,22 +22,22 @@ in
 
     `declarationEventsOf { lib, modules }` gives an event for each
     element of `modules`, the list that the integration hands its
-    evaluator, in that order. The module list of the ecosystem is the
-    single event of its `ecosystemUnit`.
+    evaluator, in that order. The ecosystem's module list is the single
+    event of its `ecosystemUnit`.
     [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
     records them in the manifest history from the `modules` that
-    `evaluate` returns (see [`manifest`](lib.md#manifest)). The
-    project of `lib` is the `name` that its library manifest records.
+    `evaluate` returns (see [`manifest`](lib.md#manifest)). `lib`'s
+    project is the `name` that its library manifest records.
     Each event's `key` and `origin` depend on the module:
 
     | Module | `key` | `origin.project` | `origin.file` |
     | --- | --- | --- | --- |
     | an `ecosystemUnit` | the unit's `key` | the unit's `project` | the unit's `file` |
-    | keyed `modules.<class>.<name>@<project>`, from the module registry | `modules.<class>.<name>` | the project that registered the module, or null where the library names none | the module's file |
-    | keyed `configs.<integration>.<name>@<project>`, from the registry of configurations | `configs.<integration>.<name>` | the project that registered it, or the project of `lib` | the module's file |
+    | keyed `modules.<class>.<name>@<project>`, from the module registry | `modules.<class>.<name>` | the project that registered the module, or null where the key gives none | the module's file |
+    | keyed `configs.<integration>.<name>@<project>`, from the registry of configurations | `configs.<integration>.<name>` | the project that registered it, or `lib`'s project | the module's file |
     | keyed `caisson.<…>`, a module of caisson | the module's key | `caisson` | the module's file |
-    | a path | the path | the project of `lib` | the path |
-    | any other module | `inline/<index>` | the project of `lib` | the module's file, or null |
+    | a path | the path | `lib`'s project | the path |
+    | any other module | `inline/<index>` | `lib`'s project | the module's file, or null |
 
     A module's file is the path, the `_file` of an attribute set, or
     the file of the single module that a wrapper imports. A file
@@ -220,21 +220,21 @@ in
     ) (additionsOf field containerOptions containerConfig);
 
   /**
-    The attribute names that a library holds under `lib.caisson` and
+    The attribute names under a library's `lib.caisson` and
     `lib.caisson-core`, so a manifest records which functions an
     evaluation had.
 
     Each configuration manifest records them as `namespaces`, for the
-    library that its evaluation runs on. `caisson` holds an entry for
+    library that its evaluation runs on. `caisson` has an entry for
     each attribute in `lib.caisson`. The entry lists the names in that
     attribute when it is an attribute set, and is null when it is not.
-    `caisson-core` holds the names in `lib.caisson-core`. They are
+    `caisson-core` lists the names in `lib.caisson-core`. They are
     names alone. Recording them forces each attribute of `lib.caisson`
     only far enough to tell whether it is an attribute set, and forces
     no attribute of `lib.caisson-core`.
     `namespaces.caisson.nixos` lists `mkConfiguration`,
     `mkConfigurationWithEcosystemArgs`, `mkModule`, and the other names
-    that the nixos integration holds.
+    under `lib.caisson.nixos`.
 
     # Inputs
 
