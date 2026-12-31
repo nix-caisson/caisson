@@ -20,8 +20,9 @@
 # overlay writes nothing under `lib.caisson-core`.
 #
 # `mkLib` is the one shadow: `lib.caisson.mkLib` replaces the mirrored
-# `mkLib` of caisson-core. It is that `mkLib` with features added.
-# Several of its arguments are functions of a library that is still
+# `mkLib` of caisson-core. It calls that `mkLib` with defaults added,
+# and it refuses a package config of another integration than nixpkgs,
+# which the `mkLib` of caisson-core accepts. Several of its arguments are functions of a library that is still
 # being built (`libOverlays`
 # receives a library that holds caisson-core alone, before any overlay
 # of caisson is composed). `lib.caisson.mkLib` hands each of those
