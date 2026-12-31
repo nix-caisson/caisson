@@ -66,9 +66,267 @@ let
   # inputs, for a tool that evaluates a flake inside a build sandbox.
   pins = builtins.import ./pins;
   roots = builtins.import ./roots.nix;
+
+  /**
+    Applies the outputs function of the `flake.nix` in `src` to inputs
+    given as values, and fetches nothing. The flake-parts integration
+    instantiates flake-parts with it.
+
+    `callFlake` builds `self` as a fixed point and adds the attributes
+    `inputs`, `outputs`, `outPath`, and `_type`. It reads no lock file.
+    Each input is a flake built with `callFlake`, or a source tree for
+    an input with `flake = false`.
+
+    The caisson test flakes that measure evaluation cost, under
+    `tests/eval-weight/` and described under
+    [`eval-weight.mkCheck`](lib-caisson.md#lib.caisson.eval-weight.mkCheck),
+    call `callFlake` directly.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `src` (Path | String; _required_)
+
+    : The directory that holds the `flake.nix`.
+
+    `inputs` (AttrSet; default `{ }`)
+
+    : The inputs of the flake by name, each a flake or a source tree.
+
+    `sourceInfo` (AttrSet; default `{ }`)
+
+    : Attributes added to `self`, such as `lastModified` or `rev`, for
+      a flake whose evaluation reads them.
+
+    # Type
+
+    ```
+    callFlake ::
+      {
+        src :: Path | String;
+        inputs? :: AttrSet;
+        sourceInfo? :: AttrSet;
+      }
+      -> AttrSet
+    ```
+
+    # Examples
+
+    ```nix
+    lib.caisson.callFlake {
+      src = ./tests/subject;
+      inputs = { inherit (inputs) nixpkgs; };
+    }
+    ```
+  */
   callFlake = builtins.import ./call-flake.nix;
+
+  /**
+    Evaluates a flake from its source, with inputs given by hand. A
+    flake can check the flakes under its `tests/` this way. See
+    [Testing](../testing.md).
+
+    As in Nix, the flake has an input for each name that `inputs`
+    declares and for each formal argument of `outputs` other than
+    `self`. They resolve by name. `overrides` comes first, then
+    `follows` chains through the other resolved inputs, then `pool`. An
+    input declared with `follows = ""` is the flake itself, as in Nix.
+    An input that does not resolve throws an error that names it. So
+    does an input whose `follows` is not a string, and so do inputs
+    whose follows paths form a cycle.
+
+    `callConsumerFlake` passes the resolved inputs to
+    [`callFlake`](#lib.caisson.callFlake), which builds `self` as a
+    fixed point and adds the attributes `inputs`, `outputs`, `outPath`,
+    and `_type`. Nothing is fetched. Lock files are not read, and
+    `sourceInfo` attributes appear only when they are given.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `path` (Path | String; _required_)
+
+    : The directory that holds the `flake.nix`.
+
+    `pool` (AttrSet; default `{ }`)
+
+    : Inputs that an input of the flake resolves to by its name, after
+      `overrides` and `follows`.
+
+    `overrides` (AttrSet; default `{ }`)
+
+    : Inputs by name that take precedence over everything else.
+
+    `sourceInfo` (AttrSet; default `{ }`)
+
+    : Attributes added to `self`, such as `lastModified` or `rev`.
+
+    # Type
+
+    ```
+    callConsumerFlake ::
+      {
+        path :: Path | String;
+        pool? :: AttrSet;
+        overrides? :: AttrSet;
+        sourceInfo? :: AttrSet;
+      }
+      -> AttrSet
+    ```
+
+    # Examples
+
+    ```nix
+    lib.caisson.callConsumerFlake {
+      path = ./tests/consumer;
+      pool = { inherit (inputs) nixpkgs flake-parts; };
+      overrides.caisson = self;
+    }
+    ```
+  */
   callConsumerFlake = builtins.import ./call-consumer-flake.nix;
+
+  /**
+    Gives the store path of each input of a flake, the inputs of its
+    inputs included. A check that evaluates the flake inside a Nix
+    build, such as a nix-unit check, needs these paths to see the
+    inputs.
+
+    `realizeInputs` takes flake inputs that Nix has already resolved.
+    It makes sure that each input is present in the Nix store, and it
+    returns the store path of each input. It does the same for the
+    inputs of each input, and for the inputs of those, to any depth.
+    "Realize" is the word Nix uses for making sure a store path is
+    present, as in `nix-store --realise`.
+
+    In the result, each input is named by the list of input names that
+    leads to it, joined with `/`. The Nix flag `--override-input` takes
+    names of that form. When inputs follow the same input, that input
+    appears in the result once under each name that leads to it. The
+    function leaves out `self`. An input that is a plain source tree
+    has no inputs, and neither has a store path that the caller writes
+    directly as a value.
+
+    **The problem the function solves.** Some tools evaluate a flake
+    from inside a Nix build. nix-unit does this when it runs as a flake
+    check. The check is a derivation. Its builder runs nix-unit, and
+    nix-unit evaluates the flake that holds the tests.
+
+    Nix runs every builder in a sandbox. Inside the sandbox, the
+    builder can see a path in the Nix store only when the derivation
+    names that path as a dependency. The rest of the store is hidden
+    from the builder. The builder also has no network access.
+
+    So when nix-unit evaluates the flake and the evaluation needs a
+    flake input, the evaluation fails. Nix looks for the input in the
+    store and does not see it, because the derivation did not name it.
+    Nix then tries to download the input and cannot, because the
+    builder has no network access. The check fails with the message
+    `unable to download`.
+
+    The lock file does not change this. The lock file tells Nix which
+    revision of the input to use. It does not put a copy of that
+    revision where the builder can see it.
+
+    **How the problem is solved by hand.** nix-unit accepts the flag
+    `--override-input <name> <store path>` for each input. The flag
+    tells nix-unit to read the input from that store path and not to
+    fetch it. The store path is also written in the command that the
+    builder runs, so the derivation names the store path as a
+    dependency, and the builder can see it. The flake-parts module that
+    nix-unit provides writes these flags from the `nix-unit.inputs`
+    option, which is an attribute set of names and store paths.
+
+    The inputs of an input need the same flag. Suppose a test composes
+    caisson as a project. To do that, nix-unit has to evaluate the
+    caisson flake. The caisson flake has inputs too, and caisson-core
+    is among them. Nix looks for caisson-core, does not see it, and the
+    check fails in the way described above. The flag for an input of an
+    input names each input on the path:
+    `--override-input caisson/caisson-core <store path>`.
+
+    Writing these flags by hand means copying the list of inputs out of
+    the caisson `flake.lock`, and keeping that copy up to date. If a
+    name is missing from the copy, nothing reports it until the check
+    runs and fails inside the sandbox. `realizeInputs` builds the whole
+    set from the resolved inputs.
+
+    **Which inputs to give the function.** Give the function the inputs
+    of the test flake, as the first example shows. The result then
+    names each input of the test flake and each input of those inputs,
+    so the test flake needs no `follows` to point the inputs of its
+    inputs back at inputs it already lists.
+
+    To return the store path of an input, Nix has to fetch that input.
+    The function therefore fetches every input it is given, and every
+    input of those inputs, to any depth. It fetches an input even when
+    no test reads it. For most test flakes that adds a few small
+    sources.
+
+    The cost is large when an input exists to gather many others. The
+    unit test flake in caisson has an input of that kind, `deps`, which
+    pins everything any caisson test uses. Given all the inputs of that
+    test flake, the function fetches 24 sources where the unit tests
+    read 6. In that case, give the function only the inputs that the
+    tests evaluate as flakes, and list the other inputs directly, as
+    the second example shows.
+
+    An input that the test flake declares with `flake = false` has no
+    inputs as far as the test flake is concerned. Give the function
+    such an input as a source tree, and not as an evaluated flake, or
+    the result will name inputs under it that nix-unit reports as
+    matching nothing. See also [Testing](../testing.md#unit-tests).
+
+    **Cycles.** An input can lead back to a flake the walk is already
+    inside of. A test flake that sets `sub.inputs.parent.follows = "";`
+    makes the `parent` input of `sub` the test flake itself, and the
+    test flake again holds `sub` as an input. The function walks each
+    input at most once along any path of names, and compares inputs by
+    store path. The function leaves out a name whose input has the
+    store path of an input the walk is inside of, and does not walk its
+    inputs. It does the same for an input with the store path of `self`
+    when the argument holds `self`. The input is already in the result
+    under a shorter name, or it is `self`, which needs no flag. So
+    `realizeInputs inputs` gives `sub` and no name under `sub/parent`.
+    `realizeInputs { inherit (inputs) sub; }` has no `self`, so the
+    function walks the test flake once, as `sub/parent`, and leaves out
+    `sub/parent/sub`.
+
+    # Inputs
+
+    `inputs`
+
+    : Flake inputs as Nix resolved them, such as the set that
+      `outputs` receives.
+
+    # Type
+
+    ```
+    realizeInputs :: AttrSet -> AttrsOf String
+    ```
+
+    # Examples
+
+    ```nix
+    nix-unit.inputs = lib.caisson.realizeInputs inputs;
+
+    nix-unit.inputs =
+      inputs // lib.caisson.realizeInputs { inherit (inputs) caisson; };
+
+    lib.caisson.realizeInputs { inherit (inputs) caisson; }
+    # => {
+    #   "caisson" = "/nix/store/…-source";
+    #   "caisson/caisson-core" = "/nix/store/…-source";
+    #   "caisson/flake-parts" = "/nix/store/…-source";
+    #   "caisson/flake-parts/nixpkgs-lib" = "/nix/store/…-source";
+    #   "caisson/nixpkgs-lib" = "/nix/store/…-source";
+    # }
+    ```
+  */
   realizeInputs = builtins.import ./realize-inputs.nix;
+
   conventions = builtins.import ./conventions.nix;
   defaultPkgSets = builtins.import ./default-pkg-sets.nix;
 
@@ -90,9 +348,600 @@ let
       callConsumerFlake
       realizeInputs
       ;
-    # caisson's shadow of `mkLib`: `mkLibIn` below.
+    /**
+      Builds a project's library. A project calls it once, in its
+      `flake.nix` or `default.nix`, with its pinned dependencies and the
+      directories to read. The library it returns holds the project's
+      modules, configurations, overlays, and package sets. The caisson
+      top's outputs come from it. How `mkLib` composes the library is
+      described in
+      [Composing `lib`](../deep-dives/how-lib-is-composed.md).
+
+      `lib.caisson.mkLib` is caisson's shadow of caisson-core's `mkLib`.
+      It takes the same arguments and calls that `mkLib` with every
+      argument that the call gives, `conventions` and `pkgSets` among
+      them. Each library argument is handed its library with the names
+      under `lib.caisson`. It adds two defaults:
+
+      - A call that gives a `root` whose `path` is not null and leaves
+        `conventions` out gets
+        `conventions = lib.caisson.conventions`. A call with no `root`,
+        or with a root whose `path` is null, gets no `conventions`.
+        `conventions = null` turns the default off.
+      - A call with no `conventions` that leaves `pkgSets` out gets the
+        package config `default`, as the `pkgSets` input describes.
+
+      `mkLib` builds a composed library, starting from the empty
+      attribute set. It applies these overlays in order:
+
+      1. the caisson-core entries, registered under the
+         `caisson-core/<name>` keys, so a registration under one of those
+         keys replaces that entry;
+      2. the selected registered overlays;
+      3. the manifest, which contains the registries.
+
+      In a flake that uses caisson, the selected overlays include the
+      `nixpkgs-lib` entry. That entry is the nixpkgs `lib`, loaded from
+      the source that `ecosystemSrc "nixpkgs-lib"` resolves. The source
+      is what `defaultEcosystemSrc dependencies` returns for the
+      `nixpkgs-lib` key, or else the source pinned under exactly that
+      name in `dependencies`. The caisson integration overlays import
+      the entry. Each source is given as an argument or a declaration.
+      The fallback to the exact name in `dependencies` applies to
+      ecosystem sources alone (see
+      [Ecosystem sources](../concepts/ecosystem-sources.md)).
+
+      The library is built in stages. Each stage is a new fixed point
+      over the empty attribute set, with a manifest in
+      `lib.caisson.libManifest`. Each stage exists because some `mkLib`
+      argument is a function of it:
+
+      - The **core lib** holds the `caisson-core` entries and nothing
+        else. The lib overlay registry is added to its manifest.
+        `libOverlays`, `libOverlayImports`, and `extraLibOverlayImports`
+        receive it.
+      - The **bootstrap lib** adds the selected overlays, and with them
+        the `nixpkgs-lib` entry and the integration attribute sets.
+        `modules`, `configs`, `pkgOverlays`, `evalDataDirs`, and
+        `sourceDirs` receive it. Its manifest has no `modules`,
+        `moduleProjects`, `configs`, `pkgOverlays`, `pkgOverlayProjects`,
+        `evalDataDirs`, `evalDataDirProjects`, `sourceDirs`,
+        `sourceDirProjects`, or `pkgSets`.
+      - The **registered lib** is the bootstrap lib with the module
+        registrations, the configurations, the package overlay registry,
+        and the `evalDataDirs` and `sourceDirs` registries added.
+        `pkgSets` receives it, because a package config selects from
+        those registries. Its manifest has no `pkgSets`. It is built only
+        when a package config is read.
+      - The **full lib** adds `pkgSets`. `mkLib` returns it.
+
+      The core, bootstrap, and registered libs have manifests with
+      `childless = true`.
+
+      A registration made with an earlier lib still gets the full lib as
+      `closure-lib`. The constructors that the earlier libs hold
+      (`mkModule`, the `mkModule` in each integration, `mkLibOverlay`,
+      and `mkPkgOverlay`) pass the full lib. The full lib holds the
+      registry in its manifest, which `closure-lib.caisson.modules.<class>`
+      reads, so a module imports another module of the same project by
+      name. A registration under a `caisson-core/<name>` key replaces
+      that entry from the bootstrap lib on, and the core lib keeps the
+      original.
+
+      The manifest records `root` as `lib.caisson.libManifest.root`,
+      which `lib.caisson.root` reads. The manifest records
+      `dependencies` as `lib.caisson.libManifest.dependencies`. The
+      registered overlays and modules read them as
+      `closure-lib.caisson.dependencies`, so a registered file sees the
+      pinned sources under their input names, and no `self`.
+
+      The pattern of `mkLib` has no `...`. A missing or unexpected
+      argument is a Nix error at the call site, which names `mkLib` and
+      points at the pattern.
+
+      # Inputs
+
+      Takes an attribute set with these attributes. An argument passed
+      as null is treated as left out.
+
+      `dependencies` (AttrSet; _required_)
+
+      : The pinned source trees of the project, as a pin reader returns
+        them, such as
+        `dependencies = caisson.lib.caisson.pins.flake inputs;` (see
+        [`pins`](lib-caisson.md#lib.caisson.pins.flake)).
+
+      `root` (Null | Root; default `null`)
+
+      : The identity and location of the project, as a root reader
+        returns it, such as
+        `root = caisson.lib.caisson.roots.flake inputs ./.;` (see
+        [`roots`](lib.md#roots)). Null for a composition that is not a
+        caisson top.
+
+      `conventions` (Null | (Path -> AttrSet); default `null`)
+
+      : A function of `root.path` that returns registry arguments by
+        name, such as [`lib.caisson.conventions`](#lib.caisson.conventions).
+        caisson-core's `mkLib` has no default for `conventions`, and
+        `lib.caisson.mkLib` has the default described above. Each of
+        `modules`, `configs`, `libOverlays`, `pkgOverlays`,
+        `evalDataDirs`, `sourceDirs`, and `pkgSets` that the call leaves
+        out or passes as null takes the field of the same name from
+        `conventions root.path`. An argument that the call gives wins. A
+        field that the result does not give registers nothing. A field
+        that names no registry argument is ignored, so a `conventions`
+        written for another version of caisson keeps working.
+
+        `mkLib` refuses `conventions` with no `root`, or with a root
+        whose `path` is null, and names the root readers. It refuses a
+        `conventions` that is not a function, or that returns something
+        other than an attribute set, and names what it found. When the
+        registry argument of the same name refuses a field that
+        `conventions` returns, the error calls it "the `<name>` field
+        that `conventions` returns". So the error names `conventions`
+        and the field.
+
+      `name` (Null | String; default `null`)
+
+      : The project name, such as `"my-project"`. It is the namespace
+        that the project contributes overlays to in the composed
+        library, read as `lib.my-project`. It also names a configuration
+        that no parent declares, such as the caisson top. A composition
+        with no `name` and no `configModule` is refused when
+        configurations are registered for the integration that its
+        caisson top uses. When none are, its caisson top has no config
+        module.
+
+        Each project entry holds the name in its key. A module in the
+        registry is keyed `modules.<class>.<name>@<project>`, and the
+        project is read as what follows the last `@`. An entry from a
+        consumed project is named `<project>/<name>`. A name that holds
+        `/` is read as naming an entry that the project took from
+        another project. `mkLib` therefore refuses a `name` that is
+        empty or that holds `@` or `/`, with an error that gives each
+        reason. It refuses a project that `projects` returns under such
+        a name in the same way.
+
+        A name that two projects share makes the keys ambiguous too. The
+        module system imports one module under a key and drops the
+        others. The project in a key is the name that a listed project
+        declares, or the name that `projects` returns it under where it
+        declares none. `mkLib` refuses two projects in `projects` with
+        the same project in their keys unless they are the same project.
+        Two projects are the same project when both have a source and
+        the sources are the same. The source is the `root` that the
+        project manifest records, or `outPath` where the manifest
+        records none. It refuses a project in `projects` with this
+        `name` in its keys, whatever its source. A project that declares
+        no name is keyed by each name it is listed under, so `mkLib`
+        refuses it listed under two names from the same source. The
+        error asks for a `name` passed to `mkLib` in that project, or a
+        single listing. The error names the projects and the names they
+        are listed under. The refusal fails every output of the caisson
+        top. A project that a listed project lists is not checked. It is
+        a dependency of that project, and a project of the same name at
+        another revision is the same project.
+
+      `modules` (Null | (Lib -> AttrsOf (AttrsOf Module)); default `null`)
+
+      : Receives the bootstrap lib and returns the class-keyed
+        registration, built with the integrations' `mkModule` helpers
+        (`lib.caisson.nixos.mkModule`, `lib.caisson.flake-parts.mkModule`,
+        and so on). `lib.caisson.mkModule "<class>"` is for a class no
+        integration covers. `lib: lib.caisson.mkModules ./modules` reads
+        the conventional layout.
+
+      `configs` (Null | (Lib -> AttrsOf (AttrsOf Module)); default `null`)
+
+      : Receives the bootstrap lib and returns the configurations, keyed
+        by integration and then name. On disk the layout is
+        `configs/<integration>/<name>`, such as
+        `configs/nixos-minimal/<name>` for a nixos-minimal NixOS
+        configuration. `lib: lib.caisson.mkModules ./configs` reads that
+        layout. Each configuration takes its integration class as its
+        `_class`. The configurations are recorded in the manifest, which
+        `lib.caisson.configs.<integration>.<name>` reads. A caisson top
+        reads them by name, and so does a configuration that evaluates a
+        child configuration, such as the NixOS configuration `laptop`
+        that reads `lib.caisson.configs.home-manager.alice` for its child
+        `alice`. They need no path out of their directory.
+
+        A group that names no integration, such as `configs/flake`, is
+        listed with its entries. Reading an entry throws an error that
+        names the group. Where the group is the class of an integration,
+        the error names the directory to move it to, such as
+        `configs/flake-parts`. A configuration found by name in such a
+        group fails with that error, and the `registries` check lists
+        each such entry.
+
+      `libOverlays` (Null | (Lib -> AttrsOf LibOverlay); default `null`)
+
+      : Receives the core lib and returns the registered overlays. An
+        entry is made with `lib.caisson.mkLibOverlay`, which applies the
+        project closure to it.
+        `lib: lib.caisson.mkLibOverlays ./lib-overlays` reads the layout.
+
+      `libOverlayImports` (Null | (Lib -> [LibOverlay]); default `null`)
+
+      : Selects which registered overlays apply to the flake `lib`. It
+        receives the core lib and names entries from the `libOverlays`
+        registry.
+        `libOverlayImports = lib: [ lib.caisson.libOverlays.my-overlay ];`
+        selects the entry registered as `my-overlay`. When it is null,
+        the selection is the entries named `default`, first those of the
+        projects listed in `projects` and then the local one. A
+        selection given here replaces that. The entries named `core`
+        apply whatever the selection returns. caisson's `core` imports
+        the framework names under `lib.caisson`, the nixpkgs library
+        from `nixpkgs-lib`, and the integrations, so these are in every
+        library. caisson's `default` imports the tooling. The tooling is
+        the helpers under `lib.caisson` that need a package set when
+        used and that no integration calls: `eval-weight`,
+        `mkMemoizedDerivationRead`, and `mkVolatileCheck`.
+
+      `extraLibOverlayImports` (Null | (Lib -> [LibOverlay]); default `null`)
+
+      : Has the same form and adds to the selection, whichever it is. A
+        flake that names a further entry with it keeps the default
+        selection. A registered overlay can also be exported, so what is
+        registered and what is selected can differ.
+
+      `pkgOverlays` (Null | (Lib -> AttrsOf PkgOverlay); default `null`)
+
+      : Receives the bootstrap lib and returns the registered package
+        overlays. An entry is made with `lib.caisson.mkPkgOverlay`.
+        `lib: lib.caisson.mkPkgOverlays ./pkg-overlays` reads the layout
+        (see [Package overlay entries](lib.md#package-overlay-entries)).
+
+      `evalDataDirs` (Null | (Lib -> AttrsOf (AttrsOf Path)); default `null`)
+
+      : Receives the bootstrap lib and returns directories that
+        evaluation reads, keyed by kind and then name. An entry is made
+        with `lib.caisson.mkEvalDataDir`.
+        `lib: lib.caisson.mkEvalDataDirs ./eval-data-dirs` reads the
+        layout (see
+        [`evalDataDirs`, `sourceDirs`](lib.md#evaldatadirs-sourcedirs)).
+
+      `sourceDirs` (Null | (Lib -> AttrsOf (AttrsOf (Path | String))); default `null`)
+
+      : Receives the bootstrap lib and returns directories that end up
+        in the store, keyed by kind and then name, each a path or a
+        string with store-path context. An entry is made with
+        `lib.caisson.mkSourceDir`.
+        `lib: lib.caisson.mkSourceDirs ./source-dirs` reads the layout.
+
+      `pkgSets` (Null | (Lib -> AttrsOf Configuration); default `null`)
+
+      : Receives the registered lib and returns the package configs by
+        name. Each entry is expected to be a configuration of the
+        nixpkgs integration, such as one that
+        `lib.caisson.nixpkgs.mkConfiguration` returns. `mkLib` registers
+        the entries without checking their integration. A call that
+        leaves `pkgSets` out, or passes it as null, takes the `pkgSets`
+        of `conventions`. Through either `mkLib`, such a call has no
+        package configs where its `conventions` gives no `pkgSets`.
+
+        `pkgSets = lib: lib.caisson.nixpkgs.mkConfigurations { };`
+        declares a package config for each configuration in
+        `configs/nixpkgs` (see
+        [`caisson.nixpkgs`](lib.md#caissonnixpkgs-module-class-nixpkgsconfig)).
+        `lib.caisson.conventions` gives that function, with the package
+        config `default` where it declares none. `mkLib` finalizes each
+        package config. A package config is named by its attribute name
+        in `pkgSets`, such as `stable` for `pkgSets.stable`. Its parent
+        is the registered manifest. `mkLib` records the package configs
+        in the manifest under `pkgSets`, and the flake reads its package
+        sets from there.
+
+        When the call leaves `pkgSets` out and has no `conventions`,
+        `lib.caisson.mkLib` declares
+        `default = lib.caisson.nixpkgs.mkConfiguration { };`. It does so
+        when the library composes the nixpkgs integration, a source
+        resolves under the `nixpkgs` key, and the call declares
+        `systems`. A call that gives `pkgSets` gets the package configs
+        it returns, so `pkgSets = lib: { };` declares none. A call that
+        passes `pkgSets = null` and has no `conventions` declares none
+        either.
+
+      `defaultEcosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+      : A function that takes `dependencies` and returns the default
+        source for each ecosystem key. The keys are the exact names that
+        the integrations resolve.
+        `dependencies: { nixos = dependencies.nixpkgs; }` gives the NixOS
+        module collection from a checkout pinned under the `nixpkgs`
+        key. A flake that takes the library from the same checkout
+        declares the input `inputs.nixpkgs-lib.follows = "nixpkgs";`.
+        `pins.flake` reads it as the dependency `nixpkgs-lib`, so the
+        `nixpkgs-lib` key needs no entry here. An attribute set given in
+        place of the function is refused. `mkLib` records what the
+        function selects in the manifest as `defaultEcosystemSrc`. It
+        records the name of each selected source in `dependencies` as
+        `defaultEcosystemSrcNames`, or null for a value that the function
+        builds in another way. The `nixpkgs-lib` entry reads its source
+        through `ecosystemSrc "nixpkgs-lib"`, as each ecosystem does. The
+        integrations interpret the other keys.
+
+      `upgrades` (Null | AttrsOf { updater :: String; args? :: AttrsOf (String | Int | Float | Bool); }; default `null`)
+
+      : The default updater for a dependency, with the arguments to pass
+        it. The updater is the program on the workstation that
+        `topside dependency upgrade` runs to move the dependency to a
+        newer revision. `upgrades` is plain data, an attribute set by
+        dependency name:
+        `upgrades.colmena = { updater = "tag"; args.pattern = "^v[0-9.]+$"; };`.
+        An entry leaves `args` out where the updater takes none. `mkLib`
+        records each entry on its dependency in the manifest, as
+        `dependencies.<name>.upgrade` (see [`manifest`](lib.md#manifest)).
+        A dependency that has a `pin` and that `upgrades` does not name
+        is moved by the updater of its pin system, such as
+        `nix flake update <name>` or `npins update <name>`. The updater
+        name is a string and not a registry key, because the updater is
+        a program installed on the workstation and not part of the
+        composition.
+
+        `mkLib` refuses these entries:
+
+        - an entry that names a dependency that `dependencies` does not
+          hold, with a message that lists the dependencies it holds;
+        - an entry with fields other than `updater` and `args`;
+        - an updater that is not a non-empty string;
+        - an argument that is not a string, a number, or a boolean;
+        - an entry for a dependency without a `pin`, which has no pin
+          system to move it. A bare path or string has no `pin`. An
+          attribute set may have none, such as a flake input passed to
+          `mkLib` as it is.
+        - an entry for a dependency whose `pin.follows` is set. Such a
+          dependency is a flake input declared as a `follows`, such as
+          `nixpkgs-lib.follows = "nixpkgs"`. The message names the
+          dependency and the input it follows. The dependency has the
+          followed input's tree and no lock entry to move. `pins.flake`
+          reads `pin.follows` from the lock in `self`, which a flake's
+          outputs cannot read while they are computed. So `mkLib` raises
+          this refusal where a field of the dependency's `upgrade` is
+          read. The set of names in `upgrade` is fixed.
+
+        A function, a path, a derivation, a list, or a string with a
+        store path in it could hold code for the workstation to run, and
+        the composition supplies no such code. Only `mkLib` takes
+        `upgrades`. A configuration nested in the caisson top, such as a
+        NixOS configuration, has no `upgrades`.
+
+      `systems` (Null | [String]; default `null`)
+
+      : The platforms the project builds on, such as
+        `[ "x86_64-linux" ]`.
+
+      `projects` (Null | (AttrSet -> AttrSet); default `null`)
+
+      : A function of `dependencies`, the set that `defaultEcosystemSrc`
+        also receives. It returns the upstream projects by name:
+        `dependencies: { inherit (dependencies) my-dep; }`. A project
+        provides the attribute sets `libOverlays`, `pkgOverlays`,
+        `modules` (keyed by class), and `evalDataDirs` and `sourceDirs`
+        (keyed by kind). For a flake built with caisson, `mkLib` reads
+        them from the flake manifest, `lib.caisson.evalManifest` in the
+        `lib` output, under `outputs.exports`. `mkLib` ignores every
+        other output of that flake. A value with no manifest is read as
+        an attribute set that holds these attribute sets itself.
+
+        What the function returns for a project depends on the pin
+        reader that produced `dependencies`:
+
+        - Under `pins.flake`, a dependency is the flake input as Nix
+          resolved it, outputs included. The dependency is the project.
+        - Under `pins.flake-compat`, a flake input is the flake as
+          flake-compat evaluates it. It has the outputs and manifest that
+          `pins.flake` gives, so the selection is the same. A relative
+          path input of the flake itself differs in its source
+          information, as
+          [`pins.flake-compat`](lib-caisson.md#lib.caisson.pins.flake-compat)
+          describes. An input with `flake = false` is its source tree.
+        - Under `pins.npins`, a dependency is the source tree that npins
+          fetched. The tree carries no manifest. The project is what the
+          `default.nix` at its root evaluates to. For a caisson project,
+          that value is the caisson top.
+
+        ```nix
+        # pins.flake or pins.flake-compat
+        projects = dependencies: { inherit (dependencies) my-dep; };
+
+        # pins.npins
+        projects = dependencies: { my-dep = import dependencies.my-dep; };
+        ```
+
+        The overlays and package overlays from a project are added to
+        their registries, and its modules to the module registry, as
+        `<project>/<name>`. Each entry is still selected separately:
+        `libOverlayImports` decides which overlays apply, what a
+        configuration selects decides which modules it imports, and a
+        local registration beats a project entry of the same name. To
+        pick a single overlay from a project, or to rename it, register
+        it by hand.
+
+      `modules`, `configs`, `libOverlays`, `pkgOverlays`, `evalDataDirs`,
+      and `sourceDirs` take exactly the function shape shown, and any
+      other value is an error. When caisson-core reads `evalDataDirs` or
+      `sourceDirs`, it checks every entry, local or from a listed
+      project. Each must be a path or a string with store-path context,
+      as `mkEvalDataDir` and `mkSourceDir` return. A local kind that is
+      not an attribute set is refused with an error that names the
+      registry, the kind, and what was found. An entry of another shape
+      is refused with an error that names the registry, the
+      `<kind>.<name>` key, and what was found. `libOverlays` and
+      `pkgOverlays` return an attribute set of entries by name, each an
+      attribute set with `overlay`, as `mkLibOverlay` and `mkPkgOverlay`
+      return. A return value of another shape is refused when the
+      registry is first read, with an error that names the registry and
+      what it returned. Every composition reads the `libOverlays`
+      registry, so a `libOverlays` return value of another shape fails
+      any use of the library. A class, an integration, or an entry of
+      another shape is refused when it is read, with an error that names
+      the registry, the key, and what was found.
+
+      # Type
+
+      ```
+      mkLib ::
+        {
+          dependencies :: AttrSet;
+          root? :: Null | Root;
+          conventions? :: Null | (Path -> AttrSet);
+          name? :: Null | String;
+          modules? :: Null | (Lib -> AttrsOf (AttrsOf Module));
+          configs? :: Null | (Lib -> AttrsOf (AttrsOf Module));
+          libOverlays? :: Null | (Lib -> AttrsOf LibOverlay);
+          libOverlayImports? :: Null | (Lib -> [LibOverlay]);
+          extraLibOverlayImports? :: Null | (Lib -> [LibOverlay]);
+          pkgOverlays? :: Null | (Lib -> AttrsOf PkgOverlay);
+          evalDataDirs? :: Null | (Lib -> AttrsOf (AttrsOf Path));
+          sourceDirs? :: Null | (Lib -> AttrsOf (AttrsOf (Path | String)));
+          pkgSets? :: Null | (Lib -> AttrsOf Configuration);
+          defaultEcosystemSrc? :: Null | (AttrSet -> AttrSet);
+          upgrades? ::
+            Null
+            | AttrsOf {
+              updater :: String;
+              args? :: AttrsOf (String | Int | Float | Bool);
+            };
+          systems? :: Null | [String];
+          projects? :: Null | (AttrSet -> AttrSet);
+        }
+        -> Lib
+      ```
+
+      # Examples
+
+      ```nix
+      # flake.nix outputs
+      lib = caisson.lib.caisson.mkLib {
+        dependencies = caisson.lib.caisson.pins.flake inputs;
+        root = caisson.lib.caisson.roots.flake inputs ./.;
+        name = "my-flake";
+        systems = [ "x86_64-linux" ];
+        projects = dependencies: { inherit (dependencies) caisson; };
+      };
+
+      # default.nix, with npins
+      lib = caisson.lib.caisson.mkLib {
+        dependencies = caisson.lib.caisson.pins.npins ./npins;
+        root = caisson.lib.caisson.roots.git ./.;
+        projects = dependencies: { caisson = import dependencies.caisson; };
+      };
+      ```
+    */
     mkLib = mkLibIn lib;
-    # the arguments of a mkLib call that the layout settles
+
+    /**
+      Gives `mkLib` the registry arguments for the layout that
+      [Repository layout](../layout.md) describes. A project with that
+      layout need not pass those arguments by hand.
+
+      `conventions path` returns the `mkLib` arguments that the layout
+      settles for the tree under `path`. Each value is the function that
+      a `mkLib` call site would otherwise write by hand:
+
+      | Name | Value |
+      | --- | --- |
+      | `modules` | `lib: lib.caisson.mkModules (path + "/modules")` |
+      | `configs` | `lib: lib.caisson.mkModules (path + "/configs")` |
+      | `libOverlays` | `lib: lib.caisson.mkLibOverlays (path + "/lib-overlays")` |
+      | `pkgOverlays` | `lib: lib.caisson.mkPkgOverlays (path + "/pkg-overlays")` |
+      | `evalDataDirs` | `lib: lib.caisson.mkEvalDataDirs (path + "/eval-data-dirs")` |
+      | `sourceDirs` | `lib: lib.caisson.mkSourceDirs (path + "/source-dirs")` |
+      | `pkgSets` | `lib: lib.caisson.nixpkgs.mkConfigurations { }`, or `default` |
+
+      `pkgSets` declares a package config for each configuration
+      registered in `configs/nixpkgs`. Where that directory registers
+      nothing, it declares the package config `default`,
+      `lib.caisson.nixpkgs.mkConfiguration { }`, through
+      `default-pkg-sets.nix`. It does so where the library composes the
+      nixpkgs integration, a source resolves under the `nixpkgs` key, and
+      the `mkLib` call declares `systems`. Otherwise it returns the empty
+      set. It gives the same package configs through `lib.caisson.mkLib`
+      and through caisson-core's `mkLib`.
+
+      `mkLib` applies `conventions` to `root.path`, so a call that passes
+      `conventions` also passes a `root`. `lib.caisson.conventions` is
+      the default `conventions` of
+      [`lib.caisson.mkLib`](#lib.caisson.mkLib). A call that gives a root
+      whose `path` is not null and leaves `conventions` out gets
+      `lib.caisson.conventions`. The root can be any directory, whatever
+      pins it: a flake, a `default.nix` reading `pins.npins`, or a plain
+      path.
+
+      The arguments that the layout does not settle stay in the `mkLib`
+      call: `dependencies` from a pin reader, `root` from a root reader,
+      and `name`, `systems`, `defaultEcosystemSrc`, `upgrades`, and the
+      selections. `projects` selects the dependencies that are caisson
+      projects, which only evaluating each dependency would show.
+
+      `conventions = null` turns the default off. The call then registers
+      only what its registry arguments give. A project can hold a
+      directory that is unrelated to caisson but has a registry's name,
+      such as another tool's `modules` directory. That project can turn
+      the default off or give that registry argument itself.
+      caisson-core's `mkLib` has no default, so a call to it passes
+      `conventions` to read the layout.
+
+      Each function takes its reader from the lib `mkLib` hands it, as
+      the hand-written form does. Every name is present whatever the root
+      holds. A name whose directory does not exist registers nothing. A
+      registry argument that the call gives replaces the value from
+      `conventions`. To register more in one registry, give that
+      argument. It can read the root from the library it receives, as
+      `lib.caisson.root.path`, as the second example shows.
+      `lib.caisson.root` is in every library that a `mkLib` argument
+      receives, the core lib that `libOverlays` receives as well as the
+      bootstrap lib that `modules` receives.
+
+      # Inputs
+
+      `path`
+
+      : The root of the tree, a path value.
+
+      # Type
+
+      ```
+      conventions ::
+        Path
+        -> {
+          modules :: Lib -> AttrsOf (AttrsOf Module);
+          configs :: Lib -> AttrsOf (AttrsOf Module);
+          libOverlays :: Lib -> AttrsOf LibOverlay;
+          pkgOverlays :: Lib -> AttrsOf PkgOverlay;
+          evalDataDirs :: Lib -> AttrsOf (AttrsOf Path);
+          sourceDirs :: Lib -> AttrsOf (AttrsOf (Path | String));
+          pkgSets :: Lib -> AttrsOf Configuration;
+        }
+      ```
+
+      # Examples
+
+      ```nix
+      # takes lib.caisson.conventions, as root has a path
+      lib = caisson.lib.caisson.mkLib {
+        dependencies = caisson.lib.caisson.pins.flake inputs;
+        root = caisson.lib.caisson.roots.flake inputs ./.;
+        name = "my-flake";
+        projects = dependencies: { inherit (dependencies) caisson; };
+      };
+
+      # one registry extended
+      lib = caisson.lib.caisson.mkLib {
+        # …
+        root = caisson.lib.caisson.roots.flake inputs ./.;
+        libOverlays =
+          lib:
+          lib.caisson.mkLibOverlays (lib.caisson.root.path + "/lib-overlays")
+          // {
+            extra = lib.caisson.mkLibOverlay ./some/path;
+          };
+      };
+      ```
+    */
     conventions = conventions lib.caisson-core.defaultDirs;
     # the pinned source trees the library was built from, null in a
     # library that no mkLib built; a record of the manifest, which

@@ -265,7 +265,6 @@ in
     Reading it evaluates no system. It returns null for any other
     value. The configuration option type uses it to read the
     integration of a plain function of `{ name, parent }`.
-    `lib.caisson.mkLib` uses it the same way for a `pkgSets` entry.
 
     # Inputs
 
