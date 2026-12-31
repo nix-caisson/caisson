@@ -768,8 +768,8 @@ in
           configuration exports, in turn, the configurations nested in
           it that its selectors choose. The caisson top therefore
           receives the configurations nested however deep without any
-          further declaration. A child configuration has the same registries as the
-          caisson top, and it exports none of their entries to its
+          further declaration. A child configuration has the same
+          registries as the caisson top, and it exports none of their entries to its
           parent. The registry selectors in the caisson top,
           `caisson.modules.<class>.exported`,
           `caisson.libOverlays.exported`,

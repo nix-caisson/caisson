@@ -160,8 +160,8 @@
         declares. It hands `nodes` to each node, so colmena nodes need no
         setting here. A setting through `caisson.forDirectChildren`
         takes precedence over a setting through this option, which
-        takes precedence over a setting through `caisson.forChildren`. Within a container, the nearest
-        parent that sets it wins. This setting goes no deeper than the
+        takes precedence over a setting through `caisson.forChildren`.
+        Within a container, the nearest parent that sets it wins. This setting goes no deeper than the
         nearest configurations of its class, and the configurations
         nested in those do not receive it. That holds even where a
         setting through `caisson.forDirectChildren` takes precedence

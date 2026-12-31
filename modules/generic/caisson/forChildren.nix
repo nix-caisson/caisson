@@ -265,8 +265,8 @@
 
         A setting through `caisson.forDirectChildren` takes precedence
         over a setting through `caisson.forNearestChildren`, which
-        takes precedence over a setting through this option, and within a container the nearest parent
-        that sets it wins. This option applies to the configurations
+        takes precedence over a setting through this option, and
+        within a container the nearest parent that sets it wins. This option applies to the configurations
         nested in this configuration however deep. We recommend
         `caisson.forNearestChildren.unsafeCrossChildReferences` or
         `caisson.forDirectChildren.unsafeCrossChildReferences` where
