@@ -113,6 +113,14 @@ refuses "roots.git of a directory git does not track is refused" \
   "($gitRoot (/. + \"$repo/untracked\")).outPath" \
   "which is in the git"
 
+# The `path` of a root from `roots.flake` or `roots.mkRoot` reads
+# nothing else: not `self`, and not the `outPath` of the info.
+holds "the path of roots.flake and roots.mkRoot reads nothing else" \
+  "(lib.caisson.roots.flake { self = throw \"self read\"; } (/. + \"$repo/untracked\")).path
+     == /. + \"$repo/untracked\"
+   && (lib.caisson.roots.mkRoot { outPath = throw \"outPath read\"; } (/. + \"$repo/untracked\")).path
+     == /. + \"$repo/untracked\""
+
 # A flake in a git working tree whose output `received` is the set its
 # `outputs` receives, `self` included. `roots.flake` of that set is the
 # root that `roots.mkRoot` builds from the fields of `self`, with

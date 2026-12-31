@@ -516,6 +516,13 @@ in
             bash ${rootSource}/tests/argument-comments.sh ${rootSource}
             touch $out
           '';
+          # The `configModule` comment of each integration says that a
+          # configuration with nothing registered under its name is
+          # refused (tests/config-module-comments.sh).
+          config-module-comments = pkgs.runCommand "config-module-comments" { } ''
+            bash ${rootSource}/tests/config-module-comments.sh ${rootSource}
+            touch $out
+          '';
           minimal-consumer-all-outputs = builtins.seq minimalConsumerOutputs.flakeModule (
             builtins.seq minimalConsumerOutputs.lib (
               pkgs.runCommand "minimal-consumer-all-outputs" { } "touch $out"

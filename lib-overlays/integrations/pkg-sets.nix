@@ -385,9 +385,10 @@ in
 
     It is for an evaluator that builds its module evaluation from the
     library of the package set it is given, as terranix and nixidy do.
-    The evaluation with the check off gets this set, and
+    The evaluation with the check off gets this set. The configuration's
+    package set comes to the modules through
     [`pkgsArgumentModule`](lib-caisson-integrations.md#lib.caisson.integrations.pkgsArgumentModule)
-    gives its modules the configuration's package set.
+    in terranix, and through the special argument `pkgs` in nixidy.
 
     # Inputs
 
@@ -416,9 +417,10 @@ in
     with `mkForce`, over the set that the evaluator gives them, which
     is
     [`pkgSetPlaceholderWithLib`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholderWithLib)
-    in the evaluation with the check off. The terranix and nixidy
-    integrations add it so that their modules get the configuration's
-    package set.
+    in the evaluation with the check off. The terranix integration
+    adds it so that its modules get the configuration's package set.
+    The nixidy integration gives its modules that set as the special
+    argument `pkgs`.
 
     # Inputs
 

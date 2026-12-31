@@ -12,9 +12,11 @@
 # `path` is the location of the tree, a path value or null. `outPath`
 # and the revision fields are the source-info fields a flake's `self`
 # carries. `outPath` is never null, and each revision field is null
-# where the reader has none. The names are fixed and the
-# values lazy, and `path` is the path the reader was given, so reading
-# it reads nothing else. Inside a flake's `outputs`, `self` is the
+# where the reader has none. The names are fixed and the values lazy.
+# `path` is the path the reader was given. Reading it through
+# `roots.flake` or `roots.mkRoot` reads nothing else. `roots.git` finds
+# and fetches the working tree before it gives any field. Inside a
+# flake's `outputs`, `self` is the
 # outputs with the source information beside them, and Nix attribute
 # sets are strict in their names, so reading any attribute of `self`
 # needs the names of the outputs. A caisson top's output names come

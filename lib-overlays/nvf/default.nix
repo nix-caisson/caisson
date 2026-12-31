@@ -275,7 +275,9 @@
           `configModule` (Null | Module; default `null`)
 
           : The configuration's module. When null, the configuration
-            registered under its name in `configs/nvf`, if any.
+            registered under its name in `configs/nvf`. A configuration
+            with nothing registered under its name is refused. Pass
+            `configModule = { };` for none.
 
           `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -348,7 +350,9 @@
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.nvf.<name>`), if any. Further modules
+            # (`lib.caisson.configs.nvf.<name>`). A configuration with
+            # nothing registered under its name is refused. Pass
+            # `configModule = { };` for none. Further modules
             # of the class are selected with `moduleImports`, from the
             # registry.
             configModule ? null,

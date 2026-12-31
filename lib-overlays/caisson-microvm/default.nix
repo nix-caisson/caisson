@@ -219,7 +219,9 @@
           : The caisson-microvm configuration's module: the start
             options and the guests under `caisson.children.nixos`. When
             null, the configuration registered under its name in
-            `configs/caisson-microvm`, if any.
+            `configs/caisson-microvm`. A configuration with nothing
+            registered under its name is refused. Pass
+            `configModule = { };` for none.
 
           `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -292,7 +294,9 @@
             # options and the guests under `caisson.children.nixos`.
             # When absent, the configuration registered under the
             # configuration's name
-            # (`lib.caisson.configs.caisson-microvm.<name>`), if any.
+            # (`lib.caisson.configs.caisson-microvm.<name>`). A
+            # configuration with nothing registered under its name is
+            # refused. Pass `configModule = { };` for none.
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,

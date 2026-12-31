@@ -173,10 +173,17 @@
           );
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
-          special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
-            attr = "extraSpecialArgs";
-          } { _class = "nixidy"; } args;
+          special =
+            selection.ecosystemSpecialArgsOf
+              {
+                context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
+                attr = "extraSpecialArgs";
+              }
+              {
+                inherit lib pkgs;
+                _class = "nixidy";
+              }
+              args;
           value = deferred.checked;
           mkEnv = extra: src.lib.mkEnv (mkEnvArgs extra);
           mkEnvArgs =
@@ -187,8 +194,11 @@
                 modules = moduleList ++ special.modules ++ extra;
                 # `mkEnv` evaluates the modules without a class, so
                 # `_class` among the special arguments gives the modules
-                # the class of the integration as `_class`.
-                extraSpecialArgs = special.value;
+                # the class of the integration as `_class`. nixidy
+                # builds the `lib` that its modules receive from the
+                # nixidy library and `libOverlay`, so the name `lib` is
+                # only checked. `pkgs` is the set `mkEnv` is given.
+                extraSpecialArgs = builtins.removeAttrs special.value [ "lib" ];
                 # The namespaces of the composed library that nixidy's
                 # library does not have.
                 libOverlay = _self: super: builtins.removeAttrs lib (builtins.attrNames super);
@@ -289,7 +299,9 @@
           `configModule` (Null | Module; default `null`)
 
           : The configuration's module. When null, the configuration
-            registered under its name in `configs/nixidy`, if any.
+            registered under its name in `configs/nixidy`. A
+            configuration with nothing registered under its name is
+            refused. Pass `configModule = { };` for none.
 
           `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -363,7 +375,9 @@
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.nixidy.<name>`), if any. Further
+            # (`lib.caisson.configs.nixidy.<name>`). A configuration
+            # with nothing registered under its name is refused. Pass
+            # `configModule = { };` for none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
@@ -408,8 +422,8 @@
           with `ecosystemArgs`, which is merged over the `mkEnv`
           arguments last. Its `extraSpecialArgs`, the special
           arguments that nixidy hands the modules, join the special
-          argument that caisson supplies, `_class`, and may not use
-          the name `_class`.
+          arguments that caisson supplies, `lib`, `pkgs`, and `_class`,
+          and may not reuse those names.
 
           # Inputs
 

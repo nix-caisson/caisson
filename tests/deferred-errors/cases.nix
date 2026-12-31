@@ -99,6 +99,43 @@ let
       argsSource = _: "the check";
     };
 
+  # The root `nixops4` of the integration `integration`, a nixops4 or
+  # a native composite root that names `lib` in
+  # `ecosystemArgs.specialArgs`, finalized. A nixops4 root holds the
+  # member `m`, a composite.
+  nixops4SpecialLibRoot =
+    integration:
+    let
+      top = lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.${integration}.nixops4 =
+              lib.caisson.${integration}.mkConfigurationWithEcosystemArgs
+                {
+                  ecosystemSrc = _dependencies: ecosystemSrc;
+                  ecosystemArgs.specialArgs.lib = "a string";
+                  configModule = if integration == "nixops4" then { members.m = { }; } else { };
+                };
+          };
+      };
+    in
+    top.caisson.manifest.children.${integration}.nixops4.finalize {
+      args = {
+        resourceProviderSystem = system;
+        outputValues.m = { };
+      };
+      argsSource = _: "the check";
+    };
+
+  # The start of the refusal of `lib` in `ecosystemArgs.specialArgs`
+  # that names the entry point of `integration`. It is built here, so
+  # the code that an error shows around a case's `value` leaves it out.
+  nixops4LibRefusal =
+    integration:
+    "lib.caisson.${integration}.mkConfigurationWithEcosystemArgs: `ecosystemArgs.specialArgs` names `lib`";
+
   # A composite module whose resource `reader` reads the output
   # `stdout` of its member `source`.
   readerModule =
@@ -704,5 +741,77 @@ in
         }
       )).checks;
     message = "lib.caisson.system-manager.mkConfigurationWithEcosystemArgs: the system-manager configuration `box` for ${system} passes `overlays` in `ecosystemArgs`";
+  };
+
+  # A nixops4 root that names `lib` in `ecosystemArgs.specialArgs` is
+  # refused with the name of the nixops4 entry point, for the root and
+  # for its member `m`, which gets the same special arguments. A native
+  # composite root is refused with the name of the native entry point.
+  nixops4RootRefusalNamesNixops4 = {
+    value = builtins.attrNames (nixops4SpecialLibRoot "nixops4").value.config;
+    message = nixops4LibRefusal "nixops4";
+  };
+  nixops4MemberRefusalNamesNixops4 = {
+    value =
+      let
+        root = nixops4SpecialLibRoot "nixops4";
+      in
+      builtins.attrNames root.children.caisson-nixops4-composite.m.value.config;
+    message = nixops4LibRefusal "nixops4";
+  };
+  nativeCompositeRefusalNamesItself = {
+    value = builtins.attrNames (nixops4SpecialLibRoot "caisson-nixops4-composite").value.config;
+    message = nixops4LibRefusal "caisson-nixops4-composite";
+  };
+
+  # A nixops4 root checks its tags as every other configuration does.
+  # The `message` stands two lines above `value`, so the code that the
+  # error shows around `value` leaves the message out.
+  nixops4RootRefusesBadTags = {
+    message = "is a list of strings, but";
+    # A root whose tags hold an integer.
+    value =
+      let
+        root = rootOf (
+          lib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.nixops4.nixops4 = lib.caisson.nixops4.mkConfiguration {
+                  ecosystemSrc = _dependencies: ecosystemSrc;
+                  configModule = { };
+                  tags = [ 1 ];
+                };
+              };
+          }
+        );
+      in
+      builtins.attrNames root.value.config;
+  };
+
+  # `extraSpecialArgs` in `ecosystemArgs` is refused with a message
+  # that names `specialArgs`, for any name in it, `pkgs` included.
+  systemManagerExtraSpecialArgsRefusal = {
+    value =
+      (stubManifest "system-manager" { } (
+        lib:
+        lib.caisson.system-manager.mkConfigurationWithEcosystemArgs {
+          configModule = { };
+          ecosystemArgs.extraSpecialArgs.foo = "bar";
+        }
+      )).checks;
+    message = "lib.caisson.system-manager.mkConfigurationWithEcosystemArgs: the system-manager configuration `box` for ${system} passes `extraSpecialArgs` in `ecosystemArgs`";
+  };
+  systemManagerExtraSpecialArgsPkgsRefusal = {
+    value =
+      (stubManifest "system-manager" { } (
+        lib:
+        lib.caisson.system-manager.mkConfigurationWithEcosystemArgs {
+          configModule = { };
+          ecosystemArgs.extraSpecialArgs.pkgs = 1;
+        }
+      )).checks;
+    message = "passes `extraSpecialArgs` in `ecosystemArgs`, which system-manager deprecates. Pass special arguments in `ecosystemArgs.specialArgs`.";
   };
 }

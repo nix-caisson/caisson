@@ -249,7 +249,8 @@
 
         A resource that declares no NixOS configuration, or more than
         one, is refused, and so is a NixOS configuration evaluated for
-        more than one system. The messages name each configuration.
+        more than one system. The message for more than one names each
+        configuration.
 
         # Inputs
 
@@ -290,7 +291,12 @@
           only = declared.${builtins.head names};
           results = builtins.attrValues only;
         in
-        if builtins.length names != 1 then
+        if names == [ ] then
+          throw ''
+            ${context}: the resource `${resource}` declares no NixOS configuration, and a resource that
+            deploys NixOS declares one, as `caisson.children.nixos.<name>`.
+          ''
+        else if builtins.length names != 1 then
           throw ''
             ${context}: the resource `${resource}` declares the NixOS configurations
             ${
@@ -473,6 +479,11 @@
         : The integration that the configuration manifest records as
           `type`.
 
+        `context` (String; default `"lib.caisson.caisson-nixops4-resource.mkConfigurationWithEcosystemArgs"`)
+
+        : The entry point that a refusal of the special arguments
+          names.
+
         `baseModules` (AttrSet -> [Module]; _required_)
 
         : The modules the resource is evaluated with before the
@@ -490,6 +501,7 @@
           {
             class :: String;
             type? :: String;
+            context? :: String;
             baseModules :: AttrSet -> [Module];
           }
           -> AttrSet
@@ -500,6 +512,7 @@
         {
           class,
           type ? resourceType,
+          context ? "lib.caisson.caisson-nixops4-resource.mkConfigurationWithEcosystemArgs",
           baseModules,
         }:
         settings:
@@ -554,7 +567,7 @@
               special =
                 selection.ecosystemSpecialArgsOf
                   {
-                    context = "lib.caisson.caisson-nixops4-resource.mkConfigurationWithEcosystemArgs";
+                    inherit context;
                   }
                   {
                     inherit lib;
@@ -583,7 +596,7 @@
               # outputs before it has their values.
               naming = evaluationOf (
                 modulesWith (throw ''
-                  ${context}: the resource at ${showPath path} reads its outputs in its
+                  lib.caisson.${resourceType}: the resource at ${showPath path} reads its outputs in its
                   `outputsSkeleton`, which names its outputs. NixOps4 needs the names of the
                   outputs of a resource before it has their values.
                 '')
@@ -686,7 +699,9 @@
             the modules it selects, and the caisson configurations
             nested in the resource. When null, the configuration
             registered under its name in
-            `configs/caisson-nixops4-resource`, if any.
+            `configs/caisson-nixops4-resource`. A configuration with
+            nothing registered under its name is refused. Pass
+            `configModule = { };` for none.
 
           `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -757,7 +772,9 @@
             # The resource's module: its `type`, `inputs`, the options
             # of the modules it selects, and the caisson configurations
             # nested in the resource. When absent, the configuration
-            # registered under the configuration's name, if any.
+            # registered under the configuration's name. A
+            # configuration with nothing registered under its name is
+            # refused. Pass `configModule = { };` for none.
             configModule ? null,
             # The package set the child configurations run on: a
             # function that receives the package sets available, by

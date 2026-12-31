@@ -351,7 +351,8 @@
           }
           # Passed only where the configuration is given them, since the
           # argument being present decides the fields of the manifest.
-          // (if args ? dependencies then { inherit (args) dependencies; } else { })
+          # `dependencies = null`, the default, is not given them.
+          // (if (args.dependencies or null) != null then { inherit (args) dependencies; } else { })
         );
 
       integration = final.caisson.integrations.mkIntegration {
@@ -549,7 +550,9 @@
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.flake-parts.<name>`), if any. Further
+            # (`lib.caisson.configs.flake-parts.<name>`). A configuration
+            # with nothing registered under its name is refused. Pass
+            # `configModule = { };` for none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,

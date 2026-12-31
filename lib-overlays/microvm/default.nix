@@ -204,7 +204,9 @@
                 : The guest's module, a module of the `nixos` class
                   that sets the `microvm.*` options. When null, the
                   configuration registered under its name in
-                  `configs/microvm`, if any.
+                  `configs/microvm`. A configuration with nothing
+                  registered under its name is refused. Pass
+                  `configModule = { };` for none.
 
                 `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -290,7 +292,9 @@
                   # the `microvm.*` options as microvm.nix's guest module
                   # declares them. When absent, the configuration registered
                   # under the configuration's name for this integration
-                  # (`lib.caisson.configs.microvm.<name>`), if any. Further
+                  # (`lib.caisson.configs.microvm.<name>`). A configuration
+                  # with nothing registered under its name is refused.
+                  # Pass `configModule = { };` for none. Further
                   # modules of the class are selected with `moduleImports`,
                   # from the registry.
                   configModule ? null,
