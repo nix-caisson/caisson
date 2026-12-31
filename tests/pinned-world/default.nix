@@ -5190,9 +5190,8 @@ let
       && (topWith "closed").nixosConfigurations.closed.config.system.stateVersion == "25.05";
 
     # Where configs/nixpkgs registers nothing, the `pkgSets` of
-    # `conventions` gives the empty set, and the mkLib call has the
-    # package config `default`, with the package overlays named
-    # `default` applied.
+    # `conventions` gives the package config `default`, with the
+    # package overlays named `default` applied.
     conventionsWithoutPackageConfigsHasTheImpliedDefault =
       let
         root = ./conventions/without-package-configs;
@@ -5213,7 +5212,7 @@ let
           };
         };
       in
-      conventions.pkgSets lib == { }
+      builtins.attrNames (conventions.pkgSets lib) == [ "default" ]
       && builtins.attrNames lib.caisson-core.libManifest.pkgSets == [ "default" ]
       && flake.legacyPackages.x86_64-linux.probe == "the set of the implied config";
 
@@ -5268,9 +5267,9 @@ let
       && lib.fromExtraOverlay;
 
     # `conventions` written for another version of caisson: a field it
-    # does not give is no registration, and the package config `default`
-    # is implied where it gives no `pkgSets`; a field that names no
-    # argument of mkLib is ignored.
+    # does not give is no registration, so it declares no package config
+    # where it gives no `pkgSets`; a field that names no argument of
+    # mkLib is ignored.
     conventionsSkew =
       let
         root = ./conventions/with-package-configs;
@@ -5290,7 +5289,7 @@ let
         nixos = [ "conventions" ];
       }
       && registered.configs == { }
-      && registered.pkgSets == [ "default" ];
+      && registered.pkgSets == [ ];
 
     # A call that gives a root with a path and leaves `conventions` out
     # registers what `lib.caisson.conventions` gives for the root's
@@ -5312,6 +5311,37 @@ let
       && registered.configs == { nixpkgs = [ "probe" ]; }
       && registered.pkgSets == [ "probe" ]
       && byDefault.fromConventions;
+
+    # A call that gives `conventions = lib.caisson.conventions` registers
+    # the same package configs through `lib.caisson.mkLib` as through
+    # caisson-core's `mkLib`: `default` for a root that registers
+    # nothing under configs/nixpkgs, and one package config for each
+    # configuration registered there.
+    explicitConventionsGiveTheSamePackageConfigsThroughEitherMkLib =
+      let
+        namesThrough =
+          mkLib: root:
+          builtins.attrNames
+            (mkLib (
+              conventionsLibArgs
+              // {
+                root = inputs.caisson.lib.caisson.roots.mkRoot { outPath = root; } root;
+                conventions = inputs.caisson.lib.caisson.conventions;
+              }
+            )).caisson-core.libManifest.pkgSets;
+        through = root: {
+          caisson = namesThrough inputs.caisson.lib.caisson.mkLib root;
+          core = namesThrough core.mkLib root;
+        };
+      in
+      through ./conventions/without-package-configs == {
+        caisson = [ "default" ];
+        core = [ "default" ];
+      }
+      && through ./conventions/with-package-configs == {
+        caisson = [ "probe" ];
+        core = [ "probe" ];
+      };
 
     # A call with no root gets no `conventions`, and neither does a call
     # whose root has a null path: each evaluates, registers nothing from
@@ -5361,7 +5391,8 @@ let
       && registered.pkgSets == [ "default" ];
 
     # A `conventions` the call gives wins over the default: a function
-    # that gives `modules` alone registers no configuration.
+    # that gives `modules` alone registers no configuration and no
+    # package config.
     conventionsGivenWinsOverTheDefault =
       let
         root = ./conventions/with-package-configs;
@@ -5381,7 +5412,7 @@ let
         nixos = [ "conventions" ];
       }
       && registered.configs == { }
-      && registered.pkgSets == [ "default" ];
+      && registered.pkgSets == [ ];
 
     # A registry argument the call gives wins over the field of the
     # default `conventions`, and the default gives the rest.

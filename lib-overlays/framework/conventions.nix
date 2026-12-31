@@ -10,15 +10,15 @@
 #   pkgOverlays  lib: lib.caisson-core.mkPkgOverlays (path + "/pkg-overlays")
 #   evalDataDirs lib: lib.caisson-core.mkEvalDataDirs (path + "/eval-data-dirs")
 #   sourceDirs   lib: lib.caisson-core.mkSourceDirs (path + "/source-dirs")
-#   pkgSets      lib: lib.caisson.nixpkgs.mkConfigurations { }
+#   pkgSets      lib: lib.caisson.nixpkgs.mkConfigurations { }, or `default`
 #
 # `modules`, `configs`, `libOverlays`, `pkgOverlays`, `evalDataDirs`,
 # and `sourceDirs` are the `defaultDirs path` of caisson-core.
 # `pkgSets` gives a package config for each configuration registered
 # under configs/nixpkgs/<name>. Where that directory registers nothing,
-# or the library composes no nixpkgs integration, it gives the empty
-# set, and a `lib.caisson.mkLib` call that leaves `pkgSets` out then
-# gets the package config `default` where the library can build one. Every name is present whatever
+# or the library composes no nixpkgs integration, it gives the package
+# config `default` of default-pkg-sets.nix, which is the empty set
+# where the library cannot build one. Every name is present whatever
 # `path` holds.
 #
 # `lib.caisson.mkLib` takes it as `conventions` where a call gives a
@@ -33,8 +33,16 @@
 # It takes the `defaultDirs` of caisson-core and no library, so a
 # caisson top reads it before any library exists.
 defaultDirs: path:
+let
+  defaultPkgSets = builtins.import ./default-pkg-sets.nix;
+in
 defaultDirs path
 // {
   pkgSets =
-    lib: if (lib.caisson or { }) ? nixpkgs then lib.caisson.nixpkgs.mkConfigurations { } else { };
+    lib:
+    let
+      declared =
+        if (lib.caisson or { }) ? nixpkgs then lib.caisson.nixpkgs.mkConfigurations { } else { };
+    in
+    if declared == { } then defaultPkgSets lib else declared;
 }
