@@ -8311,9 +8311,8 @@ let
     # that a parent configuration adds to the default of its nested
     # NixOS configurations, through `caisson.forChildren`,
     # `caisson.forNearestChildren` or `caisson.forDirectChildren`, is
-    # refused when such a configuration that keeps its default is
-    # evaluated. A configuration that replaces its default with
-    # `moduleImports` selects its modules itself and is not refused.
+    # refused when such a configuration is evaluated, whether it keeps
+    # its default or replaces it with `moduleImports`.
     inlineModulesInADefaultAreRefused =
       let
         topWith =
@@ -8335,14 +8334,13 @@ let
         toplevelOf =
           container: moduleImports:
           (topWith container moduleImports).nixosConfigurations.host.config.system.build.toplevel.drvPath;
-        refused = container: !(builtins.tryEval (toplevelOf container null)).success;
+        refused =
+          container: moduleImports: !(builtins.tryEval (toplevelOf container moduleImports)).success;
       in
-      refused "forChildren"
-      && refused "forNearestChildren"
-      && refused "forDirectChildren"
-      && builtins.isString (
-        toplevelOf "forChildren" (lib: [ lib.caisson.modules.nixos."caisson/default" ])
-      );
+      refused "forChildren" null
+      && refused "forNearestChildren" null
+      && refused "forDirectChildren" null
+      && refused "forChildren" (lib: [ lib.caisson.modules.nixos."caisson/default" ]);
 
     # A host that selects caisson's `microvm-host` NixOS module runs
     # the guests of its caisson-microvm configuration, `a`, `b` and

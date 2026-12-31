@@ -456,7 +456,8 @@ in
   # in it has a key and an origin. A module with no registry key, an
   # inline module, is refused with the level and the file that added
   # it: a `refusalModule` stands in its place, so the configuration
-  # is evaluated without it and its outputs alone fail.
+  # is evaluated without it and its outputs alone fail, whatever the
+  # act.
   defaultSelectionOf =
     class:
     { lib, manifest }:
@@ -541,7 +542,8 @@ in
   # Guard: an exclusion is matched by registry key, so a module with
   # no registry key, an inline module, is refused, and the message
   # names where it was given. A `refusalModule` stands in its place, and the
-  # configuration imports it, so its outputs alone fail.
+  # configuration imports it, so its outputs alone fail, whatever the
+  # act.
   excludedSelectionOf =
     class:
     { lib, manifest }:
@@ -633,30 +635,35 @@ in
   # (`excludedSelectionOf`) matches by registry key, keyed as the
   # registry of `lib` keys it (`readerKeyOf`), then the refusal of
   # each exclusion that is refused; and `excluded`, the pairs of
-  # `excludedSelectionOf`. A module that the default selection does
-  # not hold excludes nothing. A refused module of the default
-  # selection is kept, so it fails the configuration's outputs.
+  # `excludedSelectionOf` that are refused or that match a keyed
+  # entry of the default selection, in their order. A refused pair
+  # stays in `excluded`, so it fails where it is read. A module that
+  # the default selection does not hold excludes nothing, and is not
+  # in `excluded`. A refused module of the default selection is kept,
+  # so it fails the configuration's outputs.
   keptDefaultSelectionOf =
     class:
     { lib, manifest }:
     args: registry:
     let
       keyOf = readerKeyOf lib;
-      excluded = excludedSelectionOf class { inherit lib manifest; } args;
-      refused = builtins.filter (pair: isRefusalModule pair.module) excluded;
+      exclusions = excludedSelectionOf class { inherit lib manifest; } args;
+      refused = builtins.filter (pair: isRefusalModule pair.module) exclusions;
       excludedKeys = builtins.map (pair: keyOf pair.module) (
-        builtins.filter (pair: !(isRefusalModule pair.module)) excluded
+        builtins.filter (pair: !(isRefusalModule pair.module)) exclusions
       );
+      default = defaultSelectionOf class { inherit lib manifest; } registry;
+      keyed = pair: !(isRefusalModule pair.module) && registryKeyOf pair.module != null;
+      defaultKeys = builtins.map (pair: keyOf pair.module) (builtins.filter keyed default);
       kept = builtins.filter (
-        pair:
-        isRefusalModule pair.module
-        || registryKeyOf pair.module == null
-        || !(builtins.elem (keyOf pair.module) excludedKeys)
-      ) (defaultSelectionOf class { inherit lib manifest; } registry);
+        pair: !(keyed pair) || !(builtins.elem (keyOf pair.module) excludedKeys)
+      ) default;
     in
     {
       kept = kept ++ refused;
-      inherit excluded;
+      excluded = builtins.filter (
+        pair: isRefusalModule pair.module || builtins.elem (keyOf pair.module) defaultKeys
+      ) exclusions;
     };
 
   # How a configuration of the class `class`, constructed with `args`,
@@ -686,12 +693,16 @@ in
   #   (`caisson.forDirectChildren.extraDefaultModuleImports`), with
   #   its level and file and `direct = true`. The modules that an
   #   exclusion matches are left out (`keptDefaultSelectionOf`);
-  # - `excluded`: the exclusions from that default selection, in the
-  #   same form: first what the levels above excluded for the class
+  # - `excluded`: the entries that an exclusion removed from that
+  #   default selection, whatever the act, each once, in the same
+  #   form, with the level, file, and project of the exclusion that
+  #   removed it: first what the levels above excluded for the class
   #   (`excludedDefaultModuleImports` of the three containers), then
   #   what the configuration excluded with its
   #   `excludedDefaultModuleImports` argument, with a null `level`,
-  #   `file`, and `project`;
+  #   `file`, and `project`. An exclusion that matches no entry of
+  #   the default is not listed. A refused exclusion keeps its place,
+  #   and its entry fails where it is read;
   # - `selected`: the registry keys of the modules selected, null
   #   for a module that is not from the registry.
   #
@@ -746,7 +757,34 @@ in
           "default";
       position = if given' == null then null else positionOf (builtins.unsafeGetAttrPos given' args);
       default = builtins.map entryOf defaults.kept;
-      excluded = builtins.map entryOf defaults.excluded;
+      # Each keyed entry once, by the first exclusion that matched it.
+      # A refused entry stays in its position and fails where that
+      # entry is read.
+      excluded =
+        builtins.map entryOf
+          (builtins.foldl'
+            (
+              listed: pair:
+              if isRefusalModule pair.module then
+                listed // { pairs = listed.pairs ++ [ pair ]; }
+              else
+                let
+                  key = readerKeyOf lib pair.module;
+                in
+                if builtins.elem key listed.keys then
+                  listed
+                else
+                  {
+                    keys = listed.keys ++ [ key ];
+                    pairs = listed.pairs ++ [ pair ];
+                  }
+            )
+            {
+              keys = [ ];
+              pairs = [ ];
+            }
+            defaults.excluded
+          ).pairs;
       selected = builtins.map keyOf (moduleImportsOf class { inherit lib manifest; } args registry);
     };
 
@@ -763,7 +801,10 @@ in
   # (`caisson.forDirectChildren.extraDefaultModuleImports`), each
   # applied to the lib of the configuration. The modules the
   # exclusions match are removed from that default before it is
-  # imported (`keptDefaultSelectionOf`).
+  # imported (`keptDefaultSelectionOf`). Beside `moduleImports`, the
+  # refused modules of that default and the refused exclusions are
+  # imported after what `moduleImports` selects, so the outputs fail
+  # where the `moduleImports` account fails.
   #
   # `extraModuleImports` of the configuration is appended to
   # either: it adds to the selection where `moduleImports`
@@ -783,6 +824,9 @@ in
     let
       given = args.moduleImports or null;
       extra = args.extraModuleImports or null;
+      defaults =
+        builtins.map (pair: pair.module)
+          (keptDefaultSelectionOf class { inherit lib manifest; } args registry).kept;
       applied =
         name:
         let
@@ -799,10 +843,9 @@ in
     in
     (
       if given != null then
-        applied "moduleImports" given
+        applied "moduleImports" given ++ builtins.filter isRefusalModule defaults
       else
-        builtins.map (pair: pair.module)
-          (keptDefaultSelectionOf class { inherit lib manifest; } args registry).kept
+        defaults
     )
     ++ (if extra == null then [ ] else applied "extraModuleImports" extra);
 
@@ -817,11 +860,13 @@ in
   # replaces the default tags, and the `extraTags` argument adds to
   # whichever applies. Excluding a tag that the default tags do not
   # hold is not an error. A configuration with no class gets no
-  # default tags.
+  # default tags. Beside `tags`, the `excludedDefaultTags` argument
+  # removes nothing and is checked.
   #
   # Guard: each of the three arguments is a list of strings. Another
-  # value is refused, and the message names the argument and the
-  # class.
+  # value is refused, and the message names the argument, the class,
+  # and the type of the value. For a list, it names the position and
+  # type of the first element that is not a string.
   tagsOf =
     class:
     { manifest }:
@@ -831,24 +876,34 @@ in
         name:
         let
           given = args.${name} or null;
+          refused =
+            what:
+            throw ''
+              The `${name}` argument of a ${toString class} configuration is a list of strings, but
+              ${what}.
+            '';
+          wrong = final.lists.findFirstIndex (element: !builtins.isString element) null given;
         in
         if given == null then
           [ ]
-        else if builtins.isList given && builtins.all builtins.isString given then
-          given
+        else if !builtins.isList given then
+          refused "it is of type `${builtins.typeOf given}`"
+        else if wrong != null then
+          refused "its element number ${toString (wrong + 1)} is of type `${builtins.typeOf (builtins.elemAt given wrong)}`"
         else
-          throw ''
-            The `${name}` argument of a ${toString class} configuration is a list of strings, but it
-            is a ${builtins.typeOf given}.
-          '';
+          given;
       entries = field: if class == null then [ ] else ((manifest.${field} or { }).${class} or [ ]);
       tagsIn = field: builtins.concatMap (entry: entry.tags) (entries field);
-      excluded = tagsIn "excludedDefaultTags" ++ argument "excludedDefaultTags";
-      defaults =
+      excludedArgument = argument "excludedDefaultTags";
+      excluded = tagsIn "excludedDefaultTags" ++ excludedArgument;
+      # The `excludedDefaultTags` argument is checked whether or not
+      # it removes a tag.
+      defaults = builtins.seq excludedArgument (
         if (args.tags or null) == null then
           builtins.filter (tag: !(builtins.elem tag excluded)) (tagsIn "defaultTags")
         else
-          argument "tags";
+          argument "tags"
+      );
     in
     final.lists.unique (builtins.sort builtins.lessThan (defaults ++ argument "extraTags"));
 }
