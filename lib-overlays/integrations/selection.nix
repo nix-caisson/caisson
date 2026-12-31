@@ -20,7 +20,6 @@ let
     innerKeyOf
     isRefusalModule
     keptDefaultSelectionOf
-    moduleImportsOf
     named
     positionOf
     raiseRefusal
@@ -30,9 +29,13 @@ let
     registryKeyOf
     registryPartsOf
     select
+    selectedModulesOf
+    shapedSelection
     showDefinitionFile
     showNamePath
     showPath
+    tagArgumentRefusalOf
+    tagArgumentRefusalsOf
     ;
 in
 {
@@ -384,24 +387,16 @@ in
       inner;
 
   # A selection of modules of `class` applied to `lib`, the lib of
-  # the configuration it selects for. A selection is a function of
-  # that lib that returns a list of registered modules. `name` is
-  # the argument or the option that gives the selection, and
-  # `context` names where it is given, for the message of a
-  # selection that is not a function or returns no list, or that
-  # holds a module of the registry of another class. A selection
-  # that is not a function or returns no list selects a
-  # `refusalModule` alone, so the configuration is evaluated
-  # without it and its outputs alone fail.
-  #
-  # Guard: a module of the registry whose class
-  # (`classOfModule`) is not `class` is refused with its registry
-  # key and its class. The selection holds a `refusalModule` in its
-  # place, so the configuration is evaluated without it and the
-  # outputs of the configuration alone fail. A module of the class
-  # generic states no class, so any selection takes it. A module
-  # that is not from the registry is taken as it is.
-  appliedSelection =
+  # the configuration it selects for, with its shape checked. A
+  # selection is a function of that lib that returns a list of
+  # registered modules. `name` is the argument or the option that
+  # gives the selection, and `context` names where it is given, for
+  # the message of a selection that is not a function or returns no
+  # list. A selection that is not a function or returns no list
+  # selects a `refusalModule` alone, so the configuration is
+  # evaluated without it and its outputs alone fail. The modules of
+  # a selection of the right shape are returned as they are.
+  shapedSelection =
     {
       context,
       name,
@@ -410,19 +405,6 @@ in
     lib: selection:
     let
       shape = "`${name} = lib: [ lib.caisson.modules.${class}.<name> ];`";
-      checked =
-        module:
-        let
-          key = registryKeyOf module;
-          stated = if key == null then null else classOfModule module;
-        in
-        if stated == null || stated == class then
-          module
-        else
-          refusalModule ''
-            ${context}: `${name}` selects the registered module `${key}`,
-            a module of the class `${stated}`, and the selection takes modules of the class `${class}`.
-          '';
       selected = selection lib;
     in
     if !final.isFunction selection then
@@ -442,7 +424,44 @@ in
         '')
       ]
     else
-      builtins.map checked selected;
+      selected;
+
+  # A selection or an addition of modules of `class` applied to
+  # `lib`, the lib of the configuration it selects for, with its
+  # shape checked (`shapedSelection`, whose arguments it takes) and
+  # the class of each module checked.
+  #
+  # Guard: in a selection or an addition, a module of the registry
+  # whose class (`classOfModule`) is not `class` is refused with its
+  # registry key and its class. The selection holds a
+  # `refusalModule` in its place, so the configuration is evaluated
+  # without it and the outputs of the configuration alone fail. A
+  # module of the class generic states no class, so any selection
+  # takes it. A module that is not from the registry is taken as it
+  # is.
+  appliedSelection =
+    {
+      context,
+      name,
+      class,
+    }:
+    lib: selection:
+    let
+      checked =
+        module:
+        let
+          key = registryKeyOf module;
+          stated = if key == null then null else classOfModule module;
+        in
+        if stated == null || stated == class then
+          module
+        else
+          refusalModule ''
+            ${context}: `${name}` selects the registered module `${key}`,
+            a module of the class `${stated}`, and the selection takes modules of the class `${class}`.
+          '';
+    in
+    builtins.map checked (shapedSelection { inherit context name class; } lib selection);
 
   # The default selection of `class` for a configuration, by the
   # rule of `moduleImportsOf`, as `{ module; entry; }` pairs: each
@@ -543,7 +562,8 @@ in
   # no registry key, an inline module, is refused, and the message
   # names where it was given. A `refusalModule` stands in its place, and the
   # configuration imports it, so its outputs alone fail, whatever the
-  # act.
+  # act. A module registered in another class matches no entry of
+  # the default, so it excludes nothing.
   excludedSelectionOf =
     class:
     { lib, manifest }:
@@ -551,6 +571,11 @@ in
     let
       given = args.excludedDefaultModuleImports or null;
       position = builtins.unsafeGetAttrPos "excludedDefaultModuleImports" args;
+      where =
+        if position == null then
+          ""
+        else
+          ", in `${inSource position.file}` at line number ${toString position.line}";
       containerOf =
         entry:
         if entry.nearest or false then
@@ -597,7 +622,7 @@ in
             }
         )
         (
-          appliedSelection {
+          shapedSelection {
             context = "${levelOf entry}, in ${fileOf entry}";
             name = "${containerOf entry}.excludedDefaultModuleImports.${class}";
             inherit class;
@@ -611,18 +636,14 @@ in
         builtins.map
           (
             module:
-            checked "given in `excludedDefaultModuleImports`" {
+            checked "given in `excludedDefaultModuleImports`${where}" {
               inherit module;
               entry = null;
             }
           )
           (
-            appliedSelection {
-              context =
-                if position == null then
-                  "a ${class} configuration"
-                else
-                  "a ${class} configuration, in `${inSource position.file}` at line number ${toString position.line}";
+            shapedSelection {
+              context = "a ${class} configuration${where}";
               name = "excludedDefaultModuleImports";
               inherit class;
             } lib given
@@ -690,8 +711,10 @@ in
   #   (`caisson.forNearestChildren.extraDefaultModuleImports`), with
   #   its level and file and `nearest = true`, then what the parent
   #   added for its direct children
-  #   (`caisson.forDirectChildren.extraDefaultModuleImports`), with
-  #   its level and file and `direct = true`. The modules that an
+  #   (`caisson.forDirectChildren.extraDefaultModuleImports`), and,
+  #   where the parent is structural, what the configurations above
+  #   it added so (`directLevelsOf`), furthest up first, with its
+  #   level and file and `direct = true`. The modules that an
   #   exclusion matches are left out (`keptDefaultSelectionOf`);
   # - `excluded`: the entries that an exclusion removed from that
   #   default selection, whatever the act, each once, in the same
@@ -704,7 +727,9 @@ in
   #   the default is not listed. A refused exclusion keeps its place,
   #   and its entry fails where it is read;
   # - `selected`: the registry keys of the modules selected, null
-  #   for a module that is not from the registry.
+  #   for a module that is not from the registry
+  #   (`selectedModulesOf`). A refused tag argument is not part of
+  #   the module selection, so it does not fail this list.
   #
   # Each key is the key of the module in the registry of `lib`, the
   # library of this configuration (`readerKeyOf`), whichever
@@ -785,7 +810,7 @@ in
             }
             defaults.excluded
           ).pairs;
-      selected = builtins.map keyOf (moduleImportsOf class { inherit lib manifest; } args registry);
+      selected = builtins.map keyOf (selectedModulesOf class { inherit lib manifest; } args registry);
     };
 
   # The selection of a configuration over the registry of its class,
@@ -797,7 +822,8 @@ in
   # what they added for the nearest configurations of the class
   # where this configuration is one of them
   # (`caisson.forNearestChildren.extraDefaultModuleImports`), then
-  # what its parent added for its direct children
+  # what its parent, and the configurations above a structural
+  # parent (`directLevelsOf`), added for its direct children
   # (`caisson.forDirectChildren.extraDefaultModuleImports`), each
   # applied to the lib of the configuration. The modules the
   # exclusions match are removed from that default before it is
@@ -817,7 +843,10 @@ in
   # `lib: [ lib.caisson.modules.nixos.<name> ]`. `registry` is the
   # registry of the class in that lib, whose entries named
   # `default` start the default.
-  moduleImportsOf =
+  #
+  # The modules a configuration imports are these followed by the
+  # refusals of its tag arguments (`moduleImportsOf`).
+  selectedModulesOf =
     class:
     { lib, manifest }:
     args: registry:
@@ -849,6 +878,68 @@ in
     )
     ++ (if extra == null then [ ] else applied "extraModuleImports" extra);
 
+  # The modules of a configuration of `class` constructed with
+  # `args`: its module selection over `registry`
+  # (`selectedModulesOf`, whose arguments it takes), then the
+  # refusal of each of its tag arguments that is refused
+  # (`tagArgumentRefusalsOf`), whatever the act. A tag argument is
+  # needed neither to find the configurations nor to evaluate one,
+  # so the configuration is evaluated without its refusal for its
+  # children, its exports, and its checks, and its outputs alone
+  # fail.
+  moduleImportsOf =
+    class: given: args: registry:
+    selectedModulesOf class given args registry ++ tagArgumentRefusalsOf class args;
+
+  # The refusal of the tag argument `name` (`tags`, `extraTags`, or
+  # `excludedDefaultTags`) of a configuration of `class` constructed
+  # with `args`, as a `refusalModule`, or null where the argument is
+  # absent or is a list of strings. The message names the argument,
+  # the class, the file and line number of the argument where
+  # `builtins.unsafeGetAttrPos` gives them, and the type of the
+  # value. For a list, it names the position and type of the first
+  # element that is not a string.
+  tagArgumentRefusalOf =
+    class: args: name:
+    let
+      given = args.${name} or null;
+      position = builtins.unsafeGetAttrPos name args;
+      where =
+        if position == null then
+          ""
+        else
+          ", in `${inSource position.file}` at line number ${toString position.line},";
+      refused =
+        what:
+        refusalModule ''
+          The `${name}` argument of a ${toString class} configuration${where} is a list of strings, but
+          ${what}.
+        '';
+      wrong = final.lists.findFirstIndex (element: !builtins.isString element) null given;
+    in
+    if given == null then
+      null
+    else if !builtins.isList given then
+      refused "it is of type `${builtins.typeOf given}`"
+    else if wrong != null then
+      refused "its element number ${toString (wrong + 1)} is of type `${builtins.typeOf (builtins.elemAt given wrong)}`"
+    else
+      null;
+
+  # The refusals of the tag arguments of a configuration of `class`
+  # constructed with `args` (`tagArgumentRefusalOf`), one for each of
+  # `tags`, `extraTags`, and `excludedDefaultTags` that is given and
+  # is not a list of strings.
+  tagArgumentRefusalsOf =
+    class: args:
+    builtins.filter (refusal: refusal != null) (
+      builtins.map (tagArgumentRefusalOf class args) [
+        "tags"
+        "extraTags"
+        "excludedDefaultTags"
+      ]
+    );
+
   # The tags of a configuration of `class` constructed with `args`,
   # managed as its module selection is, sorted and each once. The
   # default tags are the tags the levels above added for the class
@@ -864,9 +955,8 @@ in
   # removes nothing and is checked.
   #
   # Guard: each of the three arguments is a list of strings. Another
-  # value is refused, and the message names the argument, the class,
-  # and the type of the value. For a list, it names the position and
-  # type of the first element that is not a string.
+  # value is refused with the refusal `tagArgumentRefusalOf` gives,
+  # the refusal that fails the outputs of the configuration.
   tagsOf =
     class:
     { manifest }:
@@ -875,23 +965,9 @@ in
       argument =
         name:
         let
-          given = args.${name} or null;
-          refused =
-            what:
-            throw ''
-              The `${name}` argument of a ${toString class} configuration is a list of strings, but
-              ${what}.
-            '';
-          wrong = final.lists.findFirstIndex (element: !builtins.isString element) null given;
+          refusal = tagArgumentRefusalOf class args name;
         in
-        if given == null then
-          [ ]
-        else if !builtins.isList given then
-          refused "it is of type `${builtins.typeOf given}`"
-        else if wrong != null then
-          refused "its element number ${toString (wrong + 1)} is of type `${builtins.typeOf (builtins.elemAt given wrong)}`"
-        else
-          given;
+        if refusal != null then raiseRefusal refusal else args.${name} or [ ];
       entries = field: if class == null then [ ] else ((manifest.${field} or { }).${class} or [ ]);
       tagsIn = field: builtins.concatMap (entry: entry.tags) (entries field);
       excludedArgument = argument "excludedDefaultTags";

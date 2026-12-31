@@ -76,8 +76,7 @@
         several modules are concatenated.
 
         A module listed here is a module registered in the
-        composition, in the class it is removed for or in the class
-        generic. A module with no registry key is refused. The keys
+        composition. A module with no registry key is refused. The keys
         are classes, as the keys of `extraDefaultModuleImports` are.
       '';
     };

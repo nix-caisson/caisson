@@ -188,7 +188,8 @@ in
   # supplies (`ecosystemSpecialArgsOf`), a selection that is not a
   # function, returns no list, or holds a module of another class
   # (`appliedSelection`), an inline module in a default selection
-  # (`defaultSelectionOf`), a configuration with no module
+  # (`defaultSelectionOf`), a tag argument that is not a list of
+  # strings (`tagArgumentRefusalsOf`), a configuration with no module
   # (`configModuleOf`), the `overlays` of a system-manager
   # configuration, and a colmena node whose package set is not one.
   #

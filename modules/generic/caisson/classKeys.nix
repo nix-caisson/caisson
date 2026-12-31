@@ -79,8 +79,10 @@ let
             # A key that names the class of modules and of no
             # configuration, with what it lacks.
             generic =
-              if name == "extraDefaultModuleImports" || name == "excludedDefaultModuleImports" then
+              if name == "extraDefaultModuleImports" then
                 "no configuration is of the class `generic`. A module of the class `generic` is taken in a configuration of any class, so add it under the class of the configurations it is for"
+              else if name == "excludedDefaultModuleImports" then
+                "no configuration is of the class `generic`. A module of the class `generic` is taken in a configuration of any class, so exclude it under the class of the configurations it is excluded from"
               else if name == "unsafeCrossChildReferences" then
                 "no configuration is of the class `generic`, so name the class of the configurations the setting is for"
               else
