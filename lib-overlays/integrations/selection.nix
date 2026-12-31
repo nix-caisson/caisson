@@ -961,7 +961,11 @@ in
       well, and `direct = true`. Only the entries from
       `caisson.forNearestChildren` have `nearest`. Only the entries
       from `caisson.forDirectChildren` have `direct`. The entries that
-      an exclusion removed are not in `default`.
+      an exclusion removed are not in `default`. An entry for a refused
+      module of the default, such as an inline module, keeps its place,
+      and reading its `key` fails with the refusal. An entry for each
+      refused exclusion follows the entries of the default, and reading
+      its `key` fails with that refusal.
     - `excluded` lists the entries that an exclusion removed from the
       default, in the shape of the entries of `default`. Like
       `default`, it is recorded whatever the act. An exclusion that
@@ -971,11 +975,13 @@ in
       configurations above come first, and those of the configuration
       itself last. An exclusion of the configuration itself has a null
       `level`, `file`, and `project`. An exclusion of a module with no
-      registry key keeps its place in the list, and reading its entry
+      registry key keeps its place in the list, and reading its `key`
       fails with the refusal. Reading any other entry succeeds.
     - `selected` holds the registry keys of the selected modules, and
-      null for a module that is not from the registry. A refused tag
-      argument selects no module, so it does not fail this list.
+      null for a module that is not from the registry. A refused
+      module, such as a module of another class, keeps its place, and
+      reading its key fails with the refusal. A refused tag argument
+      selects no module, so it does not fail this list.
 
     The configuration that holds the record has a library, and a key
     names the module in the library registry. A key with no project
@@ -1242,9 +1248,12 @@ in
     - `moduleImports` replaces the class default. When it is not
       given, the selection is that default. The default is each entry
       named `default`, followed by what the configurations above added
-      with `caisson.forChildren.extraDefaultModuleImports`. Those from
-      the caisson top come first, and each is applied to the lib that
-      the evaluation runs on.
+      with `caisson.forChildren.extraDefaultModuleImports`, then with
+      `caisson.forNearestChildren.extraDefaultModuleImports`, then
+      with `caisson.forDirectChildren.extraDefaultModuleImports`.
+      Within each, those from the configurations furthest up come
+      first, and each is applied to the lib that the evaluation runs
+      on.
     - `extraModuleImports` is added to the end of the selection,
       whichever it is. A configuration that adds a module with it
       keeps its class default.

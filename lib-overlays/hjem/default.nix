@@ -659,9 +659,9 @@
           (`modules`). Its `specialArgs` join the special arguments that
           caisson supplies. Those are `lib`, `pkgs`, and `hjem-lib`, the
           user `name` when there is one, `osConfig` and `osOptions`
-          inside a system configuration, and `utils` inside a NixOS
-          configuration. A special argument that names one of them is
-          refused.
+          inside a system configuration, and `utils` inside a NixOS or
+          system-manager configuration whose module arguments hold it. A
+          special argument that names one of them is refused.
 
           # Inputs
 

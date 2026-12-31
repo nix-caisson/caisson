@@ -483,10 +483,9 @@
           set. The `defaultPkgs` selection that applies to the colmena
           configuration picks it for the system that the colmena
           configuration is evaluated for. A colmena configuration
-          constructed without `system`, and declared outside every
-          configuration that confers a system, takes
-          `builtins.currentSystem`, the system that the evaluating
-          machine reports, for `colmena eval`. A pure evaluation lacks
+          constructed without `system` takes `builtins.currentSystem`,
+          the system that the evaluating machine reports, for
+          `colmena eval`. A pure evaluation lacks
           `builtins.currentSystem`. There, reading `pkgs` fails with a
           message that names `system` and `colmena eval --impure`.
 

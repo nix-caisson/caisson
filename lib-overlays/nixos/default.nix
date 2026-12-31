@@ -129,7 +129,9 @@
         : The manifest of the evaluation for one system. The name, the
           system, and the package sets come from it.
 
-        `args`
+        The third argument follows them:
+
+        `args` (AttrSet)
 
         : The arguments of the entry point, such as `configModule`,
           `ecosystemSrc`, and `moduleImports`.

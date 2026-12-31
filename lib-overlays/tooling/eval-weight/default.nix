@@ -361,11 +361,11 @@ in
       '';
 
   /**
-    Builds a shell program that measures the live flake attributes on
-    the machine it runs on, in staged passes, and reports where the
-    evaluation weight goes. Its numbers, especially the CPU and wall
-    clock columns, compare only between runs on the same machine and
-    store.
+    Builds a shell program that measures the NixOS and home-manager
+    configurations of a flake, in staged passes, and reports where the
+    evaluation weight goes. The counter columns are deterministic for a
+    fixed lock set and Nix version. The CPU and wall clock columns
+    compare only between runs on the same machine and store.
 
     # Inputs
 

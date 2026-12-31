@@ -1019,7 +1019,8 @@
             # Type
 
             ```
-            mkScope :: Pkgs -> ((AttrSet -> a) -> AttrSet) -> Scope
+            mkScope ::
+              Pkgs -> (((Path | Function) -> AttrSet -> a) -> AttrSet) -> Scope
             ```
           */
           mkScope = (

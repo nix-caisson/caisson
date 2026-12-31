@@ -45,6 +45,8 @@ in
 
     : The configuration being evaluated, which the error names.
 
+    The second and third arguments:
+
     `manifest`
 
     : The configuration manifest, whose `pkgSets` holds the package
@@ -148,6 +150,8 @@ in
     `what` (String; _required_)
 
     : The configuration being evaluated, which the errors name.
+
+    The second and third arguments:
 
     `manifest`
 
@@ -255,6 +259,8 @@ in
 
     : The configuration, which the error context of the selection
       names, as it does for `pkgSetOf`.
+
+    The second and third arguments:
 
     `manifest`
 

@@ -538,12 +538,9 @@
           {
             caisson.children.flake-parts.checks =
               lib.caisson.flake-parts.mkConfiguration {
-                inherit
-                  (lib.caisson.pins.flake-compat
-                    lib.caisson.evalDataDirs.flake-pins.dev-dependencies
-                  )
-                  dependencies
-                  ;
+                dependencies =
+                  lib.caisson.pins.flake-compat
+                    lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
               };
           }
           ```
@@ -595,12 +592,9 @@
             # Pinned dependencies added to those of the parent
             # configuration, as a pin reader returns them:
             #
-            #   inherit
-            #     (lib.caisson.pins.flake-compat
-            #       lib.caisson.evalDataDirs.flake-pins.dev-dependencies
-            #     )
-            #     dependencies
-            #     ;
+            #   dependencies =
+            #     lib.caisson.pins.flake-compat
+            #       lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
             #
             # The flake's `inputs` are then both, for this configuration
             # and the configurations nested in it, and every integration

@@ -254,8 +254,8 @@
         The outputs of an evaluated disk layout.
 
         A layout with an assertion that is false is refused, and each
-        output then fails with the messages of those assertions. The
-        outputs are:
+        output but `rootMountPoint` then fails with the messages of
+        those assertions. The outputs are:
 
         - `serializableLayout`, the device tree as data, without the
           disko internal attributes and functions;

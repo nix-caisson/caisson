@@ -63,7 +63,11 @@ in
     [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration)
     takes. `evaluate` takes the `{ lib, manifest }` for the current
     evaluation, which is the childless or the full evaluation, and
-    returns the evaluation result. caisson reads the checks, the check
+    returns the evaluation result. An `evaluate` whose pattern names
+    `crossChildFull` also receives the full manifest of the
+    configuration there, where the configuration sets
+    `unsafeCrossChildReferences` for some class, and null elsewhere.
+    caisson reads the checks, the check
     categories, the check stages, the child configurations, and the
     additions for the child configurations from the options under
     `caisson`. A configuration whose `evaluate` returns no options
@@ -120,6 +124,24 @@ in
       [Deferred configurations](lib.md#deferred-configurations)
       describes them. A configuration whose `evaluate` returns neither
       takes no args.
+    - `ecosystems` holds the account of each ecosystem source that the
+      integration resolved, by name. The manifest records them in
+      `ecosystems`. An account whose `refusal` is not null refuses the
+      configuration: its value, its outputs, and its checks fail with
+      that refusal.
+    - `checkDeclarations` holds the declarations of `caisson.checks`
+      by system, for an integration whose checks are declared for
+      several systems, as the structural and flake-parts integrations
+      read them from `perSystem`. Without it, caisson reads
+      `caisson.checks` for the system of the evaluation result.
+    - `graph` is the import graph of the modules, when that is not
+      `value.graph`. caisson reads the registry entries that the
+      configuration evaluated from it. With a null graph, the manifest
+      records no registry entries.
+    - `events` holds further `declaration` events, recorded after
+      those of `modules`, for modules that the evaluator evaluates
+      inside a module of the configuration. The nixos-test integration
+      records the modules of each node of a test this way.
 
     ## Children and exports
 
@@ -362,8 +384,9 @@ in
 
     : Given by an integration whose configurations are activated on a
       computer or for a user: NixOS, nix-darwin, system-manager,
-      home-manager, and hjem configurations. It holds functions of a
-      manifest of the configuration, and the manifest records it:
+      home-manager, and hjem configurations. The manifest records it.
+      Each attribute other than `standsAlone`, a Bool, is a function
+      of a manifest of the configuration:
 
       - `identity` returns the store path that names what the
         activation applies, computed from the result of the childless
@@ -428,7 +451,7 @@ in
       read, so a configuration whose manifest nothing reads reads no
       pin file.
 
-    `evaluate` ({ lib :: Lib; manifest :: Manifest; } -> AttrSet; _required_)
+    `evaluate` ({ lib :: Lib; manifest :: Manifest; crossChildFull? :: Null | Manifest; } -> AttrSet; _required_)
 
     : The integration step that calls its evaluator, as "What
       `evaluate` returns" above describes.
@@ -463,7 +486,13 @@ in
           volatile? :: Bool;
         };
         dependencies? :: Null | AttrSet;
-        evaluate :: { lib :: Lib; manifest :: Manifest; } -> Evaluated;
+        evaluate ::
+          {
+            lib :: Lib;
+            manifest :: Manifest;
+            crossChildFull? :: Null | Manifest;
+          }
+          -> Evaluated;
       }
       -> Configuration
 
@@ -483,6 +512,10 @@ in
       children? :: AttrsOf (AttrsOf Manifest);
       argsNeeded? :: AttrSet;
       discoverArgs? :: { system :: String; } -> Null | Derivation;
+      ecosystems? :: AttrsOf AttrSet;
+      checkDeclarations? :: AttrsOf AttrSet;
+      graph? :: Null | [AttrSet];
+      events? :: [AttrSet];
     }
 
     ExportsTo :: {

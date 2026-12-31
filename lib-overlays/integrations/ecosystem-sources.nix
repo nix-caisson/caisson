@@ -46,7 +46,7 @@ in
     `ecosystem` (AttrSet)
 
     : The ecosystem, as
-      [`resolveEcosystemSrc`](#lib.caisson.integrations.resolveEcosystemSrc)
+      [`resolveEcosystemSrc`](lib-caisson-integrations.md#lib.caisson.integrations.resolveEcosystemSrc)
       takes it. The refusal message names its `context` and its
       `argument`.
 
@@ -115,7 +115,7 @@ in
     `resolveEcosystemSrc` finds an ecosystem source in the order that
     [Ecosystem sources](../concepts/ecosystem-sources.md) describes:
 
-    1. [`selectedEcosystemSrc`](#lib.caisson.integrations.selectedEcosystemSrc)
+    1. [`selectedEcosystemSrc`](lib-caisson-integrations.md#lib.caisson.integrations.selectedEcosystemSrc)
        applied to the configuration's selection;
     2. the source that `defaultEcosystemSrc dependencies` returns for
        the name;
@@ -137,7 +137,7 @@ in
     before the evaluator reads it. `holds` leaves out a file that a
     listed file loads, such as a module that nixpkgs lists in
     `module-list.nix`.
-    [`ecosystemSrcRefusalOf`](#lib.caisson.integrations.ecosystemSrcRefusalOf)
+    [`ecosystemSrcRefusalOf`](lib-caisson-integrations.md#lib.caisson.integrations.ecosystemSrcRefusalOf)
     returns the refusal message without throwing it.
 
     # Inputs
@@ -234,7 +234,7 @@ in
 
   /**
     The message that refuses the source that
-    [`resolveEcosystemSrc`](#lib.caisson.integrations.resolveEcosystemSrc)
+    [`resolveEcosystemSrc`](lib-caisson-integrations.md#lib.caisson.integrations.resolveEcosystemSrc)
     resolves from the same arguments, or null for a source that holds
     and publishes everything listed.
 
@@ -467,7 +467,9 @@ in
       `ecosystem` has `holds`.
 
     A selection that returns null, and a `defaultEcosystemSrc` entry
-    that is null, supply no source, so `from` names the next place. For
+    that is null, supply no source, so `from` names the next place.
+    Where no place supplies a source, the function throws the message
+    that `resolveEcosystemSrc` throws for a missing source. For
     a selection that is not a function, `from` is the `argument` that
     the record names, and reading `source` throws that selection's
     refusal. The name in `source` is read from the selection applied to
@@ -492,7 +494,9 @@ in
     `ecosystem` (AttrSet)
 
     : The ecosystem, as `resolveEcosystemSrc` takes it. It has `name` and
-      `context`, and may have `argument` and `holds`.
+      `context`, and may have `argument`, `holds`, and `publishes`. An
+      ecosystem with `holds` has no other attributes, since the
+      function passes it to `ecosystemSrcRefusalOf`.
 
     The second argument is an attribute set with these attributes:
 
@@ -500,10 +504,9 @@ in
 
     : The configuration's selection.
 
-    `manifest` (Manifest; _optional_)
+    `manifest` (Manifest; default the library's manifest)
 
-    : The manifest whose `dependencies` the selection chooses from. It
-      defaults to the library manifest.
+    : The manifest whose `dependencies` the selection chooses from.
 
     # Type
 
@@ -609,9 +612,10 @@ in
     records a `declaration` event in the manifest history for each
     element of `modules`. Where the evaluator receives the ecosystem
     module list, the list holds an `ecosystemUnit` in place of those
-    modules, so the module list is a single event. NixOS records the
-    unit in the example before the modules that the composition adds,
-    because eval-config adds its module list first.
+    modules, so the module list is a single event. The nixos
+    integration records the unit in the example before the modules that
+    the composition adds, because eval-config adds its module list
+    first.
 
     # Inputs
 
@@ -683,6 +687,8 @@ in
 
     : The source tree.
 
+    The second argument is a list:
+
     `modules`
 
     : The list that the integration hands the evaluator.
@@ -699,7 +705,10 @@ in
     inEcosystem {
       name = "nixpkgs";
       src = nixpkgs;
-    } [ "${nixpkgs}/nixos/modules/misc/nixpkgs.nix" ./host.nix ]
+    } [
+      "${nixpkgs}/nixos/modules/misc/nixpkgs.nix"
+      ./host.nix
+    ]
     => [
       (ecosystemUnit {
         key = "nixpkgs";

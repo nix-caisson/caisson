@@ -229,7 +229,9 @@ in
     each attribute in `lib.caisson`. The entry lists the names in that
     attribute when it is an attribute set, and is null when it is not.
     `caisson-core` holds the names in `lib.caisson-core`. They are
-    names alone, so recording them forces nothing past the keys.
+    names alone. Recording them forces each attribute of `lib.caisson`
+    only far enough to tell whether it is an attribute set, and forces
+    no attribute of `lib.caisson-core`.
     `namespaces.caisson.nixos` lists `mkConfiguration`,
     `mkConfigurationWithEcosystemArgs`, `mkModule`, and the other names
     that the nixos integration holds.

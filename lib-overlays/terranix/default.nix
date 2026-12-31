@@ -410,8 +410,8 @@
           with `ecosystemArgs`, which is merged last over the terranix
           core call (`pkgs`, `modules`, `extraArgs`, `strip_nulls`). Its
           `extraArgs`, the special arguments that terranix takes, join
-          the special argument that caisson supplies, `lib`, which it
-          may not name.
+          the special arguments that caisson supplies, `lib` and
+          `_class`, which it may not name.
 
           # Inputs
 

@@ -407,8 +407,10 @@
         /**
           [`mkConfiguration`](lib.md#lib.caisson.nixidy.mkConfiguration)
           with `ecosystemArgs`, which is merged over the `mkEnv`
-          arguments last. Its `extraSpecialArgs` are the special
-          arguments that nixidy hands the modules.
+          arguments last. Its `extraSpecialArgs`, the special
+          arguments that nixidy hands the modules, join the special
+          argument that caisson supplies, `_class`, which it may not
+          name.
 
           # Inputs
 

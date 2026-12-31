@@ -203,9 +203,11 @@
 
           - `value`, the evaluation result as `evalModules` returns it
             (`config`, `options`);
-          - `outputs.exports`, which is `caisson.exports`: the `lib`,
+          - `outputs.exports`, which is `caisson.exports`: the
             `libOverlays`, `modules`, `pkgOverlays`, `evalDataDirs`, and
-            `sourceDirs` that the selectors chose;
+            `sourceDirs` that the selectors chose, the nested
+            configurations that it exports as `configurations`, and the
+            checks that `caisson.exportedChecks` selects as `checks`;
           - `children`, the child configurations.
 
           The integration wraps no ecosystem, so it takes no

@@ -435,14 +435,18 @@ let
       `closure-lib.caisson.dependencies`, so a registered file sees the
       pinned sources under their input names, and no `self`.
 
-      The pattern of `mkLib` has no `...`. A missing or unexpected
-      argument is a Nix error at the call site, which names `mkLib` and
-      points at the pattern.
+      The pattern of caisson-core's `mkLib` has no `...`, and
+      `lib.caisson.mkLib` passes every argument to it. A missing or
+      unexpected argument is a Nix error that names `mkLib` and points
+      at that pattern. `lib.caisson.mkLib` takes its argument without a
+      pattern, so `builtins.functionArgs lib.caisson.mkLib` is `{ }`.
 
       # Inputs
 
       Takes an attribute set with these attributes. An argument passed
-      as null is treated as left out.
+      as null is treated as left out, except `conventions` and
+      `pkgSets`. Their defaults apply only to a call that leaves them
+      out.
 
       `dependencies` (AttrSet; _required_)
 
@@ -459,7 +463,7 @@ let
         [`roots`](lib.md#roots)). Null for a composition that is not a
         caisson top.
 
-      `conventions` (Null | (Path -> AttrSet); default `null`)
+      `conventions` (Null | (Path -> AttrSet); default `lib.caisson.conventions` where `root.path` is not null, else `null`)
 
       : A function of `root.path` that returns registry arguments by
         name, such as [`lib.caisson.conventions`](#lib.caisson.conventions).
@@ -611,7 +615,7 @@ let
         `lib.caisson.mkSourceDir`.
         `lib: lib.caisson.mkSourceDirs ./source-dirs` reads the layout.
 
-      `pkgSets` (Null | (Lib -> AttrsOf Configuration); default `null`)
+      `pkgSets` (Null | (Lib -> AttrsOf Configuration); default the package config `default` where no `conventions` applies, given or default, else `null`)
 
       : Receives the registered lib and returns the package configs by
         name. Each entry is expected to be a configuration of the
@@ -619,8 +623,9 @@ let
         `lib.caisson.nixpkgs.mkConfiguration` returns. `mkLib` registers
         the entries without checking their integration. A call that
         leaves `pkgSets` out, or passes it as null, takes the `pkgSets`
-        of `conventions`. Through either `mkLib`, such a call has no
-        package configs where its `conventions` gives no `pkgSets`.
+        of `conventions`. Through either `mkLib`, a call with a
+        `conventions` that gives no `pkgSets` has no package configs
+        where it leaves `pkgSets` out or passes it as null.
 
         `pkgSets = lib: lib.caisson.nixpkgs.mkConfigurations { };`
         declares a package config for each configuration in
@@ -878,7 +883,8 @@ let
       projects, which only evaluating each dependency would show.
 
       `conventions = null` turns the default off. The call then registers
-      only what its registry arguments give. A project can hold a
+      only what its registry arguments give. A call that also leaves
+      `pkgSets` out gets the package config `default`. A project can hold a
       directory that is unrelated to caisson but has a registry's name,
       such as another tool's `modules` directory. That project can turn
       the default off or give that registry argument itself.

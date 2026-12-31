@@ -206,7 +206,7 @@
             membersArg? :: AttrSet -> AttrSet;
           }
           -> AttrSet
-          -> Configuration
+          -> DeferredConfiguration
         ```
       */
       mkCompositeConfiguration =
@@ -585,8 +585,8 @@
           [`mkConfiguration`](lib.md#lib.caisson.caisson-nixops4-composite.mkConfiguration)
           with `ecosystemArgs`, which is merged last over the
           `evalModules` call for the composite. Its `specialArgs` join
-          the special arguments that caisson supplies, which it may not
-          name.
+          the special arguments that caisson supplies, `lib` and
+          `resourceProviderSystem`, which it may not name.
 
           # Inputs
 

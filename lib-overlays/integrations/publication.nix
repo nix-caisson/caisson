@@ -400,8 +400,8 @@ in
 
     An entry carries all that a caisson top needs to publish it:
 
-    - `manifest`, the value that the manifest records as `value`, and
-      `system`;
+    - `manifest`, `value`, and `system`. `value` is what the `value`
+      function of the `exportsTo` returns for the manifest;
     - `integration`, the integration the child is declared under, and
       `upstream`, its upstream mapping (`exportsTo.upstream`, null when
       the integration gives none);
@@ -433,8 +433,8 @@ in
     `selected`
 
     : What each `caisson.exported.<integration>` selector selected, by
-      integration and then name. Each value is a manifest or the
-      evaluation results of a configuration by system.
+      integration and then name. Each value is a manifest, a deferred
+      entry, or the evaluation results of a configuration by system.
 
     # Type
 
@@ -738,9 +738,10 @@ in
       the entry passed through.
     - `code` holds the positions of the definitions of
       `caisson.exported.<integration>` in each of those configurations,
-      and the position where the integration gives its `exportsTo`.
-      The order is the same, from the configuration up to the caisson
-      top.
+      in the same order, from the configuration up to the caisson top.
+      The position where the integration gives its `exportsTo` follows
+      the positions of the first of those configurations, the one that
+      holds the exported configuration.
 
     For each name in a compatibility output, the record has
     `from.namePath`, as above, and `derivedFrom`, the path of the value

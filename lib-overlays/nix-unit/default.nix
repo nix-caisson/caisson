@@ -767,7 +767,8 @@
             that receives the package sets available where the
             configuration is declared, by package config name, each for
             the system the configuration is evaluated for, and returns
-            the set. Its `nix-unit` runs the tests, and its
+            the set. Its `nix-unit` is the default of the option
+            `package`, the program that runs the tests, and its
             `runCommand` builds the check. When null, the selection of
             the nearest configuration above applies, and the package
             set named `default` where none above selects.
@@ -867,7 +868,9 @@
         /**
           [`mkConfiguration`](lib.md#lib.caisson.nix-unit.mkConfiguration)
           with `ecosystemArgs`, the arguments merged over the
-          `evalModules` call last.
+          `evalModules` call last. Its `specialArgs` join the special
+          argument that caisson supplies, `lib`, which it may not
+          name.
 
           # Inputs
 

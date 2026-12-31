@@ -170,6 +170,7 @@ let
 
     The root has the fields that [`roots`](lib.md#roots) describes. Each
     field that `info` lacks is null, except `dirty`, which is false.
+    The root leaves out every other attribute of `info`.
     `roots.mkRoot` refuses `info` that holds no `outPath`. It also
     refuses an `outPath` that is null when it is read, and a `path` that
     is neither a path value nor null.

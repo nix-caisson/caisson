@@ -60,7 +60,7 @@ in
     `description` are null. The checks that the configuration has fail
     with that error, and the checks from the other entries and the
     other configurations are still listed and evaluate. Nix catches a
-    throw and no other evaluation error. An entry whose `top` or
+    throw or a failed assertion, and no other evaluation error. An entry whose `top` or
     `enable` fails with another error, such as an attribute that is
     missing, fails the listing for every configuration. The
     `derivation`, `category`, and `description` in each entry are read
@@ -965,7 +965,8 @@ in
     - `from.namePath` is the path from the caisson top to the
       configuration that declares the check, by the names declared.
       `from.check` is the name of the check in that configuration.
-    - `category`, `description`, and `volatile` come from the category.
+    - `category` and `description` are those that the check records.
+      `volatile` comes from the category.
     - `requiredFeatures` is the system features that the check demands
       of the machine that builds it. These are the
       `requiredSystemFeatures` of its derivation, or the features that

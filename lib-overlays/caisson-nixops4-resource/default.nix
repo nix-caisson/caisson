@@ -247,9 +247,9 @@
         The NixOS configuration that a resource deploys: the only NixOS
         configuration nested in the resource, evaluated for one system.
 
-        A resource that declares more than one NixOS configuration is
-        refused, and so is a NixOS configuration evaluated for more
-        than one system. The messages name each configuration.
+        A resource that declares no NixOS configuration, or more than
+        one, is refused, and so is a NixOS configuration evaluated for
+        more than one system. The messages name each configuration.
 
         # Inputs
 
@@ -794,8 +794,8 @@
           [`mkConfiguration`](lib.md#lib.caisson.caisson-nixops4-resource.mkConfiguration)
           with `ecosystemArgs`, which is merged last over the
           `evalModules` call for the resource. Its `specialArgs` join
-          the special arguments that caisson supplies, which it may not
-          name.
+          the special arguments that caisson supplies, `lib` and
+          `resourceProviderSystem`, which it may not name.
 
           # Inputs
 

@@ -221,7 +221,7 @@ in
 
     # Inputs
 
-    `value`
+    `module`
 
     : The value to test.
 

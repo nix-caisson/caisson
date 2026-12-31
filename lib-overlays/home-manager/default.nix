@@ -416,7 +416,8 @@
         evaluator call: `configuration`, `pkgs`, `lib`, `modulesPath`,
         `minimal`, `check`, and `extraSpecialArgs`. The `ecosystemArgs`
         of a `mkConfigurationWithEcosystemArgs` call can set or replace
-        each of them.
+        each of them except `extraSpecialArgs`. Its `extraSpecialArgs`
+        join the special arguments that caisson supplies.
 
         # Inputs
 
@@ -447,7 +448,9 @@
 
         : The manifest of the evaluation for one system.
 
-        `args`
+        The third argument follows them:
+
+        `args` (AttrSet)
 
         : The arguments of the entry point.
 
@@ -1329,9 +1332,10 @@
 
           `ecosystemArgs` (Null | AttrSet; default `null`)
 
-          : Merged over the composed evaluator call, last: `configuration`,
-            `pkgs`, `lib`, `modulesPath`, `minimal`, `check`, and
-            `extraSpecialArgs`.
+          : Merged over the composed evaluator call, last. That call
+            holds `configuration`, `pkgs`, `lib`, `modulesPath`,
+            `minimal`, and `check`. Its `extraSpecialArgs` join the
+            special arguments that caisson supplies.
 
           # Type
 
