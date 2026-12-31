@@ -23,8 +23,8 @@
 # under its name is refused. A caisson top whose `mkLib` call passes
 # no `name` is not refused when nothing is registered for the
 # integration, and has no config module". A file that declares
-# `configModule ? null` must hold at least one such comment. Two files are exempt:
-# structural, whose nested configurations take no module when none is
+# `configModule ? null` must hold one such comment or more. Two files
+# are exempt: structural, whose nested configurations take no module when none is
 # registered, and nixpkgs, whose package config `default` takes none.
 set -euo pipefail
 

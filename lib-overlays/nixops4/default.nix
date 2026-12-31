@@ -500,8 +500,8 @@
           arguments that every component gets, as `mkRoot` takes them
           for the root. They join those that caisson supplies, `lib`
           and `resourceProviderSystem`, and may not reuse those names.
-          They reach every member, and a refused name is refused with
-          the name of this entry point.
+          Every member gets them. The refusal of one of their names
+          gives the name of this entry point.
 
           # Inputs
 

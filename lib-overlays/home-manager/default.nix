@@ -320,7 +320,7 @@
           hmSource = resolveOutPath (resolveSrc manifest (args.ecosystemSrc or null));
 
           # The module tree the evaluation reads: home-manager's
-          # module list, its module files and the `modulesPath` special
+          # module list, its module files, and the `modulesPath` special
           # argument its news entries interpolate.
           modulesPath = "${hmSource}/modules";
 

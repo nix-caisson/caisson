@@ -10463,7 +10463,7 @@ let
 
     # `ecosystemArgs.pkgs` replaces the package set of the `mkEnv`
     # call, and the modules receive it as `pkgs`.
-    nixidyEcosystemArgsPkgsReachesModules =
+    nixidyModulesReceiveEcosystemArgsPkgs =
       let
         top = hiveLib.caisson.structural.mkTopConfiguration {
           moduleImports = _lib: [ ];

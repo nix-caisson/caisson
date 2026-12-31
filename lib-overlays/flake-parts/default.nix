@@ -618,9 +618,9 @@
             # shadowed. A configuration that holds the checks of a flake
             # declares the pins only its checks need here, so the pin
             # file of the caisson top, which every flake that uses the
-            # caisson top locks, does not hold them. Refused at the
-            # caisson top unless null, since the dependencies of the
-            # caisson top are passed to mkLib.
+            # caisson top locks, does not hold them. A caisson top
+            # refuses it unless it is null, since mkLib takes the
+            # dependencies of a caisson top.
             dependencies ? null,
           }@args:
           configuration args;

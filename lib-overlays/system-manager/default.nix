@@ -699,9 +699,9 @@
             else
               [ ];
 
-          # system-manager deprecates `extraSpecialArgs` beside
-          # `specialArgs`, and caisson always passes `specialArgs`. The
-          # configuration is evaluated without them, and a
+          # system-manager deprecates `extraSpecialArgs` and refuses it
+          # together with `specialArgs`, which caisson always passes. The
+          # configuration is evaluated without `extraSpecialArgs`, and a
           # `refusalModule` fails its outputs with the refusal.
           extraSpecialArgsRefusal =
             if ecosystemArgs ? extraSpecialArgs then

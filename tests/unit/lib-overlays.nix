@@ -2370,7 +2370,7 @@ in
     };
 
     # A resource with no NixOS configuration is refused with a message
-    # that says so, where the message for several names each one.
+    # that says it declares none.
     "test: nixosConfigurationOf refuses a resource with no NixOS configuration" = {
       expr = lib.caisson.caisson-nixops4-resource.nixosConfigurationOf {
         context = "probe";
@@ -12129,7 +12129,7 @@ in
         };
       };
 
-      # caisson supplies `lib` and `modulesPath` too, so either one in
+      # caisson supplies `lib` and `modulesPath`, so either one in
       # `ecosystemArgs.extraSpecialArgs` is refused. `ecosystemArgs.lib`
       # and `ecosystemArgs.modulesPath` replace them.
       "test: the caller's extraSpecialArgs may not name lib" = {
@@ -12165,7 +12165,7 @@ in
 
       # The `modulesPath` the modules receive is the one the evaluator
       # call is given, here a copy of the stub's modules directory.
-      "test: ecosystemArgs.modulesPath reaches the modules" =
+      "test: the modules receive ecosystemArgs.modulesPath" =
         let
           given = toString (
             builtins.path {

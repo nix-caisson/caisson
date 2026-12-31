@@ -197,7 +197,8 @@
                 # the class of the integration as `_class`. nixidy
                 # gives its modules `lib`, which it builds from the
                 # nixidy library and `libOverlay`, and `pkgs`, the set
-                # `mkEnv` is given, so those two names are only checked.
+                # `mkEnv` is given, so caisson refuses those two names
+                # and does not pass them.
                 extraSpecialArgs = builtins.removeAttrs special.value [
                   "lib"
                   "pkgs"
