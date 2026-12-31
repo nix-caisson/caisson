@@ -379,7 +379,9 @@
 
           : The top-level module of the configuration. When it is null,
             the configuration registered under the configuration name.
-            Further modules of the class come from `moduleImports`.
+            A configuration with nothing registered under its name is
+            refused. Pass `configModule = { };` for none. Further
+            modules of the class come from `moduleImports`.
 
           `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
 

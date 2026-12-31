@@ -513,7 +513,8 @@
           `mkTopConfiguration` finalizes it in a caisson top. When
           `configModule` is null, the config module is the configuration
           registered under the configuration name,
-          `lib.caisson.configs.hjem.<name>`.
+          `lib.caisson.configs.hjem.<name>`. A configuration with nothing
+          registered under its name is refused.
 
           A hjem configuration is evaluated per system, once for each
           system that its parent evaluates its children for. It runs on
@@ -530,7 +531,9 @@
 
           : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
-            Further modules of the class come from `moduleImports`.
+            A configuration with nothing registered under its name is
+            refused. Pass `configModule = { };` for none. Further
+            modules of the class come from `moduleImports`.
 
           `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
 

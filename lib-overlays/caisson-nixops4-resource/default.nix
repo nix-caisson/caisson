@@ -249,8 +249,8 @@
 
         A resource that declares no NixOS configuration, or more than
         one, is refused, and so is a NixOS configuration evaluated for
-        more than one system. The message for more than one names each
-        configuration.
+        more than one system. The message for a resource with more than
+        one NixOS configuration names each of them.
 
         # Inputs
 

@@ -349,9 +349,9 @@
               );
             evaluate = evaluate args;
           }
-          # Passed only where the configuration is given them, since the
-          # argument being present decides the fields of the manifest.
-          # `dependencies = null`, the default, is not given them.
+          # Passed only where the configuration is given dependencies
+          # that are not null, the default, since the argument being
+          # present decides the fields of the manifest.
           // (if (args.dependencies or null) != null then { inherit (args) dependencies; } else { })
         );
 
@@ -443,7 +443,9 @@
 
           : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
-            Further modules of the class come from `moduleImports`.
+            A configuration with nothing registered under its name is
+            refused. Pass `configModule = { };` for none. Further
+            modules of the class come from `moduleImports`.
 
           `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
 
@@ -510,8 +512,8 @@
             `shadowedDependencies.<name>`. A configuration that contains a
             flake's checks declares here the pins that only its checks
             need, so the caisson top's pins do not include them. The
-            caisson top refuses `dependencies`, because its pins are
-            those passed to `mkLib` (see
+            caisson top refuses a `dependencies` that is not null,
+            because its pins are those passed to `mkLib` (see
             [Nested configurations](../concepts/nested-configurations.md)).
 
           # Type
@@ -609,7 +611,8 @@
             # declares the pins only its checks need here, so the pin
             # file of the caisson top, which every flake that uses the
             # caisson top locks, does not hold them. Refused at the
-            # caisson top, whose dependencies are passed to mkLib.
+            # caisson top unless null, since the dependencies of the
+            # caisson top are passed to mkLib.
             dependencies ? null,
           }@args:
           configuration args;

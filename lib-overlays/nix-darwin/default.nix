@@ -266,7 +266,8 @@
           `mkTopConfiguration` finalizes it in a caisson top. When
           `configModule` is null, the config module is the configuration
           registered under the configuration name,
-          `lib.caisson.configs.nix-darwin.<name>`.
+          `lib.caisson.configs.nix-darwin.<name>`. A configuration with
+          nothing registered under its name is refused.
 
           Like a NixOS configuration, a nix-darwin configuration is
           evaluated per system, for each system that its parent evaluates
@@ -283,7 +284,9 @@
 
           : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
-            Further modules of the class come from `moduleImports`.
+            A configuration with nothing registered under its name is
+            refused. Pass `configModule = { };` for none. Further
+            modules of the class come from `moduleImports`.
 
           `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
 

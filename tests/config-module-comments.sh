@@ -1,20 +1,26 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 #
-# Fails when the comment of the `configModule` argument of an
-# integration says that a null or absent `configModule` takes the
-# configuration registered under the configuration's name "if any".
-# Such a configuration is refused when nothing is registered under its
-# name, unless it passes `configModule = { };`.
+# Fails when a comment that says what a null or absent `configModule`
+# takes does not say that a configuration with nothing registered
+# under its name is refused. A configuration given no `configModule`
+# takes the configuration registered under its name, and is refused
+# when nothing is registered there, unless it passes
+# `configModule = { };`.
 #
 #   tests/config-module-comments.sh [<root>]
 #
-# The script reads each lib-overlays/<integration>/default.nix by
-# paragraph, a paragraph being lines between blank lines. A paragraph
-# that names the registered configurations, as `configs/<integration>`
-# or `lib.caisson.configs.<integration>`, and says "if any", possibly
-# across a line break, is reported. structural is exempt: it takes no
-# module when none is registered.
+# The script reads each lib-overlays/<integration>/default.nix as one
+# text, with each line's indentation and comment `#` joined into a
+# single space. A sentence that begins "When null", "When absent",
+# "When it is null", or "When `configModule` is null", followed by
+# "the configuration registered under" or "the config module is the
+# configuration registered under", is a `configModule` comment. It
+# and the 200 characters after it must contain "nothing registered
+# under its name is refused". A file that declares `configModule ?
+# null` must hold at least one such comment. Two files are exempt:
+# structural, whose nested configurations take no module when none is
+# registered, and nixpkgs, whose package config `default` takes none.
 set -euo pipefail
 
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -23,13 +29,30 @@ cd "$root"
 failures=0
 for file in lib-overlays/*/default.nix; do
   case "$file" in
-    lib-overlays/structural/*) continue ;;
+    lib-overlays/structural/* | lib-overlays/nixpkgs/*) continue ;;
   esac
   report=$(
     awk -v file="$file" '
-      BEGIN { RS = "" }
-      /configs[\/.]/ && /if[[:space:]#]+any/ {
-        printf "%s: a `configModule` comment says \"if any\"\n", file
+      BEGIN { RS = "^$" }
+      {
+        text = $0
+        declares = index(text, "configModule ? null") > 0
+        gsub(/\n[ \t]*#?[ \t]*/, " ", text)
+        gsub(/[ \t]+/, " ", text)
+        pattern = "When (it is )?(null|absent|`configModule` is null), the (config module is the )?configuration registered under"
+        found = 0
+        rest = text
+        while (match(rest, pattern)) {
+          found++
+          window = substr(rest, RSTART, RLENGTH + 200)
+          if (window !~ /nothing registered under its name is refused/) {
+            printf "%s: a `configModule` comment does not say that a configuration with nothing registered is refused: %s\n", file, substr(window, 1, 160)
+          }
+          rest = substr(rest, RSTART + RLENGTH)
+        }
+        if (declares && found == 0) {
+          printf "%s: no comment says what a null `configModule` takes\n", file
+        }
       }
     ' "$file"
   )
@@ -40,7 +63,7 @@ for file in lib-overlays/*/default.nix; do
 done
 
 if [ "$failures" -ne 0 ]; then
-  echo "config-module-comments: $failures file(s) say a configuration with nothing registered takes none"
+  echo "config-module-comments: $failures file(s) have a configModule comment that does not say a configuration with nothing registered is refused"
   exit 1
 fi
 echo "config-module-comments: every configModule comment says a configuration with nothing registered is refused"

@@ -2351,14 +2351,22 @@ in
   errorPaths = {
     # Only terranix adds `pkgsArgumentModule`; nixidy gives its modules
     # the package set as a special argument. The doc comment of
-    # `pkgsArgumentModule` says which integration adds it.
-    "test: the pkgsArgumentModule doc comment names terranix alone" = {
-      expr = builtins.length (
-        builtins.split "terranix and nixidy[[:space:]]+integrations add it" (
-          builtins.readFile (inputs.parent.outPath + "/lib-overlays/integrations/pkg-sets.nix")
-        )
-      );
-      expected = 1;
+    # `pkgsArgumentModule` says which integration adds it, and how
+    # nixidy gives its modules the package set.
+    "test: the pkgsArgumentModule doc comment says terranix adds it and nixidy passes pkgs" = {
+      expr =
+        let
+          source = builtins.readFile (inputs.parent.outPath + "/lib-overlays/integrations/pkg-sets.nix");
+          count = pattern: (builtins.length (builtins.split pattern source) - 1) / 2;
+        in
+        {
+          terranix = count "The terranix integration[[:space:]]+adds it";
+          nixidy = count "The nixidy integration gives its modules that set as the special[[:space:]]+argument `pkgs`";
+        };
+      expected = {
+        terranix = 1;
+        nixidy = 1;
+      };
     };
 
     # A resource with no NixOS configuration is refused with a message
