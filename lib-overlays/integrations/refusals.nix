@@ -186,9 +186,12 @@ in
   # fails the check of the evaluation with the refusal. These are
   # refused this way: special arguments that name one caisson
   # supplies (`ecosystemSpecialArgsOf`), a selection that is not a
-  # function, returns no list, or holds a module of another class
+  # function or returns no list (`shapedSelection`), a selection or
+  # an addition that holds a module of another class
   # (`appliedSelection`), an inline module in a default selection
-  # (`defaultSelectionOf`), a configuration with no module
+  # (`defaultSelectionOf`) or in an exclusion
+  # (`excludedSelectionOf`), a tag argument that is not a list of
+  # strings (`tagArgumentRefusalsOf`), a configuration with no module
   # (`configModuleOf`), the `overlays` of a system-manager
   # configuration, and a colmena node whose package set is not one.
   #
