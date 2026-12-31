@@ -135,14 +135,61 @@ in
     leaf: registry:
     builtins.map (name: registry.${name}) (builtins.filter (named leaf) (builtins.attrNames registry));
 
-  # The framework module of `class`, over the registry of the
-  # class in the composition an evaluation runs in. The core of
-  # caisson itself is read from the closure, so it is there
-  # however the integration was registered. A class that caisson
-  # registers no `core` for, such as the class of an integration
-  # that a project adds to `lib.caisson`, gets the options of
-  # caisson and the checks at the top level of its options, as the
-  # `core` of the `nixos` class imports them.
+  /**
+    The framework module of a class, which each evaluation of the
+    class imports.
+
+    `frameworkModules class registry` returns the caisson core module
+    for the class, read from the caisson closure, followed by
+    [`coreModules`](lib-caisson-integrations.md#lib.caisson.integrations.coreModules)
+    applied to the registry. The core module is read from the closure,
+    so it is there however the integration was registered. It declares
+    `caisson.manifest`, `caisson.children.<integration>`,
+    `caisson.exported.<integration>`,
+    `caisson.exportNote.<integration>`, and `caisson.exports`. A class
+    that caisson registers no `core` for, such as the class of an
+    integration that a project adds to `lib.caisson`, gets the
+    `generic` modules `caisson` and `top-level-checks`, as the `core`
+    of the `nixos` class imports them.
+
+    Structural, flake-parts, nixos, and nixos-minimal configurations
+    are built with `frameworkModules` and
+    [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration).
+
+    # Inputs
+
+    `class`
+
+    : The module class, such as `"nixos"`.
+
+    `registry`
+
+    : The registry of the class in the composition that the evaluation
+      runs in, such as `lib.caisson.modules.nixos`.
+
+    # Type
+
+    ```
+    frameworkModules :: String -> AttrsOf Module -> [Module]
+    ```
+
+    # Examples
+
+    In a library that registers a `nixos` module `core` and lists
+    `caisson`:
+
+    ```nix
+    frameworkModules "nixos" lib.caisson.modules.nixos
+    => [
+      {
+        key = "caisson.nixos";
+        imports = [ closure-lib.caisson.modules.nixos.core ];
+      }
+      lib.caisson.modules.nixos."caisson/core"
+      lib.caisson.modules.nixos.core
+    ]
+    ```
+  */
   frameworkModules =
     class: registry:
     [
@@ -867,52 +914,174 @@ in
       ) exclusions;
     };
 
-  # How a configuration of the class `class`, constructed with `args`,
-  # selected its modules, as its manifest records it in
-  # `moduleImports`:
-  #
-  # - `act`: `default` when the configuration took the default of
-  #   the class, `appended` when it gave `extraModuleImports`
-  #   alone, and `reset` when it gave `moduleImports`, which
-  #   replaces the default;
-  # - `position`: where the configuration gave `moduleImports` or
-  #   `extraModuleImports`, the file and line number, null for
-  #   `default`;
-  # - `default`: the default selection of the class for this
-  #   configuration, whatever the act, as
-  #   `{ key; level; file; project; }` entries: first the entries of
-  #   the registry named `default`, with a null `level`, `file`, and
-  #   `project`, then what each level above added
-  #   (`caisson.forChildren.extraDefaultModuleImports`), with the
-  #   name path of the level, the file that defines it, and the
-  #   project whose source holds that file (`projectOfFile`), then
-  #   what each level above added for the nearest configurations of
-  #   the class where this configuration is one of them
-  #   (`caisson.forNearestChildren.extraDefaultModuleImports`), with
-  #   its level and file and `nearest = true`, then what the parent
-  #   and, where the parent is structural, the configurations above
-  #   it (`directLevelsOf`) added for its direct children
-  #   (`caisson.forDirectChildren.extraDefaultModuleImports`),
-  #   furthest up first, with its level and file and `direct = true`. The modules that an
-  #   exclusion matches are left out (`keptDefaultSelectionOf`);
-  # - `excluded`: the entries that an exclusion removed from that
-  #   default selection, whatever the act, each once, in the same
-  #   form, with the level, file, and project of the exclusion that
-  #   removed it: first what the levels above excluded for the class
-  #   (`excludedDefaultModuleImports` of the three containers), then
-  #   what the configuration excluded with its
-  #   `excludedDefaultModuleImports` argument, with a null `level`,
-  #   `file`, and `project`. An exclusion that matches no entry of
-  #   the default is not listed. A refused exclusion keeps its place,
-  #   and its entry fails where it is read;
-  # - `selected`: the registry keys of the modules selected, null
-  #   for a module that is not from the registry
-  #   (`selectedModulesOf`). A refused tag argument is not part of
-  #   the module selection, so it does not fail this list.
-  #
-  # Each key is the key of the module in the registry of `lib`, the
-  # library of this configuration (`readerKeyOf`), whichever
-  # library the module was read from.
+  # The default comes from `keptDefaultSelectionOf`, the selected
+  # modules from `selectedModulesOf`, and each key from
+  # `readerKeyOf`, whichever library the module was read from.
+  /**
+    The record of how a configuration selected its modules, which
+    `topside selection show` prints.
+
+    `selectionAccountOf selection given` says how a configuration of
+    `selection.class`, constructed with `selection.args`, selected its
+    modules. Each configuration manifest records it as
+    `moduleImports`, through the
+    [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
+    argument `selection`. The record has these attributes:
+
+    - `act` is `default` when the configuration took its class
+      default, `appended` when it gave `extraModuleImports` alone, and
+      `reset` when it gave `moduleImports`.
+    - `position` is the project, the file, and the line number where
+      the configuration gave the argument, and null for `default`. A
+      position has the shape that
+      [`recordOf`](lib-caisson-integrations.md#lib.caisson.integrations.recordOf)
+      describes.
+    - `default` is the default that applies, whatever the act. It
+      lists the registry entries named `default`, with a null `level`,
+      `file`, and `project`. Then it lists each entry that a
+      configuration above added through
+      `caisson.forChildren.extraDefaultModuleImports` for every
+      configuration of the class nested in it. Each of these entries
+      has the name path to that configuration, the file that defines
+      the entry, and the project whose source holds that file, or null
+      where no source holds it. Next, it lists each entry that a
+      configuration above added through
+      `caisson.forNearestChildren.extraDefaultModuleImports` for the
+      nearest configurations of the class, when this configuration is
+      one of them. Each of these entries has the name path, the file,
+      and the project as well, and `nearest = true`. Last, it lists
+      each entry that the parent added through
+      `caisson.forDirectChildren.extraDefaultModuleImports` for its
+      direct children of the class. Where the parent is a structural
+      configuration, the configurations above it add such entries too,
+      up to and including the first that is not structural, or up to
+      the caisson top. Their entries come before the parent's entries,
+      with the entries of the configuration furthest up first. Each of
+      these entries has the name path, the file, and the project as
+      well, and `direct = true`. Only the entries from
+      `caisson.forNearestChildren` have `nearest`. Only the entries
+      from `caisson.forDirectChildren` have `direct`. The entries that
+      an exclusion removed are not in `default`.
+    - `excluded` lists the entries that an exclusion removed from the
+      default, in the shape of the entries of `default`. Like
+      `default`, it is recorded whatever the act. An exclusion that
+      matches no entry of the default is not listed. An entry is
+      listed once, with the `level`, `file`, and `project` of the
+      first exclusion that removed it. The exclusions of the
+      configurations above come first, and those of the configuration
+      itself last. An exclusion of the configuration itself has a null
+      `level`, `file`, and `project`. An exclusion of a module with no
+      registry key keeps its place in the list, and reading its entry
+      fails with the refusal. Reading any other entry succeeds.
+    - `selected` holds the registry keys of the selected modules, and
+      null for a module that is not from the registry. A refused tag
+      argument selects no module, so it does not fail this list.
+
+    The configuration that holds the record has a library, and a key
+    names the module in the library registry. A key with no project
+    prefix names a module that this library registers itself. The
+    NixOS module `default` from caisson adds `nixos-parent` from the
+    caisson library. A library that lists caisson as `caisson` records
+    that module as `modules.homeManager.caisson/nixos-parent`. `file`
+    is the directory holding the NixOS module that adds it, relative
+    to its source root. `project` is `caisson`, the project whose
+    source holds that directory.
+
+    When no entry in the library registry holds a module, the record
+    names it as `registered.modules.<class>.<name>@<project>`.
+    `<name>` is the module name in the registry of the project that
+    registered it, and `<project>` names that project. A registry key
+    starts with `modules.`, so this key names no registry entry. The
+    library holds no such entry when it does not list the project that
+    registered the module, or when the project does not export the
+    module.
+
+    # Inputs
+
+    `selection`
+
+    : The `selection` argument of `mkModuleConfiguration`, with these
+      attributes:
+
+      `class` (String; _required_)
+
+      : The class of the configuration.
+
+      `args` (AttrSet; _required_)
+
+      : The arguments that the configuration was constructed with.
+
+    `given`
+
+    : The `{ lib, manifest }` for the current evaluation.
+
+    # Type
+
+    ```
+    selectionAccountOf ::
+      { class :: String; args :: AttrSet; ... }
+      -> { lib :: Lib; manifest :: Manifest; }
+      -> Account
+
+    Account :: {
+      act :: "default" | "appended" | "reset";
+      position :: Null | { project :: Null | String; file :: String;
+                           line :: Null | Int; };
+      default :: [Entry];
+      excluded :: [Entry];
+      selected :: [Null | String];
+    }
+
+    Entry :: {
+      key :: Null | String;
+      level :: Null | [{ type :: String; name :: String; }];
+      file :: Null | String;
+      project :: Null | String;
+      nearest? :: Bool;
+      direct? :: Bool;
+    }
+    ```
+
+    # Examples
+
+    A home-manager configuration nested in the NixOS configuration
+    `laptop` records:
+
+    ```nix
+    {
+      act = "default";
+      position = null;
+      default = [
+        {
+          key = "modules.homeManager.caisson/default";
+          level = null;
+          file = null;
+          project = null;
+        }
+        {
+          key = "modules.homeManager.caisson/nixos-parent";
+          level = [
+            {
+              type = "system";
+              name = "x86_64-linux";
+            }
+            {
+              type = "nixos";
+              name = "laptop";
+            }
+          ];
+          file = "modules/nixos/default/caisson";
+          project = "caisson";
+        }
+      ];
+      excluded = [ ];
+      selected = [
+        "modules.homeManager.caisson/default"
+        "modules.homeManager.caisson/nixos-parent"
+      ];
+    }
+    ```
+  */
   selectionAccountOf =
     { class, args, ... }:
     { lib, manifest }:
@@ -1057,15 +1226,103 @@ in
     )
     ++ (if extra == null then [ ] else applied "extraModuleImports" extra);
 
-  # The modules of a configuration of `class` constructed with
-  # `args`: its module selection over `registry`
-  # (`selectedModulesOf`, whose arguments it takes), then the
-  # refusal of each of its tag arguments that is refused
-  # (`tagArgumentRefusalsOf`), whatever the act. A tag argument is
-  # needed neither to find the configurations nor to evaluate one,
-  # so the configuration is evaluated without its refusal for its
-  # children, its exports, and its checks, and its outputs alone
-  # fail.
+  # The selection is `selectedModulesOf`, and the refusals of the tag
+  # arguments are `tagArgumentRefusalsOf`. A tag argument is needed
+  # neither to find the configurations nor to evaluate one, so the
+  # configuration is evaluated without its refusal for its children,
+  # its exports, and its checks, and its outputs alone fail.
+  /**
+    The modules that a configuration selects from its class registry,
+    so an integration can hand them to its evaluator. See
+    [Module order](../concepts/configurations-and-modules.md#module-order).
+
+    `moduleImportsOf class given args registry` reads these arguments
+    of the configuration from `args`:
+
+    - `moduleImports` replaces the class default. When it is not
+      given, the selection is that default. The default is each entry
+      named `default`, followed by what the configurations above added
+      with `caisson.forChildren.extraDefaultModuleImports`. Those from
+      the caisson top come first, and each is applied to the lib that
+      the evaluation runs on.
+    - `extraModuleImports` is added to the end of the selection,
+      whichever it is. A configuration that adds a module with it
+      keeps its class default.
+    - `excludedDefaultModuleImports` removes modules from the default
+      when `moduleImports` is not given. The default also loses each
+      module that the configurations above excluded with
+      `caisson.forChildren.excludedDefaultModuleImports`,
+      `caisson.forNearestChildren.excludedDefaultModuleImports`, or
+      `caisson.forDirectChildren.excludedDefaultModuleImports`. Each
+      excluded module is matched by its registry key. An excluded
+      module that the default does not hold changes nothing, and
+      `extraModuleImports` still adds an excluded module. An exclusion
+      refuses a module with no registry key.
+    - `tags`, `extraTags`, and `excludedDefaultTags` select no
+      modules. The refusal of each that is not a list of strings ends
+      the list, so the configuration's outputs fail with it.
+
+    `moduleImports` and `extraModuleImports` are functions that take
+    the lib that the evaluation runs on and return modules, such as
+    `lib: [ lib.caisson.modules.<class>.<name> ]`. Every integration
+    constructor takes them.
+
+    `moduleImports`, `extraModuleImports`, and each addition through
+    `caisson.forChildren`, `caisson.forNearestChildren`, or
+    `caisson.forDirectChildren` each refuse a module registered in
+    another class. The message names the module by its registry key
+    and class, and names the class that the selection is for. A module
+    in the `generic` class states no class, and every selection takes
+    it. `moduleImports` and `extraModuleImports` take a module that is
+    not from the registry as it is.
+
+    # Inputs
+
+    `class`
+
+    : The class of the configuration, such as `"nixos"`.
+
+    `given`
+
+    : The `{ lib, manifest }` for the current evaluation.
+
+    `args`
+
+    : The arguments that the configuration was constructed with.
+
+    `registry`
+
+    : The class registry in the lib that the evaluation runs on. Its
+      entries named `default` start the default.
+
+    # Type
+
+    ```
+    moduleImportsOf ::
+      String
+      -> { lib :: Lib; manifest :: Manifest; }
+      -> AttrSet
+      -> AttrsOf Module
+      -> [Module]
+    ```
+
+    # Examples
+
+    In a library that registers the nixos modules `default` and
+    `laptop` and lists `caisson`, for a configuration that the
+    configurations above add nothing to:
+
+    ```nix
+    moduleImportsOf "nixos" given {
+      extraModuleImports = lib: [ lib.caisson.modules.nixos.laptop ];
+    } lib.caisson.modules.nixos
+    => [
+      lib.caisson.modules.nixos."caisson/default"
+      lib.caisson.modules.nixos.default
+      lib.caisson.modules.nixos.laptop
+    ]
+    ```
+  */
   moduleImportsOf =
     class: given: args: registry:
     selectedModulesOf class given args registry ++ tagArgumentRefusalsOf class args;
