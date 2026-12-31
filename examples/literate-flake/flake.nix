@@ -65,7 +65,10 @@
           `<project>/<name>`, and the usual selections pick from them per
           item. Registering caisson this way brings in its integrations
           (`lib.caisson`, the flake-parts integration included) and its
-          exported modules.
+          exported modules. `caisson.mkLib` lists caisson, the input
+          named `caisson`, where the call leaves `projects` out, as this
+          call does. A `projects` that a call gives replaces that
+          default, so it lists caisson too.
         - `modules` receives the bootstrap library, which holds the
           selected overlays and the integrations, and returns the
           class-keyed registration. `mkModules` derives it from the
@@ -110,10 +113,6 @@
         # declaration, and the package scope would land at
         # `pkgs.literate-flake`.
         name = "literate-flake";
-
-        projects = dependencies: {
-          inherit (dependencies) caisson;
-        };
       };
     in
     /*

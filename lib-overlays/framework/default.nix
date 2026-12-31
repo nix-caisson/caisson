@@ -34,7 +34,6 @@
 #   lib = caisson.lib.caisson.mkLib {
 #     dependencies = caisson.lib.caisson.pins.flake inputs;
 #     root = caisson.lib.caisson.roots.flake inputs ./.;
-#     projects = dependencies: { inherit (dependencies) caisson; };
 #     modules = lib: lib.caisson.mkModules ./modules;
 #     libOverlays = lib: lib.caisson.mkLibOverlays ./lib-overlays;
 #   };
@@ -379,7 +378,7 @@ let
       It takes the same arguments and calls that `mkLib` with every
       argument that the call gives, `conventions` and `pkgSets` among
       them. Each library argument is handed its library with the names
-      under `lib.caisson`. It adds two defaults:
+      under `lib.caisson`. It adds three defaults:
 
       - A call that gives a `root` whose `path` is not null and leaves
         `conventions` out gets
@@ -388,6 +387,8 @@ let
         `conventions = null` turns the default off.
       - A call with no `conventions` that leaves `pkgSets` out gets the
         package config `default`, as the `pkgSets` input describes.
+      - A call that leaves `projects` out lists caisson, the dependency
+        named `caisson`, as the `projects` input describes.
 
       `mkLib` builds a composed library, starting from the empty
       attribute set. It applies these overlays in order:
@@ -737,11 +738,28 @@ let
       : The platforms the project builds on, such as
         `[ "x86_64-linux" ]`.
 
-      `projects` (Null | (AttrSet -> AttrSet); default `null`)
+      `projects` (Null | (AttrSet -> AttrSet); default `dependencies: { inherit (dependencies) caisson; }`)
 
       : A function of `dependencies`, the set that `defaultEcosystemSrc`
         also receives. It returns the upstream projects by name:
-        `dependencies: { inherit (dependencies) my-dep; }`. A project
+        `dependencies: { inherit (dependencies) my-dep; }`.
+
+        A call that leaves `projects` out lists caisson alone, read from
+        `dependencies` under the name `caisson`. Where `dependencies` has
+        no `caisson`, reading the library raises an error that says to
+        pass `projects` or to pin caisson under the name `caisson`. A
+        `projects` that the call gives replaces the default, so a call
+        that lists another project lists caisson too:
+        `dependencies: { inherit (dependencies) caisson my-dep; }`. A
+        `projects` that the call gives reaches caisson-core's `mkLib`
+        unchanged, `null` as well. caisson-core's `mkLib` has no default
+        for `projects`, and a call to it that leaves `projects` out lists
+        no projects. The default lists the dependency itself, which is
+        the project under `pins.flake` and `pins.flake-compat`. Under
+        `pins.npins` the dependency is a source tree, so a call that
+        reads npins pins gives `projects`, as the list below shows.
+
+        A project
         provides the attribute sets `libOverlays`, `pkgOverlays`,
         `modules` (keyed by class), and `evalDataDirs` and `sourceDirs`
         (keyed by kind). For a flake built with caisson, `mkLib` reads
@@ -769,10 +787,13 @@ let
 
         ```nix
         # pins.flake or pins.flake-compat
-        projects = dependencies: { inherit (dependencies) my-dep; };
+        projects = dependencies: { inherit (dependencies) caisson my-dep; };
 
         # pins.npins
-        projects = dependencies: { my-dep = import dependencies.my-dep; };
+        projects = dependencies: {
+          caisson = import dependencies.caisson;
+          my-dep = import dependencies.my-dep;
+        };
         ```
 
         The overlays and package overlays from a project are added to
@@ -844,7 +865,6 @@ let
         root = caisson.lib.caisson.roots.flake inputs ./.;
         name = "my-flake";
         systems = [ "x86_64-linux" ];
-        projects = dependencies: { inherit (dependencies) caisson; };
       };
 
       # default.nix, with npins
@@ -951,7 +971,6 @@ let
         dependencies = caisson.lib.caisson.pins.flake inputs;
         root = caisson.lib.caisson.roots.flake inputs ./.;
         name = "my-flake";
-        projects = dependencies: { inherit (dependencies) caisson; };
       };
 
       # one registry extended

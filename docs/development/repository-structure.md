@@ -66,7 +66,9 @@ The `mkLib` of caisson-core takes `conventions` only where a call
 gives it, so caisson's flake.nix and default.nix, which call it
 before any library exists, give it. A caisson top names its projects in the `mkLib`
 call, because whether a dependency is a caisson project is known only
-by evaluating it.
+by evaluating it. `lib.caisson.mkLib` lists caisson, the dependency
+named `caisson`, where a call leaves `projects` out, and a `projects`
+that a call gives replaces that default.
 
 ## The pinned world
 
