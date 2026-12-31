@@ -701,7 +701,8 @@ in
   #   what the configuration excluded with its
   #   `excludedDefaultModuleImports` argument, with a null `level`,
   #   `file`, and `project`. An exclusion that matches no entry of
-  #   the default is not listed;
+  #   the default is not listed. A refused exclusion keeps its place,
+  #   and its entry fails where it is read;
   # - `selected`: the registry keys of the modules selected, null
   #   for a module that is not from the registry.
   #
@@ -756,13 +757,34 @@ in
           "default";
       position = if given' == null then null else positionOf (builtins.unsafeGetAttrPos given' args);
       default = builtins.map entryOf defaults.kept;
-      # Each entry once, by the first exclusion that matched it.
-      # Comparing keys reads the key of a refused entry, so a refused
-      # entry fails the whole list when the list holds another entry.
-      excluded = builtins.foldl' (
-        listed: entry:
-        if builtins.any (other: other.key == entry.key) listed then listed else listed ++ [ entry ]
-      ) [ ] (builtins.map entryOf defaults.excluded);
+      # Each keyed entry once, by the first exclusion that matched it.
+      # A refused entry stays in its position and fails where that
+      # entry is read.
+      excluded =
+        builtins.map entryOf
+          (builtins.foldl'
+            (
+              listed: pair:
+              if isRefusalModule pair.module then
+                listed // { pairs = listed.pairs ++ [ pair ]; }
+              else
+                let
+                  key = readerKeyOf lib pair.module;
+                in
+                if builtins.elem key listed.keys then
+                  listed
+                else
+                  {
+                    keys = listed.keys ++ [ key ];
+                    pairs = listed.pairs ++ [ pair ];
+                  }
+            )
+            {
+              keys = [ ];
+              pairs = [ ];
+            }
+            defaults.excluded
+          ).pairs;
       selected = builtins.map keyOf (moduleImportsOf class { inherit lib manifest; } args registry);
     };
 

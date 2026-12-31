@@ -2919,6 +2919,26 @@ in
             inherit configModule;
           }
         );
+      # The `excluded` account of a nixos configuration under
+      # `classSelectionTop` whose default holds `nixos.notes`, and
+      # whose exclusions are an inline module, which has no registry
+      # key, followed by `nixos.notes`.
+      keylessAndKeyedExclusions =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.forChildren.extraDefaultModuleImports.nixos = lib: [ lib.caisson.modules.nixos.notes ];
+              caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                excludedDefaultModuleImports = lib: [
+                  { }
+                  lib.caisson.modules.nixos.notes
+                ];
+              };
+            }
+          );
+        in
+        top.children.system.x86_64-linux.children.nixos.host.moduleImports.excluded;
       mkComposition =
         extraOverlays:
         caisson.mkLib {
@@ -6134,6 +6154,23 @@ in
             msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`\\.";
           };
         };
+
+      # In the `excluded` account of a configuration with a keyless
+      # exclusion and a keyed one, the keyed entry reads its key.
+      "test: a keyed entry of the excluded account beside a refused exclusion reads its key" = {
+        expr = (builtins.elemAt keylessAndKeyedExclusions 1).key;
+        expected = "modules.nixos.notes";
+      };
+
+      # In the same account, the entry of the keyless exclusion fails
+      # with its refusal where it is read.
+      "test: the entry of a refused exclusion in the excluded account fails with its refusal" = {
+        expr = (builtins.elemAt keylessAndKeyedExclusions 0).key;
+        expectedError = {
+          type = "ThrownError";
+          msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`\\.";
+        };
+      };
 
       # A refused exclusion fails the outputs of a configuration that
       # passes `moduleImports` too, as its account does, whatever the
