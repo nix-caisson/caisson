@@ -24,7 +24,8 @@
 # `extraDefaultModuleImports` and `excludedDefaultModuleImports`, it
 # also says why: a module of the class generic is
 # taken in a configuration of any class, so it is added under the
-# class of the configurations it is for.
+# class of the configurations it is for, and excluded under the
+# class of the configurations it is excluded from.
 #
 # The refusal names the option, the key, the files that set it, the
 # classes there are, and the class closest to the key. A definition

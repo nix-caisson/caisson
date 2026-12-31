@@ -739,7 +739,7 @@ in
     { lib, manifest }:
     let
       registry = lib.caisson.modules.${class} or { };
-      # A refused module (`appliedSelection`) has no key; its
+      # A refused module (`refusalModule`) has no key; its
       # entry fails with the refusal where it is read.
       keyOf = module: if isRefusalModule module then raiseRefusal module else readerKeyOf lib module;
       given = args.moduleImports or null;
