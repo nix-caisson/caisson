@@ -5416,7 +5416,7 @@ in
       # The refusal of the key generic in an exclusion says to exclude
       # the module under the class of the configurations it is
       # excluded from.
-      "test: excludedDefaultModuleImports refuses the key generic with the exclusion's wording" =
+      "test: excludedDefaultModuleImports refuses the key generic and says to exclude under the configurations' class" =
         let
           top = classSelectionTop {
             caisson.forChildren.excludedDefaultModuleImports.generic = _: [ ];
@@ -6009,8 +6009,8 @@ in
       # Where the parent of a configuration is structural, the
       # configurations above it add for its direct children too, up to
       # and including the first that is not structural, or up to the
-      # caisson top. Their entries come before the entries of the
-      # parent, those of the configuration furthest up first.
+      # caisson top. Their entries come before the parent's entries,
+      # with the entries of the configuration furthest up first.
       "test: forDirectChildren additions through a structural parent list the levels furthest up first" =
         let
           orderLib = caisson.mkLib {
@@ -6897,10 +6897,10 @@ in
           };
         };
 
-      # The refusal of a tag argument fails the outputs of the
-      # configuration that passes it alone: the outputs of its parent
-      # and of its siblings evaluate.
-      "test: a refused tags argument leaves the parent's outputs and its other children evaluating" =
+      # The refusal of a tag argument fails only the outputs of the
+      # configuration that passes it: the outputs of its parent and of
+      # its siblings evaluate.
+      "test: a refused tags argument does not fail the outputs of the parent or a sibling" =
         let
           top = classSelectionTop (
             { lib, ... }:

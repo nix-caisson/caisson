@@ -710,11 +710,10 @@ in
   #   the class where this configuration is one of them
   #   (`caisson.forNearestChildren.extraDefaultModuleImports`), with
   #   its level and file and `nearest = true`, then what the parent
-  #   added for its direct children
-  #   (`caisson.forDirectChildren.extraDefaultModuleImports`), and,
-  #   where the parent is structural, what the configurations above
-  #   it added so (`directLevelsOf`), furthest up first, with its
-  #   level and file and `direct = true`. The modules that an
+  #   and, where the parent is structural, the configurations above
+  #   it (`directLevelsOf`) added for its direct children
+  #   (`caisson.forDirectChildren.extraDefaultModuleImports`),
+  #   furthest up first, with its level and file and `direct = true`. The modules that an
   #   exclusion matches are left out (`keptDefaultSelectionOf`);
   # - `excluded`: the entries that an exclusion removed from that
   #   default selection, whatever the act, each once, in the same
@@ -956,7 +955,7 @@ in
   #
   # Guard: each of the three arguments is a list of strings. Another
   # value is refused with the refusal `tagArgumentRefusalOf` gives,
-  # the refusal that fails the outputs of the configuration.
+  # which also fails the configuration's outputs.
   tagsOf =
     class:
     { manifest }:
