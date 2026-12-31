@@ -160,8 +160,8 @@ in
         default = null;
         example = lib.literalExpression ''pkgs.runCommand "smoke" { } "touch $out"'';
         description = ''
-          The derivation that is the check, for the system that the
-          evaluation result declaring it has: the check passes when the
+          The derivation that is the check, for the system of the
+          evaluation result that declares it: the check passes when the
           derivation builds. Null for an entry that annotates a check the
           configuration already has, and for an entry with a `top`. A
           check in a volatile category (`caisson.checkCategories`) has a

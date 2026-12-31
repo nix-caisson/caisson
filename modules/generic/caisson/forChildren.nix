@@ -241,8 +241,8 @@
         The option says, by class, whether the configurations of that
         class nested in this configuration, however deep, get the result
         of this configuration's full evaluation, with its children, as
-        `lib.caisson.evalManifest.crossChildLevel`. They get it beside
-        the result of the childless evaluation. `osConfig`,
+        `lib.caisson.evalManifest.crossChildLevel`. They get it in
+        addition to the result of the childless evaluation. `osConfig`,
         `nearestOf`, `parent`, and the other readers of their ancestors
         give the childless result. The configurations of other classes
         do not get the full result. Only the configurations of the
@@ -263,9 +263,9 @@
         configuration. A loop between them is a Nix infinite recursion,
         which the childless evaluation otherwise rules out.
 
-        A setting through `caisson.forDirectChildren` beats a setting
-        through `caisson.forNearestChildren`, which beats a setting
-        through this option, and within a container the nearest parent
+        A setting through `caisson.forDirectChildren` takes precedence
+        over a setting through `caisson.forNearestChildren`, which
+        takes precedence over a setting through this option, and within a container the nearest parent
         that sets it wins. This option applies to the configurations
         nested in this configuration however deep. We recommend
         `caisson.forNearestChildren.unsafeCrossChildReferences` or

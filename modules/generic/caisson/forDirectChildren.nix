@@ -35,9 +35,9 @@
         configuration evaluated per system and declared here is a direct
         child, and so is a configuration declared in a structural
         configuration that this configuration declares. A structural
-        configuration does not get the additions. Nothing here passes
-        through a configuration of any other integration, and the
-        children of a direct child do not get it.
+        configuration does not get the additions. The additions do not
+        pass through a configuration of any other integration, and the
+        children of a direct child do not get them.
 
         A structural configuration that sets this option adds to what it
         passes on. Its direct children get the additions from the
@@ -128,8 +128,8 @@
         The option says, by class, whether the direct child
         configurations of that class get the result of this
         configuration's full evaluation, with its children, as
-        `lib.caisson.evalManifest.crossChildLevel`. They get it beside
-        the result of the childless evaluation. `osConfig`,
+        `lib.caisson.evalManifest.crossChildLevel`. They get it in
+        addition to the result of the childless evaluation. `osConfig`,
         `nearestOf`, `parent`, and the other readers of their ancestors
         give the childless result. The configurations of other classes
         do not get the full result. Only the configurations of the
@@ -152,7 +152,7 @@
         of `caisson.forDirectChildren.extraDefaultModuleImports`,
         through structural configurations. A setting that a structural
         configuration makes through this option replaces the one passed
-        down to it. This setting beats one through
+        down to it. This setting takes precedence over one through
         `caisson.forNearestChildren` or `caisson.forChildren`.
       '';
     };

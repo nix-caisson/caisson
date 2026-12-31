@@ -766,9 +766,9 @@ in
           that shares a name with a declared configuration but belongs
           to another integration or is nested elsewhere. A child
           configuration exports, in turn, the configurations nested in
-          it that its selectors choose. The configurations nested
-          however deep therefore arrive in the caisson top with nothing
-          written. A child configuration has the same registries as the
+          it that its selectors choose. The caisson top therefore
+          receives the configurations nested however deep without any
+          further declaration. A child configuration has the same registries as the
           caisson top, and it exports none of their entries to its
           parent. The registry selectors in the caisson top,
           `caisson.modules.<class>.exported`,
@@ -811,7 +811,8 @@ in
           same value. The selector decides what both outputs hold. No
           other selector applies to configurations, since the caisson
           top's outputs are the only place a configuration is published.
-          A name that is alone stays bare. Names that collide gain the
+          A name that no other configuration of the integration has is
+          published as it is. Names that collide gain the
           segments that tell them apart, from the segment nearest the
           caisson top: `host-1` declared in the structural configurations
           `a` and `b` is published as `a/host-1` and `b/host-1`, and a
@@ -848,7 +849,7 @@ in
 
           - the path to the configuration, as attribute names from the
             caisson top down;
-          - the sentences that say how the name came about;
+          - the sentences that say how the name was formed;
           - the positions of the code that made the name, including the
             file that defines this selector when it is not left as its
             default. For a module imported from a directory, that file
@@ -1004,8 +1005,9 @@ in
           Reading `type` evaluates nothing of the entry. An entry that is
           a plain function of `{ name, parent }` holds no `type`, so the
           configuration type reads the integration from what calling the
-          function returns. The refusal holds whatever systems are in
-          force. It also holds where no system is in force, when a
+          function returns. Such an entry is refused whatever systems
+          are in force. It is also refused where no system is in force,
+          when a
           configuration evaluated per system has no evaluation result.
           Each constructor, `lib.caisson.<integration>.mkConfiguration`,
           returns a configuration that can be declared in this option,

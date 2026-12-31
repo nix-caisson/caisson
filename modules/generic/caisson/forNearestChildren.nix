@@ -47,10 +47,11 @@
         `moduleImports` selects its modules itself and gets none of
         them.
 
-        We recommend this option for what the nearest configurations of
-        a class live on, such as a node deployment or a NixOS disk
-        layout, and `caisson.forChildren.extraDefaultModuleImports` for
-        what applies to the configurations of a class on every level of
+        We recommend this option for modules that come from the
+        configuration that holds the nearest configurations of a class,
+        such as a node deployment or a NixOS disk layout, and
+        `caisson.forChildren.extraDefaultModuleImports` for modules
+        that apply to the configurations of a class on every level of
         nesting.
       '';
     };
@@ -129,8 +130,8 @@
         The option says, by class, whether the nearest configurations of
         that class nested in this configuration get the result of this
         configuration's full evaluation, with its children, as
-        `lib.caisson.evalManifest.crossChildLevel`. They get it beside
-        the result of the childless evaluation. `osConfig`,
+        `lib.caisson.evalManifest.crossChildLevel`. They get it in
+        addition to the result of the childless evaluation. `osConfig`,
         `nearestOf`, `parent`, and the other readers of their ancestors
         give the childless result. The configurations of other classes
         do not get the full result. Only the configurations of the
@@ -158,12 +159,13 @@
         from the NixOS configurations that the colmena configuration
         declares. It hands `nodes` to each node, so colmena nodes need no
         setting here. A setting through `caisson.forDirectChildren`
-        beats a setting through this option, which beats a setting
-        through `caisson.forChildren`. Within a container, the nearest
+        takes precedence over a setting through this option, which
+        takes precedence over a setting through `caisson.forChildren`. Within a container, the nearest
         parent that sets it wins. This setting goes no deeper than the
         nearest configurations of its class, and the configurations
         nested in those do not receive it. That holds even where a
-        setting through `caisson.forDirectChildren` beats it in those
+        setting through `caisson.forDirectChildren` takes precedence
+        over it in those
         nearest configurations.
       '';
     };

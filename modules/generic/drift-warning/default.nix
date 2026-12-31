@@ -49,7 +49,7 @@
       The comparison leaves out the child configurations of the
       configuration above, such as the home-manager configurations
       nested in a NixOS configuration. A change to a home-manager
-      configuration does not cause a warning, with one case apart. A
+      configuration does not cause a warning, with one exception. A
       home-manager configuration that sets
       [`caisson.useUserPackages`](#caissonuseuserpackages) has its
       packages installed by the NixOS configuration, and the marker
