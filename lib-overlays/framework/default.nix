@@ -22,8 +22,9 @@
 # `mkLib` is the one shadow: `lib.caisson.mkLib` replaces caisson-core's
 # mirrored `mkLib`. It calls that `mkLib` with the arguments the call
 # gives. It adds a default for `conventions` where the call leaves
-# `conventions` out, and one for `pkgSets` where the call leaves
-# `pkgSets` out and has no `conventions`. Several of its arguments are
+# `conventions` out, one for `pkgSets` where the call leaves
+# `pkgSets` out and has no `conventions`, and one for `projects` where
+# the call leaves `projects` out. Several of its arguments are
 # functions of a library that is still being built (`libOverlays`
 # receives a library that holds caisson-core alone, before any overlay
 # of caisson is composed). `lib.caisson.mkLib` hands each of those
@@ -49,7 +50,8 @@
 # `conventions = null`, and a call with no root gets no `conventions`.
 # `lib.caisson.mkLib` hands the functions it returns their library as
 # it hands those of the call. A call with no `conventions` that leaves
-# `pkgSets` out gets the package config `default`.
+# `pkgSets` out gets the package config `default`. A call that leaves
+# `projects` out lists caisson, the dependency named `caisson`.
 # `lib.caisson.root` is the root of the
 # library, as its manifest records it, so an argument that extends a
 # registry reads `lib.caisson.root.path`.
@@ -71,6 +73,21 @@ let
   realizeInputs = builtins.import ./realize-inputs.nix;
   conventions = builtins.import ./conventions.nix;
   defaultPkgSets = builtins.import ./default-pkg-sets.nix;
+
+  # The `projects` of a `lib.caisson.mkLib` call that leaves `projects`
+  # out: caisson, the dependency named `caisson`. caisson-core reads the
+  # names that `projects` returns before it reads their values, so the
+  # name `caisson` is there whatever `dependencies` holds. Its value
+  # throws where `dependencies` has no `caisson`, when the library reads
+  # the project.
+  defaultProjects = dependencies: {
+    caisson =
+      dependencies.caisson or (throw ''
+        caisson: this `lib.caisson.mkLib` call leaves `projects` out, so it lists
+        caisson, the dependency named `caisson`, and `dependencies` has no `caisson`.
+        Pass `projects`, or pin caisson under the name `caisson`.
+      '');
+  };
 
   # Every name of `lib.caisson-core`, under the same name, each value
   # read from `lib.caisson-core` of the same library when it is used.
@@ -471,7 +488,9 @@ let
   # argument handed the names under `lib.caisson`. A call that leaves
   # `conventions` out gets `lib.caisson.conventions` where a root has
   # a path. A call with no `conventions` that leaves `pkgSets` out gets
-  # the package config `default` that default-pkg-sets.nix gives.
+  # the package config `default` that default-pkg-sets.nix gives. A
+  # call that leaves `projects` out gets `defaultProjects`, and a call
+  # that gives `projects` passes its value as given, null as well.
   mkLibIn =
     lib: args:
     lib.caisson-core.mkLib (
@@ -508,6 +527,7 @@ let
         presented
         // (if withConventions then { inherit conventions; } else { })
         // (if args ? pkgSets || withConventions then { } else { pkgSets = defaultPkgSets; })
+        // (if args ? projects then { } else { projects = defaultProjects; })
     );
 
 in
