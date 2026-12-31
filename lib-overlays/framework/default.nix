@@ -21,8 +21,9 @@
 #
 # `mkLib` is the one shadow: `lib.caisson.mkLib` replaces caisson-core's
 # mirrored `mkLib`. It calls that `mkLib` with the arguments the call
-# gives, and adds defaults for `conventions` and `pkgSets` where the
-# call leaves them out. Several of its arguments are
+# gives, and adds a default for `conventions` where the call leaves it
+# out and one for `pkgSets` where the call leaves it out and has no
+# `conventions`. Several of its arguments are
 # functions of a library that is still being built (`libOverlays`
 # receives a library that holds caisson-core alone, before any overlay
 # of caisson is composed). `lib.caisson.mkLib` hands each of those

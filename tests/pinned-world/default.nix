@@ -4979,14 +4979,14 @@ let
         reached.value.config.system.build.toplevel.drvPath
         == flake.nixosConfigurations.probe.config.system.build.toplevel.drvPath;
 
-    # A `lib.caisson.mkLib` call that declares no package configs has
-    # the package config `default`, built from the source resolved
-    # under the `nixpkgs` key with the package overlays named `default`
-    # applied. A NixOS configuration runs on its set, and so does the
+    # A `lib.caisson.mkLib` call with no `conventions` that leaves
+    # `pkgSets` out has the package config `default`, built from the
+    # source resolved under the `nixpkgs` key with the package overlays
+    # named `default` applied. A NixOS configuration runs on its set, and so does the
     # `perSystem` of a flake-parts configuration. A call that passes
     # `pkgSets = null` and no `conventions` has no package configs.
     # A call that resolves no `nixpkgs` source has no package configs.
-    aMkLibCallWithoutPackageConfigsHasTheDefault =
+    aMkLibCallThatLeavesPkgSetsOutHasTheDefault =
       let
         lib = inputs.caisson.lib.caisson.mkLib {
           dependencies = { inherit (inputs) nixpkgs flake-parts; };

@@ -3197,8 +3197,8 @@ in
           }
           // extra
         );
-      # The same composition through `lib.caisson.mkLib`, which checks
-      # the entries of `pkgSets`.
+      # A composition of the structural and terranix integrations
+      # through `lib.caisson.mkLib`, with the arguments `extra` gives.
       pkgSetsLib =
         extra:
         lib.caisson.mkLib (
