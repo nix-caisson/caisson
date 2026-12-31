@@ -9852,7 +9852,7 @@ in
           expr = (failingTop { caisson.checks.suite.top.checks = 5; }).checks.x86_64-linux.suite.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks` of the test caisson top is not an attribute set of checks by system,\\s+but a int\\.";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks` of the test caisson top is not an attribute set of checks by system,\\s+but an int\\.";
           };
         };
 

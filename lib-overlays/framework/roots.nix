@@ -57,7 +57,10 @@ let
       builtins.throw ''
         lib.caisson.roots.mkRoot takes the info of the tree as an attribute set that
         holds `outPath`, the location of the tree, but got ${
-          if builtins.isAttrs info then "a set without `outPath`" else "a ${builtins.typeOf info}"
+          if builtins.isAttrs info then
+            "a set without `outPath`"
+          else
+            "${if builtins.isInt info then "an" else "a"} ${builtins.typeOf info}"
         }.
       ''
     else
@@ -68,7 +71,7 @@ let
           else
             builtins.throw ''
               lib.caisson.${reader} takes the location of the tree as a path value, such
-              as `./.`, or null, but got a ${builtins.typeOf path}.
+              as `./.`, or null, but got ${if builtins.isInt path then "an" else "a"} ${builtins.typeOf path}.
             '';
         outPath =
           if info.outPath == null then
@@ -146,7 +149,12 @@ let
           builtins.throw ''
             lib.caisson.roots.flake takes the inputs that a flake's `outputs` function
             receives, and reads the revision from `inputs.self`, but got
-            ${if builtins.isAttrs inputs then "a set without `self`" else "a ${builtins.typeOf inputs}"}.
+            ${
+              if builtins.isAttrs inputs then
+                "a set without `self`"
+              else
+                "${if builtins.isInt inputs then "an" else "a"} ${builtins.typeOf inputs}"
+            }.
             Pass the `inputs` of `outputs = inputs@{ ... }: ...`.
           ''
         else
@@ -281,7 +289,7 @@ let
     if !builtins.isPath dir then
       builtins.throw ''
         lib.caisson.roots.git takes the location of the tree as a path value, such
-        as `./.`, but got a ${builtins.typeOf dir}.
+        as `./.`, but got ${if builtins.isInt dir then "an" else "a"} ${builtins.typeOf dir}.
       ''
     else if tree == null then
       rootOf "roots.git" {

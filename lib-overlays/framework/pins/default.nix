@@ -212,7 +212,7 @@ let
           if builtins.isString dir then
             "the relative path `${dir}` in a string"
           else
-            "a ${builtins.typeOf dir}"
+            "${if builtins.isInt dir then "an" else "a"} ${builtins.typeOf dir}"
         }.
       '';
 
@@ -270,7 +270,9 @@ let
     else
       builtins.throw ''
         lib.caisson.pins.flake takes the inputs a flake's `outputs` receives, as an
-        attribute set, but got a ${builtins.typeOf inputs}. Pass the `inputs` of
+        attribute set, but got ${
+          if builtins.isInt inputs then "an" else "a"
+        } ${builtins.typeOf inputs}. Pass the `inputs` of
         `outputs = inputs@{ ... }: ...`.
       '';
 
