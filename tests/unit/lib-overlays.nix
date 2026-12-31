@@ -2383,8 +2383,13 @@ in
 
     # A structural caisson top returns the registry parts of
     # `caisson.exports`. A flake-parts caisson top keeps the flake
-    # outputs in their upstream shapes and has those parts only in its
-    # manifest, in its `lib` output and its `caisson.manifest` output.
+    # outputs in their upstream shapes and has every one of those parts
+    # in its manifest, in its `lib` output and its `caisson.manifest`
+    # output. It also publishes the modules that
+    # `caisson.flakeOutputs.modules` selects in its `modules` output.
+    # A flake-parts caisson top that imports the `flake` module
+    # `caisson/nixpkgs` also publishes the package overlays in its
+    # `overlays` output.
     "test: a structural caisson top returns the registry exports and a flake-parts caisson top has them in its manifest" =
       {
         expr =
