@@ -2,11 +2,11 @@
   "nodes": {
     "caisson-core": {
       "locked": {
-        "lastModified": 1798716992,
-        "narHash": "sha256-Nyt8JpZgv9Kn0emMZPRXRoMAQdNB/lfZWe32V4MyipE=",
+        "lastModified": 1798722861,
+        "narHash": "sha256-xfYcTLkQxRIky9qf+C9KKuZ9AKVCwEMLGIF+ph1ZZAM=",
         "owner": "nix-caisson",
         "repo": "caisson-core",
-        "rev": "c44298f1af1d04bf02072dff18ca78dff15fbead",
+        "rev": "c4ccb79423c958c642416af9e56d5e061bc52ad2",
         "type": "github"
       },
       "original": {
