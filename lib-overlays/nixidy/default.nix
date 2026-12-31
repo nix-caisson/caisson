@@ -195,10 +195,13 @@
                 # `mkEnv` evaluates the modules without a class, so
                 # `_class` among the special arguments gives the modules
                 # the class of the integration as `_class`. nixidy
-                # builds the `lib` that its modules receive from the
-                # nixidy library and `libOverlay`, so the name `lib` is
-                # only checked. `pkgs` is the set `mkEnv` is given.
-                extraSpecialArgs = builtins.removeAttrs special.value [ "lib" ];
+                # gives its modules `lib`, which it builds from the
+                # nixidy library and `libOverlay`, and `pkgs`, the set
+                # `mkEnv` is given, so those two names are only checked.
+                extraSpecialArgs = builtins.removeAttrs special.value [
+                  "lib"
+                  "pkgs"
+                ];
                 # The namespaces of the composed library that nixidy's
                 # library does not have.
                 libOverlay = _self: super: builtins.removeAttrs lib (builtins.attrNames super);
@@ -422,8 +425,11 @@
           with `ecosystemArgs`, which is merged over the `mkEnv`
           arguments last. Its `extraSpecialArgs`, the special
           arguments that nixidy hands the modules, join the special
-          arguments that caisson supplies, `lib`, `pkgs`, and `_class`,
-          and may not reuse those names.
+          argument that caisson supplies, `_class`. They may not name
+          `_class`, `lib`, or `pkgs`. nixidy gives the modules `lib`,
+          its library with the composed library's namespaces added, and
+          `pkgs`, the package set of the `mkEnv` call, which
+          `ecosystemArgs.pkgs` replaces.
 
           # Inputs
 

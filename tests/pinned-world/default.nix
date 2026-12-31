@@ -10393,9 +10393,9 @@ let
           source = "kubenix";
         };
 
-    # caisson supplies `lib` and `pkgs` to the modules of a nixidy
-    # configuration, so either one in `ecosystemArgs.extraSpecialArgs`
-    # is refused, and the configuration fails where it is read. Its
+    # nixidy gives the modules of a nixidy configuration `lib` and
+    # `pkgs`, so either one in `ecosystemArgs.extraSpecialArgs` is
+    # refused, and the configuration fails where it is read. Its
     # modules receive the library that nixidy builds, with the
     # namespaces of nixidy's library and those of the composition.
     nixidyRefusesLibAndPkgs =
@@ -10460,6 +10460,33 @@ let
         };
       in
       top.nixidyEnvs.x86_64-linux.plain.config.probe;
+
+    # `ecosystemArgs.pkgs` replaces the package set of the `mkEnv`
+    # call, and the modules receive it as `pkgs`.
+    nixidyEcosystemArgsPkgsReachesModules =
+      let
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nixidy.marked = lib.caisson.nixidy.mkConfigurationWithEcosystemArgs {
+                ecosystemSrc = dependencies: dependencies.nixidy;
+                ecosystemArgs.pkgs = pkgs // {
+                  probeMarker = true;
+                };
+                configModule =
+                  { lib, pkgs, ... }:
+                  {
+                    options.probe = lib.mkOption {
+                      default = pkgs ? probeMarker;
+                    };
+                  };
+              };
+            };
+        };
+      in
+      top.nixidyEnvs.x86_64-linux.marked.config.probe;
 
     # A nixidy configuration is published as
     # `nixidyEnvs.<system>.<name>`, and its rendered environment is the
