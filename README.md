@@ -1,17 +1,17 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://nix-caisson.github.io/assets/brand/wordmark-dark.svg">
-    <img alt="caisson" src="https://nix-caisson.github.io/assets/brand/wordmark.svg" width="480">
+    <source media="(prefers-color-scheme: dark)" srcset="https://nix-caisson.org/assets/brand/wordmark-dark.svg">
+    <img alt="caisson" src="https://nix-caisson.org/assets/brand/wordmark.svg" width="480">
   </picture>
 </p>
 
 <p align="center"><em>The foundation framework for composable Nix.</em></p>
 
 <p align="center">
-  <strong><a href="https://nix-caisson.github.io/">Website</a></strong> ·
-  <strong><a href="https://nix-caisson.github.io/docs/">Documentation</a></strong> ·
-  <a href="https://nix-caisson.github.io/docs/getting-started.html">Getting started</a> ·
-  <a href="https://nix-caisson.github.io/docs/reference/lib.html">Reference</a>
+  <strong><a href="https://nix-caisson.org/">Website</a></strong> ·
+  <strong><a href="https://nix-caisson.org/docs/">Documentation</a></strong> ·
+  <a href="https://nix-caisson.org/docs/getting-started.html">Getting started</a> ·
+  <a href="https://nix-caisson.org/docs/reference/lib.html">Reference</a>
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ A project can be a flake, or a `default.nix` whose dependencies are
 pinned with npins or read from a `flake.lock` with flake-compat.
 [topside](https://github.com/nix-caisson/topside) is the command-line
 tool for a caisson project. For the project in the
-[NixOS, home-manager, and colmena](https://nix-caisson.github.io/docs/guides/nixos-home-manager-colmena.html)
+[NixOS, home-manager, and colmena](https://nix-caisson.org/docs/guides/nixos-home-manager-colmena.html)
 guide, `topside configuration tree` prints the configurations and the
 outputs each is published under:
 
@@ -63,11 +63,11 @@ homelab (flake-parts)   ...
 
 ## Quick start
 
-[Getting started](https://nix-caisson.github.io/docs/getting-started.html)
+[Getting started](https://nix-caisson.org/docs/getting-started.html)
 builds this example, a flake with a library function, a package built
 from it, and a check. Getting started explains each file and adds a
 development shell. Its section
-[Without flakes](https://nix-caisson.github.io/docs/getting-started.html#without-flakes)
+[Without flakes](https://nix-caisson.org/docs/getting-started.html#without-flakes)
 calls the same `mkLib` with dependencies pinned with npins.
 
 ```
@@ -181,7 +181,7 @@ An integration evaluates the configurations written for a tool. Each
 integration is a library overlay in caisson, under
 `lib.caisson.<integration>`. The ecosystem keys are the names it looks
 up the tool's sources by.
-[Choosing an integration](https://nix-caisson.github.io/docs/guides/integrations.html)
+[Choosing an integration](https://nix-caisson.org/docs/guides/integrations.html)
 lists the module class, output, and checks for each integration.
 
 | Integration | Ecosystem keys | Evaluates |
@@ -225,7 +225,7 @@ configurations written in the tool's upstream form, for porting.
 A configuration nested in the caisson top behaves the same way whether
 an integration in the table evaluates it or an integration written by
 following
-[Writing an integration](https://nix-caisson.github.io/docs/guides/writing-an-integration.html)
+[Writing an integration](https://nix-caisson.org/docs/guides/writing-an-integration.html)
 does. It takes its module from `configs/<integration>/<name>` when it
 is given none, and selects modules from `modules/<class>/<name>`. When
 it passes no `moduleImports`, it also gets the modules that
@@ -262,7 +262,7 @@ caisson pins none of these ecosystems. caisson's flake inputs are
 caisson-core, nixpkgs-lib, and flake-parts, and they are used when
 caisson itself is evaluated. caisson's `default.nix` reads the same
 pins from `flake.lock`.
-[Ecosystem sources](https://nix-caisson.github.io/docs/concepts/ecosystem-sources.html)
+[Ecosystem sources](https://nix-caisson.org/docs/concepts/ecosystem-sources.html)
 describes the keys.
 
 ## Modules across classes
@@ -293,23 +293,23 @@ not have it as `gaming`.
 other classes in between, such as a structural group or a NixOS
 configuration nested in it, and gives the module to the nearest
 home-manager configurations on each path down.
-[Nested configurations](https://nix-caisson.github.io/docs/concepts/nested-configurations.html#modules-for-nested-configurations)
+[Nested configurations](https://nix-caisson.org/docs/concepts/nested-configurations.html#modules-for-nested-configurations)
 compares the options.
 
 ## Documentation
 
-- [Getting started](https://nix-caisson.github.io/docs/getting-started.html):
+- [Getting started](https://nix-caisson.org/docs/getting-started.html):
   a first project, with a flake and without one.
-- [Concepts](https://nix-caisson.github.io/docs/concepts/configurations-and-modules.html):
+- [Concepts](https://nix-caisson.org/docs/concepts/configurations-and-modules.html):
   configurations and modules, nested configurations, closed-over
   dependencies, module classes, library overlays, and ecosystem
   sources.
-- [Guides](https://nix-caisson.github.io/docs/guides/nixos-home-manager-colmena.html):
+- [Guides](https://nix-caisson.org/docs/guides/nixos-home-manager-colmena.html):
   worked examples, whose example projects are evaluated in CI against
   caisson's main branch.
-- [Reference](https://nix-caisson.github.io/docs/reference/lib.html):
+- [Reference](https://nix-caisson.org/docs/reference/lib.html):
   the `lib.caisson` functions and the module options.
-- [Deep dives](https://nix-caisson.github.io/docs/deep-dives/how-lib-is-composed.html):
+- [Deep dives](https://nix-caisson.org/docs/deep-dives/how-lib-is-composed.html):
   how `lib` is composed and how dependencies are closed over.
 - [`examples/literate-flake/`](examples/literate-flake/): an annotated
   flake with modules, configurations, and lib overlays.
