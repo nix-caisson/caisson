@@ -65,7 +65,9 @@ in
         else
           throw ''
             caisson: ${what} takes `dependencies` as an attribute set of pinned
-            dependencies by name, and was given a ${builtins.typeOf dependencies}.
+            dependencies by name, and was given ${
+              if builtins.isInt dependencies then "an" else "a"
+            } ${builtins.typeOf dependencies}.
             A pin reader returns them in that shape:
 
               dependencies =

@@ -515,13 +515,13 @@ in
           throw ''
             caisson: ${option} declares the checks of a test caisson top, and
             `checks` of the test caisson top is not an attribute set of checks by system,
-            but a ${builtins.typeOf top.checks}.
+            but ${if builtins.isInt top.checks then "an" else "a"} ${builtins.typeOf top.checks}.
           ''
         else
           throw ''
             caisson: ${option} declares the checks of a test caisson top, and
             `checks.${system}` of the test caisson top is not an attribute set of checks,
-            but a ${builtins.typeOf published}.
+            but ${if builtins.isInt published then "an" else "a"} ${builtins.typeOf published}.
           '';
     in
     if (builtins.tryEval unlisted).success then

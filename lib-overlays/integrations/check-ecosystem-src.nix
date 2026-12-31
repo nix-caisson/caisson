@@ -5,7 +5,11 @@
 # integration reading the key reads from it, and otherwise the message
 # that refuses it. The message names the configuration, the key, the
 # source, and each file or attribute the source lacks, and says which
-# source the key takes.
+# source the key takes. The source of a key that holds files is refused
+# unless it is a source tree: a path, a string that starts with `/`, or
+# an attribute set whose `outPath` is one of them. The check reads no
+# other source as a path, so such a source gets the message and raises
+# no evaluation error.
 #
 # `resolveEcosystemSrc` and `ecosystemSrcRefusalOf` of the
 # integrations entry apply it to every source they resolve, with the
@@ -54,11 +58,21 @@
 src:
 let
   path = if builtins.isAttrs src then src.outPath or null else src;
-  location = if path == null then "" else " (`${builtins.toString path}`)";
+  usable = builtins.isPath path || (builtins.isString path && builtins.substring 0 1 path == "/");
+  # A key whose source holds no files reads only attributes of it, so
+  # its source need not be a source tree.
+  notATree = holds != [ ] && !usable;
+  location =
+    if path == null then
+      ""
+    else if builtins.isPath path || builtins.isString path then
+      " (`${builtins.toString path}`)"
+    else
+      " (${if builtins.isInt path then "an" else "a"} ${builtins.typeOf path})";
 
   isHeld =
     file:
-    path != null
+    usable
     && (
       if builtins.isPath path then
         builtins.pathExists (path + "/${file}")
@@ -110,6 +124,7 @@ let
       + ", and ${builtins.elemAt items (n - 1)}";
 
   lacks = builtins.concatLists [
+    (if notATree then [ "is not a source tree" ] else [ ])
     (
       if missingFiles == [ ] then
         [ ]
@@ -124,6 +139,12 @@ let
     )
   ];
 
+  sourceForms =
+    if notATree then
+      "A source that holds files is a path, a string that starts with `/`, or an attribute set whose `outPath` is one of them, such as a pinned dependency.\n"
+    else
+      "";
+
   takes = builtins.concatLists [
     (if holds == [ ] then [ ] else [ "holds ${joined (builtins.map showHeld holds)}" ])
     (if publishes == [ ] then [ ] else [ "publishes ${joined (builtins.map showPublished publishes)}" ])
@@ -135,6 +156,6 @@ else
   ''
     ${context}: the `${key}` ecosystem source of ${what} ${joined lacks}.
     The source is ${source}${location}.
-    The `${key}` key takes a source that ${joined takes}.
+    ${sourceForms}The `${key}` key takes a source that ${joined takes}.
     ${remedies}
   ''

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
-# What the selectors chose: a caisson top returns it, the flake-parts
-# integration copies it into the flake outputs, and a configuration
+# What the selectors chose. A structural caisson top returns the
+# registry parts, the flake-parts integration publishes some of them in
+# the flake outputs (modules/flake/core/caisson/exports.nix and
+# modules/flake/nixpkgs/caisson/default.nix), and a configuration
 # exports its `configurations` to its parent. Each part is defined by
 # the module that declares its selector. The registry parts hold what
 # the selectors of this configuration chose, and nothing of what its
@@ -18,7 +20,12 @@ in
       description = ''
         This option holds the registered library overlays that
         [`caisson.libOverlays.exported`](#caissonliboverlaysexported)
-        selected. caisson defines it, and a caisson top returns it.
+        selected. caisson defines it. A structural caisson top returns
+        it as `libOverlays`. A flake-parts caisson top has it only in
+        its manifest, which is in its `lib` output and its
+        `caisson.manifest` output. A caisson top of another integration
+        returns the evaluated configuration, which holds it as this
+        option.
       '';
     };
 
@@ -30,7 +37,12 @@ in
       description = ''
         This option holds the registered modules that the
         [`caisson.modules`](#caissonmodules) selectors chose, by class.
-        caisson defines it, and a caisson top returns it.
+        caisson defines it. A structural caisson top returns it as
+        `modules`. A flake-parts caisson top publishes what
+        [`caisson.flakeOutputs.modules`](#caissonflakeoutputsmodules)
+        selects of it in its `modules` output. A caisson top of another
+        integration returns the evaluated configuration, which holds it
+        as this option.
       '';
     };
 
@@ -52,7 +64,14 @@ in
       description = ''
         This option holds the registered package overlays that
         [`caisson.pkgOverlays.exported`](#caissonpkgoverlaysexported)
-        selected. caisson defines it, and a caisson top returns it.
+        selected. caisson defines it. A structural caisson top returns
+        it as `pkgOverlays`. A flake-parts caisson top has it in its
+        manifest, which is in its `lib` output and its
+        `caisson.manifest` output. A flake-parts caisson top that
+        imports the `flake` module `caisson/nixpkgs` also publishes each
+        entry as a plain overlay in its `overlays` output. A caisson top
+        of another integration returns the evaluated configuration,
+        which holds it as this option.
       '';
     };
 
@@ -61,8 +80,12 @@ in
       description = ''
         This option holds the registered eval data directories that
         [`caisson.evalDataDirs.exported`](#caissonevaldatadirsexported)
-        selected, by kind. caisson defines it, and a caisson top returns
-        it.
+        selected, by kind. caisson defines it. A structural caisson top
+        returns it as `evalDataDirs`. A flake-parts caisson top has it
+        only in its manifest, which is in its `lib` output and its
+        `caisson.manifest` output. A caisson top of another integration
+        returns the evaluated configuration, which holds it as this
+        option.
       '';
     };
 
@@ -71,8 +94,12 @@ in
       description = ''
         This option holds the registered source directories that
         [`caisson.sourceDirs.exported`](#caissonsourcedirsexported)
-        selected, by kind. caisson defines it, and a caisson top returns
-        it.
+        selected, by kind. caisson defines it. A structural caisson top
+        returns it as `sourceDirs`. A flake-parts caisson top has it only
+        in its manifest, which is in its `lib` output and its
+        `caisson.manifest` output. A caisson top of another integration
+        returns the evaluated configuration, which holds it as this
+        option.
       '';
     };
 

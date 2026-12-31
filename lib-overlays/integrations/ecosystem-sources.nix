@@ -105,7 +105,7 @@ in
       ''
         ${ecosystem.context}: `${argument}` is a function of the dependencies passed to mkLib that
         returns the source to use, `${argument} = dependencies: dependencies.<name>;`,
-        but got a ${builtins.typeOf explicit}.
+        but got ${if builtins.isInt explicit then "an" else "a"} ${builtins.typeOf explicit}.
       '';
 
   /**

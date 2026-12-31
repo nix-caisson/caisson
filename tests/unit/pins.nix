@@ -1216,6 +1216,13 @@ let
         msg = "lib\\.caisson\\.roots\\.git takes the location of the tree as a path value, such\\s+as `\\./\\.`, but got a string";
       };
     };
+    "test: roots.git calls an integer location an int" = {
+      expr = (roots.git 3).path;
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.roots\\.git takes the location of the tree as a path value, such\\s+as `\\./\\.`, but got an int\\.";
+      };
+    };
     "test: pins.flake refuses a value that is not a set" = {
       expr = builtins.attrNames (pins.flake "inputs");
       expectedError = {
@@ -1249,6 +1256,13 @@ let
       expectedError = {
         type = "ThrownError";
         msg = "lib\\.caisson\\.pins\\.flake-compat takes the directory that holds flake\\.nix and flake\\.lock as a path value,\\s+such as `\\./\\.`, or as an absolute path in a string, but got a bool";
+      };
+    };
+    "test: pins.flake-compat calls an integer an int" = {
+      expr = builtins.attrNames (pins.flake-compat 3);
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.pins\\.flake-compat takes the directory that holds flake\\.nix and flake\\.lock as a path value,\\s+such as `\\./\\.`, or as an absolute path in a string, but got an int";
       };
     };
     "test: a follows path into an input that does not exist is refused with the input" = {

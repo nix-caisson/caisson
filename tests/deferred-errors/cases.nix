@@ -522,6 +522,62 @@ in
     message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`.";
   };
 
+  # The source of a key that holds files is refused as not a source
+  # tree when it is not a path, a string that starts with `/`, or an
+  # attribute set whose `outPath` is one of them. A flake reference
+  # written as a string is such a source.
+  ecosystemSrcThatIsNotASourceTree = {
+    value =
+      (lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.flake-parts.inner = lib.caisson.flake-parts.mkConfiguration {
+              ecosystemSrc = _dependencies: "github:hercules-ci/flake-parts";
+              configModule = { };
+            };
+          };
+      }).caisson.manifest.children.flake-parts.inner.value;
+    message = "the `flake-parts` ecosystem source of the flake-parts configuration `inner` is not a source tree";
+  };
+
+  # A source that is a function is refused, and the refusal names its
+  # type, since a function has no text to show.
+  ecosystemSrcThatIsAFunction = {
+    value =
+      (lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.flake-parts.inner = lib.caisson.flake-parts.mkConfiguration {
+              ecosystemSrc = _dependencies: (x: x);
+              configModule = { };
+            };
+          };
+      }).caisson.manifest.children.flake-parts.inner.value;
+    message = "(a lambda)";
+  };
+
+  # The `colmena` key reads only attributes of its source. A source
+  # that is an integer publishes none of them, and the refusal names
+  # the type of the source.
+  colmenaSourceThatIsAnInteger = {
+    value =
+      (lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.caisson-colmena.inner = lib.caisson.caisson-colmena.mkConfiguration {
+              ecosystemSrc = _dependencies: 5;
+            };
+          };
+      }).caisson.manifest.children.caisson-colmena.inner.value;
+    message = "The source is the source that `ecosystemSrc` gives (an int).";
+  };
+
   # The `ecosystemSrc` of a configuration is taken before
   # `defaultEcosystemSrc` and the dependency named by the key, so the
   # refusal offers those two where the configuration sets no
@@ -554,6 +610,17 @@ in
         extraLibOverlayImports = _lib: [ lib.caisson-core.libManifest.libOverlays.nixpkgs-lib ];
       }).mkOption;
     message = "Return such a source as `nixpkgs-lib` from the `defaultEcosystemSrc` function of the";
+  };
+
+  # A `nixpkgs-lib` source that is a relative string is refused as not
+  # a source tree.
+  nixpkgsLibSourceThatIsNotASourceTree = {
+    value =
+      (lib.caisson-core.mkLib {
+        dependencies.nixpkgs-lib = "lib";
+        extraLibOverlayImports = _lib: [ lib.caisson-core.libManifest.libOverlays.nixpkgs-lib ];
+      }).mkOption;
+    message = "the `nixpkgs-lib` ecosystem source of the library is not a source tree";
   };
 
   # The `nixpkgs-lib` that `defaultEcosystemSrc` returns is taken

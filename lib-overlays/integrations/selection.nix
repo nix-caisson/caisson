@@ -638,7 +638,7 @@ in
         (refusalModule ''
           ${context}: `${name}` is a function that receives the lib of the
           configuration and returns a list of registered modules, ${shape},
-          but got a ${builtins.typeOf selection}.
+          but got ${if builtins.isInt selection then "an" else "a"} ${builtins.typeOf selection}.
         '')
       ]
     else if !builtins.isList selected then
@@ -646,7 +646,7 @@ in
         (refusalModule ''
           ${context}: `${name}` is a function that receives the lib of the
           configuration and returns a list of registered modules, ${shape},
-          but it returned a ${builtins.typeOf selected}.
+          but it returned ${if builtins.isInt selected then "an" else "a"} ${builtins.typeOf selected}.
         '')
       ]
     else

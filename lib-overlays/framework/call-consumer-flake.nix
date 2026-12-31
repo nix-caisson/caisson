@@ -88,7 +88,9 @@ let
         if !builtins.isString followsPath then
           builtins.throw ''
             callConsumerFlake: input `${name}` of ${builtins.toString path} is declared
-            with a follows path that is a ${builtins.typeOf followsPath}, not a string.
+            with a follows path that is ${
+              if builtins.isInt followsPath then "an" else "a"
+            } ${builtins.typeOf followsPath}, not a string.
           ''
         else if segs == [ ] then
           result
