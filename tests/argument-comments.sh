@@ -10,12 +10,13 @@
 #
 # The script reads each lib-overlays/<integration>/default.nix. In the
 # first `mkConfiguration =` pattern of the file, from that line to the
-# end of the pattern, such as `}@args:`, every line of the form
-# `<name> ? null,` has a comment line directly above it. A later
-# pattern repeats the arguments of the first and is not read. Three
-# files are exempt: nixos-minimal and home-manager-minimal, whose
-# pattern is documented by the pattern of the integration it repeats,
-# and nixpkgs, whose configurations are package configs.
+# end of the pattern, such as `}@args:`, every argument line, such as
+# `tags ? null,`, `cacheableOutputs ? { },`, or `hive,`, has a comment
+# line directly above it. A later pattern repeats the arguments of
+# the first and is not read. Three files are exempt: nixos-minimal and
+# home-manager-minimal, whose pattern is documented by the pattern of
+# the integration it repeats, and nixpkgs, whose configurations are
+# package configs.
 set -euo pipefail
 
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -33,7 +34,7 @@ for file in lib-overlays/*/default.nix; do
       !inside { next }
       /}@[A-Za-z]+:/ { done = 1; next }
       /^[[:space:]]*$/ { next }
-      /^[[:space:]]*[A-Za-z]+ \? null,/ {
+      /^[[:space:]]*[A-Za-z_][A-Za-z0-9_-]*[[:space:]]*(\?|,)/ {
         if (previous !~ /^[[:space:]]*#/) {
           line = $0
           sub(/^[[:space:]]*/, "", line)

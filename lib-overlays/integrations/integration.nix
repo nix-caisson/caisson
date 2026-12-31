@@ -504,8 +504,12 @@ in
 
           An entry under `lib.mkIf` whose condition is false is left out,
           as in any `attrsOf` option. The names of the entries depend on
-          their conditions, so the condition of an entry must not read
-          `caisson.children.${name}`: that recurses infinitely.
+          their conditions, so a condition must not depend on those
+          names, or it recurses infinitely. A condition that reads
+          `caisson.children.${name}` depends on them. So does a
+          condition that reads the children of another integration
+          when a condition of one of those children reads
+          `caisson.children.${name}`.
         '';
       };
     };

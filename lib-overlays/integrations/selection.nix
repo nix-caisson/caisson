@@ -757,6 +757,8 @@ in
       position = if given' == null then null else positionOf (builtins.unsafeGetAttrPos given' args);
       default = builtins.map entryOf defaults.kept;
       # Each entry once, by the first exclusion that matched it.
+      # Comparing keys reads the key of a refused entry, so a refused
+      # entry fails the whole list when the list holds another entry.
       excluded = builtins.foldl' (
         listed: entry:
         if builtins.any (other: other.key == entry.key) listed then listed else listed ++ [ entry ]

@@ -6726,6 +6726,32 @@ in
           };
         };
 
+      # A condition that reads the children of another integration
+      # recurses infinitely too when a condition of one of those
+      # children reads the children of the first integration.
+      "test: child entry conditions that read each other's integration recurse infinitely" =
+        let
+          top = classSelectionTop (
+            { lib, config, ... }:
+            {
+              caisson.children.structural.a = lib.caisson.structural.mkConfiguration { };
+              caisson.children.structural.b = lib.mkIf (
+                !lib.caisson-core.evalManifest.childless && config.caisson.children.nixos ? x
+              ) (lib.caisson.structural.mkConfiguration { });
+              caisson.children.nixos.x = lib.mkIf (
+                !lib.caisson-core.evalManifest.childless && config.caisson.children.structural ? a
+              ) (lib.caisson.nixos.mkConfiguration { });
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural;
+          expectedError = {
+            type = "EvalError";
+            msg = "infinite recursion encountered";
+          };
+        };
+
       # A configuration is exported to the caisson top through each level
       # above it, whatever their integrations: each level exports the
       # configurations that it declares. Here a flake-parts configuration
