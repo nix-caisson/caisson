@@ -46,7 +46,7 @@ in
     `ecosystem` (AttrSet)
 
     : The ecosystem, as
-      [`resolveEcosystemSrc`](#lib.caisson.integrations.resolveEcosystemSrc)
+      [`resolveEcosystemSrc`](lib-caisson-integrations.md#lib.caisson.integrations.resolveEcosystemSrc)
       takes it. The refusal message names its `context` and its
       `argument`.
 
@@ -115,7 +115,7 @@ in
     `resolveEcosystemSrc` finds an ecosystem source in the order that
     [Ecosystem sources](../concepts/ecosystem-sources.md) describes:
 
-    1. [`selectedEcosystemSrc`](#lib.caisson.integrations.selectedEcosystemSrc)
+    1. [`selectedEcosystemSrc`](lib-caisson-integrations.md#lib.caisson.integrations.selectedEcosystemSrc)
        applied to the configuration's selection;
     2. the source that `defaultEcosystemSrc dependencies` returns for
        the name;
@@ -137,7 +137,7 @@ in
     before the evaluator reads it. `holds` leaves out a file that a
     listed file loads, such as a module that nixpkgs lists in
     `module-list.nix`.
-    [`ecosystemSrcRefusalOf`](#lib.caisson.integrations.ecosystemSrcRefusalOf)
+    [`ecosystemSrcRefusalOf`](lib-caisson-integrations.md#lib.caisson.integrations.ecosystemSrcRefusalOf)
     returns the refusal message without throwing it.
 
     # Inputs
@@ -162,7 +162,7 @@ in
 
     `holds` ([String | [String]]; _required_)
 
-    : The files the source holds. Each is a path relative to the source
+    : The files the source must contain. Each is a path relative to the source
       root, such as `"nixos/lib/eval-config.nix"`. An entry that is a
       list of paths is satisfied by any one of them.
 
@@ -234,8 +234,8 @@ in
 
   /**
     The message that refuses the source that
-    [`resolveEcosystemSrc`](#lib.caisson.integrations.resolveEcosystemSrc)
-    resolves from the same arguments, or null for a source that holds
+    [`resolveEcosystemSrc`](lib-caisson-integrations.md#lib.caisson.integrations.resolveEcosystemSrc)
+    resolves from the same arguments, or null for a source that contains
     and publishes everything listed.
 
     A selection that is not a function is refused before any source is
@@ -271,7 +271,7 @@ in
 
     `holds` ([String | [String]]; _required_)
 
-    : The files the source holds. Each is a path relative to the source
+    : The files the source must contain. Each is a path relative to the source
       root. An entry that is a list of paths is satisfied by any one of
       them.
 
@@ -444,18 +444,118 @@ in
   */
   flakeSourceOf = src: if builtins.isAttrs src && (src._type or null) == "flake" then src else null;
 
-  # How a configuration came by the source of the ecosystem `name`, as
-  # its manifest records it under `ecosystems.<name>`. It takes the
-  # arguments `resolveEcosystemSrc` takes and follows the same
-  # order. `from` names the declaration that supplied the source:
-  # the configuration argument that selects it (`ecosystemSrc`, or the
-  # ecosystem's `argument`) for the configuration's selection,
-  # `defaultEcosystemSrc` for the selection on mkLib, and
-  # `dependencies` for the dependency the flake pins under exactly that name.
-  # `source` is the name of that dependency among the pinned dependencies,
-  # where `pin` records its revision, or null where a selection
-  # builds the value in another way. Reading the account forces no
-  # source a selection does not read.
+  /**
+    The record of where a configuration got the source for an
+    [ecosystem](../concepts/ecosystem-sources.md), so a reader of its
+    manifest can see which pin each part of the stack came from.
+
+    `ecosystemAccountOf` gives the account for the ecosystem
+    `ecosystem.name`. It takes the arguments that
+    [`resolveEcosystemSrc`](lib-caisson-integrations.md#lib.caisson.integrations.resolveEcosystemSrc)
+    takes, and follows the same order:
+
+    - `from` names the declaration that supplied the source. It is the
+      record's `argument` (`ecosystemSrc` unless the record names
+      another) for the configuration's selection, `defaultEcosystemSrc`
+      for the selection in the `mkLib` call, and `dependencies` for the source
+      that the flake pins under exactly that name.
+    - `source` names that source among the pinned dependencies, where
+      `dependencies.<name>.pin` records its revision. It is null where a
+      selection builds the value in another way, such as a directory
+      inside a source.
+    - `refusal` is the refusal message, or null. It is present where
+      `ecosystem` has `holds`.
+
+    A selection that returns null, and a `defaultEcosystemSrc` entry
+    that is null, supply no source, so `from` names the next place.
+    Where no place supplies a source, the function throws the message
+    that `resolveEcosystemSrc` throws for a missing source. For
+    a selection that is not a function, `from` is the `argument` that
+    the record names, and reading `source` throws that selection's
+    refusal. The name in `source` is read from the selection applied to
+    the sources tagged with their names
+    ([`selectedSourceName`](lib-caisson.md#lib.caisson.selectedSourceName)),
+    so reading the account forces no source that the selection does not
+    read.
+
+    Every configuration manifest records `ecosystems`, an account for
+    each part of the stack that the configuration used, keyed as the
+    parts are resolved. `nixpkgs-lib` is always there, since every
+    evaluation uses the lib. An integration adds the ecosystems it
+    resolves, and its `evaluate` returns them as `ecosystems`. A package
+    config records `nixpkgs-lib` and `nixpkgs`. Its `nixpkgs` entry also
+    has `libraries`: the names in the package set's `lib` that come
+    from its source. They are the libraries there,
+    their tables, and the functions from them that nixpkgs publishes
+    directly under `lib`.
+
+    # Inputs
+
+    `ecosystem` (AttrSet)
+
+    : The ecosystem, as `resolveEcosystemSrc` takes it. It has `name` and
+      `context`, and may have `argument`, `holds`, and `publishes`. An
+      ecosystem with `holds` has no other attributes, since the
+      function passes it to `ecosystemSrcRefusalOf`.
+
+    The second argument is an attribute set with these attributes:
+
+    `explicit` (Null | (AttrSet -> a); default `null`)
+
+    : The configuration's selection.
+
+    `manifest` (Manifest; default the library's manifest)
+
+    : The manifest whose `dependencies` the selection chooses from.
+
+    # Type
+
+    ```
+    ecosystemAccountOf ::
+      {
+        name :: String;
+        context :: String;
+        ...
+      }
+      -> {
+        explicit? :: Null | (AttrSet -> a);
+        manifest? :: Manifest;
+      }
+      -> {
+        from :: String;
+        source :: Null | String;
+        refusal? :: Null | String;
+      }
+    ```
+
+    # Examples
+
+    ```nix
+    ecosystemAccountOf ecosystem selection
+    => {
+      from = "ecosystemSrc";
+      source = "nixpkgs";
+      refusal = null;
+    }
+    ```
+
+    The `ecosystems` of a NixOS configuration that selects its module
+    collection, in a flake whose input `nixpkgs-lib` follows its
+    `nixpkgs` input:
+
+    ```nix
+    {
+      nixpkgs-lib = {
+        from = "dependencies";
+        source = "nixpkgs-lib";
+      };
+      nixos = {
+        from = "ecosystemSrc";
+        source = "nixpkgs";
+      };
+    }
+    ```
+  */
   ecosystemAccountOf =
     {
       name,
@@ -504,12 +604,54 @@ in
     else
       account;
 
-  # A stand-in, in the `modules` an integration's `evaluate` returns,
-  # for the module list of the ecosystem, where the evaluator
-  # receives that list: it is recorded as a single `declaration`
-  # event, keyed `key` (`nixos`), from the file `file` of the
-  # source `project` (`nixpkgs`), rather than an event for each of
-  # its modules.
+  /**
+    A stand-in for an ecosystem's module list, in the `modules`
+    that an integration's `evaluate` returns.
+
+    [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
+    records a `declaration` event in the manifest history for each
+    element of `modules`. Where the evaluator receives the ecosystem
+    module list, the list contains an `ecosystemUnit` in place of those
+    modules, so the module list is a single event. The nixos
+    integration records the unit in the example before the modules that
+    the composition adds, because eval-config adds its module list
+    first.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `key` (String; _required_)
+
+    : The ecosystem, such as `"nixos"`.
+
+    `project` (String; _required_)
+
+    : The source, such as `"nixpkgs"`.
+
+    `file` (Null | String; _required_)
+
+    : The file that contains the list, inside the source, or null when
+      the list has no single file.
+
+    # Type
+
+    ```
+    ecosystemUnit ::
+      { key :: String; project :: String; file :: Null | String; }
+      -> Unit
+    ```
+
+    # Examples
+
+    ```nix
+    ecosystemUnit {
+      key = "nixos";
+      project = "nixpkgs";
+      file = "nixos/modules/module-list.nix";
+    }
+    ```
+  */
   ecosystemUnit =
     {
       key,
@@ -521,11 +663,62 @@ in
       inherit key project file;
     };
 
-  # `modules` as an integration returns it for its `declaration`
-  # events, when the list it hands the evaluator names modules of
-  # the ecosystem by their files in the source `src`: each such
-  # module is an `ecosystemUnit` of the source `name`, keyed by
-  # that name, with its file inside the source.
+  /**
+    The `modules` that an integration returns for its `declaration`
+    events, when the list it hands the evaluator names ecosystem
+    modules by their files.
+
+    `inEcosystem { name, src } modules` replaces each module in
+    `modules` that is a path or a string inside the source `src` with
+    an [`ecosystemUnit`](lib-caisson-integrations.md#lib.caisson.integrations.ecosystemUnit)
+    of the source `name`, keyed by that name, with its file inside the
+    source. It keeps every other module as it is.
+
+    # Inputs
+
+    The first argument is an attribute set with these attributes:
+
+    `name` (String; _required_)
+
+    : The name of the source, which is the key and the project of each
+      unit.
+
+    `src` (Path; _required_)
+
+    : The source tree.
+
+    The second argument is a list:
+
+    `modules`
+
+    : The list that the integration hands the evaluator.
+
+    # Type
+
+    ```
+    inEcosystem :: { name :: String; src :: Path; } -> [Module] -> [Module | Unit]
+    ```
+
+    # Examples
+
+    ```nix
+    inEcosystem {
+      name = "nixpkgs";
+      src = nixpkgs;
+    } [
+      "${nixpkgs}/nixos/modules/misc/nixpkgs.nix"
+      ./host.nix
+    ]
+    => [
+      (ecosystemUnit {
+        key = "nixpkgs";
+        project = "nixpkgs";
+        file = "nixos/modules/misc/nixpkgs.nix";
+      })
+      ./host.nix
+    ]
+    ```
+  */
   inEcosystem =
     { name, src }:
     builtins.map (

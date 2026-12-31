@@ -254,11 +254,113 @@
         # evaluated configuration, or the evaluated configurations by
         # system where the composition declares several systems, as for NixOS.
         top = final.caisson.integrations.topValue;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.nix-darwin.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top.
+        /**
+          Builds a nix-darwin configuration, which describes the system
+          on a macOS computer. caisson evaluates it with the
+          `eval-config.nix` that nix-darwin provides, over the composed
+          library, as `darwinSystem` calls it.
+
+          `mkConfiguration` returns a configuration, called with
+          `{ name, parent }`. A parent that declares it under
+          `caisson.children.nix-darwin.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a caisson top. When
+          `configModule` is null, the config module is the configuration
+          registered under the configuration name,
+          `lib.caisson.configs.nix-darwin.<name>`.
+
+          Like a NixOS configuration, a nix-darwin configuration is
+          evaluated per system, for each system that its parent evaluates
+          its children for. It runs on the package set selected for it,
+          which is `defaultPkgs`, else the selection of the nearest
+          configuration above, else the package set named `default`.
+          caisson passes that package set to `nixpkgs.pkgs`.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's top-level module. When it is null,
+            the configuration registered under the configuration name.
+            Further modules of the class come from `moduleImports`.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : The nix-darwin flake or source tree: a function of the
+            dependencies passed to `mkLib` that returns it, such as
+            `dependencies: dependencies.nix-darwin`. When it is null, it
+            is resolved from the composition under the name
+            `nix-darwin`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : The package set that the configuration runs on: a function
+            that receives the package sets available for its system, by
+            package config name, and returns the set to run on. When it
+            is null, the selection of the nearest configuration above
+            applies, and the package set named `default` where none
+            above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection over `lib.caisson.modules.darwin`, a function
+            of the library that the configuration is evaluated with. It
+            replaces the default selection, which is every entry named
+            `default` followed by what the configurations above added.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : A selection added to that selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.darwin.<name> ]`. A module
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+
+          # Examples
+
+          ```nix
+          {
+            caisson.children.nix-darwin.macbook-1 =
+              lib.caisson.nix-darwin.mkConfiguration { };
+          }
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
@@ -303,10 +405,78 @@
             excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special argument caisson supplies,
-        # `lib`, which it may not name.
+        /**
+          The variant of
+          [`mkConfiguration`](lib.md#lib.caisson.nix-darwin.mkConfiguration)
+          that also takes `ecosystemArgs`, the arguments of the
+          `eval-config.nix` call merged over the composed call last
+          (`modules`). Its `specialArgs` join the special argument that
+          caisson supplies, `lib`. A special argument named `lib` is
+          refused.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : Merged over the composed `eval-config.nix` call, last.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,

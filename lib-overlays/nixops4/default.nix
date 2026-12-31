@@ -338,11 +338,99 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nixops4";
         class = upstreamClass;
-        # What these return is a deferred configuration, an attribute set
-        # that holds the integration as `type` and, as `configuration`, a
-        # function of `{ name, parent, args }`: declared where no
-        # composite holds it, it is the root, finalized when NixOps4
-        # calls `rootFunction`.
+        /**
+          Builds a NixOps4 root from a root module, as the NixOps4
+          `mkRoot` function takes it. The root is a composite and a
+          deferred configuration of the `nixops4Component` class (see
+          [Deferred configurations](lib.md#deferred-configurations)).
+
+          The root is declared as `caisson.children.nixops4.nixops4`,
+          and it is finalized when NixOps4 calls `rootFunction`. It
+          gives its discovery program as a native root does.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The root component module, a root module as `mkRoot` takes
+            them. When null, the configuration registered under its
+            name in `configs/nixops4`, if any.
+
+          `cacheableOutputs` (AttrSet; default `{ }`)
+
+          : The outputs that a tool which evaluates the components
+            ahead of time may cache, by member path, which is the names
+            from the root joined with `.`. The value
+            `{ "web.address" = [ "stdout" ]; }` lets a tool cache the
+            `stdout` output of the `web` composite's `address` member.
+            NixOps4 marks no output as secret, so no output is
+            cacheable unless it is listed.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the root's components: a
+            function that receives the package sets available, by
+            package config name, and returns the set to run on.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The NixOps4 flake, as a function of the dependencies passed
+            to `mkLib`, such as `dependencies: dependencies.nixops4`.
+            When null, it is resolved from the composition.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The root's selection from
+            `lib.caisson.modules.nixops4Component`, as a function of
+            the library that the configuration is evaluated with. It
+            replaces the default selection.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection for
+            the root, matched by registry key, such as
+            `lib: [ lib.caisson.modules.nixops4Component.<name> ]`. A
+            module missing from the default selection is not an error.
+            It removes nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              cacheableOutputs? :: AttrSet;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> DeferredConfiguration
+          ```
+        */
         mkConfiguration =
           {
             # The module of the root component, a root module as
@@ -390,11 +478,84 @@
             excludedDefaultTags ? null,
           }@settings:
           configuration settings;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` are those of every component, as `mkRoot`
-        # takes them for the root, beside the special arguments caisson
-        # supplies, which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.nixops4.mkConfiguration)
+          with `ecosystemArgs`, which is merged over the composed call
+          last. Its `ecosystemArgs.specialArgs` are the special
+          arguments that every component gets, as `mkRoot` takes them
+          for the root. They join those that caisson supplies, `lib`
+          and `resourceProviderSystem`, and may not reuse those names.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `cacheableOutputs` (AttrSet; default `{ }`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the evaluator call, merged over the call
+            that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              cacheableOutputs? :: AttrSet;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> DeferredConfiguration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,

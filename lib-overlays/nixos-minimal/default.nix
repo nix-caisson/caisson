@@ -106,12 +106,89 @@
             integration = final.caisson.integrations.mkAltIntegration {
               name = "nixos-minimal";
               inherit over;
-              # The arguments of `lib.caisson.nixos.mkConfiguration`,
-              # documented there, plus `prefix`, and the same result: a
-              # configuration, called with `{ name, parent }`. The
-              # minimal evaluator takes no base modules;
-              # lib.caisson.nixos.mkConfiguration evaluates with NixOS'
-              # module list.
+              /**
+                Builds a nixos-minimal configuration, which evaluates
+                NixOS modules without the NixOS base modules.
+
+                It takes the arguments of
+                [`lib.caisson.nixos.mkConfiguration`](lib.md#lib.caisson.nixos.mkConfiguration),
+                and `prefix`. It returns the same kind of result, a
+                configuration whose manifest has the evaluation result as
+                `value`. The system and the package set come from the
+                composition as they do there.
+
+                The evaluator is `evalModules` from `nixos/lib` in its
+                nixpkgs source, with no NixOS base modules. So the config
+                module declares any options it uses, and the package set
+                is passed as the `pkgs` module argument, not through
+                `nixpkgs.pkgs`. When `configModule` is null, the config
+                module is the configuration registered under the
+                configuration name, `lib.caisson.configs.nixos-minimal.<name>`.
+
+                # Inputs
+
+                Takes an attribute set with these attributes:
+
+                `configModule` (Null | Module; default `null`)
+
+                : As for `lib.caisson.nixos.mkConfiguration`.
+
+                `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+                : As for `lib.caisson.nixos.mkConfiguration`.
+
+                `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+                : As for `lib.caisson.nixos.mkConfiguration`.
+
+                `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `lib.caisson.nixos.mkConfiguration`.
+
+                `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `lib.caisson.nixos.mkConfiguration`.
+
+                `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `lib.caisson.nixos.mkConfiguration`.
+
+                `tags` (Null | [String]; default `null`)
+
+                : As for `lib.caisson.nixos.mkConfiguration`.
+
+                `extraTags` (Null | [String]; default `null`)
+
+                : As for `lib.caisson.nixos.mkConfiguration`.
+
+                `excludedDefaultTags` (Null | [String]; default `null`)
+
+                : As for `lib.caisson.nixos.mkConfiguration`.
+
+                `prefix` (Null | [String]; default `null`)
+
+                : The `prefix` of `evalModules`, the option path that the
+                  evaluation sits under. Null passes `[ ]`.
+
+                # Type
+
+                ```
+                mkConfiguration ::
+                  {
+                    configModule? :: Null | Module;
+                    ecosystemSrc? :: Null | (AttrSet -> Source);
+                    defaultPkgs? :: Null | (AttrSet -> Pkgs);
+                    moduleImports? :: Null | (Lib -> [Module]);
+                    extraModuleImports? :: Null | (Lib -> [Module]);
+                    excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+                    tags? :: Null | [String];
+                    extraTags? :: Null | [String];
+                    excludedDefaultTags? :: Null | [String];
+                    prefix? :: Null | [String];
+                  }
+                  -> Configuration
+                ```
+              */
               mkConfiguration =
                 {
                   configModule ? null,
@@ -123,11 +200,86 @@
                   tags ? null,
                   extraTags ? null,
                   excludedDefaultTags ? null,
-                  # The `prefix` of evalModules, the option path the
-                  # evaluation sits at.
                   prefix ? null,
                 }@args:
                 configuration args;
+              /**
+                The variant of
+                [`mkConfiguration`](lib.md#lib.caisson.nixos-minimal.mkConfiguration)
+                that also takes `ecosystemArgs`, the arguments of the
+                `evalModules` call merged over the composed call last
+                (`prefix`, `modules`). Its `specialArgs` join the special
+                argument that caisson supplies, `lib`. A special argument
+                named `lib` is refused.
+
+                # Inputs
+
+                Takes an attribute set with these attributes:
+
+                `configModule` (Null | Module; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `tags` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `extraTags` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `excludedDefaultTags` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `prefix` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `ecosystemArgs` (Null | AttrSet; default `null`)
+
+                : Merged over the composed `evalModules` call, last.
+
+                # Type
+
+                ```
+                mkConfigurationWithEcosystemArgs ::
+                  {
+                    configModule? :: Null | Module;
+                    ecosystemSrc? :: Null | (AttrSet -> Source);
+                    defaultPkgs? :: Null | (AttrSet -> Pkgs);
+                    moduleImports? :: Null | (Lib -> [Module]);
+                    extraModuleImports? :: Null | (Lib -> [Module]);
+                    excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+                    tags? :: Null | [String];
+                    extraTags? :: Null | [String];
+                    excludedDefaultTags? :: Null | [String];
+                    prefix? :: Null | [String];
+                    ecosystemArgs? :: Null | AttrSet;
+                  }
+                  -> Configuration
+                ```
+              */
               mkConfigurationWithEcosystemArgs =
                 {
                   configModule ? null,

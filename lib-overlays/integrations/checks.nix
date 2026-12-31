@@ -37,32 +37,70 @@ let
     ;
 in
 {
-  # The checks the modules of a configuration declare in `caisson.checks`, by name,
-  # from the option and its value: each entry with its
-  # `derivation`, null for an annotation, `category`,
-  # `description`, `enable`, `top`, the test caisson top whose
-  # checks the entry declares, and `code`, the positions of the
-  # definitions of the entry (`definitionCodeOf`).
-  #
-  # The checks are listed from the names of the entries, from the
-  # `enable` of each entry, from whether its `top` is null, and, for
-  # an entry with a `top`, from the names of the checks of its test
-  # caisson top for the system (`checksOfConfiguration`). Listing
-  # reads no other field. An entry that throws when its `top` or its
-  # `enable` is read, such as an entry whose definitions the module
-  # system refuses, which define a field that does not exist
-  # (`enabel`) or a value of the wrong type (`enable = "no"`), is
-  # listed under its name, with `unreadable` set. Its `derivation`
-  # and its `category` fail with that error, its `enable` is true,
-  # and its `top` and its `description` are null. The checks of the
-  # other entries and of the other configurations are listed and
-  # evaluate. Nix catches a throw and no other error of evaluation,
-  # so an entry whose `top` or `enable` fails with another error,
-  # such as an attribute that is missing, fails the listing of the
-  # checks of every configuration. The other fields of every entry,
-  # `derivation`, `category`, and `description`, are read where a
-  # check of the configuration is built, and an error there fails
-  # each check of the configuration (`declarationsConfirm`).
+  /**
+    The checks that a configuration declares in `caisson.checks`, by
+    name, listed even when the configuration misspells an option.
+
+    `checkDeclarationsOf` takes the option `caisson.checks` as `option`
+    and its value as `value`. Each declaration has the `derivation`
+    (null for an annotation), `category`, `description`, `enable`, and
+    `top` from the entry. `top` is the test caisson top whose checks
+    the entry declares. It also has `code`, the positions where the
+    entry is defined
+    ([`definitionCodeOf`](lib-caisson-integrations.md#lib.caisson.integrations.definitionCodeOf)).
+
+    The checks are listed from the entry names, from `enable`, from
+    whether `top` is null, and, for an entry with a `top`, from the
+    names of its test caisson top's checks for the system.
+    Listing reads no other field. An entry has `unreadable` set when
+    reading `top` or `enable` throws. That happens, for example, when
+    the entry sets a field that does not exist (`enabel`) or a value of
+    the wrong type (`enable = "no"`). For such an entry, `derivation`
+    and `category` fail with the error, `enable` is true, and `top` and
+    `description` are null. The checks that the configuration has fail
+    with that error, and the checks from the other entries and the
+    other configurations are still listed and evaluate. Nix catches a
+    throw or a failed assertion, and no other evaluation error. An
+    entry whose `top` or `enable` fails with another error, such as an
+    attribute that is missing, fails the listing for every
+    configuration. The `derivation`, `category`, and `description` in
+    each entry are read when any check of the configuration is built,
+    and an error there fails all of them.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `option` (AttrSet; _required_)
+
+    : The option `caisson.checks`.
+
+    `value` (AttrSet; _required_)
+
+    : The option's value.
+
+    # Type
+
+    ```
+    checkDeclarationsOf ::
+      { option :: AttrSet; value :: AttrSet; }
+      -> AttrSet
+    ```
+
+    Each value of the result has this shape:
+
+    ```
+    {
+      derivation :: Null | Derivation;
+      category :: String;
+      description :: Null | String;
+      enable :: Bool;
+      top :: Null | AttrSet;
+      code :: [AttrSet];
+      unreadable? :: Bool;
+    }
+    ```
+  */
   checkDeclarationsOf =
     { option, value }:
     builtins.mapAttrs (
@@ -580,18 +618,42 @@ in
       direct ++ bySystem
     );
 
-  # The configurations whose checks a configuration gathers: the
-  # configuration of `manifest`, then the configurations nested in
-  # that configuration that `checkChildrenOf` lists, and in turn the
-  # configurations nested in those, whatever the `exported` selectors
-  # export. A deferred configuration and a package config are left
-  # out, with the configurations nested in them. Each comes with
-  # `namePath`, its path from the caisson top by attribute names, a
-  # list of `{ type, name }` segments whose `type` is the integration,
-  # with the system of an evaluation result above its name. The path
-  # of the configuration of `manifest` is `caisson-core.namePathOf
-  # manifest`, empty for a caisson top, and the path of each nested
-  # configuration extends it (`checkNodesUnder`).
+  /**
+    The configurations whose checks a configuration gathers, for an
+    integration that walks configurations.
+
+    The list starts with the configuration that `manifest` describes
+    and goes on with the configurations nested in it, then those nested
+    in them, and so on, whatever the `exported` selectors export. Each
+    comes with its `namePath`, its path from the caisson top by
+    attribute names, a list of `{ type, name }` segments whose `type`
+    is the integration. The first configuration's `namePath` is
+    [`lib.caisson.namePathOf`](lib-caisson.md#lib.caisson.namePathOf)
+    `manifest`, which is empty for a caisson top, and each nested
+    configuration's `namePath` extends it. A configuration evaluated
+    per system has the system as a segment of type `system` above its
+    name. A deferred configuration and a package config are left out,
+    with the configurations nested in them.
+
+    # Inputs
+
+    `manifest`
+
+    : The manifest of the configuration that gathers the checks.
+
+    # Type
+
+    ```
+    checkNodesOf ::
+      Manifest
+      -> [
+        {
+          manifest :: Manifest;
+          namePath :: [{ type :: String; name :: String; }];
+        }
+      ]
+    ```
+  */
   checkNodesOf = manifest: checkNodesUnder (final.caisson-core.namePathOf manifest) manifest;
 
   # The configurations whose checks the configuration of `manifest`
@@ -747,22 +809,82 @@ in
     in
     genAttrs systems publishFor;
 
-  # The checks gathered at the configuration of `manifest`
-  # (`gatheredChecksOf`), as derivations by system and then name:
-  # `checks` of the outputs of the configuration, which a caisson
-  # top publishes.
+  /**
+    The checks gathered in a configuration, as derivations by system
+    and then name.
+
+    A caisson top publishes its checks, its check record, and its check
+    category record with this function and its neighbours. The
+    structural and flake-parts integrations use them for their caisson
+    tops.
+
+    The checks gathered are those with `enable` that the configuration
+    and the configurations nested in it record
+    ([`checkNodesOf`](lib-caisson-integrations.md#lib.caisson.integrations.checkNodesOf)).
+    A check is named as a configuration is named in an output keyed by
+    system
+    ([`namedByPath`](lib-caisson-integrations.md#lib.caisson.integrations.namedByPath)).
+    Its path is the `namePath` of the configuration that declares it
+    without the systems, then `{ type = "check"; name; }`. A check
+    whose name no other check has keeps it, and checks of the same name gain the
+    segments that tell them apart. The segments that the paths share
+    are dropped, so the names of the checks that a configuration
+    gathers do not depend on where it is nested.
+
+    A check is refused, when its derivation is read, if no
+    configuration declares its category, its category is declared with
+    different properties, or a configuration nested in the
+    configuration that `manifest` describes declares stages
+    (`caisson.checkStages`). The other checks evaluate. Checks that
+    still share a name for a system are refused, with their paths.
+
+    # Inputs
+
+    `manifest`
+
+    : The manifest of the configuration that gathers the checks.
+
+    # Type
+
+    ```
+    checksOf :: Manifest -> AttrSet
+    ```
+  */
   checksOf =
     manifest:
     builtins.mapAttrs (_: builtins.mapAttrs (_: entry: entry.check.derivation)) (
       gatheredChecksOf manifest
     );
 
-  # The `checks` output of a caisson top, by system and then name:
-  # the gathered checks `caisson.exportedChecks` selected
-  # (`gathered`) beside the checks the configurations nested in the
-  # caisson top publish in
-  # `checks` through their `exportsTo` (`published`). A name in both
-  # is refused.
+  /**
+    The `checks` output of a caisson top, by system and then name.
+
+    A name in both `gathered` and `published` for the same system is
+    refused, with a message that names it and says to rename the check
+    or the configuration.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `gathered` (AttrSet; _required_)
+
+    : The gathered checks that `caisson.exportedChecks` selects, by
+      system and then name.
+
+    `published` (AttrSet; _required_)
+
+    : The checks that the configurations nested in the caisson top
+      publish in `checks` through their `exportsTo`, by system and then
+      name.
+
+    # Type
+
+    ```
+    checksOutputOf ::
+      { gathered :: AttrSet; published :: AttrSet; } -> AttrSet
+    ```
+  */
   checksOutputOf =
     { gathered, published }:
     genAttrs (unique (builtins.attrNames gathered ++ builtins.attrNames published)) (
@@ -833,24 +955,76 @@ in
         category that is not volatile.
       '';
 
-  # The check record of a caisson top, keyed as `checks` of its
-  # outputs is, by system and then published name: for each check,
-  # `name` and `system`, `from.namePath`, the path from the caisson
-  # top to the configuration that declares the check by the names
-  # declared, `from.check`, the name of the check in that
-  # configuration, `category`, `description`, `volatile`, from the category,
-  # `requiredFeatures` (`requiredFeaturesOf`), `code`, the
-  # positions of the definitions that declare the check, and `top`.
-  # For a check of a test caisson top that an entry of
-  # `caisson.checks` declares with a `top`, `top` holds the name of
-  # that entry as `name`, the name of the check in the test caisson
-  # top as `check`, and the entry of the check record of the test
-  # caisson top as `record`, null when the test caisson top publishes
-  # no check record. For every other check `top` is null.
-  #
-  # The `volatile` field of a check of a volatile category is
-  # refused when the derivation of the check is not a fixed-output
-  # derivation (`volatileOf`).
+  /**
+    A caisson top's check record, keyed as the `checks` output is,
+    by system and then published name.
+
+    For each check, the record has these fields:
+
+    - `name` and `system` are the published name and the system.
+    - `from.namePath` is the path from the caisson top to the
+      configuration that declares the check, by the names declared.
+      `from.check` is the name of the check in that configuration.
+    - `category` and `description` are those that the check records.
+      `volatile` comes from the category.
+    - `requiredFeatures` is the system features that a machine needs
+      to build the check. These are its derivation's
+      `requiredSystemFeatures`, or the features that a NixOS test's
+      `config.requiredFeatures` turns on.
+    - `code` is the positions of the definitions that declare the
+      check.
+    - `top` is for a check of a test caisson top that a
+      `caisson.checks` entry declares with a `top`. It has `name`, that
+      entry's name; `check`, the check's name in the test caisson top;
+      and `record`, the check's entry in the test caisson top's check
+      record. `record` is null when
+      the test caisson top publishes no check record. `top` is null for
+      every other check.
+
+    `volatile` is refused for a check of a volatile category whose
+    derivation is not a fixed-output derivation: its `drvAttrs`
+    declare no `outputHash`. Build such a check with
+    [`mkVolatileCheck`](lib-caisson.md#lib.caisson.mkVolatileCheck).
+    The `checks` output reads the category and not this field, so it
+    does not refuse such a check. The flake-parts and structural
+    caisson tops publish the record in their manifest as
+    `checkRecord`.
+
+    # Inputs
+
+    `manifest`
+
+    : The manifest of the caisson top.
+
+    # Type
+
+    ```
+    checkRecordOf :: Manifest -> AttrSet
+    ```
+
+    Each entry of the record has this shape:
+
+    ```
+    {
+      name :: String;
+      system :: String;
+      from :: {
+        namePath :: [{ type :: String; name :: String; }];
+        check :: String;
+      };
+      category :: String;
+      description :: Null | String;
+      volatile :: Bool;
+      requiredFeatures :: [String];
+      code :: [AttrSet];
+      top :: Null | {
+        name :: String;
+        check :: String;
+        record :: Null | AttrSet;
+      };
+    }
+    ```
+  */
   checkRecordOf =
     manifest:
     builtins.mapAttrs (
@@ -874,16 +1048,36 @@ in
       )
     ) (gatheredChecksOf manifest);
 
-  # The check category record of a caisson top, by category name. It
-  # is the union (`categoriesUnion`) of the categories that the caisson
-  # top and the configurations nested in it record (`checkNodesOf`),
-  # including those that the test caisson tops of their
-  # `caisson.checks` declare. These are the categories declared for
-  # every check the caisson top gathers (`gatheredChecksOf`). Each
-  # holds `description` and `volatile`, the shape of `checkCategories`
-  # in a manifest. A category declared with different properties is
-  # refused when its entry is read, and the other entries can still be
-  # read.
+  /**
+    A caisson top's check category record, keyed by category name.
+
+    It contains the categories that the caisson top and the configurations
+    nested in it record
+    ([`checkNodesOf`](lib-caisson-integrations.md#lib.caisson.integrations.checkNodesOf)).
+    It also contains the categories that the test caisson tops in their
+    `caisson.checks` declare. These are the categories declared for
+    the checks that the caisson top gathers. Each entry is
+    `{ description; volatile; }`, the shape that a manifest's
+    `checkCategories` uses. A category declared with different
+    properties is refused when its entry is read, and the other entries
+    can be read. The flake-parts and structural caisson tops publish
+    the record in their manifest as `checkCategoryRecord`.
+
+    # Inputs
+
+    `manifest`
+
+    : The manifest of the caisson top.
+
+    # Type
+
+    ```
+    checkCategoryRecordOf :: Manifest -> AttrSet
+    ```
+
+    Each entry of the record has the shape
+    `{ description :: String; volatile :: Bool; }`.
+  */
   checkCategoryRecordOf =
     manifest:
     let

@@ -4,18 +4,8 @@
 # a `mkLib` call takes, the identity of the tree being built and where
 # it is. Each takes the location of the tree last, as a path value, so
 # a reader applied to everything before the path is a function of the
-# path.
-#
-#   roots.flake inputs ./.  the root of a flake: `path` is the path
-#                           given, and `outPath` and the revision
-#                           fields are those of `inputs.self`, from
-#                           the inputs the flake's `outputs` receives
-#   roots.git ./.           the root of a flakeless caisson top in a
-#                           git working tree: its revision when clean,
-#                           marked dirty otherwise
-#   roots.mkRoot info ./.   a root built by hand from `info`, an
-#                           attribute set that holds `outPath`,
-#                           `dirty`, and the revision fields it has
+# path. The readers `flake`, `git`, and `mkRoot` carry doc comments
+# below.
 #
 # A root is { path; outPath; dirty; rev; shortRev; revCount; dirtyRev;
 # dirtyShortRev; lastModified; lastModifiedDate; narHash; submodules; }.
@@ -95,15 +85,57 @@ let
         }) rootFields
       );
 
-  # The root of a flake: `path` as given, and `outPath`, `dirty` and the
-  # revision fields from `inputs.self`, each read when it is read. The
-  # info is built with fixed names, so building the root does not ask
-  # which attributes `self` has, and reading `path` reads nothing of
-  # `inputs`. A value that is not a set holding `self` is refused when
-  # `outPath`, `dirty`, or a revision field is read. A flake that passes
-  # its `self` in place of its `inputs` therefore gets the refusal from
-  # those fields: asking whether `self` holds `self` needs the names of
-  # the flake's outputs, and `mkLib` reads `path` while it computes them.
+  # The info is built with fixed names, so building the root does not
+  # ask which attributes `self` has. A flake that passes its `self` in
+  # place of its `inputs` gets the refusal from the fields read through
+  # `self`: asking whether `self` holds `self` needs the names of the
+  # flake's outputs, and `mkLib` reads `path` while it computes them.
+  /**
+    The root of a flake, the `root` argument that `mkLib` takes, from
+    `outputs` in the `flake.nix` in the directory `path`.
+
+    `path` is the path given. `outPath`, `dirty`, and the revision fields
+    are read from `inputs.self` when they are read, so reading `path`
+    reads nothing of `inputs`. When `inputs` is not a set that contains
+    `self`, `roots.flake` refuses it when `outPath`, `dirty`, or a
+    revision field is read. The error names `inputs.self`. The root has
+    the fields that [`roots`](lib.md#roots) describes.
+
+    The location comes from `path`, not from `self`. In a flake, `self`
+    is the outputs with the source information beside them. A Nix
+    attribute set is strict in its names, so reading any attribute of
+    `self` needs the output names. A caisson top's output names come
+    from its registries, so registries read through `self.outPath` would
+    make the outputs depend on themselves, and the evaluation would fail
+    with infinite recursion.
+
+    # Inputs
+
+    `inputs`
+
+    : The set that `outputs` receives, as in
+      `outputs = inputs@{ ... }: ...`.
+      [`pins.flake`](lib-caisson.md#lib.caisson.pins.flake) takes the
+      same set.
+
+    `path`
+
+    : The flake's directory, as a path value such as `./.`, or
+      null.
+
+    # Type
+
+    ```
+    flake :: AttrSet -> Null | Path -> AttrSet
+    ```
+
+    # Examples
+
+    ```nix
+    # flake.nix outputs
+    root = caisson.lib.caisson.roots.flake inputs ./.;
+    ```
+  */
   flake =
     inputs: path:
     let
@@ -131,6 +163,44 @@ let
       )
     ) path;
 
+  /**
+    A root built by hand, the `root` argument that `mkLib` takes, with
+    `path` and the fields that `info` gives. A root reader that caisson
+    does not ship can use `roots.mkRoot`.
+
+    The root has the fields that [`roots`](lib.md#roots) describes. Each
+    field that `info` lacks is null, except `dirty`, which is false.
+    The root leaves out every other attribute of `info`.
+    `roots.mkRoot` refuses `info` that contains no `outPath`. It also
+    refuses an `outPath` that is null when it is read, and a `path` that
+    is neither a path value nor null.
+
+    # Inputs
+
+    `info`
+
+    : The tree's source information. It contains `outPath`, and it may
+      contain `dirty` and the revision fields.
+
+    `path`
+
+    : The tree's location, as a path value, or null.
+
+    # Type
+
+    ```
+    mkRoot :: { outPath :: Path | String; ... } -> Null | Path -> AttrSet
+    ```
+
+    # Examples
+
+    ```nix
+    root = lib.caisson.roots.mkRoot {
+      outPath = src;
+      rev = "0123456789abcdef0123456789abcdef01234567";
+    } ./.;
+    ```
+  */
   mkRoot = rootOf "roots.mkRoot";
 
   # The git working tree that holds `dir`: the nearest of `dir` and the
@@ -155,19 +225,48 @@ let
     in
     up dir "";
 
-  # The root of a flakeless caisson top whose tree is in a git working
-  # tree, at the top of it or in a directory below. It needs an impure
-  # evaluation, as `nix-build` of a default.nix is, since the working
-  # tree is not locked. The whole working tree is fetched, as git
-  # tracks it, and the revision and the other fields are those of the
-  # working tree, as the `self` of a flake in a subdirectory carries
-  # them; `outPath` is the directory in the fetched tree, and `path`
-  # the directory in the working tree. A dirty working tree has no
-  # `rev`, `shortRev`, or `revCount`, as the `self` Nix gives a dirty
-  # git flake has none. A directory that is in no git
-  # working tree has no revision to name, and its root is the
-  # directory, as both `path` and `outPath`. A `dir` that is not a path
-  # value is refused, since the root's `path` is the directory.
+  /**
+    The root of a caisson top without a flake whose tree is in a git
+    working tree, the `root` argument that `mkLib` takes. The directory
+    may be the top of the working tree or a directory below it.
+
+    `roots.git` needs an impure evaluation, as `nix-build` of a
+    `default.nix` is, since the working tree is not locked. It fetches
+    the whole working tree as git tracks it, so a file that git does not
+    track is not in the copy. The revision and the other fields come
+    from the working tree, as they do in the `self` of a flake in a
+    subdirectory. `outPath` is the directory in the fetched copy, and
+    `path` is the directory in the working tree. The root has the fields
+    that [`roots`](lib.md#roots) describes.
+
+    A clean working tree gives its revision. A dirty working tree gives
+    `dirty = true` and `dirtyRev`, and its `rev`, `shortRev`, and
+    `revCount` are null, since a dirty git flake's `self` has none of
+    them. For a directory outside any git working tree,
+    `roots.git` gives the directory as both `path` and `outPath`, with no
+    revision. `roots.git` refuses a value that is not a path value. It
+    also refuses a directory that contains no file git tracks, and that
+    error asks for `git add`.
+
+    # Inputs
+
+    `dir`
+
+    : The caisson top's directory, as a path value such as `./.`.
+
+    # Type
+
+    ```
+    git :: Path -> AttrSet
+    ```
+
+    # Examples
+
+    ```nix
+    # a caisson top without a flake, in a git working tree
+    root = caisson.lib.caisson.roots.git ./.;
+    ```
+  */
   git =
     dir:
     let

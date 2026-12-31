@@ -168,12 +168,128 @@
               checkCategoryRecord = final.caisson.integrations.checkCategoryRecordOf manifest;
             };
           };
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.children.structural.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top. The integration
-        # wraps no ecosystem, so there is no `ecosystemSrc` here.
+        /**
+          Builds a structural configuration, which groups other
+          configurations or serves as a caisson top that only exports
+          registry entries.
+
+          `mkConfiguration` returns a configuration, an attribute set
+          whose `type` is the integration, called with
+          `{ name, parent }`. It is built with
+          [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration).
+          The parent that declares it under
+          `caisson.children.structural.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a caisson top. Nothing is
+          evaluated until the manifest is read.
+
+          caisson evaluates these modules with `evalModules`, over the
+          library that the current evaluation runs on:
+
+          - the framework module, which is each `core` in the class and
+            the caisson `core`, read through the integration closure;
+          - the selected structural modules;
+          - the config module.
+
+          When `configModule` is null, the config module is the
+          configuration registered under the configuration name,
+          `lib.caisson.configs.structural.<name>`. A nested structural
+          configuration has no config module when nothing is registered
+          under its name. A structural caisson top has no config module
+          when nothing is registered for the structural integration.
+          Where configurations are registered for it, a caisson top whose
+          name matches none of them is refused, and the error lists them.
+
+          The configuration manifest contains:
+
+          - `value`, the evaluation result as `evalModules` returns it
+            (`config`, `options`);
+          - `outputs.exports`, which is `caisson.exports`: the
+            `libOverlays`, `modules`, `pkgOverlays`, `evalDataDirs`, and
+            `sourceDirs` that the selectors chose, the nested
+            configurations that it exports as `configurations`, and the
+            checks that `caisson.exportedChecks` selects as `checks`;
+          - `children`, the child configurations.
+
+          The integration wraps no ecosystem, so it takes no
+          `ecosystemSrc`.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The top-level module of the configuration. When it is null,
+            the configuration registered under the configuration name, if
+            any. Further modules of the class come from `moduleImports`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : The package set that the configurations nested in this one
+            run on: a function that receives the package sets available
+            for each, by package config name, and returns the set to run
+            on. A configuration nested in it runs on that set unless it
+            or a configuration between them selects another.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection over `lib.caisson.modules.structural`, a
+            function of the library that the configuration is evaluated
+            with. It replaces the class's default selection, which is
+            every entry named `default` followed by what the
+            configurations above added.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : A selection added to that selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the class's default
+            selection, matched by registry key, such as
+            `lib: [ lib.caisson.modules.structural.<name> ]`. Listing a
+            module that the default selection does not contain is not an
+            error. It removes nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The tags of the configuration, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing from
+            `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+
+          # Examples
+
+          ```nix
+          {
+            caisson.children.structural.group =
+              lib.caisson.structural.mkConfiguration { };
+          }
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
@@ -212,10 +328,73 @@
             excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special argument caisson supplies,
-        # `lib`, which it may not name.
+        /**
+          The variant of
+          [`mkConfiguration`](lib.md#lib.caisson.structural.mkConfiguration)
+          that also takes `ecosystemArgs`, the arguments of the
+          `evalModules` call merged over the composed call last
+          (`class`, `modules`). Its `specialArgs` are added to `lib`,
+          the special argument that caisson supplies. A special argument
+          named `lib` is refused.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : Merged over the composed `evalModules` call, last.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
