@@ -4306,6 +4306,30 @@ in
           };
       };
 
+      # A call that gives `projects = null` lists no projects, through
+      # `lib.caisson.mkLib` and through `lib.caisson-core.mkLib` alike.
+      # The default list applies only to a call that leaves `projects`
+      # out.
+      "test: a call that gives projects = null lists no projects through either mkLib" = {
+        expr =
+          let
+            projectsOf =
+              mkLib:
+              (mkLib {
+                dependencies = mockDependencies;
+                projects = null;
+              }).caisson-core.libManifest.projects;
+          in
+          {
+            caisson = projectsOf lib.caisson.mkLib;
+            core = projectsOf lib.caisson-core.mkLib;
+          };
+        expected = {
+          caisson = { };
+          core = { };
+        };
+      };
+
       # A `lib.caisson.mkLib` call that leaves `projects` out lists
       # caisson, the dependency named `caisson`. Where `dependencies`
       # has no `caisson`, reading the library raises an error that says
@@ -11661,6 +11685,49 @@ in
           in
           pinCount { dependencies = null; } == pinCount { };
         expected = true;
+      };
+
+      # `mkModuleConfiguration` takes `dependencies = null`, its
+      # default, as it takes no `dependencies`, at the caisson top.
+      "test: mkModuleConfiguration given dependencies = null at the caisson top evaluates as without it" =
+        {
+          expr =
+            let
+              pinNames =
+                args:
+                builtins.attrNames
+                  (dependenciesLib.caisson-core.finalizeTop (
+                    dependenciesLib.caisson.integrations.mkModuleConfiguration (
+                      {
+                        type = "probe";
+                        evaluate = _: { value = { }; };
+                      }
+                      // args
+                    )
+                  )).dependencies;
+            in
+            pinNames { dependencies = null; } == pinNames { };
+          expected = true;
+        };
+
+      # A nested configuration given `dependencies = null` adds no
+      # dependencies, so its manifest records no `shadowedDependencies`.
+      "test: mkModuleConfiguration nested with dependencies = null records no shadowedDependencies" = {
+        expr =
+          (dependenciesLib.caisson-core.finalizeTop (
+            dependenciesLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                caisson.children.structural.inner = dependenciesLib.caisson.integrations.mkModuleConfiguration {
+                  type = "structural";
+                  evaluate = _: { value = { }; };
+                  dependencies = null;
+                };
+              };
+            }
+          )).children.structural.inner
+            ? shadowedDependencies;
+        expected = false;
       };
     };
 
