@@ -14,12 +14,14 @@
 # `caisson/caisson-facter-hardware` in a flake that lists caisson in
 # `projects`.
 #
-# The nearest disk layouts nested in a facter configuration are
-# on its hardware too. This module adds caisson's caisson-disko module
-# `caisson-facter-hardware`, which gives a layout the facter report as
-# `facter.report`, to the modules that such a layout imports by
-# default. A layout that passes `moduleImports` lists
-# `caisson/caisson-facter-hardware` itself.
+# The nearest disk layouts nested in a facter configuration, with no
+# NixOS configuration between them, are on its hardware too. This
+# module adds caisson's caisson-disko module `caisson-facter-hardware`,
+# which gives a layout the facter report as `facter.report`, to the
+# modules that such a layout imports by default. A layout nested in a
+# NixOS configuration, such as the disk of an image or a guest, is not
+# on that hardware and does not get it. A layout that passes
+# `moduleImports` lists `caisson/caisson-facter-hardware` itself.
 #
 # `closure-lib` is the library of caisson, where both
 # `caisson-facter-hardware` modules are registered under that name, in
@@ -33,6 +35,18 @@
 
   caisson.forNearestChildren.extraDefaultModuleImports = {
     nixos = _lib: [ closure-lib.caisson.modules.nixos.caisson-facter-hardware ];
-    caisson-disko = _lib: [ closure-lib.caisson.modules.caisson-disko.caisson-facter-hardware ];
+    # A layout nested in a NixOS configuration describes another disk,
+    # such as the disk of an image or a guest.
+    caisson-disko =
+      lib:
+      if
+        (lib.caisson.integrations.nearestOf [
+          "caisson-facter"
+          "nixos"
+        ] lib.caisson-core.evalManifest).type == "caisson-facter"
+      then
+        [ closure-lib.caisson.modules.caisson-disko.caisson-facter-hardware ]
+      else
+        [ ];
   };
 }
