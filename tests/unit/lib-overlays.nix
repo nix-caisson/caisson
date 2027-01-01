@@ -113,6 +113,28 @@ let
   missingArgument = fn: argumentError fn "without required";
   unexpectedArgument = fn: argumentError fn "with unexpected";
 
+  # `allowUnfree` of the package config `probe`, constructed with
+  # `args` in a library whose nixpkgsConfig registry holds `default`,
+  # which sets it, and whose structural registry holds `site`.
+  packageConfigUnfree =
+    args:
+    (mkTestLib {
+      dependencies = mockDependencies // {
+        inherit (inputs) nixpkgs;
+      };
+      systems = [ "x86_64-linux" ];
+      libOverlays = _lib: {
+        nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+      };
+      modules = lib: {
+        nixpkgsConfig.default = lib.caisson.nixpkgs.mkModule ({ ... }: { allowUnfree = true; });
+        structural.site = lib.caisson.structural.mkModule ({ ... }: { });
+      };
+      pkgSets = lib: {
+        probe = lib.caisson.nixpkgs.mkConfiguration ({ configModule = { }; } // args);
+      };
+    }).caisson-core.libManifest.pkgSets.probe.config.allowUnfree;
+
   # Package configs for a composition whose package sets are stand-in
   # values: `pkgSets` on mkLib, declaring a config per name whose set
   # for each system is the value given under that system.
@@ -1616,29 +1638,74 @@ in
       };
     };
 
-    # A package config refuses an exclusion with no registry key, as
-    # the other integrations do.
+    # A package config makes its selection as every integration does
+    # (`moduleImportsOf`), with the same refusals. An exclusion with no
+    # registry key is refused whether `moduleImports` is given or not.
     "test: a package config refuses an inline module among its exclusions" = {
-      expr =
-        (mkTestLib {
-          dependencies = mockDependencies // {
-            inherit (inputs) nixpkgs;
-          };
-          systems = [ "x86_64-linux" ];
-          libOverlays = _lib: {
-            nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
-          };
-          pkgSets = lib: {
-            probe = lib.caisson.nixpkgs.mkConfiguration {
-              configModule = { };
-              excludedDefaultModuleImports = _lib: [ { } ];
-            };
-          };
-        }).caisson-core.libManifest.pkgSets.probe.config.allowUnfree;
+      expr = packageConfigUnfree { excludedDefaultModuleImports = _lib: [ { } ]; };
       expectedError = {
         type = "ThrownError";
-        msg = "[^.]caisson\\.nixpkgs: the exclusions from the default selection of the nixpkgsConfig\\s+class hold a module with no registry key, given in `excludedDefaultModuleImports`\\s+of the package config `probe`\\.";
+        msg = "The exclusions from the default selection of the nixpkgsConfig class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`, in `[^`]*` at line number [0-9]+\\.";
       };
+    };
+
+    "test: a package config refuses an inline module among its exclusions beside moduleImports" = {
+      expr = packageConfigUnfree {
+        moduleImports = lib: [ lib.caisson.modules.nixpkgsConfig.default ];
+        excludedDefaultModuleImports = _lib: [ { } ];
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "The exclusions from the default selection of the nixpkgsConfig class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`, in `[^`]*` at line number [0-9]+\\.";
+      };
+    };
+
+    "test: a package config refuses a registered module of another class in moduleImports" = {
+      expr = packageConfigUnfree { moduleImports = lib: [ lib.caisson.modules.structural.site ]; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "a nixpkgsConfig configuration, in `[^`]*` at line number [0-9]+: `moduleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixpkgsConfig`\\.";
+      };
+    };
+
+    "test: a package config refuses a registered module of another class in extraModuleImports" = {
+      expr = packageConfigUnfree { extraModuleImports = lib: [ lib.caisson.modules.structural.site ]; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "a nixpkgsConfig configuration, in `[^`]*` at line number [0-9]+: `extraModuleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixpkgsConfig`\\.";
+      };
+    };
+
+    "test: a package config refuses a moduleImports that returns no list" = {
+      expr = packageConfigUnfree { moduleImports = _lib: 3; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "a nixpkgsConfig configuration, in `[^`]*` at line number [0-9]+: `moduleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `moduleImports = lib: \\[ lib\\.caisson\\.modules\\.nixpkgsConfig\\.<name> \\];`,\\s+but it returned an int\\.";
+      };
+    };
+
+    "test: a package config refuses a moduleImports given as a list" = {
+      expr = packageConfigUnfree { moduleImports = [ ]; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "a nixpkgsConfig configuration, in `[^`]*` at line number [0-9]+: `moduleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `moduleImports = lib: \\[ lib\\.caisson\\.modules\\.nixpkgsConfig\\.<name> \\];`,\\s+but got a list\\.";
+      };
+    };
+
+    "test: a package config refuses an excludedDefaultModuleImports that returns no list" = {
+      expr = packageConfigUnfree { excludedDefaultModuleImports = _lib: 3; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "a nixpkgsConfig configuration, in `[^`]*` at line number [0-9]+: `excludedDefaultModuleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `excludedDefaultModuleImports = lib: \\[ lib\\.caisson\\.modules\\.nixpkgsConfig\\.<name> \\];`,\\s+but it returned an int\\.";
+      };
+    };
+
+    "test: a package config adds extraModuleImports to its default selection" = {
+      expr = packageConfigUnfree {
+        excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.default ];
+        extraModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.default ];
+      };
+      expected = true;
     };
 
     # A package config records no declaration, so its entry point
@@ -1685,6 +1752,79 @@ in
         in
         valueOf "explicitNull" == valueOf "omitted";
       expected = true;
+    };
+
+    # `ecosystemArgs.config` replaces the config the config module
+    # evaluates, and is evaluated as nixpkgs evaluates its `config`
+    # argument, so the set gets the options `config.nix` declares.
+    "test: a package config evaluates the config of its ecosystemArgs" = {
+      expr =
+        let
+          set =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                inherit (inputs) nixpkgs;
+              };
+              systems = [ "x86_64-linux" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgSets = lib: {
+                probe = lib.caisson.nixpkgs.mkConfigurationWithEcosystemArgs {
+                  configModule = { };
+                  ecosystemArgs.config.allowUnfree = true;
+                };
+              };
+            }).caisson-core.libManifest.pkgSets.probe.children.nixpkgs.x86_64-linux;
+        in
+        {
+          allowUnfree = set.value.config.allowUnfree;
+          contentAddressedByDefault = set.value.config.contentAddressedByDefault;
+          inherit (set) replacedArgs;
+        };
+      expected = {
+        allowUnfree = true;
+        contentAddressedByDefault = false;
+        replacedArgs = [ "config" ];
+      };
+    };
+
+    # `ecosystemArgs.overlays` replaces the package overlays the config
+    # selects, so the manifests record none, and the set manifest
+    # records the replaced argument.
+    "test: a package config whose ecosystemArgs replaces overlays records no package overlays" = {
+      expr =
+        let
+          config =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                nixpkgs = ./nixpkgs-stub;
+              };
+              systems = [ "x86_64-linux" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgOverlays = lib: {
+                default = lib.caisson-core.mkPkgOverlay ({ ... }: { overlay = _final: _prev: { }; });
+              };
+              pkgSets = lib: {
+                probe = lib.caisson.nixpkgs.mkConfigurationWithEcosystemArgs {
+                  configModule = { };
+                  ecosystemArgs.overlays = [ ];
+                };
+              };
+            }).caisson-core.libManifest.pkgSets.probe;
+          set = config.children.nixpkgs.x86_64-linux;
+        in
+        {
+          inherit (config) pkgOverlays;
+          inherit (set) entries replacedArgs;
+        };
+      expected = {
+        pkgOverlays = [ ];
+        entries = [ ];
+        replacedArgs = [ "overlays" ];
+      };
     };
 
     # A selection that returns null and a `defaultEcosystemSrc` entry

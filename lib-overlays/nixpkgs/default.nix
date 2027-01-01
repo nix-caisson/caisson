@@ -385,52 +385,25 @@
         { name, parent }:
         let
           lib = final;
+          # The manifest of the lib, which the package config is
+          # declared on, naming the package config for the messages.
+          libManifest = (final.caisson-core.libManifest or { }) // {
+            type = "nixpkgs";
+            inherit name;
+          };
           src = toString (resolveEcosystemSrc {
             explicit = args.ecosystemSrc or null;
-            # The manifest of the lib, which the package config is
-            # declared on, naming the package config for the messages.
-            manifest = (final.caisson-core.libManifest or { }) // {
-              type = "nixpkgs";
-              inherit name;
-            };
+            manifest = libManifest;
           });
           registry = lib.caisson.modules.nixpkgsConfig or { };
-          # The selection over the registry: `moduleImports` and
-          # `extraModuleImports` are functions of the lib the config is
-          # declared under, and the default is every entry named
-          # `default`, less the entries `excludedDefaultModuleImports`
-          # selects, matched by the key of the registry entry.
-          excluded =
-            if (args.excludedDefaultModuleImports or null) == null then
-              [ ]
-            else
-              args.excludedDefaultModuleImports lib;
-          hasRegistryKey = module: builtins.isAttrs module && final.hasPrefix "modules." (module.key or "");
-          excludedKeys = builtins.map (module: module.key) (builtins.filter hasRegistryKey excluded);
-          # Guard: an exclusion is matched by registry key, so a module
-          # with no registry key, an inline module, is refused, as the
-          # other integrations refuse it. A `refusalModule` stands in
-          # the evaluation of the config, so the sets built from it fail.
-          refusedExclusions =
-            if builtins.all hasRegistryKey excluded then
-              [ ]
-            else
-              [
-                (selection.refusalModule ''
-                  caisson.nixpkgs: the exclusions from the default selection of the nixpkgsConfig
-                  class hold a module with no registry key, given in `excludedDefaultModuleImports`
-                  of the package config `${name}`. An exclusion is matched by registry key, so it
-                  names registry entries alone, as `lib.caisson.modules.nixpkgsConfig.<name>`.
-                '')
-              ];
-          moduleImports =
-            if (args.moduleImports or null) == null then
-              builtins.filter (module: !(builtins.elem (module.key or null) excludedKeys)) (
-                selection.defaultModuleImports registry
-              )
-              ++ refusedExclusions
-            else
-              args.moduleImports lib;
+          # The selection over the registry, as every integration makes
+          # it (`moduleImportsOf`): `moduleImports`, `extraModuleImports`,
+          # and `excludedDefaultModuleImports`, with their class, shape,
+          # and inline-exclusion refusals.
+          moduleImports = selection.moduleImportsOf "nixpkgsConfig" {
+            inherit lib;
+            manifest = libManifest;
+          } args registry;
           # The config's module: the module passed, else the configuration
           # registered under the config's name
           # (`configs/nixpkgs/<name>`). The config `default` has no
@@ -454,7 +427,6 @@
             ]
             ++ selection.coreModules registry
             ++ moduleImports
-            ++ (if (args.extraModuleImports or null) == null then [ ] else args.extraModuleImports lib)
             ++ (if configModule == null then [ ] else [ configModule ]);
           };
           caissonConfig = configEval.config.caisson.nixpkgs;
@@ -485,6 +457,10 @@
           appliedPkgOverlays =
             corePkgOverlays parent ++ caissonConfig.overlays ++ caissonConfig.extraOverlays;
           ecosystemArgs = if (args.ecosystemArgs or null) == null then { } else args.ecosystemArgs;
+          # The package overlays the sets apply: those the config
+          # selects, or none when `ecosystemArgs.overlays` replaces them.
+          recordedPkgOverlays =
+            if ecosystemArgs ? overlays then [ ] else builtins.map (entry: entry.key) appliedPkgOverlays;
 
           # The set of this package config for `system`, as a manifest.
           # With `trace`, the set is built on its lib with
@@ -517,7 +493,17 @@
                 childless = false;
                 children = { };
                 inherit system;
-                entries = builtins.map (entry: entry.key) appliedPkgOverlays;
+                entries = recordedPkgOverlays;
+                # The composed arguments that `ecosystemArgs` replaces.
+                replacedArgs = builtins.attrNames (
+                  builtins.intersectAttrs ecosystemArgs {
+                    lib = null;
+                    localSystem = null;
+                    system = null;
+                    config = null;
+                    overlays = null;
+                  }
+                );
                 # The names of the namespaces of the lib the config is
                 # declared under (`namespacesOf`).
                 namespaces = final.caisson.integrations.namespacesOf final;
@@ -534,7 +520,13 @@
                 localSystem = { inherit system; };
                 inherit config overlays;
               }
-              // ecosystemArgs;
+              // ecosystemArgs
+              // (
+                if ecosystemArgs ? config then
+                  { config = evaluateConfig src setArgs.lib ecosystemArgs.config; }
+                else
+                  { }
+              );
               pkgs = instantiate src setArgs;
             in
             setManifest;
@@ -576,7 +568,7 @@
                   libraries = packageSetNames src;
                 };
             };
-            pkgOverlays = builtins.map (entry: entry.key) appliedPkgOverlays;
+            pkgOverlays = recordedPkgOverlays;
             value = configEval;
             inherit config;
             children.nixpkgs = final.genAttrs systems (setFor {
@@ -737,7 +729,14 @@
           [`mkConfiguration`](lib.md#lib.caisson.nixpkgs.mkConfiguration)
           that also takes `ecosystemArgs`, merged into each instantiation
           of a package set over the composed arguments, last, such as
-          `crossSystem`, `crossOverlays`, and `stdenvStages`.
+          `crossSystem`, `crossOverlays`, and `stdenvStages`. A key given
+          there replaces the composed one. `overlays` replaces the package
+          overlays the config selects and the project's scope
+          `pkgs.<project>`. `config` replaces the config that the config
+          module evaluates, and is evaluated as nixpkgs evaluates its
+          `config` argument. `localSystem` or `system` builds another
+          platform under the key of each system. `lib` replaces the lib
+          that caisson builds the set on.
 
           # Inputs
 
@@ -765,7 +764,8 @@
 
           `ecosystemArgs` (Null | AttrSet; default `null`)
 
-          : Merged into each instantiation, last.
+          : Merged into each instantiation, last, replacing the composed
+            key of the same name.
 
           # Type
 
@@ -1074,10 +1074,13 @@
             package overlay. The overlay merges the scope under the attribute
             `name`, over what an earlier overlay put there.
 
-            The function takes `callPackage`, or named arguments from
-            `{ callPackage, lib }`, and gets the ones it names. `lib` is
-            the composed library, so the function gets the sources that
-            the composition pins as `lib.caisson.dependencies.<name>`.
+            The function takes `callPackage`, or an attribute set pattern
+            that names `callPackage`, `lib`, or both, and gets the ones it
+            names. A pattern that names neither, such as `{ ... }:`, is
+            called with `callPackage` and fails, since Nix cannot tell it
+            from a function of one argument. `lib` is the composed
+            library, so the function gets the sources that the
+            composition pins as `lib.caisson.dependencies.<name>`.
 
             # Inputs
 
