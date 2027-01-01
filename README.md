@@ -24,9 +24,10 @@
 
 caisson is a Nix library for declaring configurations nested inside one
 another and publishing them as outputs. A project's top configuration
-is the configuration that its `mkTopConfiguration` call evaluates, and
-every other configuration of the project is nested in it. The
-top configuration can declare NixOS,
+is the configuration that its `mkTopConfiguration` call evaluates.
+Every configuration other than a package config is nested in the top
+configuration. A package config is declared in `mkLib`'s `pkgSets`,
+and its parent is the library. The top configuration can declare NixOS,
 nix-darwin, home-manager, system-manager, hjem, colmena, disko,
 microvm.nix, terranix, nvf, nixvim, and other configurations. Each of
 those can declare more configurations. A colmena configuration holds
