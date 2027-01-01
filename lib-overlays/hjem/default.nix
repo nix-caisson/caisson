@@ -10,8 +10,9 @@
 # own `evalModules` over hjem's user module, `modules/common/user.nix`,
 # with the arguments hjem's OS modules give it: hjem's library as
 # `hjem-lib`, the user's name as `name`, the package set as `pkgs`, and
-# the evaluated options of the NixOS, nix-darwin or system-manager
-# configuration above it, if any, as `osConfig`. The user's name is the
+# the `config` of the NixOS, nix-darwin, or system-manager
+# configuration above it, if any, as `osConfig`, with its `options` as
+# `osOptions`. The user's name is the
 # attribute name of the configuration (`alice` for
 # `caisson.children.hjem.alice`), unless a module of the
 # configuration sets `user`.
@@ -22,7 +23,8 @@
 # schema, and `packages`. The configuration is published as
 # `hjemConfigurations.<name>` with `manifest` and `packages`, which
 # `hjem standalone switch --flake` evaluates. A failed assertion of the
-# user fails every output.
+# user fails `manifest`, `manifestFile`, `packages`, and the
+# activations built from them.
 #
 # `standaloneActivationPackage` activates the configuration on its own.
 # Its `activate` checks for drift against the configurations above it
@@ -270,8 +272,9 @@
           );
           inherit (value) config;
 
-          # Every output fails with the messages of the user's failed
-          # assertions, and carries its warnings.
+          # `manifest` and `packages`, and every output built from them,
+          # fail with the messages of the user's failed assertions, and
+          # carry its warnings.
           failed = builtins.map (assertion: assertion.message) (
             builtins.filter (assertion: !assertion.assertion) config.assertions
           );

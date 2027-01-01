@@ -29,9 +29,9 @@ in
 
       The option holds the check categories this configuration declares,
       by name. A category declared by the top configuration, or by any
-      configuration nested in the top configuration other than a package
-      config, a deferred configuration, or a configuration nested in a
-      deferred configuration, is declared for every check the top
+      configuration nested in the top configuration other than a
+      deferred configuration or a configuration nested in a deferred
+      configuration, is declared for every check the top
       configuration gathers (see
       [Deferred configurations](lib.md#deferred-configurations)). So
       is a category that the test top configuration of an enabled
