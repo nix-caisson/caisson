@@ -387,7 +387,12 @@
                 explicit = settings.ecosystemSrc or null;
                 inherit manifest;
               };
-              modules = moduleList;
+              # NixOps4's component modules are recorded as modules of
+              # the NixOps4 source.
+              modules = final.caisson.integrations.inEcosystem {
+                name = "nixops4";
+                inherit src;
+              } moduleList;
               # The finalized members, by integration and then name, so
               # the manifest holds their manifests.
               children = final.filterAttrs (_: members: members != { }) {
