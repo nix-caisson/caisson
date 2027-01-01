@@ -10,17 +10,18 @@
 # nix-darwin module.
 #
 # A nix-darwin configuration adds this module to the modules that the
-# home-manager configurations nested in that nix-darwin configuration
-# import by default.
-# caisson's `default` darwin module does that, through
-# `caisson.forChildren`. A home-manager configuration that passes
+# home-manager configurations declared in it import by default, through
+# structural configurations and not through a NixOS or system-manager
+# configuration. caisson's `default` darwin module does that, through
+# `caisson.forDirectChildren`. A home-manager configuration that passes
 # `moduleImports` selects its modules itself, and gets this module only
 # if it lists it.
 #
-# The module reads the nix-darwin configuration through the manifest of
-# the home-manager configuration, so it can only be imported by a
-# home-manager configuration that has a nix-darwin configuration above
-# it.
+# The module reads the nearest NixOS, nix-darwin, or system-manager
+# configuration above the home-manager configuration through its
+# manifest, as the activation of the home-manager configuration finds
+# it. It sets its options only when that configuration is a nix-darwin
+# configuration.
 { ... }:
 # `lib` is the library of the home-manager configuration, and `config`
 # holds the evaluated options of the home-manager configuration.
@@ -31,11 +32,21 @@
   ...
 }:
 let
-  # The evaluated options of the parent nix-darwin configuration of the
-  # home-manager configuration. They come from the result of the
-  # childless evaluation of the nix-darwin configuration, which leaves
-  # out the configurations nested in the nix-darwin configuration.
-  parentConfig = lib.caisson.evalManifest.nearest.nix-darwin.value.config;
+  # The nearest NixOS, nix-darwin, or system-manager configuration above
+  # the home-manager configuration, and whether it is a nix-darwin
+  # configuration.
+  parent = lib.caisson.integrations.nearestOf [
+    "nixos"
+    "nix-darwin"
+    "system-manager"
+  ] lib.caisson.evalManifest;
+  onDarwin = parent != null && parent.type == "nix-darwin";
+
+  # The evaluated options of that nix-darwin configuration. They come
+  # from the result of the childless evaluation of the nix-darwin
+  # configuration, which leaves out the configurations nested in the
+  # nix-darwin configuration.
+  parentConfig = parent.value.config;
 
   # The account of the user of the home-manager configuration, when the
   # nix-darwin configuration declares one.
@@ -56,9 +67,12 @@ let
       "sets no home directory in `users.users.${config.home.username}.home`, which nix-darwin leaves at `null`"
     else
       null;
+
+  # The name of this module, which opens its refusal.
+  context = "caisson's `darwin-parent` home-manager module";
 in
 {
-  config = lib.mkMerge [
+  config = lib.mkIf onDarwin (lib.mkMerge [
     {
       # home-manager reads this option to tell that the home-manager
       # configuration is activated by its parent configuration.
@@ -88,7 +102,7 @@ in
     # activation module refuses that home-manager configuration.
     (lib.mkIf (missing != null) {
       home.homeDirectory = lib.mkDefault (
-        throw "caisson: the home-manager configuration of `${config.home.username}` is nested in a nix-darwin configuration that ${missing}."
+        throw "${context}: the home-manager configuration of `${config.home.username}` is nested in a nix-darwin configuration that ${missing}."
       );
     })
 
@@ -102,5 +116,5 @@ in
     (lib.mkIf (options.programs ? home-manager && config.programs.home-manager.enable) {
       home.packages = [ config.programs.home-manager.package ];
     })
-  ];
+  ]);
 }

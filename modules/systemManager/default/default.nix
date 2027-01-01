@@ -10,9 +10,10 @@
 # caisson's `default` NixOS
 # module does for a NixOS configuration:
 #
-# - `./caisson/forChildren.nix` gives each home-manager configuration
-#   the home-manager module `nixos-parent` and each hjem
-#   configuration the hjem module `nixos-parent`, which set
+# - `./caisson/forDirectChildren.nix` gives each home-manager
+#   configuration declared in it the home-manager module
+#   `nixos-parent` and each hjem configuration declared in it the hjem
+#   module `nixos-parent`, which set
 #   the options that come from the account of the user that the
 #   system-manager configuration declares.
 # - The registered modules `home-manager-activation` and

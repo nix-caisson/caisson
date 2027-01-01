@@ -12,15 +12,16 @@
 #
 # The registered module `hjem-activation` activates the hjem
 # configurations nested in the NixOS configuration, and
-# `./caisson/forChildren.nix` gives each of them the hjem module
-# `nixos-parent`, which sets the user's home directory from the account
+# `./caisson/forDirectChildren.nix` gives each one declared in it the
+# hjem module `nixos-parent`, which sets the user's home directory from the account
 # the NixOS configuration declares.
 #
 # It also holds what a NixOS configuration does for the home-manager
 # configurations nested in the NixOS configuration, in these parts:
 #
-# - `./caisson/forChildren.nix` gives each of those home-manager
-#   configurations the home-manager module `nixos-parent`, which sets
+# - `./caisson/forDirectChildren.nix` gives each of those home-manager
+#   configurations declared in it the home-manager module
+#   `nixos-parent`, which sets
 #   the options of the home-manager configuration that come from the
 #   NixOS configuration.
 # - The registered module `home-manager-activation` writes the
