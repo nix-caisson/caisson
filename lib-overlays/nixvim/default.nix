@@ -49,7 +49,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nixvim.mkConfiguration";
+      context = "caisson.nixvim";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -138,7 +138,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.nixvim.mkConfigurationWithEcosystemArgs";
+                context = "caisson.nixvim";
               }
               {
                 lib = nixvimLib;

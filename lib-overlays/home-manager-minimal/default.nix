@@ -33,7 +33,7 @@
       # `caisson.children.home-manager` and published where
       # home-manager configurations are.
       configuration = over.configuration {
-        context = "lib.caisson.home-manager-minimal.mkConfiguration";
+        context = "caisson.home-manager-minimal";
         minimal = true;
         integration = "home-manager-minimal";
       };

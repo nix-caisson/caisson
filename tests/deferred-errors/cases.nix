@@ -166,11 +166,9 @@ let
     };
 
   # The start of the refusal of `lib` in `ecosystemArgs.specialArgs`
-  # that names the entry point of `integration`. It is built here, so
+  # that names the integration `integration`. It is built here, so
   # the code that an error shows around a case's `value` leaves it out.
-  nixops4LibRefusal =
-    integration:
-    "lib.caisson.${integration}.mkConfigurationWithEcosystemArgs: `ecosystemArgs.specialArgs` names `lib`";
+  nixops4LibRefusal = integration: "caisson.${integration}: `ecosystemArgs.specialArgs` names `lib`";
 
   # A composite module whose resource `reader` reads the output
   # `stdout` of its member `source`.
@@ -558,14 +556,15 @@ in
     message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`.";
   };
 
-  # The refusal of a source of another ecosystem names the integration
-  # whose constructor made the configuration, as `caisson.<name>`, for
-  # the integrations that read their ecosystem through another one:
-  # disko through caisson-disko, colmena through caisson-colmena, and
-  # the nixops4 integrations through caisson-nixops4-resource. The
-  # NixOps4 source is the source of another ecosystem for disko and
-  # colmena, and the stub hjem source for NixOps4. A message that
-  # `lib.caisson.<name>:` would also contain starts with `error: `.
+  # The refusal of a source of another ecosystem opens with
+  # `caisson.<name>`, the integration whose constructor made the
+  # configuration. disko reads its ecosystem through caisson-disko,
+  # colmena through caisson-colmena, and the nixops4 integrations
+  # through caisson-nixops4-resource, so each is checked beside the
+  # integration it reads through. The NixOps4 source is the source of
+  # another ecosystem for disko and colmena, and the stub hjem source
+  # for NixOps4. A `message` that starts with `error: ` matches the
+  # refusal from its first word.
   # Each `message` stands two lines above `value`, so the code that
   # the error shows around `value` leaves the message out.
   diskoSourceOfTheWrongKind = {
@@ -901,7 +900,7 @@ in
 
   # A system-manager configuration refuses a special argument caisson
   # supplies and `overlays` in `ecosystemArgs`, with a message that
-  # names the entry point that takes `ecosystemArgs`. The
+  # names the system-manager integration. The
   # configuration's checks fail with the refusal, and the stub sources
   # evaluate no further than that.
   systemManagerSpecialArgsRefusal = {
@@ -913,7 +912,7 @@ in
           ecosystemArgs.specialArgs.lib = lib;
         }
       )).checks;
-    message = "lib.caisson.system-manager.mkConfigurationWithEcosystemArgs: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+    message = "caisson.system-manager: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
   };
   systemManagerOverlaysRefusal = {
     value =
@@ -924,7 +923,7 @@ in
           ecosystemArgs.overlays = [ (_final: _prev: { }) ];
         }
       )).checks;
-    message = "lib.caisson.system-manager.mkConfigurationWithEcosystemArgs: the system-manager configuration `box` for ${system} passes `overlays` in `ecosystemArgs`";
+    message = "caisson.system-manager: the system-manager configuration `box` for ${system} passes `overlays` in `ecosystemArgs`";
   };
 
   # A nixops4 root that names `lib` in `ecosystemArgs.specialArgs` is
@@ -1024,7 +1023,7 @@ in
           ecosystemArgs.extraSpecialArgs.foo = "bar";
         }
       )).checks;
-    message = "lib.caisson.system-manager.mkConfigurationWithEcosystemArgs: the system-manager configuration `box` for ${system} passes `extraSpecialArgs` in `ecosystemArgs`";
+    message = "caisson.system-manager: the system-manager configuration `box` for ${system} passes `extraSpecialArgs` in `ecosystemArgs`";
   };
   systemManagerExtraSpecialArgsPkgsRefusal = {
     value =

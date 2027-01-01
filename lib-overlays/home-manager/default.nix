@@ -101,8 +101,8 @@
           mkHmLib declaredSrc final
         else
           throw ''
-            lib.hm: this composition declares no home-manager. Return a
-            `home-manager` from the `defaultEcosystemSrc` function of the mkLib
+            caisson.home-manager: `lib.hm` is read, and this composition declares no
+            home-manager. Return a `home-manager` from the `defaultEcosystemSrc` function of the mkLib
             call, or pin a source named `home-manager` in the `dependencies`
             passed to mkLib; a configuration
             that names its home-manager through `ecosystemSrc` runs on the
@@ -348,7 +348,7 @@
           special =
             integrations.ecosystemSpecialArgsOf
               {
-                context = "${context}WithEcosystemArgs";
+                inherit context;
                 attr = "extraSpecialArgs";
               }
               (
@@ -431,9 +431,10 @@
 
         The first argument is an attribute set with these attributes:
 
-        `context` (String; default `"lib.caisson.home-manager.mkConfiguration"`)
+        `context` (String; default `"caisson.home-manager"`)
 
-        : The entry point that the refusals name.
+        : The integration, as `caisson.<namespace>`, that opens the
+          refusals.
 
         `minimal` (Bool; default `false`)
 
@@ -478,7 +479,7 @@
       */
       compose =
         {
-          context ? "lib.caisson.home-manager.mkConfiguration",
+          context ? "caisson.home-manager",
           minimal ? false,
           integration ? "home-manager",
         }:

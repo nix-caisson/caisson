@@ -28,8 +28,8 @@ in
     `pkgSetsForSystem` returns the package configs in the manifest's
     `pkgSets`, each as its package set for `system`. A package config that
     builds no package set for `system` fails only when the
-    configuration selects it or reads it by name. Its error names the
-    entry point `context` and the configuration `what`.
+    configuration selects it or reads it by name. Its error opens with
+    `context` and names the configuration `what`.
     [`pkgSetOf`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetOf)
     selects from these sets.
 
@@ -39,7 +39,7 @@ in
 
     `context` (String; _required_)
 
-    : The entry point that was called, which the error names.
+    : The integration, as `caisson.<namespace>`, which opens the error.
 
     `what` (String; _required_)
 
@@ -71,14 +71,14 @@ in
 
     # Examples
 
-    With `context = "lib.caisson.nixos.mkConfiguration"` and
+    With `context = "caisson.nixos"` and
     ``what = "the NixOS configuration `builder-arm` for aarch64-linux"``,
     a package config `cuda` that builds no set for `aarch64-linux`
     fails with this message when it is read:
 
     ```
-    lib.caisson.nixos.mkConfiguration: the package config `cuda` builds no
-    set for aarch64-linux, which the NixOS configuration `builder-arm` for
+    caisson.nixos: the package config `cuda` builds no set for
+    aarch64-linux, which the NixOS configuration `builder-arm` for
     aarch64-linux needs. Add the system to `caisson.nixpkgs.systems` in the
     config's module.
     ```
@@ -145,7 +145,7 @@ in
 
     `context` (String; _required_)
 
-    : The entry point that was called, which the errors name.
+    : The integration, as `caisson.<namespace>`, which opens the errors.
 
     `what` (String; _required_)
 

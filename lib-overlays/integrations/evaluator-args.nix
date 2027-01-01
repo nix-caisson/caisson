@@ -70,9 +70,9 @@ in
     refused. For example, `specialArgs.lib` would take the constructors
     away from every module while it looks like a lib. For a refused
     name, `value` holds what the integration supplies, and `modules`
-    holds a `refusalModule`. The refusal message names the entry point
-    and the refused names, and it says how else to pass the value.
-    `context` gives the entry point. The configuration is evaluated as
+    holds a `refusalModule`. The refusal message opens with `context`,
+    names the refused names, and says how else to pass the value.
+    The configuration is evaluated as
     it would be without the name. That is enough to find its child
     configurations, and only its outputs fail. `modules` is empty when
     nothing is refused.
@@ -83,7 +83,8 @@ in
 
     `context` (String; _required_)
 
-    : The entry point, which the refusal message names.
+    : The integration, as `caisson.<namespace>`, which opens the
+      refusal message.
 
     `attr` (String; default `"specialArgs"`)
 
@@ -127,7 +128,7 @@ in
     ```nix
     let
       special = ecosystemSpecialArgsOf {
-        context = "lib.caisson.treefmt-nix.mkConfigurationWithEcosystemArgs";
+        context = "caisson.treefmt-nix";
       } (upstreamSpecialArgs // { inherit lib; }) args;
     in
     lib.evalModules (

@@ -1527,7 +1527,7 @@ in
         }).caisson-core.libManifest.pkgSets.probe.config.allowUnfree;
       expectedError = {
         type = "ThrownError";
-        msg = "The exclusions from the default selection of the nixpkgsConfig class hold a\\s+module with no registry key, given in `excludedDefaultModuleImports` of the\\s+package config `probe`\\.";
+        msg = "[^.]caisson\\.nixpkgs: the exclusions from the default selection of the nixpkgsConfig\\s+class hold a module with no registry key, given in `excludedDefaultModuleImports`\\s+of the package config `probe`\\.";
       };
     };
 
@@ -3608,7 +3608,7 @@ in
       # config `name`, which builds no set for it.
       splitSystemsRefusal = name: {
         type = "ThrownError";
-        msg = "lib\\.caisson\\.flake-parts\\.mkConfiguration: the package config `${name}` builds no set for x86_64-linux,\\s+which the flake for x86_64-linux needs";
+        msg = "[^.]caisson\\.flake-parts: the package config `${name}` builds no set for x86_64-linux,\\s+which the flake for x86_64-linux needs";
       };
     in
     {
@@ -4213,7 +4213,7 @@ in
             top.value.config.allSystems.x86_64-linux.marker;
           expectedError = {
             type = "ThrownError";
-            msg = "perSystem: the package config `arm` builds no set for x86_64-linux,\\s+which the structural configuration for x86_64-linux needs";
+            msg = "[^.]caisson\\.structural: the package config `arm` builds no set for x86_64-linux,\\s+which the `perSystem` of the structural configuration for x86_64-linux needs";
           };
         };
 
@@ -4835,7 +4835,7 @@ in
             { configModule = { }; };
         expectedError = {
           type = "ThrownError";
-          msg = "lib.caisson.nixos-minimal.mkConfigurations gives every configuration the";
+          msg = "[^.]caisson\\.nixos-minimal: `mkConfigurations` gives every configuration the";
         };
       };
 
@@ -8046,11 +8046,11 @@ in
           expected = { };
         };
 
-      # A configuration of another integration declared under the name
-      # `""` is not the configuration of the empty name it is mistaken
-      # for: it is refused where it is declared, since a configuration
-      # name may not be empty, and not published.
-      "test: a selector that returns a configuration of another integration named with the empty name is refused" =
+      # A configuration name may not be empty, so a configuration of
+      # another integration declared under the name `""` is refused
+      # where it is declared. The outputs of a selector that returns it
+      # fail with that refusal.
+      "test: a configuration of another integration named with the empty name is refused before a selector returns it" =
         {
           expr =
             (sameNameTop (
@@ -8698,8 +8698,7 @@ in
 
       # caisson supplies the special argument `lib`, the composed
       # library, so a `lib` in `ecosystemArgs.specialArgs` is refused,
-      # and the refusal names the entry point that takes
-      # `ecosystemArgs`.
+      # and the refusal names the nixos integration.
       "test: the caller's specialArgs may not name lib" = {
         expr =
           (myLib.caisson-core.finalizeTop (
@@ -8712,7 +8711,7 @@ in
           )).x86_64-linux.value.config.seenLib.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.caisson\\.nixos\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.specialArgs` names `lib`, which caisson supplies";
+          msg = "[^.]caisson\\.nixos: `ecosystemArgs\\.specialArgs` names `lib`, which caisson supplies";
         };
       };
     };
@@ -12315,7 +12314,7 @@ in
         expr = builtins.deepSeq undeclaredLib.hm true;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.hm: this composition declares no home-manager\\. Return a[[:space:]]+`home-manager` from the `defaultEcosystemSrc` function of the mkLib[[:space:]]+call";
+          msg = "[^.]caisson\\.home-manager: `lib\\.hm` is read, and this composition declares no[[:space:]]+home-manager\\. Return a `home-manager` from the `defaultEcosystemSrc` function of the mkLib[[:space:]]+call";
         };
       };
 
@@ -12460,7 +12459,7 @@ in
 
       # caisson supplies the special argument `osConfig`, so an
       # `osConfig` in `ecosystemArgs.extraSpecialArgs` is refused, and
-      # the refusal names the entry point that takes `ecosystemArgs`.
+      # the refusal names the home-manager integration.
       "test: the caller's extraSpecialArgs may not name osConfig" = {
         expr =
           (topOf myLib (
@@ -12472,7 +12471,7 @@ in
           )).config.seenLib.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `osConfig`, which caisson supplies";
+          msg = "[^.]caisson\\.home-manager: `ecosystemArgs\\.extraSpecialArgs` names `osConfig`, which caisson supplies";
         };
       };
 
@@ -12492,7 +12491,7 @@ in
           )).config.seenLib.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `lib`";
+          msg = "[^.]caisson\\.home-manager: `ecosystemArgs\\.extraSpecialArgs` names `lib`";
         };
       };
       "test: the caller's extraSpecialArgs may not name modulesPath" = {
@@ -12506,7 +12505,7 @@ in
           )).config.seenLib.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `modulesPath`";
+          msg = "[^.]caisson\\.home-manager: `ecosystemArgs\\.extraSpecialArgs` names `modulesPath`";
         };
       };
 
@@ -15539,8 +15538,9 @@ in
       };
 
       # The composition reports a package set it cannot find against
-      # the entry point that called it. Here nothing selects, and the
-      # composition declares no set named `default`. The package set
+      # the integration whose constructor was called. Here nothing
+      # selects, and the composition declares no set named `default`.
+      # The package set
       # is read back from the evaluation result, which is where it is
       # selected.
       "test: a missing default package set is reported against the alt" = {
@@ -15551,7 +15551,7 @@ in
             true;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.caisson\\.home-manager-minimal\\.mkConfiguration: this home-manager configuration for x86_64-linux runs on the package set named `default`";
+          msg = "[^.]caisson\\.home-manager-minimal: this home-manager configuration for x86_64-linux runs on the package set named `default`";
         };
       };
     };
@@ -15655,7 +15655,7 @@ in
                       # `ecosystemArgs.specialArgs`, and the module that
                       # refuses the configuration where they name `lib`.
                       special = lib.caisson.integrations.ecosystemSpecialArgsOf {
-                        context = "lib.caisson.greeter.mkConfigurationWithEcosystemArgs";
+                        context = "caisson.greeter";
                       } { inherit lib; } args;
                       deferred = lib.caisson.integrations.deferOptionCheck manifest (
                         lib.evalModules (
@@ -15809,7 +15809,7 @@ in
             children.refused.value.config.greeting;
           expectedError = {
             type = "ThrownError";
-            msg = "lib.caisson.greeter.mkConfigurationWithEcosystemArgs: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+            msg = "[^.]caisson\\.greeter: `ecosystemArgs\\.specialArgs` names `lib`, which caisson supplies";
           };
         };
 

@@ -57,7 +57,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nemacs.mkConfiguration";
+      context = "caisson.nemacs";
 
       evaluate =
         args:
@@ -139,7 +139,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.nemacs.mkConfigurationWithEcosystemArgs";
+            context = "caisson.nemacs";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {

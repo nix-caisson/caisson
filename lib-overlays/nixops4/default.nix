@@ -266,8 +266,7 @@
         }:
         ctx: modules:
         composites.mkCompositeConfiguration {
-          inherit type;
-          context = "lib.caisson.nixops4.mkConfigurationWithEcosystemArgs";
+          inherit type context;
           class = upstreamClass;
           baseModules =
             {
@@ -297,7 +296,7 @@
       resourceOf =
         ctx: modules:
         resources.mkResourceConfiguration {
-          context = "lib.caisson.nixops4.mkConfigurationWithEcosystemArgs";
+          inherit context;
           class = upstreamClass;
           baseModules =
             { src, path }:

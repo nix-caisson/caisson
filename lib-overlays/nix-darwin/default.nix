@@ -36,7 +36,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nix-darwin.mkConfiguration";
+      context = "caisson.nix-darwin";
 
       resolveDarwinSrc = final.caisson.integrations.resolveEcosystemSrc darwinEcosystem;
       darwinAccountOf = final.caisson.integrations.ecosystemAccountOf darwinEcosystem;
@@ -162,7 +162,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.nix-darwin.mkConfigurationWithEcosystemArgs";
+            context = "caisson.nix-darwin";
           } { inherit lib; } args;
           evaluation = import "${src}/eval-config.nix" (
             {

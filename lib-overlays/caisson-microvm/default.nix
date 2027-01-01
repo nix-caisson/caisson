@@ -145,7 +145,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.caisson-microvm.mkConfigurationWithEcosystemArgs";
+            context = "caisson.caisson-microvm";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {

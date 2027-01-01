@@ -52,7 +52,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nix-topology.mkConfiguration";
+      context = "caisson.nix-topology";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -146,7 +146,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.nix-topology.mkConfigurationWithEcosystemArgs";
+                context = "caisson.nix-topology";
               }
               {
                 inherit lib pkgs;

@@ -50,7 +50,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nixos-test.mkConfiguration";
+      context = "caisson.nixos-test";
 
       # The test framework lives in `nixos/lib/testing` of the source of
       # the NixOS module collection, the `nixos` key of the

@@ -43,7 +43,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.terranix.mkConfiguration";
+      context = "caisson.terranix";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -135,7 +135,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.terranix.mkConfigurationWithEcosystemArgs";
+                context = "caisson.terranix";
                 attr = "extraArgs";
               }
               {

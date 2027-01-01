@@ -51,7 +51,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.system-manager.mkConfiguration";
+      context = "caisson.system-manager";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -679,7 +679,7 @@
           # `_module.args`, so `pkgs` and `userborn` here are the values
           # every module receives, and the default of the read-only
           # `nixpkgs.pkgs`.
-          special = selection.ecosystemSpecialArgsOf { context = "${context}WithEcosystemArgs"; } {
+          special = selection.ecosystemSpecialArgsOf { inherit context; } {
             inherit
               lib
               pkgs
@@ -694,7 +694,7 @@
           overlaysRefusal =
             if (ecosystemArgs.overlays or [ ]) != [ ] then
               [
-                (selection.refusalModule "${context}WithEcosystemArgs: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`.")
+                (selection.refusalModule "${context}: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`.")
               ]
             else
               [ ];
@@ -706,7 +706,7 @@
           extraSpecialArgsRefusal =
             if ecosystemArgs ? extraSpecialArgs then
               [
-                (selection.refusalModule "${context}WithEcosystemArgs: ${what} passes `extraSpecialArgs` in `ecosystemArgs`, which system-manager deprecates. Pass special arguments in `ecosystemArgs.specialArgs`.")
+                (selection.refusalModule "${context}: ${what} passes `extraSpecialArgs` in `ecosystemArgs`, which system-manager deprecates. Pass special arguments in `ecosystemArgs.specialArgs`.")
               ]
             else
               [ ];

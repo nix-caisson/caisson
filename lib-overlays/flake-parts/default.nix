@@ -162,7 +162,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.flake-parts.mkConfigurationWithEcosystemArgs";
+            context = "caisson.flake-parts";
           } { inherit lib; } args;
 
           # The package set `perSystem` runs on, its `pkgs`: the package
@@ -181,7 +181,7 @@
                 { system, lib, ... }:
                 let
                   messages = {
-                    context = "lib.caisson.flake-parts.mkConfiguration";
+                    context = "caisson.flake-parts";
                     what = "the flake for ${system}";
                   };
                   anyBuilt = builtins.any (packageConfig: packageConfig.children.nixpkgs ? ${system}) (

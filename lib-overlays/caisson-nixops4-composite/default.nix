@@ -178,10 +178,10 @@
         : The integration that the configuration manifest records as
           `type`.
 
-        `context` (String; default `"lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs"`)
+        `context` (String; default `"caisson.caisson-nixops4-composite"`)
 
-        : The entry point that a refusal of the special arguments
-          names.
+        : The integration, as `caisson.<namespace>`, that opens a
+          refusal of the special arguments.
 
         `baseModules` (AttrSet -> [Module]; _required_)
 
@@ -219,7 +219,7 @@
         {
           class,
           type ? compositeType,
-          context ? "lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs",
+          context ? "caisson.caisson-nixops4-composite",
           baseModules,
           membersArg ? nativeMembersArg,
         }:

@@ -53,7 +53,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nvf.mkConfiguration";
+      context = "caisson.nvf";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -151,7 +151,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.nvf.mkConfigurationWithEcosystemArgs";
+                context = "caisson.nvf";
               }
               {
                 inherit inputs;

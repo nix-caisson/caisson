@@ -118,7 +118,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nix-unit.mkConfiguration";
+      context = "caisson.nix-unit";
 
       # The source information of a flake, which the sandbox gives the
       # flake again as Nix gives it to `self` of the flake.
@@ -622,7 +622,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.nix-unit.mkConfigurationWithEcosystemArgs";
+            context = "caisson.nix-unit";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {

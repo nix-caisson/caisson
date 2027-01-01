@@ -557,7 +557,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.caisson-disko.mkConfigurationWithEcosystemArgs";
+            context = "caisson.caisson-disko";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {

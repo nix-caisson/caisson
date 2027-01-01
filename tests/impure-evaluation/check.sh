@@ -526,7 +526,7 @@ holds "mkTopPkgSet gives the set of another system when the current system has n
 
 refuses "mkTopPkgSet refuses the current system when it has no set" \
   "$elsewhere (top { }).marker" \
-  "lib.caisson.nixpkgs.mkTopPkgSet: the package config \`elsewhere\` has no set for"
+  "caisson.nixpkgs: the package config \`elsewhere\` has no set for"
 
 holds "mkTopPkgSet gives the set of the system of a localSystem" \
   "$elsewhere (top { localSystem = other; }).marker == other
@@ -534,7 +534,7 @@ holds "mkTopPkgSet gives the set of the system of a localSystem" \
 
 refuses "mkTopPkgSet refuses system and localSystem together" \
   "$elsewhere (top { system = other; localSystem = other; }).marker" \
-  "lib.caisson.nixpkgs.mkTopPkgSet: \`system\` and \`localSystem\` name the same platform"
+  "caisson.nixpkgs: \`system\` and \`localSystem\` name the same platform"
 
 # The same package config as the `default.nix` of a directory, read by
 # a command that evaluates a file. The command calls the functor with
@@ -560,7 +560,7 @@ name="a command calls mkTopPkgSet for the current system"
 if out="$(nix eval "${flags[@]}" --raw --file "$work/top" marker 2>&1)"; then
   printf 'FAIL %s: evaluated without an error:\n%s\n\n' "$name" "$out"
   failures=$((failures + 1))
-elif grep -qF -- "lib.caisson.nixpkgs.mkTopPkgSet: the package config \`elsewhere\` has no set for" <<< "$out"; then
+elif grep -qF -- "caisson.nixpkgs: the package config \`elsewhere\` has no set for" <<< "$out"; then
   printf 'ok   %s\n' "$name"
 else
   printf 'FAIL %s: the error does not name the missing set\n%s\n\n' "$name" "$out"

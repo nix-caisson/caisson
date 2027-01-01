@@ -38,7 +38,7 @@
         args: given:
         let
           common = over.compose {
-            context = "lib.caisson.nixos-minimal.mkConfiguration";
+            context = "caisson.nixos-minimal";
             nixpkgsModule = false;
             integration = "nixos-minimal";
           } given args;

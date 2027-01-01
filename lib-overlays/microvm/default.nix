@@ -71,7 +71,7 @@
         args: given:
         let
           common = nixos.compose {
-            context = "lib.caisson.microvm.mkConfiguration";
+            context = "caisson.microvm";
             integration = "microvm";
           } given args;
           microvmSrc = final.caisson.integrations.resolveEcosystemSrc microvmEcosystem {
