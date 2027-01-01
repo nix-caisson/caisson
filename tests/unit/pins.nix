@@ -105,6 +105,18 @@ let
       in
       called.value == "declared formal" && called.inputs.formal.text == "formal";
 
+    # A name in `overrides` that the flake does not declare is ignored,
+    # as Nix ignores an `--override-input` that matches no input.
+    callConsumerFlakeIgnoresUndeclaredOverrides =
+      let
+        called = lib.caisson.callConsumerFlake {
+          path = ./fixtures/strict-inputs;
+          pool.nixpkgs.text = "nixpkgs";
+          overrides.extra = 1;
+        };
+      in
+      called.value == "nixpkgs" && builtins.attrNames called.inputs == [ "nixpkgs" ];
+
     # `follows = ""` is the flake itself, as Nix and flake-compat
     # resolve it, and a follows path through it steps into the inputs
     # of the flake. An input of an input may follow the flake itself
