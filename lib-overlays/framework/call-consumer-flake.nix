@@ -16,7 +16,9 @@ let
   # supplied inputs. The flake's inputs, those `inputs` declares and
   # each formal argument of `outputs` other than `self`, resolve by name:
   # `overrides` first, then `follows` chains through the other
-  # resolved inputs, then `pool`; anything else throws, naming the
+  # resolved inputs, then `pool`; a name in `overrides` that the flake
+  # does not declare is ignored, as Nix ignores an `--override-input`
+  # that matches no input; anything else throws, naming the
   # input. The empty follows path, `follows = ""`, is the flake
   # itself, as in Nix. The self fixpoint and decoration (`inputs`, `outputs`,
   # `outPath`, `_type`) are handled by callFlake. Nothing is fetched:
@@ -112,7 +114,7 @@ let
 
       result = callFlake {
         src = path;
-        inputs = resolvedDeclared // overrides;
+        inputs = resolvedDeclared;
         inherit sourceInfo;
       };
     in
