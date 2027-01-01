@@ -364,7 +364,7 @@
               found = builtins.filter builtins.isList (builtins.split "supportedReleases = \\[([^]]*)]" libText);
             in
             if found == [ ] then
-              throw "caisson: cannot read `supportedReleases` from ${src}/nix/lib.nix, which `lib.caisson.system-manager` reproduces `makeSystemConfig` from."
+              throw "caisson.system-manager: cannot read `supportedReleases` from ${src}/nix/lib.nix, which `lib.caisson.system-manager` reproduces `makeSystemConfig` from."
             else
               builtins.concatMap (part: if builtins.isList part then part else [ ]) (
                 builtins.split "\"([^\"]*)\"" (builtins.head (builtins.head found))

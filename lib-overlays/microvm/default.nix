@@ -58,7 +58,7 @@
       # The native integration's microvm.nix ecosystem, which a
       # configuration's `microvmSrc` selects.
       microvmEcosystem = native.ecosystem // {
-        context = "lib.caisson.microvm.mkConfiguration";
+        context = "caisson.microvm";
         argument = "microvmSrc";
       };
 

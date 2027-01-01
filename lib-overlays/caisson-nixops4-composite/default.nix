@@ -54,7 +54,7 @@
     let
       resources = final.caisson.caisson-nixops4-resource;
       inherit (resources) showPath;
-      context = "lib.caisson.caisson-nixops4-composite";
+      context = "caisson.caisson-nixops4-composite";
       compositeType = "caisson-nixops4-composite";
       resourceType = "caisson-nixops4-resource";
 
@@ -354,7 +354,7 @@
                 finalized = membersUnknown;
               });
               membersUnknown = throw ''
-                lib.caisson.${compositeType}: the composite at ${showPath path} reads its members, or their
+                caisson.${compositeType}: the composite at ${showPath path} reads its members, or their
                 outputs, where it decides which members it has. Which members a composite
                 has, and whether each is a composite or a resource, must not depend on its
                 members or on their outputs.

@@ -42,7 +42,7 @@
       ecosystemAccountOf = selection.ecosystemAccountOf ecosystem;
       ecosystem = {
         name = "nixpkgs";
-        context = "lib.caisson.nixpkgs.mkConfiguration";
+        context = "caisson.nixpkgs";
         # What a package set is built from: the library of the tree,
         # the instantiation of nixpkgs, the stages of the package set,
         # the stdenv bootstrap, and the options of its config.
@@ -329,10 +329,10 @@
             default =
               if (parent.systems or null) == null then
                 throw ''
-                  The nixpkgs package config builds a set for each system of the level it is
-                  declared at, but that level declares none. Declare `systems` in the mkLib call
-                  (e.g. `systems = [ "x86_64-linux" ];`), or set `caisson.nixpkgs.systems`
-                  in the config's module.
+                  caisson.nixpkgs: the nixpkgs package config builds a set for each system of
+                  the level it is declared at, but that level declares none. Declare `systems`
+                  in the mkLib call (e.g. `systems = [ "x86_64-linux" ];`), or set
+                  `caisson.nixpkgs.systems` in the config's module.
                 ''
               else
                 parent.systems;
@@ -465,9 +465,10 @@
           systems =
             if caissonConfig.systems == [ ] then
               throw ''
-                The nixpkgs package config `${name}` builds a set for each of its systems, but it
-                has none. Declare `systems` in the mkLib call (e.g. `systems = [ "x86_64-linux" ];`),
-                or set `caisson.nixpkgs.systems` in the config's module.
+                caisson.nixpkgs: the nixpkgs package config `${name}` builds a set for each of
+                its systems, but it has none. Declare `systems` in the mkLib call
+                (e.g. `systems = [ "x86_64-linux" ];`), or set `caisson.nixpkgs.systems` in
+                the config's module.
               ''
             else
               caissonConfig.systems;

@@ -57,10 +57,17 @@
     final: prev:
     let
       resourceType = "caisson-nixops4-resource";
-      context = "lib.caisson.${resourceType}";
+      context = "caisson.${resourceType}";
 
-      resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
-      ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
+      # The NixOps4 ecosystem of a configuration, whose refusals name
+      # the integration of its manifest: this integration, or the
+      # composite and nixops4 integrations, which read NixOps4 through
+      # it.
+      ecosystemOf = manifest: ecosystem // { context = "caisson.${manifest.type or resourceType}"; };
+      resolveEcosystemSrc =
+        args: final.caisson.integrations.resolveEcosystemSrc (ecosystemOf args.manifest) args;
+      ecosystemAccountOf =
+        args: final.caisson.integrations.ecosystemAccountOf (ecosystemOf args.manifest) args;
       ecosystem = {
         name = "nixops4";
         inherit context;
@@ -596,7 +603,7 @@
               # outputs before it has their values.
               naming = evaluationOf (
                 modulesWith (throw ''
-                  lib.caisson.${resourceType}: the resource at ${showPath path} reads its outputs in its
+                  caisson.${resourceType}: the resource at ${showPath path} reads its outputs in its
                   `outputsSkeleton`, which names its outputs. NixOps4 needs the names of the
                   outputs of a resource before it has their values.
                 '')

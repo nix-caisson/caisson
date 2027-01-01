@@ -26,7 +26,7 @@
     let
       over =
         final.caisson.home-manager
-          or (throw "lib.caisson.home-manager-minimal evaluates the homeManager class and needs the home-manager integration composed beside it.");
+          or (throw "caisson.home-manager-minimal: this integration evaluates the homeManager class and needs the home-manager integration composed beside it.");
 
       # A configuration this alt integration makes is a configuration
       # of the integration that owns the class: it is declared under

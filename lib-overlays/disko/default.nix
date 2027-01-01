@@ -125,7 +125,7 @@
           # list of disko.
           modules = moduleList;
           outputs = native.layoutOf {
-            context = "lib.caisson.disko";
+            context = "caisson.disko";
             assertions = [ ];
             inherit rootMountPoint pkgsBySystem;
             devices = evaluated.config.disko.devices;

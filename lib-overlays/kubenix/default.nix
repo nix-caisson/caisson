@@ -179,7 +179,7 @@
           modules = moduleList;
           outputs.result =
             value.config.kubernetes.result
-              or (throw "${what} has no `kubernetes.result`; it imports kubenix's `k8s` module from `kubenix.modules.k8s` to have one.");
+              or (throw "caisson.kubenix: ${what} has no `kubernetes.result`; it imports kubenix's `k8s` module from `kubenix.modules.k8s` to have one.");
         };
 
       # A kubenix configuration is published as

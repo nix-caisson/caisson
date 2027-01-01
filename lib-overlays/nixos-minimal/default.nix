@@ -27,7 +27,7 @@
     let
       over =
         final.caisson.nixos
-          or (throw "lib.caisson.nixos-minimal evaluates the nixos class and needs the nixos integration composed beside it.");
+          or (throw "caisson.nixos-minimal: this integration evaluates the nixos class and needs the nixos integration composed beside it.");
 
       # The evaluator's call, on the lib and manifest the configuration
       # is evaluated with: `evalModules` from nixos/lib over the

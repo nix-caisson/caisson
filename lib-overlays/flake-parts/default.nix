@@ -259,7 +259,7 @@
               outPath =
                 if root == null then
                   throw ''
-                    caisson.flake-parts.mkConfiguration: `self.outPath` was read, but the
+                    caisson.flake-parts: `self.outPath` was read, but the
                     composition names no root. Pass `root` to mkLib
                     (`root = caisson.lib.caisson.roots.flake inputs ./.;` in a flake).
                   ''

@@ -48,7 +48,7 @@
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystem = {
         name = "microvm";
-        context = "lib.caisson.caisson-microvm";
+        context = "caisson.caisson-microvm";
         # A microvm.nix flake or source tree holds the guest module at
         # `nixos-modules/microvm` and the host module at
         # `nixos-modules/host`.

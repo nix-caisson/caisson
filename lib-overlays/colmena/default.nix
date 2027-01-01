@@ -280,7 +280,7 @@
           # records the modules NixOS received.
           modules = moduleList;
           outputs.hive = native.hiveOf {
-            context = "lib.caisson.colmena";
+            context = "caisson.colmena";
             inherit src;
             inherit (evaluated) config;
             pkgs = hive.meta.nixpkgs or (native.introspectPkgsOf manifest);

@@ -14142,7 +14142,7 @@ in
           expr = introspectPkgsOfType "colmena";
           expectedError = {
             type = "ThrownError";
-            msg = "lib\\.caisson\\.colmena: `colmena eval` of the colmena configuration for x86_64-linux";
+            msg = "[^.]caisson\\.colmena: `colmena eval` of the colmena configuration for x86_64-linux";
           };
         };
 
@@ -14151,7 +14151,7 @@ in
           expr = introspectPkgsOfType "caisson-colmena";
           expectedError = {
             type = "ThrownError";
-            msg = "lib\\.caisson\\.caisson-colmena: `colmena eval` of the colmena configuration for x86_64-linux";
+            msg = "[^.]caisson\\.caisson-colmena: `colmena eval` of the colmena configuration for x86_64-linux";
           };
         };
 

@@ -52,7 +52,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.caisson-facter";
+      context = "caisson.caisson-facter";
 
       # The versions of the report nixos-facter writes that the
       # integration knows. A report of another version is refused, so
