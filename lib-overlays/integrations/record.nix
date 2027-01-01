@@ -225,7 +225,9 @@ in
     evaluation had.
 
     Each configuration manifest records them as `namespaces`, for the
-    library that its evaluation runs on. `caisson` has an entry for
+    library that its evaluation runs on. Each package config manifest
+    and each package set manifest records them for the library the
+    package config is declared under. `caisson` has an entry for
     each attribute in `lib.caisson`. The entry lists the names in that
     attribute when it is an attribute set, and is null when it is not.
     `caisson-core` lists the names in `lib.caisson-core`. They are
