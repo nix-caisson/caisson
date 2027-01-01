@@ -21,8 +21,10 @@
 #
 # The record of the `callPackage` at the bottom also holds `file`, the
 # file of the package function where it is a path, `resolved`, the
-# arguments the function takes that came from the scope, and `set`,
-# the package set the call resolved from.
+# arguments the function takes that came from the scope of the call,
+# and `set`, the package set the call was made in. A call in a scope
+# of the set, such as `python3Packages`, took `resolved` from that
+# scope.
 #
 # The trace is attributes beside the derivation, so every derivation
 # keeps its `drvPath`. Each attribute is lazy, and a set that is not
