@@ -15734,6 +15734,29 @@ in
         };
       };
 
+      # caisson's core module declares the options of `childrenModule`
+      # for the integration of the project, so importing
+      # `childrenModule` into a caisson evaluation declares them a
+      # second time.
+      "test: importing the childrenModule of an integration added by a listed project declares its options twice" =
+        {
+          expr =
+            builtins.attrNames
+              (listingLib.caisson.structural.mkTopConfiguration {
+                moduleImports = _modules: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    imports = [ lib.caisson.greeter.childrenModule ];
+                    caisson.children.greeter = { };
+                  };
+              }).checks;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `caisson\\.children\\.greeter' in .* is already declared in";
+          };
+        };
+
       # The `WithEcosystemArgs` variant of the integration hands the
       # special arguments of its `ecosystemArgs` to the modules, as an
       # integration written from `lib.caisson.integrations` does.
