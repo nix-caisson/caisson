@@ -205,11 +205,8 @@
                   that sets the `microvm.*` options. When null, the
                   configuration registered under its name in
                   `configs/microvm`. A configuration with nothing
-                  registered under its name is refused. A top configuration
-                  whose `mkLib` call passes no `name` is not refused
-                  when nothing is registered for the integration, and
-                  has no config module. Pass `configModule = { };` for
-                  none.
+                  registered under its name is refused. Pass
+                  `configModule = { };` for none.
 
                 `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
 
@@ -297,10 +294,7 @@
                   # under the configuration's name for this integration
                   # (`lib.caisson.configs.microvm.<name>`). A configuration
                   # with nothing registered under its name is refused.
-                  # A top configuration whose `mkLib` call passes no `name` is
-                  # not refused when nothing is registered for the
-                  # integration, and has no config module. Pass
-                  # `configModule = { };` for none. Further
+                  # Pass `configModule = { };` for none. Further
                   # modules of the class are selected with `moduleImports`,
                   # from the registry.
                   configModule ? null,
