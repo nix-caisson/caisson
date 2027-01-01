@@ -1789,6 +1789,37 @@ in
       };
     };
 
+    # The config manifest's `config` is the config passed to nixpkgs,
+    # so with `ecosystemArgs.config` it is that config, evaluated.
+    "test: a package config records the config of its ecosystemArgs in its manifest" = {
+      expr =
+        let
+          config =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                inherit (inputs) nixpkgs;
+              };
+              systems = [ "x86_64-linux" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgSets = lib: {
+                probe = lib.caisson.nixpkgs.mkConfigurationWithEcosystemArgs {
+                  configModule = { };
+                  ecosystemArgs.config.allowUnfree = true;
+                };
+              };
+            }).caisson-core.libManifest.pkgSets.probe.config;
+        in
+        {
+          inherit (config) allowUnfree contentAddressedByDefault;
+        };
+      expected = {
+        allowUnfree = true;
+        contentAddressedByDefault = false;
+      };
+    };
+
     # `ecosystemArgs.overlays` replaces the package overlays the config
     # selects, so the manifests record none, and the set manifest
     # records the replaced argument.
@@ -3360,6 +3391,78 @@ in
       };
     };
 
+  # terranix's core and nixidy's `mkEnv` evaluate their modules without
+  # a class, so caisson checks the class that each module it hands them
+  # states. The stand-ins in tests/unit/terranix-stub/evaluating and
+  # tests/unit/nixidy-stub.nix evaluate the modules as terranix and
+  # nixidy do.
+  statedClasses =
+    let
+      # The JSON writer alone, as `ecosystemResolution` has it.
+      writerPkgs = {
+        formats.json = _: {
+          generate = name: value: {
+            inherit name value;
+            overrideAttrs = attrs: attrs;
+          };
+        };
+      };
+      classLib = caisson.mkLib {
+        dependencies = mockDependencies;
+        systems = [ "x86_64-linux" ];
+        pkgSets = stubPkgSets { default = writerPkgs; };
+        libOverlays = _lib: {
+          terranix = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/terranix");
+          nixidy = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixidy");
+        };
+      };
+      terranixWith =
+        configModule:
+        classLib.caisson.terranix.mkTopConfiguration {
+          ecosystemSrc = _dependencies: ./terranix-stub/evaluating;
+          inherit configModule;
+        };
+    in
+    {
+      "test: a terranix configuration refuses an inline module of another class" = {
+        expr =
+          (terranixWith {
+            _class = "nixos";
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `the inline module of the terranix top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a nixidy configuration refuses an inline module of another class" = {
+        expr =
+          builtins.attrNames
+            (classLib.caisson.nixidy.mkTopConfiguration {
+              ecosystemSrc = _dependencies: import ./nixidy-stub.nix;
+              configModule = {
+                _class = "nixos";
+              };
+            }).config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.nixidy: the module `the inline module of the nixidy top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"nixidy\"\\.";
+        };
+      };
+
+      # A module that states the class of the configuration is taken.
+      "test: a terranix configuration takes an inline module of its class" = {
+        expr =
+          (terranixWith {
+            _class = "terranix";
+            variable.v.default = null;
+          }).passthru.config.variable.v;
+        expected = {
+          default = null;
+        };
+      };
+    };
+
   # The nixos and nixos-minimal integrations: the composed library is
   # the library a NixOS evaluation runs on, threaded into the
   # evaluator of each. The ecosystem source is a stand-in nixpkgs
@@ -3889,6 +3992,26 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "caisson\\.nixos: the nixos configuration `bad` for x86_64-linux has no `nixos` ecosystem source\\.";
+        };
+      };
+
+      # The manifest of a refused configuration records the refusal,
+      # so a tool that walks the manifests can report it. The manifest
+      # of a configuration that is not refused records null.
+      "test: the manifest of a refused configuration records the refusal" = {
+        expr =
+          let
+            nixos = missingSourceTop.caisson.manifest.children.system.x86_64-linux.children.nixos;
+          in
+          {
+            good = nixos.good.refusal;
+            bad =
+              builtins.match "caisson\\.nixos: the nixos configuration `bad` for x86_64-linux has no `nixos` ecosystem source\\.(.|\n)*" nixos.bad.refusal
+              != null;
+          };
+        expected = {
+          good = null;
+          bad = true;
         };
       };
 
@@ -14073,6 +14196,32 @@ in
         };
       };
 
+      # An inline config module records the inline-module sentence as
+      # its file, whether it is an attribute set or a function.
+      "test: an inline config module records its file whether it is a set or a function" = {
+        expr =
+          let
+            fileLib = caisson.mkLib {
+              dependencies = mockDependencies;
+              name = "inline-file";
+            };
+            inlineFilesOf =
+              configModule:
+              builtins.map (event: event.origin.file) (
+                builtins.filter (event: event.operation == "declaration" && fileLib.hasPrefix "inline/" event.key)
+                  (fileLib.caisson.structural.mkTopConfiguration { inherit configModule; }).caisson.manifest.history
+              );
+          in
+          {
+            set = inlineFilesOf { };
+            function = inlineFilesOf ({ ... }: { });
+          };
+        expected = {
+          set = [ "the inline module of the structural top configuration `inline-file`" ];
+          function = [ "the inline module of the structural top configuration `inline-file`" ];
+        };
+      };
+
       "test: a top configuration returns the selected exports with the manifest beside them" = {
         expr =
           let
@@ -15232,6 +15381,37 @@ in
           "configuration"
           "module"
         ];
+      };
+
+      # `over` is the integration that owns the class. A value without
+      # `mkModule` is refused with a sentence that names the argument
+      # and the alt.
+      "test: an alt whose over has no mkModule is refused with the argument" = {
+        expr =
+          (declaringLib.caisson.integrations.mkAltIntegration {
+            name = "probe-bad-alt";
+            over = { };
+            mkConfiguration = { }: { };
+            mkConfigurationWithEcosystemArgs = { }: { };
+          }).class;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.integrations\\.mkAltIntegration: `over` of the integration `probe-bad-alt` is an attribute set without `mkModule`, and it must be the integration that owns the class, such as `final\\.caisson\\.nixos`\\.";
+        };
+      };
+
+      "test: an alt whose over is an int is refused with the argument" = {
+        expr =
+          (declaringLib.caisson.integrations.mkAltIntegration {
+            name = "probe-bad-alt";
+            over = 1;
+            mkConfiguration = { }: { };
+            mkConfigurationWithEcosystemArgs = { }: { };
+          }).class;
+        expectedError = {
+          type = "ThrownError";
+          msg = "`over` of the integration `probe-bad-alt` is an int, and it must be the integration";
+        };
       };
 
       # A pattern names the arguments the composition destructures

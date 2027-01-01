@@ -444,9 +444,15 @@
               ''
             else
               caissonConfig.systems;
-          # The config handed to nixpkgs: the evaluated config without
+          # The config handed to nixpkgs: the config that
+          # `ecosystemArgs.config` gives, evaluated as nixpkgs evaluates
+          # its `config` argument, or else the evaluated config without
           # caisson's options.
-          config = checkedConfig lib configEval (builtins.removeAttrs configEval.config [ "caisson" ]);
+          config =
+            if ecosystemArgs ? config then
+              evaluateConfig src lib ecosystemArgs.config
+            else
+              checkedConfig lib configEval (builtins.removeAttrs configEval.config [ "caisson" ]);
           # The project's scope, `pkgs.<project>`, present in every
           # set even when nothing contributes to it.
           projectName = parent.name or null;
@@ -601,7 +607,8 @@
           - `name`, the package config name;
           - `systems`;
           - `value`, the evaluation result;
-          - `config`, the config passed to nixpkgs;
+          - `config`, the config passed to nixpkgs, which is the config
+            that `ecosystemArgs.config` gives where it is given;
           - `namespaces`, the names in `lib.caisson` and
             `lib.caisson-core` of the lib the config is declared under,
             as [`namespacesOf`](lib-caisson-integrations.md#lib.caisson.integrations.namespacesOf)

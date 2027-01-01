@@ -353,18 +353,24 @@ in
       # An inline module with the `_file` `file`, where the module
       # has none. The module stays where it was given, so its
       # definitions merge in the order of the modules beside it: an
-      # attribute set gains the attribute, and a function returns
-      # its module with it where it returns an attribute set. A
-      # function that returns anything else returns it unchanged,
-      # so the module system refuses it as it refuses any module
-      # that does not look like a module.
+      # attribute set gains the attribute, and a function is imported
+      # by a module that carries the file. The module system gives an
+      # imported module the `_file` of the module that imports it, so
+      # the definitions of the function keep that file, and the
+      # declaration event takes the file of the wrapper. A function
+      # that returns anything other than a module is refused by the
+      # module system, as it refuses any module that does not look
+      # like a module.
       withFileOnSet =
         file: module:
         if builtins.isAttrs module && !(module ? _file) then module // { _file = file; } else module;
       withFile =
         file: module:
         if final.isFunction module then
-          final.setFunctionArgs (args: withFileOnSet file (module args)) (final.functionArgs module)
+          {
+            _file = file;
+            imports = [ module ];
+          }
         else
           withFileOnSet file module;
     in

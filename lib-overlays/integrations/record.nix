@@ -12,6 +12,7 @@ let
     additionsOf
     inSource
     projectOfFile
+    readerKeyOf
     registryPartsOf
     ;
 in
@@ -33,7 +34,7 @@ in
     | Module | `key` | `origin.project` | `origin.file` |
     | --- | --- | --- | --- |
     | an `ecosystemUnit` | the unit's `key` | the unit's `project` | the unit's `file` |
-    | keyed `modules.<class>.<name>@<project>`, from the module registry | `modules.<class>.<name>` | the project that registered the module, or null where the key gives none | the module's file |
+    | keyed `modules.<class>.<name>@<project>`, from the module registry | the key of the entry of `lib` that holds the module, as the selection account names it (`readerKeyOf`) | the project that registered the module, or null where the key gives none | the module's file |
     | keyed `configs.<integration>.<name>@<project>`, from the registry of configurations | `configs.<integration>.<name>` | the project that registered it, or `lib`'s project | the module's file |
     | keyed `caisson.<…>`, a module of caisson | the module's key | `caisson` | the module's file |
     | a path | the path | `lib`'s project | the path |
@@ -43,11 +44,15 @@ in
     the file of the single module that a wrapper imports. A file
     inside a source in the Nix store is written relative to that
     source, the way a project's files are named in the project. The
-    registry name in a key is the name that the registry the module
-    was taken from gives the entry. An entry of a listed project taken
-    from the flake's registry is `modules.<class>.<project>/<name>`,
-    and the same entry taken from that project's library is
-    `modules.<class>.<name>`. Every module that caisson adds is keyed,
+    key of a module from the module registry names the entry of `lib`
+    that wraps the module, whichever library the module was taken
+    from. The module `nixos-parent` that caisson's library adds is
+    `modules.homeManager.caisson/nixos-parent` in a library that lists
+    caisson as `caisson`. A module that no entry of `lib` wraps is
+    keyed `registered.modules.<class>.<name>@<project>`, with its name
+    in the registry of the project that registered it. The registry
+    name in the key of a configuration is the name that the registry
+    it was taken from gives the entry. Every module that caisson adds is keyed,
     so an `inline/<index>` event is a module that the configuration was
     given as a value.
 
@@ -83,6 +88,7 @@ in
     let
       libManifest = lib.caisson-core.libManifest or { };
       project = libManifest.name or null;
+      readerKey = readerKeyOf lib;
       # The file of a module, looking through the wrappers that key
       # a module and import it alone.
       fileOf =
@@ -114,7 +120,7 @@ in
               registered = registryPartsOf module.key;
             in
             {
-              inherit (registered) key;
+              key = readerKey module;
               origin = {
                 inherit (registered) project;
                 file = fileOf module;

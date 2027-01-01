@@ -41,7 +41,8 @@ in
   # arguments of `mkConfiguration`, finalizes the configuration
   # with no parent, and applies `top` to the manifest. It has the
   # argument pattern of `mkConfiguration`, so
-  # `builtins.functionArgs` gives the same arguments.
+  # `caisson-core.functions.functionArgs` gives the same arguments. It is a
+  # functor, so `builtins.functionArgs` refuses it.
   topConfiguration =
     top: mkConfiguration:
     setFunctionArgs (args: top (final.caisson-core.finalizeTop (mkConfiguration args))) (
@@ -55,7 +56,8 @@ in
     The result is true when `mkConfiguration` takes `configModule` as
     optional, and false when it requires `configModule` or does not
     take it. It inspects the argument pattern with
-    `builtins.functionArgs` and calls nothing.
+    `caisson-core.functions.functionArgs`, which also takes a functor,
+    and calls nothing.
     [`mkIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkIntegration)
     and
     [`mkAltIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkAltIntegration)
@@ -1402,22 +1404,31 @@ in
       top ? null,
       extra ? { },
     }:
-    assert builtins.isAttrs over && over ? mkModule;
-    {
-      inherit mkConfiguration mkConfigurationWithEcosystemArgs;
-      # Its modules are of the class of the owner, and its
-      # configurations are configurations of the owner.
-      inherit (over) class;
-    }
-    // (
-      if findsModuleByName mkConfiguration then
-        { mkConfigurations = configurationsOf name mkConfiguration; }
-      else
-        { }
-    )
-    // (if top == null then { } else { mkTopConfiguration = topConfiguration top mkConfiguration; })
-    // builtins.removeAttrs extra [ "types" ]
-    // {
-      types = over.types // (extra.types or { });
-    };
+    if !(builtins.isAttrs over && over ? mkModule) then
+      throw "caisson.integrations.mkAltIntegration: `over` of the integration `${name}` is ${
+        if builtins.isAttrs over then
+          "an attribute set without `mkModule`"
+        else if builtins.isInt over then
+          "an int"
+        else
+          "a ${builtins.typeOf over}"
+      }, and it must be the integration that owns the class, such as `final.caisson.nixos`."
+    else
+      {
+        inherit mkConfiguration mkConfigurationWithEcosystemArgs;
+        # Its modules are of the class of the owner, and its
+        # configurations are configurations of the owner.
+        inherit (over) class;
+      }
+      // (
+        if findsModuleByName mkConfiguration then
+          { mkConfigurations = configurationsOf name mkConfiguration; }
+        else
+          { }
+      )
+      // (if top == null then { } else { mkTopConfiguration = topConfiguration top mkConfiguration; })
+      // builtins.removeAttrs extra [ "types" ]
+      // {
+        types = over.types // (extra.types or { });
+      };
 }

@@ -4235,8 +4235,8 @@ let
     # the module that the entry of that library wraps,
     # `registered.modules.homeManager.extra@elsewhere`, which names no
     # entry of the registry of the composition. The
-    # registry entries of the home-manager configuration are keyed the
-    # same way.
+    # registry entries and the declaration events of the home-manager
+    # configuration are keyed the same way.
     selectionsKeyModulesByTheRegistryOfTheReader =
       let
         top = nixosConfigurationWithACollidingName;
@@ -4254,6 +4254,9 @@ let
         ];
         home = top.homeConfigurations."declared@probe".config.home.file;
         entries = declared.registryEntries;
+        declarations = builtins.map (event: event.key) (
+          builtins.filter (event: event.operation == "declaration") declared.history
+        );
       in
       declared.moduleImports.selected == [
         "modules.homeManager.caisson/default"
@@ -4279,7 +4282,12 @@ let
       && entries ? "modules.homeManager.caisson/nixos-parent"
       && entries."modules.homeManager.caisson/nixos-parent".project == "caisson"
       && !(entries ? "modules.homeManager.nixos-parent")
-      && entries ? "registered.modules.homeManager.extra@elsewhere";
+      && entries ? "registered.modules.homeManager.extra@elsewhere"
+      # The declaration events name the modules by the same keys.
+      && builtins.elem "modules.homeManager.caisson/nixos-parent" declarations
+      && builtins.elem "registered.modules.homeManager.extra@elsewhere" declarations
+      && !(builtins.elem "modules.homeManager.nixos-parent" declarations)
+      && !(builtins.elem "modules.homeManager.extra" declarations);
 
     # Each configuration records where each part of the stack it used
     # came from. Every configuration here is evaluated on the library
