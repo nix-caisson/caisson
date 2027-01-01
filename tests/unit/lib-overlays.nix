@@ -3568,6 +3568,42 @@ in
         };
       };
 
+      # The module system checks the class of a module before it drops
+      # the disabled modules, so disabling the path keeps the refusal.
+      "test: a terranix configuration refuses a disabled path of another class" = {
+        expr =
+          (terranixWith {
+            imports = [ ./fixtures/nixos-class-set.nix ];
+            disabledModules = [ ./fixtures/nixos-class-set.nix ];
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `[^`]*/fixtures/nixos-class-set\\.nix` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a terranix configuration refuses a disabled path that holds a function of another class" = {
+        expr =
+          (terranixWith {
+            imports = [ ./fixtures/nixos-class.nix ];
+            disabledModules = [ ./fixtures/nixos-class.nix ];
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `[^`]*/fixtures/nixos-class\\.nix` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      # A path of the configuration's class is dropped when disabled.
+      "test: a terranix configuration drops a disabled path of its class" = {
+        expr =
+          (terranixWith {
+            imports = [ ./fixtures/terranix-variable.nix ];
+            disabledModules = [ ./fixtures/terranix-variable.nix ];
+          }).passthru.config.variable or { };
+        expected = { };
+      };
+
       "test: a terranix configuration refuses a function of another class that its module imports" = {
         expr =
           (terranixWith {

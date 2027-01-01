@@ -127,7 +127,7 @@
           outputs = native.layoutOf {
             context = "caisson.disko";
             assertions = [ ];
-            inherit rootMountPoint pkgsBySystem;
+            inherit rootMountPoint pkgsBySystem diskoLib;
             devices = evaluated.config.disko.devices;
             checked = if (args.checked or null) == null then false else args.checked;
           };

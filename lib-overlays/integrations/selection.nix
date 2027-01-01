@@ -573,11 +573,27 @@ in
             final.caisson-core.functions.functionArgs module
           )
         else if builtins.isPath module || builtins.isString module then
-          {
-            _file = toString module;
-            key = toString module;
-            imports = [ (checkedIn (toString module) (import module)) ];
-          }
+          let
+            path = toString module;
+            # The module the path holds, keyed and named by the path, as
+            # the module system keys it, unless it sets a `key` or a
+            # `_file`. A refusal keeps the key `caisson.refusal`, so
+            # disabling the path does not remove it.
+            keyed =
+              checked:
+              {
+                _file = path;
+                key = path;
+              }
+              // checked;
+            checked = checkedIn path (import module);
+          in
+          if final.isFunction checked then
+            final.caisson-core.functions.setFunctionArgs (args: keyed (checked args)) (
+              final.caisson-core.functions.functionArgs checked
+            )
+          else
+            keyed checked
         else if builtins.isAttrs module && (module._type or "module") == "module" then
           let
             here = module._file or file;

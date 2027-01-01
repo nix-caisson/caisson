@@ -1093,9 +1093,9 @@
           evaluation leaves out home-manager's nixpkgs module, as
           home-manager's NixOS module does under `useGlobalPkgs`.
           So `nixpkgs.config` and `nixpkgs.overlays` belong in the
-          package config. The modules can also use any package set for
-          that system by package config name, from
-          `lib.caisson.nixpkgs.pkgSets`.
+          package config. The modules can also use the package set of
+          any package config for that system, as
+          `lib.caisson.nixpkgs.pkgSets.<name>.children.nixpkgs.<system>.value`.
 
           A home-manager configuration nested in a NixOS, nix-darwin, or
           system-manager configuration gets the childless evaluation

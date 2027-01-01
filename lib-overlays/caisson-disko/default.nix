@@ -238,20 +238,54 @@
           };
         };
 
-      # The device tree as data: disko's internal attributes, whose
-      # names begin with `_`, and functions left out.
-      stripInternal =
-        value:
-        if builtins.isAttrs value then
-          final.concatMapAttrs (
-            name: inner:
-            if final.hasPrefix "_" name || builtins.isFunction inner then
-              { }
-            else
-              { ${name} = stripInternal inner; }
-          ) value
-        else if builtins.isList value then
-          builtins.map stripInternal (builtins.filter (inner: !builtins.isFunction inner) value)
+      # The device tree as data, walked with the types of disko's
+      # devices grammar. The options of a disko type whose names begin
+      # with `_` (disko's internal options) and functions are left out.
+      # Every name under an `attrsOf`, such as a disk or a partition,
+      # is kept, except the dataset `__root` of a zpool: disko's zpool
+      # type defines that dataset from the options of the pool, so a
+      # layout that holds it defines it twice. `types` is disko's type
+      # library, `diskoLib.types`, which names the type of a `subType`
+      # value by its `type`.
+      dataOf =
+        types: type: value:
+        let
+          recurse = dataOf types;
+          inner = type.nestedTypes.elemType or null;
+          notFunction = v: !builtins.isFunction v;
+        in
+        if type.name == "submodule" then
+          let
+            declared = type.getSubOptions [ ];
+            data = final.concatMapAttrs (
+              name: v:
+              let
+                option = declared.${name} or null;
+                isOption = builtins.isAttrs option && (option._type or null) == "option";
+              in
+              if isOption && final.hasPrefix "_" name || builtins.isFunction v then
+                { }
+              else
+                { ${name} = if isOption then recurse option.type v else v; }
+            ) value;
+          in
+          if (value.type or null) == "zpool" && data ? datasets then
+            data // { datasets = builtins.removeAttrs data.datasets [ "__root" ]; }
+          else
+            data
+        else if type.name == "subType" then
+          recurse types.${value.type} value
+        else if
+          builtins.elem type.name [
+            "attrsOf"
+            "lazyAttrsOf"
+          ]
+        then
+          builtins.mapAttrs (_: recurse inner) (final.filterAttrs (_: notFunction) value)
+        else if type.name == "listOf" then
+          builtins.map (recurse inner) (builtins.filter notFunction value)
+        else if type.name == "nullOr" then
+          if value == null then null else recurse inner value
         else
           value;
 
@@ -263,7 +297,11 @@
         those assertions. The outputs are:
 
         - `serializableLayout`, the device tree as data, without the
-          disko internal attributes and functions;
+          options of disko's types whose names begin with `_` and
+          without functions. The names of disks, partitions, and other
+          devices are kept, whatever they begin with. The dataset
+          `__root` of a zpool, which disko's zpool type defines from
+          the options of the pool, is left out;
         - `layoutHash`, the sha256 of `serializableLayout` as JSON,
           which identifies the disks that the layout describes;
         - `nixosConfig`, the NixOS settings that the devices produce
@@ -290,6 +328,12 @@
 
         : The evaluated `disko.devices`.
 
+        `diskoLib` (AttrSet; _required_)
+
+        : The disko type library the devices were evaluated with, as
+          [`diskoLibOf`](lib.md#lib.caisson.caisson-disko.diskoLibOf)
+          returns it.
+
         `assertions` ([{ assertion :: Bool; message :: String; }]; _required_)
 
         : The assertions the layout must meet.
@@ -314,6 +358,7 @@
           {
             context :: String;
             devices :: AttrSet;
+            diskoLib :: AttrSet;
             assertions :: [{ assertion :: Bool; message :: String; }];
             rootMountPoint :: String;
             checked :: Bool;
@@ -326,6 +371,7 @@
         {
           context,
           devices,
+          diskoLib,
           assertions,
           rootMountPoint,
           checked,
@@ -343,7 +389,7 @@
                 ${context}: the layout is refused:
                 ${builtins.concatStringsSep "\n" (builtins.map (message: "- ${message}") failed)}
               '';
-          serializableLayout = stripInternal accepted;
+          serializableLayout = dataOf diskoLib.types diskoLib.toplevel accepted;
         in
         {
           inherit serializableLayout rootMountPoint;
@@ -590,7 +636,7 @@
           outputs = layoutOf {
             context = "caisson.caisson-disko";
             inherit (evaluated.config) assertions;
-            inherit rootMountPoint pkgsBySystem;
+            inherit rootMountPoint pkgsBySystem diskoLib;
             devices = evaluated.config.disko.devices;
             checked = if (args.checked or null) == null then false else args.checked;
           };

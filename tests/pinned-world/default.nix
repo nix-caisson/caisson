@@ -373,6 +373,25 @@ let
   luksLvmLayout = import "${inputs.disko}/example/luks-lvm.nix";
   complexLayout = import "${inputs.disko}/example/complex.nix";
 
+  # A layout whose disk and partition names begin with `_`.
+  underscoreLayout = {
+    disko.devices.disk._data = {
+      type = "disk";
+      device = "/dev/vda";
+      content = {
+        type = "gpt";
+        partitions._p = {
+          size = "100%";
+          content = {
+            type = "filesystem";
+            format = "ext4";
+            mountpoint = "/";
+          };
+        };
+      };
+    };
+  };
+
   # What a NixOS configuration installed onto a layout needs beside the
   # layout, which gives it its file systems.
   diskoNixosBase = {
@@ -8036,6 +8055,48 @@ let
       && outputs.scripts.x86_64-linux.format.drvPath == formatOf complexLayout
       && outputs.nixosConfig ? fileSystems
       && builtins.isString outputs.layoutHash;
+
+    # The names of a layout's disks and partitions are kept in
+    # `serializableLayout`, whatever they begin with. The options of
+    # disko's types whose names begin with `_` are left out.
+    diskoLayoutsKeepNamesThatBeginWithAnUnderscore =
+      builtins.all
+        (
+          integration:
+          let
+            disk =
+              (layoutManifest integration (layoutTop {
+                inherit integration;
+                layout = underscoreLayout;
+              })).outputs.serializableLayout.disk;
+          in
+          builtins.attrNames disk == [ "_data" ]
+          && disk._data.type == "disk"
+          && builtins.attrNames disk._data.content.partitions == [ "_p" ]
+          && disk._data.content.partitions._p.content.type == "filesystem"
+          && !(disk._data ? _meta)
+        )
+        [
+          "caisson-disko"
+          "disko"
+        ];
+
+    # The `layoutHash` of disko's luks-lvm and complex examples are
+    # fixed values, so a change to `serializableLayout` that changes
+    # the hash of an existing layout fails here. The zpool of the
+    # complex example holds the dataset `__root`, which disko's zpool
+    # type defines.
+    diskoLayoutHashOfAnOrdinaryLayoutIsUnchanged =
+      let
+        hashOf =
+          layout:
+          (layoutManifest "caisson-disko" (layoutTop {
+            integration = "caisson-disko";
+            inherit layout;
+          })).outputs.layoutHash;
+      in
+      hashOf luksLvmLayout == "2181bee1f11bebfdd09034a76954c4dedfeec276ef86fab8eae07e33b3fc3bec"
+      && hashOf complexLayout == "42e2017ec544f96f4b25bd0570488dc7c5521f6c9da6a0f4e0afa147ebc967f2";
 
     # A layout with no NixOS configuration installed onto it is
     # published as a layout and nothing else.
