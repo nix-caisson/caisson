@@ -12,8 +12,17 @@
     flake-parts.follows = "deps/flake-parts";
   };
 
+  # `finalMarker`, a formal argument of `outputs` alone, is an input of
+  # this flake, so the test that calls it gives it through `overrides`,
+  # and the dependencies of this library hold it while those of the
+  # middle library do not.
   outputs =
-    inputs@{ parent, middle-flake, ... }:
+    inputs@{
+      parent,
+      middle-flake,
+      finalMarker,
+      ...
+    }:
     let
       lib = parent.lib.caisson.mkLib {
         dependencies = parent.lib.caisson.pins.flake inputs;
