@@ -59,10 +59,9 @@
       resourceType = "caisson-nixops4-resource";
       context = "caisson.${resourceType}";
 
-      # The NixOps4 ecosystem of a configuration, whose refusals name
-      # the integration of its manifest: this integration, or the
-      # composite and nixops4 integrations, which read NixOps4 through
-      # it.
+      # A configuration's NixOps4 ecosystem, whose refusals name its
+      # manifest's integration: this integration, or the composite and
+      # nixops4 integrations, which read NixOps4 through it.
       ecosystemOf = manifest: ecosystem // { context = "caisson.${manifest.type or resourceType}"; };
       resolveEcosystemSrc =
         args: final.caisson.integrations.resolveEcosystemSrc (ecosystemOf args.manifest) args;

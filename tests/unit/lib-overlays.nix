@@ -15540,9 +15540,8 @@ in
       # The composition reports a package set it cannot find against
       # the integration whose constructor was called. Here nothing
       # selects, and the composition declares no set named `default`.
-      # The package set
-      # is read back from the evaluation result, which is where it is
-      # selected.
+      # The package set is read back from the evaluation result, which
+      # is where it is selected.
       "test: a missing default package set is reported against the alt" = {
         expr =
           builtins.seq

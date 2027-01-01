@@ -900,8 +900,8 @@ in
 
   # A system-manager configuration refuses a special argument caisson
   # supplies and `overlays` in `ecosystemArgs`, with a message that
-  # names the system-manager integration. The
-  # configuration's checks fail with the refusal, and the stub sources
+  # names the system-manager integration. The configuration's checks
+  # fail with the refusal, and the stub sources
   # evaluate no further than that.
   systemManagerSpecialArgsRefusal = {
     value =

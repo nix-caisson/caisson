@@ -52,9 +52,9 @@
     final: prev:
     let
 
-      # The disko ecosystem of a configuration, whose refusals name the
-      # integration of its manifest: caisson-disko, or disko, which
-      # reads disko through this integration.
+      # A configuration's disko ecosystem, whose refusals name its
+      # manifest's integration: caisson-disko, or disko, which reads
+      # disko through this integration.
       ecosystemOf = manifest: ecosystem // { context = "caisson.${manifest.type or "caisson-disko"}"; };
       ecosystem = {
         name = "disko";
