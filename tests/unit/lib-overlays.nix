@@ -1729,7 +1729,7 @@ in
         }).caisson-core.libManifest.pkgSets.nullSelection.children.nixpkgs.x86_64-darwin.value.system;
       expectedError = {
         type = "ThrownError";
-        msg = "no nixpkgs ecosystem source";
+        msg = "has no `nixpkgs` ecosystem source";
       };
     };
 
@@ -3188,6 +3188,42 @@ in
             // extraOverlays;
         };
       myLib = mkComposition { };
+      # A structural caisson top whose NixOS configuration `good`
+      # selects the nixos stub and whose NixOS configuration `bad`
+      # selects no source, in a composition that gives the `nixos` key
+      # no default and pins no dependency named `nixos`. Each sets
+      # `probe` to its name.
+      missingSourceTop =
+        let
+          missLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          nixosConfiguration =
+            lib: name: ecosystemSrc:
+            lib.caisson.nixos.mkConfiguration {
+              inherit ecosystemSrc;
+              configModule =
+                { lib, ... }:
+                {
+                  options.probe = lib.mkOption { type = lib.types.str; };
+                  config.probe = name;
+                };
+            };
+        in
+        missLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nixos.good = nixosConfiguration lib "good" (dependencies: dependencies.nixosStub);
+              caisson.children.nixos.bad = nixosConfiguration lib "bad" (_dependencies: null);
+            };
+        };
       # A registered NixOS configuration that declares and sets
       # `registeredAs` to `value`.
       registeredAs =
@@ -3536,6 +3572,37 @@ in
       };
     in
     {
+      # A configuration with no source for the ecosystem of its
+      # evaluator is refused whole, as one whose source the check
+      # refuses is: the configurations beside it and the names of the
+      # caisson top evaluate, and the configuration fails with the
+      # refusal.
+      "test: a nixos configuration with no nixos source fails only that configuration" = {
+        expr = {
+          names = builtins.attrNames missingSourceTop.configurations.nixos;
+          good = missingSourceTop.configurations.nixos.good.config.probe;
+          top = builtins.elem "configurations" (builtins.attrNames missingSourceTop);
+          bad = (builtins.tryEval missingSourceTop.configurations.nixos.bad.config.probe).success;
+        };
+        expected = {
+          names = [
+            "bad"
+            "good"
+          ];
+          good = "good";
+          top = true;
+          bad = false;
+        };
+      };
+
+      "test: a nixos configuration with no nixos source is refused with its name" = {
+        expr = missingSourceTop.configurations.nixos.bad.config.probe;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.nixos: the nixos configuration `bad` for x86_64-linux has no `nixos` ecosystem source\\.";
+        };
+      };
+
       # The proof that the composed library is passed to the modules of
       # a NixOS configuration: while the configuration is evaluated, a
       # module sees the composition's marker and a nixpkgs function on
@@ -12601,7 +12668,7 @@ in
             true;
         expectedError = {
           type = "ThrownError";
-          msg = "caisson\\.home-manager: no home-manager ecosystem source\\.";
+          msg = "caisson\\.home-manager: the home-manager configuration .* has no `home-manager` ecosystem source\\.";
         };
       };
 

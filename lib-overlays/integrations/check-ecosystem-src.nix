@@ -3,7 +3,10 @@
 # The check of an ecosystem source: null when the source a key
 # supplies holds every file and publishes every attribute that the
 # integration reading the key reads from it, and otherwise the message
-# that refuses it. The message names the configuration, the key, the
+# that refuses it. A source that is null is the miss: the key has no
+# source, and the message names the configuration and the key and
+# says where a source the key takes is selected. The message for
+# any other source names the configuration, the key, the
 # source, and each file or attribute the source lacks, and says which
 # source the key takes. The source of a key that holds files is refused
 # unless it is a source tree: a path, a string that starts with `/`, or
@@ -150,7 +153,12 @@ let
     (if publishes == [ ] then [ ] else [ "publishes ${joined (builtins.map showPublished publishes)}" ])
   ];
 in
-if lacks == [ ] then
+if src == null then
+  ''
+    ${context}: ${what} has no `${key}` ecosystem source.
+    ${remedies}
+  ''
+else if lacks == [ ] then
   null
 else
   ''

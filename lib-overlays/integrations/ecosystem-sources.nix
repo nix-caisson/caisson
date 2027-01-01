@@ -122,10 +122,11 @@ in
     3. the pinned source named exactly `<name>`.
 
     When none of these provides a source, the function throws a
-    message that names the caller and the places it looked. That
-    message, and the refusal below, name `argument` as the first place.
-    Where `argument` is null, they name `defaultEcosystemSrc` and the
-    dependency named by the key alone.
+    message that names the caller, the key, and the configuration that
+    `manifest` describes, and says where a source the key takes is
+    selected. That message, and the refusal below, name `argument` as
+    the first place. Where `argument` is null, they name
+    `defaultEcosystemSrc` and the dependency named by the key alone.
 
     The function refuses a source that lacks a file listed in `holds`
     or an attribute listed in `publishes`. The refusal names the
@@ -239,8 +240,8 @@ in
     and publishes everything listed.
 
     A selection that is not a function is refused before any source is
-    resolved. The function throws when
-    `resolveEcosystemSrc` finds no source. `ecosystemAccountOf` called
+    resolved. When `resolveEcosystemSrc` finds no source, the function
+    returns the miss as the refusal. `ecosystemAccountOf` called
     with `holds` returns the refusal as `refusal` beside the account. A
     configuration whose `evaluate` returns such an account under
     `ecosystems` is refused whole when the refusal is not null. The
@@ -341,38 +342,20 @@ in
         );
       } (resolvedEcosystemSrc ecosystem args);
 
-  # The source the layered resolution finds, unchecked, or the miss.
+  # The source the layered resolution finds, unchecked, or null for the
+  # miss, which the check refuses.
   resolvedEcosystemSrc =
-    { name, context, ... }@ecosystem:
+    { name, ... }@ecosystem:
     {
       explicit ? null,
       manifest ? final.caisson-core.libManifest or { },
     }:
-    let
-      argument = argumentOf ecosystem;
-      resolved = final.caisson-core.resolve {
-        inherit name;
-        explicit = selectedEcosystemSrc ecosystem manifest explicit;
-        defaults = manifest.defaultEcosystemSrc or { };
-        dependencies = manifest.dependencies or { };
-      };
-    in
-    if resolved != null then
-      resolved
-    else if argument == null then
-      throw ''
-        ${context}: no ${name} ecosystem source. Return a `${name}` from the
-        `defaultEcosystemSrc` function of the mkLib call, or pin a dependency named
-        `${name}` in the `dependencies` passed to mkLib.
-      ''
-    else
-      throw ''
-        ${context}: no ${name} ecosystem source. Select one with
-        `${argument} = dependencies: dependencies.<name>;` on the configuration,
-        return a `${name}` from the `defaultEcosystemSrc` function of the
-        mkLib call, or pin a dependency named `${name}` in the `dependencies` passed
-        to mkLib.
-      '';
+    final.caisson-core.resolve {
+      inherit name;
+      explicit = selectedEcosystemSrc ecosystem manifest explicit;
+      defaults = manifest.defaultEcosystemSrc or { };
+      dependencies = manifest.dependencies or { };
+    };
 
   # The check of a resolved ecosystem source (./check-ecosystem-src.nix).
   checkEcosystemSrc = import ./check-ecosystem-src.nix;
@@ -401,7 +384,9 @@ in
     let
       by = if account.from == "dependencies" then null else "`${account.from}`";
     in
-    if account.source == null then
+    if account.from == null then
+      "no source"
+    else if account.source == null then
       "the source that ${by} gives"
     else if by == null then
       "the dependency `${account.source}`"
@@ -458,7 +443,8 @@ in
       record's `argument` (`ecosystemSrc` unless the record names
       another) for the configuration's selection, `defaultEcosystemSrc`
       for the selection in the `mkLib` call, and `dependencies` for the source
-      that the flake pins under exactly that name.
+      that the flake pins under exactly that name. It is null where no
+      place supplies a source.
     - `source` names that source among the pinned dependencies, where
       `dependencies.<name>.pin` records its revision. It is null where a
       selection builds the value in another way, such as a directory
@@ -468,8 +454,9 @@ in
 
     A selection that returns null, and a `defaultEcosystemSrc` entry
     that is null, supply no source, so `from` names the next place.
-    Where no place supplies a source, the function throws the message
-    that `resolveEcosystemSrc` throws for a missing source. For
+    Where no place supplies a source, `from` and `source` are null, and
+    `refusal` is the message that `resolveEcosystemSrc` throws for a
+    missing source. For
     a selection that is not a function, `from` is the `argument` that
     the record names, and reading `source` throws that selection's
     refusal. The name in `source` is read from the selection applied to
@@ -522,7 +509,7 @@ in
         manifest? :: Manifest;
       }
       -> {
-        from :: String;
+        from :: Null | String;
         source :: Null | String;
         refusal? :: Null | String;
       }
@@ -595,7 +582,10 @@ in
             source = name;
           }
         else
-          resolvedEcosystemSrc ecosystem { inherit explicit manifest; };
+          {
+            from = null;
+            source = null;
+          };
     in
     # An ecosystem that lists what the integration reads carries
     # the refusal of its source, which the manifest does not record.

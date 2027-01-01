@@ -130,7 +130,9 @@ in
       the integration resolved, by name. The manifest records them in
       `ecosystems`. When an account's `refusal` is not null, the
       configuration is refused: its value, its outputs, and its checks
-      fail with that refusal.
+      fail with that refusal. A configuration with no source for the
+      ecosystem its evaluator comes from is refused this way, as is a
+      configuration whose source lacks what the integration reads.
     - `checkDeclarations` contains the declarations of
       `caisson.checks` by system, for an integration whose checks are
       declared for several systems, as the structural and flake-parts
@@ -669,8 +671,9 @@ in
           refusals = builtins.concatMap (
             account:
             let
-              # A missing source throws where it is read, as it
-              # does without the check.
+              # The refusal of a source that is missing or that the
+              # check refuses. A refusal that throws counts as none,
+              # and the error surfaces where the source is read.
               read = builtins.tryEval (account.refusal or null);
             in
             if read.success && read.value != null then [ read.value ] else [ ]
