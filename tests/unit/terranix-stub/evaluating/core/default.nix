@@ -2,8 +2,9 @@
 #
 # A stand-in for terranix's core, `core/default.nix`, that evaluates
 # the modules it is given as the core does: with the module system of
-# the library in `extraArgs` and without a class. It returns the
-# evaluated configuration without `_meta`, and `_meta` beside it.
+# the library in `extraArgs`, without a class, and with `pkgs` in
+# `_module.args`. It returns the evaluated configuration without
+# `_meta`, and `_meta` beside it.
 {
   pkgs,
   extraArgs,
@@ -14,6 +15,7 @@ let
   inherit (extraArgs) lib;
   evaluation = lib.evalModules {
     modules = modules ++ [
+      { _module.args = { inherit pkgs; }; }
       {
         freeformType = lib.types.attrsOf lib.types.raw;
         options._meta = lib.mkOption {

@@ -277,6 +277,7 @@
             inlineModuleFile
             showDefinitionFile
             caissonModule
+            classCheckedModule
             mkModuleConfiguration
             moduleImportsOf
             named

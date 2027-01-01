@@ -40,14 +40,16 @@ in
       option defaults to the empty list, and the flake has no per-system
       outputs.
 
-      The top configuration is the flake-parts or structural configuration
-      that `mkTopConfiguration` evaluates into the outputs. By default
-      it is the configuration registered under the project name, such as
-      `configs/flake-parts/my-project/default.nix`. Its manifest also
-      holds three records. The export record lists what the top configuration
-      publishes, the check record lists the checks it gathers, and the
-      check category record lists the categories declared for those
-      checks.
+      A top configuration is the configuration with no parent that an
+      integration's `mkTopConfiguration` finalizes. A flake-parts or
+      structural top configuration evaluates into the outputs, and by
+      default it is the configuration registered under the project
+      name, such as `configs/flake-parts/my-project/default.nix`. The
+      manifest of a flake-parts or structural top configuration also
+      holds three records. The export record lists what the top
+      configuration publishes, the check record lists the checks it
+      gathers, and the check category record lists the categories
+      declared for those checks.
     '';
   };
 }

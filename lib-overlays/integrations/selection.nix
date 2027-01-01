@@ -495,6 +495,107 @@ in
       imports = [ module ];
     };
 
+  /**
+    A module with the class of each module in it checked, as the module
+    system checks it for an evaluation of a class, for an integration
+    whose evaluator evaluates its modules without a class.
+
+    `classCheckedModule { context, class } module` is `module` with
+    each module that states a class other than `class`
+    ([`classOfModule`](lib-caisson-integrations.md#lib.caisson.integrations.classOfModule))
+    replaced by a
+    [`refusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModule)
+    with the message ``<context>: the module `<file>` (class: "<stated>")
+    cannot be imported into a configuration of the class "<class>".``
+    A function is wrapped in a function with its argument pattern,
+    which the evaluation calls with the arguments it calls any module
+    with, and the module it returns is checked. A path is imported and
+    checked, with the path as its key and file, the key the module
+    system gives it. The modules that a module imports are checked the
+    same way. The terranix and nixidy integrations check their modules
+    this way, since terranix's core and nixidy's `mkEnv` evaluate the
+    modules without a class.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `context` (String; _required_)
+
+    : The prefix of the refusal, such as `"caisson.terranix"`.
+
+    `class` (String; _required_)
+
+    : The class of the evaluation, such as `"terranix"`.
+
+    Then the module to check.
+
+    # Type
+
+    ```
+    classCheckedModule ::
+      {
+        context :: String;
+        class :: String;
+      }
+      -> Module
+      -> Module
+    ```
+
+    # Examples
+
+    ```nix
+    classCheckedModule {
+      context = "caisson.terranix";
+      class = "terranix";
+    } {
+      _file = "probe.nix";
+      imports = [ { _class = "nixos"; } ];
+    }
+    => {
+      _file = "probe.nix";
+      imports = [
+        (refusalModule ''
+          caisson.terranix: the module `probe.nix` (class: "nixos")
+          cannot be imported into a configuration of the class "terranix".
+        '')
+      ];
+    }
+    ```
+  */
+  classCheckedModule =
+    { context, class }:
+    let
+      checkedIn =
+        file: module:
+        if final.isFunction module then
+          final.caisson-core.functions.setFunctionArgs (args: checkedIn file (module args)) (
+            final.caisson-core.functions.functionArgs module
+          )
+        else if builtins.isPath module || builtins.isString module then
+          {
+            _file = toString module;
+            key = toString module;
+            imports = [ (checkedIn (toString module) (import module)) ];
+          }
+        else if builtins.isAttrs module && (module._type or "module") == "module" then
+          let
+            here = module._file or file;
+            stated = classOfModule module;
+          in
+          if stated == null || stated == class then
+            module
+            // (if module ? imports then { imports = builtins.map (checkedIn here) module.imports; } else { })
+          else
+            refusalModule ''
+              ${context}: the module `${here}` (class: "${stated}")
+              cannot be imported into a configuration of the class "${class}".
+            ''
+        else
+          module;
+    in
+    checkedIn "<unknown-file>";
+
   # The parts of the key of a module of the registry,
   # `modules.<class>.<name>@<project>`: the registry key and the
   # project that registered the module, null where the library

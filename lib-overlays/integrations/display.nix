@@ -323,7 +323,9 @@ in
 
   /**
     A path by the attribute names of configurations, written as an
-    address under the manifests' `children`.
+    address under the manifests' `children`. Each name that is not an
+    identifier is quoted, as `lib.strings.escapeNixIdentifier` quotes
+    it.
 
     The empty path is written as "the top configuration", so a caller passes
     a path from the top configuration, such as
@@ -358,6 +360,13 @@ in
       }
     ]
     => "children.structural.rack.children.nixos.nas-1"
+    showNamePath [
+      {
+        type = "structural";
+        name = "web.example";
+      }
+    ]
+    => "children.structural.\"web.example\""
     showNamePath [ ]
     => "the top configuration"
     ```
@@ -368,7 +377,10 @@ in
       "the top configuration"
     else
       builtins.concatStringsSep "." (
-        builtins.map (segment: "children.${segment.type}.${segment.name}") namePath
+        builtins.map (
+          segment:
+          "children.${final.strings.escapeNixIdentifier segment.type}.${final.strings.escapeNixIdentifier segment.name}"
+        ) namePath
       );
 
   /**

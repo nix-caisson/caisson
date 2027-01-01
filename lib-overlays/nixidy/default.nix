@@ -132,29 +132,16 @@
               };
           };
 
-          # A module that states a class other than `nixidy`. `mkEnv`
-          # evaluates the modules without a class, so caisson checks the
-          # class that each module it hands `mkEnv` states, as the
-          # module system checks it for an evaluation with a class.
-          classChecked =
-            module:
-            let
-              stated = selection.classOfModule module;
-            in
-            if stated == null || stated == "nixidy" then
-              module
-            else
-              selection.refusalModule ''
-                caisson.nixidy: the module `${module._file or "<unknown-file>"}` (class: "${stated}")
-                cannot be imported into a configuration of the class "nixidy".
-              '';
-
+          # `mkEnv` evaluates the modules without a class, so caisson
+          # checks the class that each module it hands `mkEnv` states,
+          # and each module those import.
           moduleList =
             (if declaredUnderAName then [ envModule ] else [ ])
             ++ frameworkModules
-            ++ builtins.map classChecked (
-              moduleImports registry ++ (if configModule == null then [ ] else [ configModule ])
-            )
+            ++ builtins.map (selection.classCheckedModule {
+              inherit context;
+              class = "nixidy";
+            }) (moduleImports registry ++ (if configModule == null then [ ] else [ configModule ]))
             ++ [ optionsModule ];
 
           # `mkEnv` returns the `config` of its evaluation, which
@@ -214,7 +201,7 @@
                 # `_class` among the special arguments gives the modules
                 # the class of the integration as `_class`, and caisson
                 # checks the classes that the modules state
-                # (`classChecked`). nixidy
+                # (`classCheckedModule`). nixidy
                 # gives its modules `lib`, which it builds from the
                 # nixidy library and `libOverlay`, and `pkgs`, the set
                 # `mkEnv` is given, so caisson refuses those two names

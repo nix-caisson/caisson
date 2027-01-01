@@ -65,6 +65,8 @@ let
     {
       name,
       description,
+      noun,
+      constructor,
       checkEntry,
     }:
     lib.mkOptionType {
@@ -79,7 +81,12 @@ let
           if checkEntry entry then
             entry
           else
-            throw "The entry `${entryName}` of `${lib.showOption loc}` is not a ${description}."
+            throw "The entry `${entryName}` of `${lib.showOption loc}` is not a ${noun}: it is ${
+              if builtins.isAttrs entry then
+                "an attribute set without a function `overlay`"
+              else
+                "${if builtins.isInt entry then "an" else "a"} ${builtins.typeOf entry}"
+            }. Make it with `${constructor}`."
         ) (builtins.foldl' (merged: def: merged // def.value) { } defs);
     };
 in
@@ -105,11 +112,15 @@ in
   libOverlays = entries {
     name = "libOverlays";
     description = "library overlays ({ imports ? [ ], overlay })";
+    noun = "library overlay ({ imports ? [ ], overlay })";
+    constructor = "lib.caisson.mkLibOverlay ./dir";
     checkEntry = isLibOverlay;
   };
   pkgOverlays = entries {
     name = "pkgOverlays";
     description = "package overlays ({ imports ? [ ], overlay })";
+    noun = "package overlay ({ imports ? [ ], overlay })";
+    constructor = "lib.caisson.mkPkgOverlay ./dir";
     checkEntry = isPkgOverlay;
   };
 
@@ -139,7 +150,7 @@ in
                   "a string without store-path context"
                 else
                   "${if builtins.isInt entry then "an" else "a"} ${builtins.typeOf entry}"
-              }. Make it with the entry constructor, such as `lib.caisson-core.mkSourceDir ./dir`."
+              }. Make it with the entry constructor, such as `lib.caisson.mkSourceDir ./dir`."
           )
         )
         (
@@ -246,7 +257,7 @@ in
     options = {
       description = lib.mkOption {
         type = lib.types.str;
-        example = "the machine boots on the hardware it is declared for";
+        example = "The machine boots on the hardware it is declared for.";
         description = "A sentence saying what the category's checks check.";
       };
       volatile = lib.mkOption {
@@ -273,7 +284,7 @@ in
     options = {
       description = lib.mkOption {
         type = lib.types.str;
-        example = "the checks a pull request builds before it merges";
+        example = "The checks pass that a pull request builds before it merges.";
         description = "A sentence saying what the checks the stage selects establish.";
       };
       select = lib.mkOption {

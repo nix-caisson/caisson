@@ -14,7 +14,7 @@ in
     example = lib.literalExpression ''
       {
         pull-request = {
-          description = "the checks a pull request builds before it merges";
+          description = "The checks pass that a pull request builds before it merges.";
           select = entry: entry.category != "vm";
         };
       }
@@ -36,8 +36,11 @@ in
       the refusal, and
       so does its entry in the check record. The check names are evaluated,
       and the checks in the other configurations evaluate. A nested
-      configuration that declares a stage and has no enabled check fails
-      nothing. The top configuration records each stage in `checkStages` in
+      configuration that declares a stage and turns off its other
+      checks still has the check `evaluation`, which fails with the
+      refusal. One that also turns off `evaluation`
+      (`caisson.checks.evaluation.enable = false`) has no check, and its
+      stage fails nothing. The top configuration records each stage in `checkStages` in
       its manifest.
     '';
   };
