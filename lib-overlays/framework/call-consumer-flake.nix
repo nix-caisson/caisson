@@ -17,9 +17,9 @@ let
   # each formal argument of `outputs` other than `self`, resolve by name:
   # `overrides` first, then `follows` chains through the other
   # resolved inputs, then `pool`; a name in `overrides` that the flake
-  # does not declare is ignored, as Nix ignores an `--override-input`
-  # that matches no input; anything else throws, naming the
-  # input. The empty follows path, `follows = ""`, is the flake
+  # does not declare is ignored with a warning, as Nix warns of an
+  # `--override-input` that matches no input; anything else throws,
+  # naming the input. The empty follows path, `follows = ""`, is the flake
   # itself, as in Nix. The self fixpoint and decoration (`inputs`, `outputs`,
   # `outPath`, `_type`) are handled by callFlake. Nothing is fetched:
   # URL-declared inputs must be supplied (test-only pins
@@ -117,8 +117,18 @@ let
         inputs = resolvedDeclared;
         inherit sourceInfo;
       };
+
+      # The names in `overrides` that the flake does not declare. Each
+      # is ignored with a warning, as Nix warns of an `--override-input`
+      # that matches no input.
+      undeclaredOverrides = builtins.filter (name: !(builtins.hasAttr name declared)) (
+        builtins.attrNames overrides
+      );
+      warnUndeclared =
+        name:
+        builtins.trace "warning: callConsumerFlake: `overrides` of ${builtins.toString path} has `${name}`, which the flake does not declare as an input, so it is ignored.";
     in
-    result;
+    builtins.foldl' (acc: name: warnUndeclared name acc) result undeclaredOverrides;
 
 in
 callConsumerFlake
