@@ -187,9 +187,9 @@ pkg-overlays/default/default.nix
 
 ## Integrations
 
-An integration is a library overlay in caisson, under
-`lib.caisson.<integration>`, whose functions evaluate the
-configurations written for one tool. Its ecosystem keys are the
+An integration is the attribute set under `lib.caisson`, such as
+`lib.caisson.nixos`, whose `mkConfiguration` declares and evaluates
+one tool's configurations. Its ecosystem keys are the
 dependency names it takes the tool's sources from (see Ecosystem
 sources).
 [Choosing an integration](https://nix-caisson.org/docs/guides/integrations.html)
