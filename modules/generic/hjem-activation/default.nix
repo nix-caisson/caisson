@@ -227,6 +227,11 @@ let
   # configuration, which each distribution writes differently.
   onSystemManager = (lib.caisson-core.evalManifest.type or null) == "system-manager";
 
+  # The class of the configuration, as the refusals name it, and the
+  # name of this module with that class, which opens each refusal.
+  integrationName = if onSystemManager then "system-manager" else "NixOS";
+  context = "caisson's `hjem-activation` ${integrationName} module";
+
   # The units `hjem.target` requires for a user.
   unitsOf =
     user:
@@ -270,15 +275,11 @@ in
       assertions = [
         {
           assertion = repeated == [ ];
-          message = "caisson: this ${
-            if onSystemManager then "system-manager" else "NixOS"
-          } configuration activates more than one hjem configuration for ${lib.concatStringsSep ", " repeated}.";
+          message = "${context}: this ${integrationName} configuration activates more than one hjem configuration for ${lib.concatStringsSep ", " repeated}.";
         }
         {
           assertion = withoutAccount == [ ];
-          message = "caisson: this ${
-            if onSystemManager then "system-manager" else "NixOS"
-          } configuration has no enabled account in `users.users` for the user of ${
+          message = "${context}: this ${integrationName} configuration has no enabled account in `users.users` for the user of ${
             lib.concatMapStringsSep ", " (
               user: "the hjem configuration `${user.name}`, `${user.user}`"
             ) withoutAccount

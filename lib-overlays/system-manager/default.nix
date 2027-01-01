@@ -650,7 +650,7 @@
                 assertions = [
                   {
                     assertion = config.nixpkgs.overlays == [ ] && config.nixpkgs.config == { };
-                    message = "caisson: ${what} sets `nixpkgs.overlays` or `nixpkgs.config`, which have no effect: it runs on the package set caisson selects. Declare package configs and package overlays on `mkLib`, and select a set with `defaultPkgs`.";
+                    message = "${context}: ${what} sets `nixpkgs.overlays` or `nixpkgs.config`, which have no effect: it runs on the package set caisson selects. Declare package configs and package overlays on `mkLib`, and select a set with `defaultPkgs`.";
                   }
                   {
                     assertion =
@@ -660,7 +660,7 @@
                         else
                           config.nixpkgs.hostPlatform.system or null
                       ) == pkgs.stdenv.hostPlatform.system;
-                    message = "caisson: ${what} sets `nixpkgs.hostPlatform` to a platform other than that of the package set it runs on, ${pkgs.stdenv.hostPlatform.system}.";
+                    message = "${context}: ${what} sets `nixpkgs.hostPlatform` to a platform other than that of the package set it runs on, ${pkgs.stdenv.hostPlatform.system}.";
                   }
                 ];
               };
