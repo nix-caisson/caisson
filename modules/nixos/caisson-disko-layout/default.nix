@@ -46,9 +46,10 @@ let
       others = builtins.attrNames (builtins.removeAttrs nixosConfig copiedKeys);
     in
     lib.throwIfNot (others == [ ]) ''
-      The disk layout `${layout.name or "default"}` produces NixOS settings under
-      ${builtins.concatStringsSep ", " others}, which caisson's `caisson-disko-layout`
-      NixOS module does not copy into the NixOS configuration.
+      caisson's `caisson-disko-layout` NixOS module: the disk layout
+      `${layout.name or "default"}` produces NixOS settings under
+      ${builtins.concatStringsSep ", " others}, which the module does not copy
+      into the NixOS configuration.
     '' (nixosConfig.${key} or default);
 in
 {

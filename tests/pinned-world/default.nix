@@ -8643,7 +8643,9 @@ let
     # a guest on another source. Here the other source is a copy of
     # microvm.nix, which a caisson-microvm configuration selects with
     # `ecosystemSrc` and a guest of the microvm integration selects with
-    # `microvmSrc`. The guests of a refused host evaluate.
+    # `microvmSrc`. The guests of a refused host evaluate. The module
+    # also refuses a host that sets `microvm.vms.<guest>.flake` for a
+    # guest nested in it. Each refusal opens with the name of the module.
     microvmHostRefusesAGuestOnAnotherSource =
       let
         copy = builtins.path {
@@ -8651,7 +8653,11 @@ let
           name = "microvm-copy";
         };
         hostWith =
-          { pool, upstream }:
+          {
+            pool,
+            upstream,
+            hostModule ? { },
+          }:
           (hiveLib.caisson.structural.mkTopConfiguration {
             moduleImports = _lib: [ ];
             configModule =
@@ -8662,7 +8668,10 @@ let
                   configModule =
                     { lib, ... }:
                     {
-                      imports = [ minimalNixosBase ];
+                      imports = [
+                        minimalNixosBase
+                        hostModule
+                      ];
                       caisson.children.caisson-microvm.pool = lib.caisson.caisson-microvm.mkConfiguration {
                         ecosystemSrc = pool;
                         configModule =
@@ -8697,12 +8706,36 @@ let
           pool = fromPin;
           upstream = fromCopy;
         };
+        withFlake = hostWith {
+          pool = fromPin;
+          upstream = fromPin;
+          # A flake that holds the guest's evaluation, so the host
+          # evaluates as it does without it.
+          hostModule =
+            { config, ... }:
+            {
+              microvm.vms.a.flake = {
+                outPath = "/none";
+                nixosConfigurations.a = config.microvm.vms.a.evaluatedConfig;
+              };
+            };
+        };
+        refused =
+          message: configuration:
+          builtins.any (
+            item:
+            !item.assertion
+            && pkgs.lib.hasPrefix "caisson's `microvm-host` NixOS module: ${message}" item.message
+          ) configuration.config.assertions;
       in
       builds agreeing.host
       && !builds poolOnCopy.host
       && builds poolOnCopy.a
       && !builds upstreamOnCopy.host
-      && builds upstreamOnCopy.upstream;
+      && builds upstreamOnCopy.upstream
+      && refused "the guest `a` of this host runs on the microvm.nix source" poolOnCopy.host
+      && refused "the guest `upstream` of this host runs on the microvm.nix source" upstreamOnCopy.host
+      && refused "the guest `a` of this host is a configuration nested in" withFlake.host;
 
     # microvm.nix reads the `microvm.*` options of a guest of a
     # caisson-microvm configuration from the evaluation result of the guest,
@@ -9296,6 +9329,64 @@ let
       && refused set.darwinAssertions
       && refused selected.darwinAssertions;
 
+    # Each refusal of the `home-manager-activation` nix-darwin module
+    # opens with the name of the module: a home-manager configuration
+    # for `bob`, who has no account, one for `carol`, whose account sets
+    # no home directory, and two for `probe`.
+    darwinHomeManagerActivationRefusalsNameTheModule =
+      let
+        probe = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
+        context = "caisson's `home-manager-activation` nix-darwin module: this nix-darwin configuration ";
+        assertionsWith =
+          children:
+          (probe.lib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
+                  configModule =
+                    { lib, ... }:
+                    {
+                      imports = [ probe.baseModule ];
+                      users.users.carol = { };
+                      caisson.children.home-manager = builtins.mapAttrs (
+                        _name: user:
+                        lib.caisson.home-manager.mkConfiguration {
+                          configModule = {
+                            imports = [ probe.homeManagerModule ];
+                            home.username = user;
+                            home.homeDirectory = "/Users/${user}";
+                          };
+                        }
+                      ) children;
+                    };
+                };
+              };
+          }).darwinConfigurations.family.config.assertions;
+        refused =
+          message: assertions:
+          builtins.any (
+            item: !item.assertion && probe.pkgs.lib.hasPrefix (context + message) item.message
+          ) assertions;
+      in
+      refused "has a home-manager configuration whose user has no account in `users.users`."
+        (assertionsWith {
+          bob = "bob";
+        })
+      &&
+        refused "has a home-manager configuration whose user's account sets no home directory."
+          (assertionsWith {
+            carol = "carol";
+          })
+      && refused "activates more than one home-manager configuration for probe." (assertionsWith {
+        a1 = "probe";
+        a2 = "probe";
+      });
+
     # A nix-darwin configuration activates the profiles nested in it in
     # its `postActivation` step: an nvf configuration declared in the
     # nix-darwin configuration as root, and an nvf configuration nested
@@ -9819,6 +9910,50 @@ let
       && plain.version == 1
       && !corrected.uefi.supported
       && corrected.hardware == plain.hardware;
+
+    # A disk layout nested in a NixOS configuration that runs on the
+    # hardware of a caisson-facter configuration describes another
+    # disk, such as the disk of an image, and does not get the report:
+    # the layout `img` of the NixOS configuration `host` has no
+    # `facter.report` option. The layout `disk`, nested in the
+    # caisson-facter configuration with no NixOS configuration between
+    # them, keeps the report.
+    facterDiskoLayoutInANixosConfigurationGetsNoReport =
+      let
+        reportPath = "${inputs.nixpkgs}/nixos/tests/facter/facter.json";
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.caisson-facter.hardware = lib.caisson.caisson-facter.mkConfiguration {
+                configModule =
+                  { lib, ... }:
+                  {
+                    facter.reportPath = reportPath;
+                    caisson.children.caisson-disko.disk = lib.caisson.caisson-disko.mkConfiguration {
+                      configModule = { };
+                    };
+                    caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                      configModule =
+                        { lib, ... }:
+                        {
+                          imports = [ facterNixosModule ];
+                          caisson.children.caisson-disko.img = lib.caisson.caisson-disko.mkConfiguration {
+                            configModule = { };
+                          };
+                        };
+                    };
+                  };
+              };
+            };
+        };
+        exported = top.caisson.manifest.value.config.caisson.exports.configurations;
+        layout =
+          name:
+          (builtins.head (builtins.filter (entry: entry.manifest.name == name) exported)).manifest.value;
+      in
+      !((layout "img").options ? facter) && (layout "disk").config.facter.report.version == 1;
 
     # The treefmt-nix configuration `formatter`, the one that
     # `caisson.exported.treefmt-nix` exports, is published as
