@@ -32,14 +32,21 @@ the NixOS configurations it deploys, and a NixOS configuration can
 hold the home-manager configurations for its users. A nested
 configuration is evaluated with what its parent gives it: the library
 and pins, the systems, the package set, and modules added to its
-defaults.
+defaults. A home-manager configuration can use the settings of the
+NixOS configuration it is nested in, such as its user's account, and
+the NixOS configuration can use settings from it. caisson evaluates a
+configuration once without its children and gives that result to the
+children, so no child can depend on itself through its parent.
+Sibling configurations use each other's settings only where
+their parent allows it, as the NixOS configurations in a colmena hive
+do.
 
 caisson keeps library functions, modules, and configurations in
 separate files and finds each file by its path. By convention,
 library functions live in `lib` under the project name. Modules are
 registered under their class, the module system they belong to. A
 NixOS module therefore stays out of a home-manager configuration.
-Each file registered with a constructor such as `mkModule` reads the
+Each file registered with a constructor such as `mkModule` gets the
 dependencies pinned by the project that defines it, its closed-over
 dependencies. A project that imports a module from
 another project does not declare that module's dependencies.
