@@ -71,7 +71,7 @@ in
       switch.
 
       A home-manager configuration declares the option when it imports
-      `caisson/nixos-parent`, which a home-manager configuration nested
+      `caisson/nixos-parent`, which a home-manager configuration declared
       in a NixOS or system-manager configuration imports by default.
 
       When it is false, the home-manager activation installs the
