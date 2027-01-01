@@ -278,7 +278,7 @@
           The result is a configuration, called with `{ name, parent }`.
           The configuration that declares it under
           `caisson.children.terranix.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top. Special
+          `mkTopConfiguration` finalizes it in a top configuration. Special
           arguments go in `ecosystemArgs.extraArgs`, the name that
           terranix takes them by, through
           [`mkConfigurationWithEcosystemArgs`](lib.md#lib.caisson.terranix.mkConfigurationWithEcosystemArgs).
@@ -292,7 +292,7 @@
           : The configuration's module. When null, the configuration
             registered under its name in `configs/terranix`. A
             configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none.
@@ -371,7 +371,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.terranix.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further

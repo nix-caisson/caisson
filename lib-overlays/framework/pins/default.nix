@@ -6,7 +6,7 @@
 # the dependencies by name, the set `mkLib` takes as `dependencies`.
 # Everything caisson does with a dependency is the same under every pin
 # system; a reader is the whole of what a pin system contributes. The
-# `root` of a caisson top comes from the root readers (../roots.nix).
+# `root` of a top configuration comes from the root readers (../roots.nix).
 # The readers `flake`, `flake-compat`, and `npins` carry doc comments
 # at the end of this file.
 #
@@ -605,7 +605,7 @@ in
 
     # Examples
 
-    A caisson top without a flake, pinned with npins:
+    A top configuration without a flake, pinned with npins:
 
     ```nix
     dependencies = caisson.lib.caisson.pins.npins ./npins;

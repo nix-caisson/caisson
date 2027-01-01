@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 #
-# Cases over what the library of the caisson top holds outside the build
+# Cases over what the library of the top configuration holds outside the build
 # sandbox, as the library composed again in the sandbox holds it. The
 # test of the nix-unit integration (tests/nix-unit) asserts the same
 # values of the library outside the sandbox.
@@ -26,7 +26,7 @@
       narHash = "sha256-ROOT";
     };
   };
-  # The root's `path` is the directory of the caisson top in the store
+  # The root's `path` is the directory of the top configuration in the store
   # copy of its root, as a path value.
   testTheRootPathIsInTheStoreCopy = {
     expr = {

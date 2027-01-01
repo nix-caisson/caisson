@@ -21,7 +21,7 @@
 # The check of definitions of options that do not exist
 # (`_module.check`) of `perSystem` follows that of the structural
 # configuration. caisson takes the checks of a structural
-# configuration nested in a caisson top from an evaluation of the
+# configuration nested in a top configuration from an evaluation of the
 # configuration with the check off, so the checks of a configuration
 # whose `perSystem` defines an option that does not exist are listed,
 # and fail where they are forced
@@ -81,7 +81,7 @@ let
           The checks of the structural configuration for this system, by
           name. An entry with a `derivation` declares a check, and it
           names its `category`. A check is gathered under
-          `checks.<system>` of the outputs of the caisson top, under its
+          `checks.<system>` of the outputs of the top configuration, under its
           name where no other check gathered for any system has that
           name, and otherwise under the names of the configurations at
           which the paths of those checks fork and its name, separated by

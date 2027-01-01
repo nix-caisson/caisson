@@ -301,7 +301,7 @@
 
           : The test module. When null, the configuration registered
             under the test name in `configs/nixos-test`. A test with
-            nothing registered under its name is refused. A caisson top
+            nothing registered under its name is refused. A top configuration
             whose `mkLib` call passes no `name` is not refused when
             nothing is registered for the integration, and has no config
             module. Pass `configModule = { };` for none.
@@ -381,7 +381,7 @@
             # The test module. When absent, the configuration registered
             # under the name of the test
             # (`lib.caisson.configs.nixos-test.<name>`). A test with
-            # nothing registered under its name is refused. A caisson top
+            # nothing registered under its name is refused. A top configuration
             # whose `mkLib` call passes no `name` is not refused when
             # nothing is registered for the integration, and has no
             # config module. Pass `configModule = { };` for none. Further

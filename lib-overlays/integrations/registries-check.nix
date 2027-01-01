@@ -462,8 +462,8 @@ in
     else
       { };
 
-  # The check `registries` of a caisson top for `system`, by name,
-  # the default check every caisson top carries.
+  # The check `registries` of a top configuration for `system`, by name,
+  # the default check every top configuration carries.
   #
   # It checks that every entry of the registries of the library can
   # be forced. A directory reader (`mkModules`, `mkLibOverlays`,

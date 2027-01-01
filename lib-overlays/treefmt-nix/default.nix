@@ -24,8 +24,8 @@
 # one exported configuration and refuses a second. A top configuration
 # with a root (`mkLib`'s `root`) has the check `treefmt`, of the
 # category `format`: the `check` of that configuration over the root,
-# which fails with the refusal where `formatter` refuses. The caisson
-# top gathers that check into its `checks`, which `nix flake check`
+# which fails with the refusal where `formatter` refuses. The top
+# configuration gathers that check into its `checks`, which `nix flake check`
 # builds.
 {
   mkLibOverlay,
@@ -193,7 +193,7 @@
               treefmt = {
                 derivation = manifest.outputs.check root;
                 category = "format";
-                description = "the source tree of the caisson top is formatted as the treefmt-nix configuration in `formatter` formats it";
+                description = "the source tree of the top configuration is formatted as the treefmt-nix configuration in `formatter` formats it";
               };
             };
         };
@@ -231,7 +231,7 @@
           The result is a configuration, called with `{ name, parent }`.
           The configuration that declares it under
           `caisson.children.treefmt-nix.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top.
+          `mkTopConfiguration` finalizes it in a top configuration.
 
           # Inputs
 
@@ -242,7 +242,7 @@
           : The configuration's module. When null, the configuration
             registered under its name in `configs/treefmt-nix`. A
             configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none.
@@ -322,7 +322,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.treefmt-nix.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further

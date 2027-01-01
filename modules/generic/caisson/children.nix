@@ -12,7 +12,7 @@
 #
 # A child configuration has the registries of this configuration, so
 # every entry it exports is an entry of the project. None of them is
-# merged in here: the registry selectors of the caisson top decide what
+# merged in here: the registry selectors of the top configuration decide what
 # the project exports.
 {
   config,

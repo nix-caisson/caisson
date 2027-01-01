@@ -100,8 +100,8 @@
           # dependencies that manifest records. A configuration that
           # selects none runs on the declared flake-parts, and the
           # manifest resolves to the same source whenever the
-          # composition declares one, since a dependency of the caisson
-          # top wins over one a configuration adds.
+          # composition declares one, since a dependency of the top
+          # configuration wins over one a configuration adds.
           explicit = args.ecosystemSrc or null;
           flakeParts =
             if explicit == null && declaresFlakeParts then
@@ -123,7 +123,7 @@
           moduleImports = selection.moduleImportsOf "flake" { inherit lib manifest; } args;
 
           # The name this configuration holds: the attribute its parent
-          # declares it under, or, at a caisson top, the name the composition
+          # declares it under, or, for a top configuration, the name the composition
           # declares on mkLib.
           name = manifest.name or null;
 
@@ -147,8 +147,8 @@
           # module evaluation because moduleLocation is consumed before
           # that evaluation exists.
           # flake-parts' `inputs` are the dependencies the manifest of
-          # the configuration records: the dependencies of the caisson
-          # top, with those that this configuration or a configuration
+          # the configuration records: the dependencies of the top
+          # configuration, with those that this configuration or a configuration
           # it is nested in adds (`dependencies`), and `self`,
           # added below.
           callArgs =
@@ -354,14 +354,14 @@
         name = "flake-parts";
         class = "flake";
         # What a flake returns from `outputs`, and what a flakeless
-        # caisson top that keeps flake-parts returns from `default.nix`:
-        # the flake outputs of the configuration, finalized as a caisson
-        # top is, under the
+        # top configuration that keeps flake-parts returns from `default.nix`:
+        # the flake outputs of the configuration, finalized as a top
+        # configuration is, under the
         # name the composition declares on mkLib.
         top = manifest: manifest.outputs.flake;
         /**
           Builds a flake-parts configuration, which evaluates flake-parts
-          modules into flake outputs. A flake's caisson top is usually a
+          modules into flake outputs. A flake's top configuration is usually a
           flake-parts configuration.
 
           `mkConfiguration` returns a configuration, called with
@@ -369,7 +369,7 @@
           [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration).
           A parent that declares it under
           `caisson.children.flake-parts.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top. The
+          `mkTopConfiguration` finalizes it in a top configuration. The
           evaluator call is `evalFlakeModule` from flake-parts, over the
           library that the current evaluation runs on.
 
@@ -384,7 +384,7 @@
           When `configModule` is null, the config module is the
           configuration registered under the configuration name,
           `lib.caisson.configs.flake-parts.<name>`. A configuration with
-          nothing registered under its name is refused. A caisson top
+          nothing registered under its name is refused. A top configuration
           whose `mkLib` call passes no `name` is not refused when nothing
           is registered for the integration, and has no config module.
 
@@ -441,7 +441,7 @@
           : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
             A configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none. Further
@@ -511,8 +511,8 @@
             parent's pin, and the manifest records the added pin under
             `shadowedDependencies.<name>`. A configuration that contains a
             flake's checks declares here the pins that only its checks
-            need, so the caisson top's pins do not include them. The
-            caisson top refuses a `dependencies` that is not null,
+            need, so the top configuration's pins do not include them. The
+            top configuration refuses a `dependencies` that is not null,
             because its pins are those passed to `mkLib` (see
             [Nested configurations](../concepts/nested-configurations.md)).
 
@@ -554,7 +554,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.flake-parts.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further
@@ -612,10 +612,10 @@
             # manifest records the added dependency of that name as
             # shadowed. A configuration that holds the checks of a flake
             # declares the pins only its checks need here, so the pin
-            # file of the caisson top, which every flake that uses the
-            # caisson top locks, does not hold them. A caisson top
+            # file of the top configuration, which every flake that uses the
+            # top configuration locks, does not hold them. A top configuration
             # refuses it unless it is null, since mkLib takes the
-            # dependencies of a caisson top.
+            # dependencies of a top configuration.
             dependencies ? null,
           }@args:
           configuration args;

@@ -93,10 +93,10 @@ in
       # no other module defines in `checks` keeps a null `derivation`:
       # the integration refuses it unless it declares a default check
       # of that name. An entry with a `top` annotates nothing: it
-      # declares the checks of a test caisson top, and an entry of
+      # declares the checks of a test top configuration, and an entry of
       # `checks` of the same name is refused beside it. The entry
       # carries the message in `refusal`, and the integration lists the
-      # checks of the test caisson top and refuses each where it is
+      # checks of the test top configuration and refuses each where it is
       # forced. The `enable`, `top`, and `description` of the entry are
       # those of the declaration, so the integration lists the checks
       # without forcing its `derivation`.
@@ -119,8 +119,8 @@ in
                 ''
                   caisson: `perSystem.caisson.checks.${name}`, defined at ${integrations.showCode declaration.code},
                   sets a `top`, and `checks.${name}` is defined as well. An entry with a `top`
-                  declares the checks of a test caisson top under `${name}-`, so it annotates
-                  no entry of `checks`. Declare the test caisson top under another name.
+                  declares the checks of a test top configuration under `${name}-`, so it annotates
+                  no entry of `checks`. Declare the test top configuration under another name.
                 ''
               else
                 null;

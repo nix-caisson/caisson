@@ -114,7 +114,7 @@ in
     configuration can select for the nested configurations, and not
     for the configuration itself, with the
     `caisson.forChildren.defaultPkgs` option. When no configuration
-    from the caisson top down selects, a configuration runs on the
+    from the top configuration down selects, a configuration runs on the
     package set named `default`. A composition that declares no
     `default` and selects nothing gets an error that says so, and
     lists the package sets available. An error from the selection, or
@@ -195,7 +195,7 @@ in
       else
         pkgSets.default or (throw ''
           ${context}: ${what} runs on the package set named `default`,
-          since no configuration from the caisson top down to it selects one, and the
+          since no configuration from the top configuration down to it selects one, and the
           package sets available here are ${
             if pkgSets == { } then "none" else builtins.concatStringsSep ", " (builtins.attrNames pkgSets)
           }. Declare a package config named `default` with `pkgSets` on mkLib,
@@ -232,7 +232,7 @@ in
       `caisson.forChildren.defaultPkgs`. A system between a
       configuration and its parent is passed over.
 
-    The caisson top has the empty name path, `[ ]`. When no
+    The top configuration has the empty name path, `[ ]`. When no
     configuration selects, `level` is null, and `name` is `default`,
     as [`pkgSetOf`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetOf)
     runs the configuration on the set named `default`.

@@ -7,7 +7,7 @@
 # each evaluation result declares its checks with the `pkgs` of its
 # system in scope. The integration records them in the `checks` of the
 # manifest, beside the default checks of the integration, and the
-# caisson top gathers them under `checks.<system>` of its outputs,
+# top configuration gathers them under `checks.<system>` of its outputs,
 # unless the configuration is a deferred configuration or is nested in
 # a deferred configuration.
 #
@@ -35,7 +35,7 @@ in
     '';
     description = ''
       With this option, a configuration declares its checks, or changes
-      its integration's default checks. The caisson top gathers them
+      its integration's default checks. The top configuration gathers them
       into its `checks` output. It gathers none from a package config,
       a deferred configuration, or a configuration nested in a deferred
       configuration (see
@@ -56,7 +56,7 @@ in
       "which checks this:", such as
       `the system closure of the NixOS configuration builds`. It begins
       in lowercase and has no final period. An entry with a `top` holds
-      a test caisson top: a flake that `lib.caisson.callConsumerFlake`
+      a test top configuration: a flake that `lib.caisson.callConsumerFlake`
       evaluates, or any value with a `checks` output. Each of its checks
       for this system is a check here, named `<name>-<check>` after the
       entry.
@@ -69,7 +69,7 @@ in
       `caisson.checks.json.enable = false;` in a terranix configuration
       turns off its default `json` check.
 
-      The caisson top gathers each check under `checks.<system>` in its
+      The top configuration gathers each check under `checks.<system>` in its
       outputs. When no other gathered check has the same name, for any
       system, the check keeps its name. Otherwise its name is prefixed
       with the names of the configurations where the checks' paths fork,

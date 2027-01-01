@@ -425,7 +425,7 @@
       };
 
       # What a reader of a file gets from a hjem configuration that is
-      # a caisson top: `manifest` and `packages`, which `hjem standalone switch
+      # a top configuration: `manifest` and `packages`, which `hjem standalone switch
       # --config` reads, and under `caisson` the manifest of the
       # configuration and its standalone activation, out of what the CLI
       # evaluates, as for `exportsTo`.
@@ -438,7 +438,7 @@
         };
       };
 
-      # A caisson top evaluated for a single system returns `topOf` that
+      # A top configuration evaluated for a single system returns `topOf` that
       # evaluation result; for several, `topOf` each evaluation result,
       # by system.
       top =
@@ -510,11 +510,11 @@
           `mkConfiguration` returns a configuration, called with
           `{ name, parent }`. A parent that declares it under
           `caisson.children.hjem.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top. When
+          `mkTopConfiguration` finalizes it in a top configuration. When
           `configModule` is null, the config module is the configuration
           registered under the configuration name,
           `lib.caisson.configs.hjem.<name>`. A configuration with nothing
-          registered under its name is refused. A caisson top whose
+          registered under its name is refused. A top configuration whose
           `mkLib` call passes no `name` is not refused when nothing is
           registered for the integration, and has no config module.
 
@@ -534,7 +534,7 @@
           : The configuration's top-level module. When it is null,
             the configuration registered under the configuration name.
             A configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none. Further
@@ -621,7 +621,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.hjem.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further

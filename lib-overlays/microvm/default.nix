@@ -205,7 +205,7 @@
                   that sets the `microvm.*` options. When null, the
                   configuration registered under its name in
                   `configs/microvm`. A configuration with nothing
-                  registered under its name is refused. A caisson top
+                  registered under its name is refused. A top configuration
                   whose `mkLib` call passes no `name` is not refused
                   when nothing is registered for the integration, and
                   has no config module. Pass `configModule = { };` for
@@ -297,7 +297,7 @@
                   # under the configuration's name for this integration
                   # (`lib.caisson.configs.microvm.<name>`). A configuration
                   # with nothing registered under its name is refused.
-                  # A caisson top whose `mkLib` call passes no `name` is
+                  # A top configuration whose `mkLib` call passes no `name` is
                   # not refused when nothing is registered for the
                   # integration, and has no config module. Pass
                   # `configModule = { };` for none. Further

@@ -212,7 +212,7 @@
         flake-parts configuration, may list only systems among those in
         force where it is declared. A system that is not among them is
         refused, whatever is nested in the configuration. The refusal
-        fails every output of the caisson top, because it is an error in
+        fails every output of the top configuration, because it is an error in
         the structure of the configuration tree (see
         [Error scope](#error-scope)).
 

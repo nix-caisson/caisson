@@ -40,11 +40,11 @@ in
       option defaults to the empty list, and the flake has no per-system
       outputs.
 
-      The caisson top is the flake-parts or structural configuration
+      The top configuration is the flake-parts or structural configuration
       that `mkTopConfiguration` evaluates into the outputs. By default
       it is the configuration registered under the project name, such as
       `configs/flake-parts/my-project/default.nix`. Its manifest also
-      holds three records. The export record lists what the caisson top
+      holds three records. The export record lists what the top configuration
       publishes, the check record lists the checks it gathers, and the
       check category record lists the categories declared for those
       checks.

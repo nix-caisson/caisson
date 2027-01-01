@@ -19,7 +19,7 @@
 # there is one, before it gives any field. Inside a flake's `outputs`,
 # `self` is the outputs with the source information beside them, and
 # Nix attribute sets are strict in their names, so forcing any
-# attribute of `self` needs the names of the outputs. A caisson top's output names come
+# attribute of `self` needs the names of the outputs. A top configuration's output names come
 # from its registries, which `mkLib` fills from the directories under
 # `root.path` (`conventions`), so the location comes from the path given
 # in the call and not from `self`.
@@ -109,7 +109,7 @@ let
     The location comes from `path`, not from `self`. In a flake, `self`
     is the outputs with the source information beside them. A Nix
     attribute set is strict in its names, so forcing any attribute of
-    `self` needs the output names. A caisson top's output names come
+    `self` needs the output names. A top configuration's output names come
     from its registries, so registries filled through `self.outPath` would
     make the outputs depend on themselves, and the evaluation would fail
     with infinite recursion.
@@ -236,7 +236,7 @@ let
     up dir "";
 
   /**
-    The root of a caisson top without a flake whose tree is in a git
+    The root of a top configuration without a flake whose tree is in a git
     working tree, the `root` argument that `mkLib` takes. The directory
     may be the top of the working tree or a directory below it.
 
@@ -262,7 +262,7 @@ let
 
     `dir`
 
-    : The caisson top's directory, as a path value such as `./.`.
+    : The top configuration's directory, as a path value such as `./.`.
 
     # Type
 
@@ -273,7 +273,7 @@ let
     # Examples
 
     ```nix
-    # a caisson top without a flake, in a git working tree
+    # a top configuration without a flake, in a git working tree
     root = caisson.lib.caisson.roots.git ./.;
     ```
   */

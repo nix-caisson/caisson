@@ -706,7 +706,7 @@
             nested in the resource. When null, the configuration
             registered under its name in
             `configs/caisson-nixops4-resource`. A configuration with
-            nothing registered under its name is refused. A caisson top
+            nothing registered under its name is refused. A top configuration
             whose `mkLib` call passes no `name` is not refused when
             nothing is registered for the integration, and has no config
             module. Pass `configModule = { };` for none.
@@ -782,7 +782,7 @@
             # nested in the resource. When absent, the configuration
             # registered under the configuration's name. A
             # configuration with nothing registered under its name is
-            # refused. A caisson top whose `mkLib` call passes no `name`
+            # refused. A top configuration whose `mkLib` call passes no `name`
             # is not refused when nothing is registered for the
             # integration, and has no config module. Pass
             # `configModule = { };` for none.

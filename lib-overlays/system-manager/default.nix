@@ -824,7 +824,7 @@
           The result is a configuration, called with `{ name, parent }`.
           The configuration that declares it under
           `caisson.children.system-manager.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top.
+          `mkTopConfiguration` finalizes it in a top configuration.
 
           # Inputs
 
@@ -835,7 +835,7 @@
           : The configuration's module. When null, the configuration
             registered under its name in `configs/system-manager`. A
             configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none.
@@ -914,7 +914,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.system-manager.<name>`). A
             # configuration with nothing registered under its name is
-            # refused. A caisson top whose `mkLib` call passes no `name`
+            # refused. A top configuration whose `mkLib` call passes no `name`
             # is not refused when nothing is registered for the
             # integration, and has no config module. Pass
             # `configModule = { };` for none.

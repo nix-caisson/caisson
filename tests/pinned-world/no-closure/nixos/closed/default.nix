@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # The NixOS configuration `plain` with the closure layer, which the
-# caisson top that declares it evaluates.
+# top configuration that declares it evaluates.
 { ... }:
 { config, lib, ... }:
 {

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
-# The flake-parts caisson top of caisson, registered as
+# The flake-parts top configuration of caisson, registered as
 # configs/flake-parts/caisson. It imports the registry selectors of
 # caisson (configs/structural/caisson/exports.nix, which the
-# structural caisson top imports too), and it declares the flake-parts
+# structural top configuration imports too), and it declares the flake-parts
 # configuration that holds the checks (configs/flake-parts/checks) and
 # the formatter partition that only a flake evaluation carries.
 { closure-lib, ... }:
@@ -25,7 +25,7 @@ in
 
   # The checks of caisson, with the pins of
   # eval-data-dirs/flake-pins/dev-dependencies that only the checks
-  # need. The caisson top gathers the checks of this configuration
+  # need. The top configuration gathers the checks of this configuration
   # into its `checks` output, whatever `caisson.exported.flake-parts`
   # selects. This selector exports nothing of the configuration, so a flake that uses the exports of caisson
   # evaluates neither the configuration nor its pins: the

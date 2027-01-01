@@ -427,15 +427,15 @@ in
     Whether a configuration can be activated apart from the
     configurations above it.
 
-    It is true when the caisson top publishes the configuration, and
+    It is true when the top configuration publishes the configuration, and
     with it the standalone activation that every integration with an
     activation publishes beside the configuration, such as
     `homeConfigurations.<name>.activationPackage`. The configuration is
     published under a name
     ([`exportsOf`](lib-caisson-integrations.md#lib.caisson.integrations.exportsOf)).
-    The caisson top, the first configuration above it other than the
+    The top configuration, the first configuration above it other than the
     library and the systems, is not published under a name, as a
-    structural or flake-parts configuration is not. A caisson top that
+    structural or flake-parts configuration is not. A top configuration that
     is published under a name, such as a NixOS or a hjem
     configuration, publishes none of the configurations nested in it.
     The `caisson.exported.<integration>` selectors of the
@@ -457,7 +457,7 @@ in
   activatedApartOf =
     manifest:
     let
-      # The configurations above, from the caisson top down: the
+      # The configurations above, from the top configuration down: the
       # ancestors without the manifest of the library and the nodes
       # of the systems.
       configurations = builtins.filter (
@@ -503,7 +503,7 @@ in
     builtins.any (ancestor: placeOf ancestor == placeOf manifest) (checkedAncestorsOf entry.manifest);
 
   # Where a configuration is in the tree of configurations: the integration and the name
-  # of each configuration from the caisson top down to it, the nodes of the
+  # of each configuration from the top configuration down to it, the nodes of the
   # systems included. Configurations at the same depth have
   # different places, such as a home-manager configuration and a
   # hjem configuration nested in the same NixOS configuration, and the
@@ -802,7 +802,7 @@ in
     system-manager configuration does, the profile is a system
     profile, `/nix/var/nix/profiles/caisson/<kind>/<name>`, with
     `scope = "system"`. That configuration activates it as root.
-    Otherwise, and for a caisson top, it is a user profile,
+    Otherwise, and for a top configuration, it is a user profile,
     `$HOME/.local/state/caisson/profiles/<kind>/<name>`, with
     `scope = "user"`. The path uses `$HOME` and not
     `$XDG_STATE_HOME`, since the units of a NixOS configuration run

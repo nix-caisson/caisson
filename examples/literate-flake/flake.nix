@@ -79,7 +79,7 @@
           mkModule, ... }) as its first argument. A file that does not
           need it takes `{ ... }:`.
         - `configs` is the same registration for `configs/<integration>/<name>`,
-          the configurations a caisson top evaluates, keyed by the
+          the configurations a top configuration evaluates, keyed by the
           integration that evaluates them rather than by class.
         - `libOverlays` receives the core library, which holds
           caisson-core, with the names under `lib.caisson` that

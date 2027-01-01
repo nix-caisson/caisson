@@ -30,7 +30,7 @@ plumbing works.
   configurations installed onto them, a nix-darwin configuration
   evaluated for aarch64-darwin with and without a nested home-manager
   configuration and hjem configuration, hjem configurations declared in
-  the caisson top of the test flake and in a NixOS configuration, a
+  the top configuration of the test flake and in a NixOS configuration, a
   terranix and a system-manager configuration, and the composition
   guarantees of the real exported overlays. The `hjem-system` check
   builds the manifest file of the hjem configuration nested in the NixOS
@@ -110,7 +110,7 @@ plumbing works.
   and
   `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
   set for the current system, called with `system` or `localSystem`,
-  and the source-info names of the `self` of a flake-parts caisson top
+  and the source-info names of the `self` of a flake-parts top configuration
   against those Nix gives a git flake, clean and dirty, and a path
   flake.
 - **Location:** `tests/impure-evaluation/check.sh`

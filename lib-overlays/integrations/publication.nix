@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
-# What a configuration exports and what a caisson top publishes: the
-# exports of a configuration, the entries exported to a caisson top,
+# What a configuration exports and what a top configuration publishes: the
+# exports of a configuration, the entries exported to a top configuration,
 # their names, the outputs and the export record, and the value of a
-# caisson top.
+# top configuration.
 {
   final,
   closure-lib,
@@ -87,7 +87,7 @@ in
   # which the name its `exportsTo` gives, where it gives one, stands
   # in place of that name.
   #
-  # The entry also carries what the export record of the caisson top holds
+  # The entry also carries what the export record of the top configuration holds
   # for it (`recordOf`): `namePath`, its path by the attribute names
   # of the configurations, which is its address under
   # the `children` of the manifests from here; `notes`, the
@@ -162,7 +162,7 @@ in
     configuration that declares it, the definition's file, the name,
     and what the selector returned. The selected configurations' names
     are part of the output names, so the refusal fails every output of
-    the caisson top.
+    the top configuration.
 
     # Inputs
 
@@ -206,9 +206,11 @@ in
     }:
     let
       selector = "`caisson.exported.${integration}`";
-      declaring = "the ${manifest.type} configuration ${
-        if manifest ? name then "`${toString manifest.name}`" else "at the caisson top"
-      }";
+      declaring =
+        if manifest ? name then
+          "the ${manifest.type} configuration `${toString manifest.name}`"
+        else
+          "the ${manifest.type} top configuration";
       declared = "`caisson.children.${integration}`";
       isEvaluations =
         value:
@@ -238,7 +240,7 @@ in
           null;
       # What tells a configuration apart from another configuration
       # of the same name: the types and names on its path from the
-      # caisson top for a manifest, that path for each evaluation
+      # top configuration for a manifest, that path for each evaluation
       # result of the evaluation results by system, and the type,
       # the name, and the path of the parent for a deferred entry.
       identityOf =
@@ -272,7 +274,7 @@ in
           && name != ""
           && configurations ? ${name}
           && identityOf value == identityOf configurations.${name};
-      # Where a configuration is nested, from the caisson top.
+      # Where a configuration is nested, from the top configuration.
       pathOf =
         value:
         showNamePath (
@@ -403,7 +405,7 @@ in
     `caisson.children.nixos.laptop`. The caisson core module defines
     `caisson.exports.configurations` with `entriesOf`.
 
-    An entry has everything a caisson top needs to publish it:
+    An entry has everything a top configuration needs to publish it:
 
     - `manifest`, `value`, and `system`. `value` is what
       `exportsTo`'s `value` function returns for the manifest;
@@ -538,7 +540,7 @@ in
     ) (builtins.attrNames selected);
 
   /**
-    What a caisson top publishes of the entries exported to it.
+    What a top configuration publishes of the entries exported to it.
 
     `publish` groups the entries by the integration named in each
     entry. It computes the names in each group with
@@ -570,8 +572,8 @@ in
       over their paths without the systems, from the entries of every
       system together, so an entry has the same name under each system.
 
-    The flake-parts caisson top writes the result into the flake
-    outputs, and the structural caisson top writes it into what it
+    The flake-parts top configuration writes the result into the flake
+    outputs, and the structural top configuration writes it into what it
     returns. `publish` is
     [`publicationOf`](lib-caisson-integrations.md#lib.caisson.integrations.publicationOf)
     `(entry: entry.value) (_path: value: value)`.
@@ -580,7 +582,7 @@ in
 
     `entries`
 
-    : The entries exported to the caisson top, as
+    : The entries exported to the top configuration, as
       [`entriesOf`](lib-caisson-integrations.md#lib.caisson.integrations.entriesOf)
       gives them.
 
@@ -593,12 +595,12 @@ in
   publish = entries: publicationOf (entry: entry.value) (_path: value: value) entries;
 
   /**
-    The checks with which a caisson top checks its root, by name.
+    The checks with which a top configuration checks its root, by name.
 
     The checks come from the upstream mappings that give `rootChecks`
     (see
     [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)).
-    The caisson top declares them beside its `registries` check, so
+    The top configuration declares them beside its `registries` check, so
     they are gathered into `checks.<system>` and listed in the check
     record.
 
@@ -625,8 +627,8 @@ in
     that two outputs' `rootChecks` give is refused where the names are
     evaluated. The message names the check and both outputs, and
     says to rename the check in one of them. A check over the root
-    named `registries`, or named as a default check of the caisson
-    top's integration, is refused too.
+    named `registries`, or named as a default check of the
+    integration of the top configuration, is refused too.
 
     # Inputs
 
@@ -634,7 +636,7 @@ in
 
     `entries` ([AttrSet]; _required_)
 
-    : The entries that the caisson top publishes, its
+    : The entries that the top configuration publishes, its
       `caisson.exports.configurations`.
 
     `system` (String; _required_)
@@ -725,17 +727,17 @@ in
       } (unique (builtins.map (entry: entry.upstream.attrset) holding))).checks;
 
   /**
-    A caisson top's export record for the entries exported to it,
+    A top configuration's export record for the entries exported to it,
     keyed as
     [`publish`](lib-caisson-integrations.md#lib.caisson.integrations.publish)
     keys the values.
 
     For each name in `configurations`, the record has these fields:
 
-    - `from.namePath` is the path from the caisson top to the
+    - `from.namePath` is the path from the top configuration to the
       configuration, by attribute names, before any
       `caisson.exported.<integration>` renamed them. So it addresses
-      the configuration manifest under `children` in the caisson top
+      the configuration manifest under `children` in the top configuration
       manifest.
     - `notes` lists the sentence that `exportsTo.name` in the
       integration wrote, when it wrote one, followed by the
@@ -744,7 +746,7 @@ in
     - `code` lists the positions of the
       `caisson.exported.<integration>` definitions in each of those
       configurations, in the same order, from the configuration up to
-      the caisson top. The position where the integration gives its
+      the top configuration. The position where the integration gives its
       `exportsTo` follows the positions from the exported
       configuration's parent, the first of those configurations.
 
@@ -753,7 +755,7 @@ in
     it is derived from, such as `[ "configurations" "nixos" "laptop" ]`
     for `nixosConfigurations.laptop`. The notes and the code are on the
     entry under `configurations`. The flake-parts and structural
-    caisson tops publish their manifest as `caisson.manifest`, with the
+    top configurations publish their manifest as `caisson.manifest`, with the
     record as `exportRecord`.
 
     A position is `{ project; file; line; }`, with the line number in
@@ -786,7 +788,7 @@ in
 
     `entries`
 
-    : The entries exported to the caisson top.
+    : The entries exported to the top configuration.
 
     # Type
 
@@ -1002,7 +1004,7 @@ in
         if builtins.elem "configurations" attrsets then
           throw ''
             configurations: an upstream mapping names the output `configurations`,
-            which holds every configuration the caisson top publishes, by
+            which holds every configuration the top configuration publishes, by
             integration and then name. A compatibility output takes another name.
           ''
         else
@@ -1087,8 +1089,8 @@ in
     `topValue` takes the evaluation results by system. They are named
     as anything published is, by
     [`lib.caisson.elide`](lib-caisson.md#lib.caisson.elide) over their
-    paths, and the caisson top name is left out of each, because the
-    file that returns the caisson top stands for it. A single
+    paths, and the top configuration name is left out of each, because the
+    file that returns the top configuration stands for it. A single
     evaluation result is its value, the evaluated configuration. More
     than one give the values by system.
 
@@ -1096,7 +1098,7 @@ in
 
     `evaluations`
 
-    : The evaluation results of the caisson top, by system.
+    : The evaluation results of the top configuration, by system.
 
     # Type
 
@@ -1165,7 +1167,7 @@ in
 
     `evaluations`
 
-    : The evaluation results of the caisson top, by system.
+    : The evaluation results of the top configuration, by system.
 
     # Type
 

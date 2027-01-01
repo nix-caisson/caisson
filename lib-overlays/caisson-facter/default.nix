@@ -295,7 +295,7 @@
             on the hardware under `caisson.children.nixos`. When null,
             the configuration registered under its name in
             `configs/caisson-facter`. A configuration with nothing
-            registered under its name is refused. A caisson top whose
+            registered under its name is refused. A top configuration whose
             `mkLib` call passes no `name` is not refused when nothing is
             registered for the integration, and has no config module.
             Pass `configModule = { };` for none.
@@ -366,7 +366,7 @@
             # absent, the configuration registered under the
             # configuration's name (`lib.caisson.configs.caisson-facter.<name>`).
             # A configuration with nothing registered under its name is
-            # refused. A caisson top whose `mkLib` call passes no `name`
+            # refused. A top configuration whose `mkLib` call passes no `name`
             # is not refused when nothing is registered for the
             # integration, and has no config module. Pass
             # `configModule = { };` for none. Further

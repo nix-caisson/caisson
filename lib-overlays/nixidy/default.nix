@@ -116,7 +116,7 @@
           # priority of `mkDefault`. A module of the configuration may
           # set others. A nixidy configuration nested in another
           # configuration takes the name it is declared under there,
-          # not the name it is published under. A caisson top is
+          # not the name it is published under. A top configuration is
           # declared under no name: the name it holds is the name of
           # the composition, and it keeps the defaults of nixidy.
           declaredUnderAName = name != null && (manifest.parent.parent.type or "lib") != "lib";
@@ -294,7 +294,7 @@
           The result is a configuration, called with `{ name, parent }`.
           The configuration that declares it under
           `caisson.children.nixidy.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top.
+          `mkTopConfiguration` finalizes it in a top configuration.
 
           # Inputs
 
@@ -305,7 +305,7 @@
           : The configuration's module. When null, the configuration
             registered under its name in `configs/nixidy`. A
             configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none.
@@ -384,7 +384,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.nixidy.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further

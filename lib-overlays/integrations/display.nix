@@ -325,8 +325,8 @@ in
     A path by the attribute names of configurations, written as an
     address under the manifests' `children`.
 
-    The empty path is written as "the caisson top", so a caller passes
-    a path from the caisson top, such as
+    The empty path is written as "the top configuration", so a caller passes
+    a path from the top configuration, such as
     [`lib.caisson.namePathOf`](lib-caisson.md#lib.caisson.namePathOf)
     gives and
     [`checkNodesOf`](lib-caisson-integrations.md#lib.caisson.integrations.checkNodesOf)
@@ -336,7 +336,7 @@ in
 
     `namePath`
 
-    : The segments, from the caisson top.
+    : The segments, from the top configuration.
 
     # Type
 
@@ -359,13 +359,13 @@ in
     ]
     => "children.structural.rack.children.nixos.nas-1"
     showNamePath [ ]
-    => "the caisson top"
+    => "the top configuration"
     ```
   */
   showNamePath =
     namePath:
     if namePath == [ ] then
-      "the caisson top"
+      "the top configuration"
     else
       builtins.concatStringsSep "." (
         builtins.map (segment: "children.${segment.type}.${segment.name}") namePath
@@ -395,7 +395,7 @@ in
 
     # Examples
 
-    For the NixOS configuration `laptop` nested in a caisson top
+    For the NixOS configuration `laptop` nested in a top configuration
     evaluated for `x86_64-linux`, the result is "the inline module of
     the nixos configuration `laptop`, at
     children.system.x86_64-linux.children.nixos.laptop".
@@ -404,8 +404,12 @@ in
     manifest:
     let
       named = if manifest ? name then " `${toString manifest.name}`" else "";
+      namePath = final.caisson-core.namePathOf manifest;
     in
-    "the inline module of the ${manifest.type} configuration${named}, at ${showNamePath (final.caisson-core.namePathOf manifest)}";
+    if namePath == [ ] then
+      "the inline module of the ${manifest.type} top configuration${named}"
+    else
+      "the inline module of the ${manifest.type} configuration${named}, at ${showNamePath namePath}";
 
   /**
     A file as a caisson message shows it.

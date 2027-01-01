@@ -316,14 +316,14 @@
           [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration).
           A parent that declares it under `caisson.children.nixos.<name>`
           finalizes it, and `mkTopConfiguration` finalizes it in a
-          caisson top. The nixpkgs source resolves under the `nixos` key
+          top configuration. The nixpkgs source resolves under the `nixos` key
           (see [Ecosystem sources](../concepts/ecosystem-sources.md)).
           The evaluator is `nixos/lib/eval-config.nix` from that source,
           over the selected class modules and the config module. When
           `configModule` is null, the config module is the configuration
           registered under the configuration name,
           `lib.caisson.configs.nixos.<name>`. A configuration with
-          nothing registered under its name is refused. A caisson top
+          nothing registered under its name is refused. A top configuration
           whose `mkLib` call passes no `name` is not refused when nothing
           is registered for the integration, and has no config module.
 
@@ -349,7 +349,7 @@
 
           A NixOS configuration is evaluated per system. A declared
           configuration has an evaluation result for each system that its
-          parent evaluates its children for. In the caisson top, those are
+          parent evaluates its children for. In the top configuration, those are
           the `systems` given to `mkLib`. Each evaluation result is under
           the configuration name, below its system, in the manifest tree.
           There is an evaluation result for each system, even when there
@@ -383,7 +383,7 @@
           : The top-level module of the configuration. When it is null,
             the configuration registered under the configuration name.
             A configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none. Further
@@ -476,7 +476,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.nixos.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further

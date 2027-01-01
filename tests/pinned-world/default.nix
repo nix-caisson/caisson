@@ -336,7 +336,7 @@ let
 
   # The registered world: the composition of `hiveLib` under the name
   # `pinned-world`, with a configuration registered for each class in
-  # tests/pinned-world/configs. Its caisson top is the structural configuration
+  # tests/pinned-world/configs. Its top configuration is the structural configuration
   # registered under that name, which declares a configuration of each
   # integration and gives none of them a module, so each takes the
   # module registered under its name.
@@ -349,7 +349,7 @@ let
   );
   registeredWorld = registeredLib.caisson.structural.mkTopConfiguration { };
 
-  # Every manifest of a caisson top, from the caisson top down through `children`. A
+  # Every manifest of a top configuration, from the top configuration down through `children`. A
   # configuration evaluated per system has a manifest for each system.
   # The `children` of that manifest are the configurations evaluated
   # for that system.
@@ -396,7 +396,7 @@ let
       ];
     };
 
-  # A caisson top holding a disko configuration of `integration` named
+  # A top configuration holding a disko configuration of `integration` named
   # `nas-1`, over `layout`. With `nixosModule`, the layout declares a
   # NixOS configuration named `nas-1` from that module, installed onto
   # the layout. `args` are further arguments passed to `mkConfiguration`
@@ -439,7 +439,7 @@ let
   # The manifest of the disko configuration `nas-1` of a `layoutTop`.
   layoutManifest = integration: top: top.caisson.manifest.children.${integration}.nas-1;
 
-  # A caisson top that declares a colmena configuration named
+  # A top configuration that declares a colmena configuration named
   # `colmenaHive`. The colmena configuration declares a NixOS
   # configuration for each NixOS module given, by name. `nixosArgs` are further arguments of the constructor of each
   # NixOS configuration. The colmena configuration disallows a bare
@@ -465,7 +465,7 @@ let
     };
   colmenaTop = colmenaTopWith { };
 
-  # A caisson top holding the root composite of NixOps4, declared
+  # A top configuration holding the root composite of NixOps4, declared
   # under the name `nixops4`, which declares a resource for each NixOS
   # module given, by name, holding a NixOS configuration of that name. `root`
   # is a further module of the root composite, `resources` a further
@@ -518,7 +518,7 @@ let
         };
     };
 
-  # The entry the caisson top holds for the root composite named `nixops4`, of
+  # The entry the top configuration holds for the root composite named `nixops4`, of
   # the native or the upstream-compatible integration.
   nixops4Entry =
     top:
@@ -551,7 +551,7 @@ let
       nixops4StubOutputs member.members
   );
 
-  # The root composite of a caisson top's `nixops4`, finalized as NixOps4
+  # The root composite of a top configuration's `nixops4`, finalized as NixOps4
   # finalizes it, with `stub` outputs: its manifest.
   nixops4RootManifest =
     top:
@@ -563,7 +563,7 @@ let
       argsSource = _: "the probe";
     };
 
-  # A caisson top holding a nixops4 configuration named `nixops4` whose
+  # A top configuration holding a nixops4 configuration named `nixops4` whose
   # module imports the root modules given, as NixOps4's `mkRoot` takes
   # them, with the allow-list `cacheableOutputs`.
   nixops4UpstreamTopWith =
@@ -687,7 +687,7 @@ let
       config.seen = members;
     };
 
-  # A caisson top whose root composite `nixops4` has the module `module`.
+  # A top configuration whose root composite `nixops4` has the module `module`.
   nixops4RootTopWith =
     module:
     hiveLib.caisson.structural.mkTopConfiguration {
@@ -799,7 +799,7 @@ let
   };
 
   # A NixOS host named `host` that selects caisson's `microvm-host`
-  # module, inside the structural caisson top of `registeredLib`. The host holds
+  # module, inside the structural top configuration of `registeredLib`. The host holds
   # the caisson-microvm configuration `pool` and the microvm
   # configuration `upstream`. `pool` starts its guests at boot and
   # leaves a running guest whose configuration changed as it is. Its
@@ -882,7 +882,7 @@ let
     ];
   };
 
-  # A caisson top holding the upstream hive as a colmena configuration named
+  # A top configuration holding the upstream hive as a colmena configuration named
   # `colmenaHive`.
   upstreamHiveTop = hiveLib.caisson.structural.mkTopConfiguration {
     moduleImports = _lib: [ ];
@@ -979,11 +979,11 @@ let
           };
       };
 
-  # Three flake-parts caisson tops. `listed` registers the flake
+  # Three flake-parts top configurations. `listed` registers the flake
   # module `shared`, written inline, so no path key of the module system
   # tells its two imports apart from one. `reexporting` lists `listed`
   # under the name `renamed` and exports `renamed/shared`, under that
-  # name and as `motd`. The top `reader` lists `listed` and
+  # name and as `motd`. The top configuration `reader` lists `listed` and
   # `reexporting`, and selects the module as `listed/shared` and as
   # `reexporting/renamed/shared`. The module adds to a list option that
   # `reader` declares. `readerOfTheLibrary` selects the entry `shared`
@@ -1049,7 +1049,7 @@ let
           };
         }
       );
-      # A caisson top named `name` that lists caisson and `projects`, and
+      # A top configuration named `name` that lists caisson and `projects`, and
       # selects the module `shared` of each project of `projects`.
       readerOfTheNamed =
         {
@@ -1071,7 +1071,7 @@ let
               );
             configModule = topModule;
           };
-      # A caisson top built from the source `source` that declares the
+      # A top configuration built from the source `source` that declares the
       # name `name`, null for none, and registers a flake module `shared`
       # that adds `value`.
       namedAt =
@@ -1102,8 +1102,9 @@ let
         ];
         configModule = topModule;
       };
-      # Two tops that declare no name, each registering a flake module
-      # `shared` that adds a different value, and a top that lists them
+      # Two top configurations that declare no name, each registering a
+      # flake module `shared` that adds a different value, and a top
+      # configuration that lists them
       # as `first` and `second` and selects both modules.
       readerOfTheUnnamed =
         let
@@ -1149,7 +1150,7 @@ let
         extraModuleImports = _lib: [ listedLib.caisson.modules.flake.shared ];
         configModule = topModule;
       };
-      # Two caisson tops from different sources that declare the name
+      # Two top configurations from different sources that declare the name
       # `shared`.
       readerOfTheSameNamed = readerOfTheNamed {
         projects = {
@@ -1165,7 +1166,7 @@ let
           };
         };
       };
-      # One caisson top listed under two names.
+      # One top configuration listed under two names.
       readerOfTheTwiceListed =
         let
           once = namedAt {
@@ -1180,7 +1181,7 @@ let
             y = once // { };
           };
         };
-      # A caisson top that declares no name, listed under two names.
+      # A top configuration that declares no name, listed under two names.
       readerOfTheUnnamedTwice =
         let
           once = namedAt {
@@ -1195,13 +1196,13 @@ let
             y = once;
           };
         };
-      # A caisson top named `caisson` that lists caisson.
+      # A top configuration named `caisson` that lists caisson.
       readerNamedAsItsProject = readerOfTheNamed {
         name = "caisson";
         projects = { };
       };
-      # A caisson top that declares no name, listed under the name that
-      # another caisson top declares.
+      # A top configuration that declares no name, listed under the name that
+      # another top configuration declares.
       readerOfTheUnnamedUnderATakenName = readerOfTheNamed {
         projects = {
           x = namedAt {
@@ -1426,7 +1427,7 @@ let
       };
     };
 
-  # A structural caisson top on `checksLib` with the NixOS
+  # A structural top configuration on `checksLib` with the NixOS
   # configuration `good` and, beside it, configurations that declare no
   # check and whose modules misspell an option or a class: the
   # structural configuration `typo`, which misspells
@@ -1470,7 +1471,7 @@ let
       };
   };
 
-  # A flake-parts caisson top whose NixOS configuration `laptop` and
+  # A flake-parts top configuration whose NixOS configuration `laptop` and
   # home-manager configuration `alice` each misspell an option and turn
   # off the only check their integration declares, `toplevel` and
   # `activation`. Its NixOS configuration `good` misspells nothing.
@@ -1502,7 +1503,7 @@ let
       };
   };
 
-  # A flake-parts caisson top that hands its `checks` output to the
+  # A flake-parts top configuration that hands its `checks` output to the
   # partition `dev`. Under `perSystem` it publishes the package `hello`,
   # defines the check `plain` in `checks`, declares the check `smoke`
   # in `caisson.checks`, and annotates the default check
@@ -1527,7 +1528,7 @@ let
     };
   };
 
-  # A flake-parts caisson top with the home-manager configuration
+  # A flake-parts top configuration with the home-manager configuration
   # `alice`, evaluated with home-manager's minimal module list. That
   # list holds `programs/autojump.nix`, which defines `programs.fish`,
   # and not `programs/fish.nix`, which declares it. `programs/fish.nix`
@@ -1553,7 +1554,7 @@ let
       };
   };
 
-  # A structural caisson top that declares the category `hardware` and the stage
+  # A structural top configuration that declares the category `hardware` and the stage
   # `quick`. The NixOS configuration `nas-1`, evaluated for both
   # systems, declares the checks `smoke` and `boots`, and the check
   # `off`, which it turns off. The structural configuration `lab`
@@ -1696,7 +1697,7 @@ let
       }
     );
 
-  # A structural caisson top on `checksLib` with the modules and the
+  # A structural top configuration on `checksLib` with the modules and the
   # configurations of tests/pinned-world/registries-stray registered.
   # The configurations are the NixOS configuration `laptop`, the file
   # `notes.md` beside it, the directory `no-default`, which holds no
@@ -1722,7 +1723,7 @@ let
         configModule = { };
       };
 
-  # A structural caisson top whose modules and configs directories hold
+  # A structural top configuration whose modules and configs directories hold
   # symlinks (tests/pinned-world/registries-symlinks): to a directory,
   # to a file, and to nothing, beside the classes and among the entries
   # of a class.
@@ -1739,7 +1740,7 @@ let
         configModule = { };
       };
 
-  # A structural caisson top on `registriesLibWith [ entry ]` whose
+  # A structural top configuration on `registriesLibWith [ entry ]` whose
   # NixOS configuration `nas-1` selects the registered module `entry`,
   # with the modules `nixos.default` selects.
   registriesTopWith =
@@ -1757,7 +1758,7 @@ let
         };
     };
 
-  # A structural caisson top on `registriesLibWith entries` whose
+  # A structural top configuration on `registriesLibWith entries` whose
   # NixOS configuration `nas-1` selects none of the entries.
   unselectedRegistriesTopWith =
     entries:
@@ -1819,7 +1820,7 @@ let
       }
     ) { ${name} = false; };
 
-  # A structural caisson top on `checksLib` that registers, for each
+  # A structural top configuration on `checksLib` that registers, for each
   # name of `specialArgNames`, the NixOS module `asks-for-<name>`
   # (`askingFor`), and the NixOS module `imports-one-that-asks`, which
   # imports `askingFor "osClass"`. No configuration selects them.
@@ -1848,7 +1849,7 @@ let
         configModule = { };
       };
 
-  # The default checks of the integrations: a structural caisson top
+  # The default checks of the integrations: a structural top configuration
   # on `hiveLib` that declares a NixOS configuration, a home-manager
   # configuration, a system-manager configuration, a terranix
   # configuration and a flake-parts configuration whose `perSystem`
@@ -1921,7 +1922,7 @@ let
       };
   };
 
-  # A structural caisson top with a terranix configuration and a
+  # A structural top configuration with a terranix configuration and a
   # flake-parts configuration, each annotating a check it does not
   # have with `enable = false`: `jsno` beside the default check `json`
   # of the terranix configuration, and `mien` beside the check `mine`
@@ -1998,7 +1999,7 @@ let
     '';
   };
 
-  # A structural caisson top that declares the test of
+  # A structural top configuration that declares the test of
   # `nixosTestModule` as the nixos-test configuration `probe`.
   nixosTestTop = checksLib.caisson.structural.mkTopConfiguration {
     moduleImports = _lib: [ ];
@@ -2024,7 +2025,7 @@ let
       };
   };
 
-  # A structural caisson top with the NixOS configuration `nas-1`, whose
+  # A structural top configuration with the NixOS configuration `nas-1`, whose
   # host name is `nas-one`. `nas-1` declares the nixos-test
   # configuration `smoke`. The test names itself after the host name of
   # `nas-1`, which it gets through `nearest.nixos` of its manifest.
@@ -2065,7 +2066,7 @@ let
   };
 
   # The outputs of the caisson-facter configuration `probe` of a
-  # structural caisson top, with `configModule` as its module.
+  # structural top configuration, with `configModule` as its module.
   facterHardwareOf =
     configModule:
     (hiveLib.caisson.structural.mkTopConfiguration {
@@ -2086,7 +2087,7 @@ let
     home.stateVersion = "25.05";
   };
 
-  # A flake-parts caisson top that declares the package `hello`, the
+  # A flake-parts top configuration that declares the package `hello`, the
   # NixOS configuration `good`, the home-manager configuration `alice`,
   # the system-manager configuration `box`, and the module `refused`
   # returns for its lib, which declares configurations constructed with
@@ -2119,7 +2120,7 @@ let
         };
     };
 
-  # A flake-parts caisson top whose NixOS configurations each declare
+  # A flake-parts top configuration whose NixOS configurations each declare
   # the check `smoke` in `caisson.checks`, and whose flake-parts
   # configurations each declare the check `<name>-check` under
   # `perSystem`. The NixOS configuration `good` and the flake-parts
@@ -2196,7 +2197,7 @@ let
       };
   };
 
-  # A structural caisson top with configurations that fail when their
+  # A structural top configuration with configurations that fail when their
   # values are read, beside the NixOS configuration `good`:
   #
   # - the NixOS configuration `typo` defines `services.opensshh.enable`,
@@ -2267,7 +2268,7 @@ let
       };
   };
 
-  # A caisson top of the registered world with the NixOS configuration
+  # A top configuration of the registered world with the NixOS configuration
   # `good` and, beside it, a configuration of each integration whose
   # module misspells an option, `bogusOption`. Each takes the module
   # registered for its integration.
@@ -2372,11 +2373,11 @@ let
       };
   };
 
-  # A caisson top of the registered world with the NixOS configuration
+  # A top configuration of the registered world with the NixOS configuration
   # `good` and, beside it, configurations whose package set selection
   # fails: a home-manager configuration, a configuration of
   # home-manager's minimal evaluator, a hjem configuration, a terranix
-  # configuration, and a nixidy configuration at the caisson top, and a
+  # configuration, and a nixidy configuration in the top configuration, and a
   # home-manager configuration and a hjem configuration nested in the
   # NixOS configuration `host`.
   failingPkgSetTop = registeredLib.caisson.structural.mkTopConfiguration {
@@ -2617,8 +2618,8 @@ let
       };
   };
 
-  # The manifests at the root of the class probe: the caisson top of
-  # `classProbeWorld`, a caisson top holding a nix-darwin configuration
+  # The manifests at the root of the class probe: the top configuration of
+  # `classProbeWorld`, a top configuration holding a nix-darwin configuration
   # over the composition of tests/darwin-system, and the root
   # composites of two NixOps4 roots, each finalized as NixOps4
   # finalizes it. Every configuration below them imports the module
@@ -2667,7 +2668,7 @@ let
   # configuration `box` made with the module `extra`. The system of a
   # system-manager configuration with a failed assertion fails when it
   # is read, so a check of `box` carries the messages as its
-  # description, which the check record of the caisson top holds.
+  # description, which the check record of the top configuration holds.
   systemManagerFailedAssertionsWith =
     extra:
     let
@@ -2987,12 +2988,12 @@ let
     # declares a check, declares another check and turns it off, and
     # turns off the checks the configuration records without it
     # (tests/pinned-world/class-probe-checks.nix). Each configuration
-    # with a system records the three, and the caisson top gathers the
+    # with a system records the three, and the top configuration gathers the
     # check `checks-probe` of each and none of the checks turned off.
     everyIntegrationHonorsCaissonChecks =
       let
         recorded = import ./class-probe-checks.nix;
-        # The configurations with a system, other than the caisson top,
+        # The configurations with a system, other than the top configuration,
         # whose parent is the manifest of the library. A configuration
         # whose evaluation result has no system declares the check
         # `evaluation` alone, for each system in force where it is
@@ -3501,7 +3502,7 @@ let
       system.config.probePkgs ? hello;
 
     # A NixOS configuration of the minimal evaluator evaluated alone, as
-    # a caisson top, and the same configuration nested in a
+    # a top configuration, and the same configuration nested in a
     # structural configuration have the same evaluation result: its
     # options hold the same values, here a package of the package set it
     # runs on and the system of that set.
@@ -3564,7 +3565,7 @@ let
     homeConfigurationEvaluatesEndToEnd =
       let
         # A home-manager configuration takes its system and its
-        # package set from the composition, and a caisson top is read as the
+        # package set from the composition, and a top configuration is read as the
         # home-manager CLI reads it: the evaluated home-manager
         # configuration.
         homeManagerConfiguration = hiveLib.caisson.home-manager.mkTopConfiguration {
@@ -3709,8 +3710,8 @@ let
       builtins.length refused == 1
       && pkgs.lib.hasInfix "the home-manager configuration `unlisted` is for the user `unlisted`" message;
 
-    # The manifest a caisson top publishes holds the export record, an entry
-    # for each name the caisson top publishes, keyed as the outputs are. The
+    # The manifest a top configuration publishes holds the export record, an entry
+    # for each name the top configuration publishes, keyed as the outputs are. The
     # name path of an entry, followed from that manifest through
     # `children`, leads to the configuration published under the name.
     # The home-manager integration names a home-manager configuration
@@ -3842,7 +3843,7 @@ let
 
     # Every module caisson adds to a configuration is keyed, so the
     # history of the evaluation result names it. The suite walks every
-    # manifest of the caisson tops of the pinned world below, from the top
+    # manifest of the top configurations of the pinned world below, from the top
     # down through `children`, which holds a configuration of every
     # integration. An `inline/<index>` event is a module a
     # configuration was given as a value, and the only such events are
@@ -3875,7 +3876,7 @@ let
             builtins.concatStringsSep " / " (
               builtins.map (segment: "${segment.type} ${segment.name}") event.manifest
             );
-        # The `inline/<index>` events of a caisson top, each as the place of
+        # The `inline/<index>` events of a top configuration, each as the place of
         # the configuration that records it and its key, once.
         inlineOf =
           top:
@@ -4009,7 +4010,7 @@ let
           )
         ) == [ "configs.nixos-minimal.minimal" ];
 
-    # Each configuration records how it selected its modules. The caisson top
+    # Each configuration records how it selected its modules. The top configuration
     # above the NixOS configuration gives `moduleImports`, which
     # replaces the default, and the record holds where it gave it. The
     # NixOS configuration takes the default of its class, the entries
@@ -4286,7 +4287,7 @@ let
     # composition. The NixOS configuration selects its module
     # collection with its `ecosystemSrc`, and the home-manager
     # configuration nested in it selects home-manager the same way. The
-    # caisson top resolves no ecosystem beside the library.
+    # top configuration resolves no ecosystem beside the library.
     ecosystemsRecordWhereEachPartCameFrom =
       let
         top = nixosConfigurationWithHomeManagerConfigurations.caisson.manifest;
@@ -4317,7 +4318,7 @@ let
           };
         };
 
-    # The configurations of the shared probe caisson tops record where each
+    # The configurations of the shared probe top configurations record where each
     # ecosystem they resolved came from. `hiveLib` pins colmena and
     # disko under those names and selects nothing for them, so a colmena
     # configuration and a disko configuration of either integration
@@ -4833,7 +4834,7 @@ let
     # its marker for it. The standalone activation runs the activation
     # of the hjem configuration after the check. hjem's CLI serializes
     # the published value, and the activation stays out of what it
-    # reads. A hjem configuration that is a caisson top publishes its
+    # reads. A hjem configuration that is a top configuration publishes its
     # activation, which checks nothing.
     aHjemConfigurationHasAStandaloneActivation =
       let
@@ -4891,8 +4892,8 @@ let
     # An nvf, a nixvim, and a nemacs configuration nested in a NixOS
     # configuration are each published with the standalone activation of
     # its profile as `activationPackage`, which checks the marker of the
-    # NixOS configuration, and with the profile as `profile`. A caisson
-    # top of each has the same two attributes, and its activation checks
+    # NixOS configuration, and with the profile as `profile`. A top
+    # configuration of each has the same two attributes, and its activation checks
     # nothing.
     aProfileIsPublishedWithItsStandaloneActivation =
       let
@@ -4948,14 +4949,14 @@ let
       && topIsPublished (hiveLib.caisson.nixvim.mkTopConfiguration nixvimArgs)
       && topIsPublished (hiveLib.caisson.nemacs.mkTopConfiguration nemacsArgs);
 
-    # A configuration that the caisson top does not publish can only be
+    # A configuration that the top configuration does not publish can only be
     # activated by an activation that starts above it, so it checks for
     # no drift, and its parent writes no marker for it. A NixOS
-    # configuration that is the caisson top publishes none of the
+    # configuration that is the top configuration publishes none of the
     # configurations nested in it: here a home-manager, a hjem, and an
     # nvf configuration. Their standalone activations are their
     # activations, and the NixOS configuration writes no marker. The
-    # same configurations under a structural caisson top are published,
+    # same configurations under a structural top configuration are published,
     # check for drift, and get the marker
     # (`aNixosConfigurationRecordsWhatItsHomeManagerConfigurationsCompareAgainst`,
     # `aHjemConfigurationHasAStandaloneActivation`,
@@ -5034,7 +5035,7 @@ let
       systemOf insideStructural == systemOf alone && systemOf insideFlake == systemOf alone;
 
     # A flake publishes its manifest as the output `caisson.manifest`,
-    # as a structural caisson top does, with the export record of what it
+    # as a structural top configuration does, with the export record of what it
     # publishes. The name path of the record's entry for the NixOS
     # configuration, followed from that manifest through `children`,
     # leads to the NixOS configuration the flake publishes.
@@ -5332,7 +5333,7 @@ let
 
     # A registered NixOS configuration written without the closure
     # layer (`{ config, lib, ... }: { … }`) is refused with a `throw`
-    # when the caisson top that declares it is read, and not with
+    # when the top configuration that declares it is read, and not with
     # Nix's missing-argument error, which `nix eval` reports as an
     # attribute the flake does not provide and `builtins.tryEval`
     # does not catch. The same configuration with the closure layer,
@@ -5611,7 +5612,7 @@ let
       && registered.configs == { nixpkgs = [ "probe" ]; }
       && registered.pkgSets == [ "probe" ];
 
-    # A structural caisson top exports the data directories its
+    # A structural top configuration exports the data directories its
     # composition registers itself: `caisson.evalDataDirs.exported` and
     # `caisson.sourceDirs.exported` keep the local entries by default.
     # A composition that lists the project reads each exported entry
@@ -5702,7 +5703,7 @@ let
     # selects its modules itself and gets none of them. The activation
     # package that the NixOS configuration runs for such a home-manager
     # configuration must be the same as that of the home-manager
-    # configuration evaluated alone. What the caisson top publishes for
+    # configuration evaluated alone. What the top configuration publishes for
     # it is the standalone activation, which checks the marker of the
     # NixOS configuration first.
     aHomeManagerConfigurationInsideAParentIsTheSameHomeManagerConfiguration =
@@ -5783,7 +5784,7 @@ let
       builtins.attrNames alone.libOverlays == [ "caisson/structural" ] && parent.libOverlays == { };
 
     # The same for a flake. A flake-parts configuration can be the
-    # caisson top of a flake, or it can be nested in a parent
+    # top configuration of a flake, or it can be nested in a parent
     # configuration under `caisson.children.flake-parts`. A
     # nested flake publishes its NixOS configurations through its
     # parent.
@@ -5791,7 +5792,7 @@ let
     # The flake here declares a NixOS configuration. The flake is
     # evaluated alone, nested in a flake-parts configuration, and nested
     # in a structural configuration. The parents give the configurations
-    # nested in them nothing. Each of these caisson tops publishes the NixOS configuration as
+    # nested in them nothing. Each of these top configurations publishes the NixOS configuration as
     # `nixosConfigurations.probe`, and its system is the same
     # derivation in each.
     aFlakeInsideAParentPublishesTheSameNixosConfiguration =
@@ -5830,7 +5831,7 @@ let
       && systemOf insideStructural == systemOf alone;
 
     # An integration declares `top` when a configuration of it can be
-    # a caisson top, and only then has `mkTopConfiguration`. A colmena
+    # a top configuration, and only then has `mkTopConfiguration`. A colmena
     # configuration and a disko configuration are always nested in a
     # parent configuration, so their integrations declare no `top`.
     onlyAnIntegrationDeclaringTopHasMkTopConfiguration =
@@ -5845,9 +5846,9 @@ let
       && !(hiveLib.caisson.disko ? mkTopConfiguration);
 
     # A colmena configuration with the attribute name `colmenaHive`,
-    # nested in a caisson top, fills the `colmenaHive` output of the
-    # caisson top. The nodes of the hive are the NixOS configurations
-    # that the colmena configuration declares. The caisson top also publishes them
+    # nested in a top configuration, fills the `colmenaHive` output of the
+    # top configuration. The nodes of the hive are the NixOS configurations
+    # that the colmena configuration declares. The top configuration also publishes them
     # as `nixosConfigurations`, so the node of the hive and the
     # published NixOS configuration are the same evaluation result.
     colmenaHiveEvaluatesEndToEnd =
@@ -6048,11 +6049,11 @@ let
     # A node is a single evaluation result. A NixOS configuration
     # nested in a colmena configuration whose children are
     # evaluated for two systems has an evaluation result for each
-    # system, and the hive refuses it. The caisson top still publishes each
+    # system, and the hive refuses it. The top configuration still publishes each
     # evaluation result as a NixOS configuration, and each evaluates,
     # so it is the hive that refuses them. When the children of the
     # colmena configuration are evaluated for a single system, the same
-    # caisson top has a single node.
+    # top configuration has a single node.
     colmenaRefusesNodesEvaluatedMoreThanOnce =
       let
         systems = [
@@ -6226,7 +6227,7 @@ let
     # `enable = false` turns it off, and a `description` replaces its
     # description. An entry with a `derivation` is listed under its
     # name and fails there. The checks of the NixOS configuration
-    # `good` beside it and of the caisson top evaluate in each case.
+    # `good` beside it and of the top configuration evaluate in each case.
     checksOfAConfigurationWithoutSystem =
       let
         topWith =
@@ -6284,9 +6285,9 @@ let
     # A structural configuration groups NixOS configurations so the
     # group can be declared wherever NixOS configurations are, as a
     # unit. The same group of NixOS configurations is declared under a
-    # structural caisson top and inside a colmena configuration: each NixOS
+    # structural top configuration and inside a colmena configuration: each NixOS
     # configuration has the same evaluation result in both places, the
-    # caisson top publishes the NixOS configurations under their names, and the
+    # top configuration publishes the NixOS configurations under their names, and the
     # colmena configuration finds its nodes through the group, under
     # the same names.
     structuralGroupsNixosConfigurationsForReuse =
@@ -6470,7 +6471,7 @@ let
     # `meta.nodeSpecialArgs` as special arguments, running on
     # `meta.nixpkgs`, and `deployment.targetHost` defaulting to the
     # name of the node. A node reads another through `nodes`, and the
-    # caisson top publishes the nodes as NixOS configurations.
+    # top configuration publishes the nodes as NixOS configurations.
     colmenaUpstreamHiveEvaluates =
       let
         top = upstreamHiveTop;
@@ -6620,9 +6621,9 @@ let
 
     # `unsafeCrossChildReferences.nixos = false` turns off a true that
     # it beats. A structural configuration that sets it to false through
-    # `caisson.forChildren` beneath a caisson top that sets it to true
+    # `caisson.forChildren` beneath a top configuration that sets it to true
     # the same way leaves its NixOS configurations without the full
-    # evaluation of the caisson top, and a NixOS configuration outside
+    # evaluation of the top configuration, and a NixOS configuration outside
     # it keeps that evaluation. A false through
     # `caisson.forDirectChildren` beats a true through
     # `caisson.forNearestChildren`.
@@ -6676,7 +6677,7 @@ let
       && host.crossChildLevelPath == null;
 
     # The root composite, declared under the name `nixops4`, fills the
-    # `nixops4` of the caisson top, the root NixOps4's command reads. A resource holding a
+    # `nixops4` of the top configuration, the root NixOps4's command reads. A resource holding a
     # NixOS configuration becomes, through the NixOS adapter, an `exec`
     # resource of NixOps4's `local` provider that copies the toplevel of
     # that configuration and runs its `bin/apply switch` over SSH, to
@@ -6892,7 +6893,7 @@ let
       }));
 
     # The root composite is a deferred configuration declared at the
-    # caisson top: the manifest of the caisson top holds its entry, and
+    # top configuration: the manifest of the top configuration holds its entry, and
     # the configurations nested in the root composite are not evaluated
     # at flake time. Finalized, its manifest names the
     # args it takes: the deploying system and the outputs of its
@@ -7737,7 +7738,7 @@ let
 
     # A deferred configuration whose parent does not finalize it stays
     # an entry in the children of that parent, for a tool to finalize:
-    # a resource that the caisson top declares, and a composite nested in
+    # a resource that the top configuration declares, and a composite nested in
     # a resource. Neither has a composite above it, so each is at the
     # root of its member paths, and neither is published.
     nixops4EntriesAParentDoesNotFinalize =
@@ -7920,7 +7921,7 @@ let
       && hive.toplevel.beta.drvPath == upstream.toplevel.beta.drvPath;
 
     # `colmenaHive` holds a single value: the hive of the one colmena
-    # configuration a caisson top publishes, here `other`, which is
+    # configuration a top configuration publishes, here `other`, which is
     # also `configurations.caisson-colmena.other`. A second colmena
     # configuration is refused there.
     colmenaHiveIsTheOneColmenaConfiguration =
@@ -7977,7 +7978,7 @@ let
     # reads. The evaluator of disko, given the published layout, makes
     # the format script it makes from the layout as written, and the
     # `scripts` output of the layout for x86_64-linux, the system the
-    # caisson top is evaluated for, is that script too.
+    # top configuration is evaluated for, is that script too.
     caissonDiskoPublishesWhatDiskosCommandReads =
       let
         top = layoutTop {
@@ -8216,7 +8217,7 @@ let
 
     # The default check of a layout of either disko integration is
     # `format`, category `build`: the format script of the layout for
-    # each system builds. The caisson top gathers it as
+    # each system builds. The top configuration gathers it as
     # `checks.x86_64-linux.format`, the name of the check being the
     # only check of that name there, and a layout turns it off with
     # `caisson.checks.format.enable = false`.
@@ -8284,7 +8285,7 @@ let
     # A layout nested in a colmena configuration exports the NixOS
     # configuration installed onto it to its parent, so the NixOS configuration
     # `nas-1` is the node
-    # `nas-1` of the hive, and the caisson top publishes it as
+    # `nas-1` of the hive, and the top configuration publishes it as
     # `nixosConfigurations.nas-1` beside `diskoConfigurations.nas-1`.
     diskoLayoutsInsideColmenaAreNodes =
       let
@@ -8330,7 +8331,7 @@ let
     # belongs to that node: `nas-1` declares `image`, and `plain`
     # declares `guest`. Such a NixOS configuration is not a node of the hive, it has no deployment
     # options, and `image` does not get the file systems of the layout.
-    # The caisson top still publishes all four as NixOS configurations.
+    # The top configuration still publishes all four as NixOS configurations.
     nixosConfigurationsInsideANodeAreNotNodes =
       let
         nested =
@@ -8525,8 +8526,8 @@ let
           false
         ]
       && builtins.all (has "every") names
-      # The default entry of caisson, the addition the caisson top gives through
-      # `caisson.forChildren`, the addition the caisson top gives the nearest
+      # The default entry of caisson, the addition the top configuration gives through
+      # `caisson.forChildren`, the addition the top configuration gives the nearest
       # NixOS configurations, and the layout entry of caisson-disko,
       # which is an addition for the nearest NixOS configurations too.
       &&
@@ -8607,7 +8608,7 @@ let
     # the guests of its caisson-microvm configuration, `a`, `b` and
     # `c`, and its microvm configuration `upstream`. Each is a
     # `microvm.vms.<guest>` whose `evaluatedConfig` is caisson's
-    # evaluation of the guest, the configuration the caisson top publishes as
+    # evaluation of the guest, the configuration the top configuration publishes as
     # `nixosConfigurations.<guest>`. Each guest of `pool` gets the
     # `autostart` and `restartIfChanged` of `pool` as
     # `microvm.vms.<guest>.autostart` and
@@ -9041,7 +9042,7 @@ let
       && fromTrees.config.nixpkgs.flake.source == null
       && builtins.isString fromTrees.config.system.build.toplevel.drvPath;
 
-    # A nix-darwin configuration evaluated alone, as a caisson top, and
+    # A nix-darwin configuration evaluated alone, as a top configuration, and
     # the same nix-darwin configuration nested in a structural
     # configuration build the same system.
     aDarwinConfigurationInsideAParentHasTheSameEvaluationResult =
@@ -9366,7 +9367,7 @@ let
       # macOS finds applications without `XDG_DATA_DIRS`.
       && !(inside.hjem.probe.value.config.environment.sessionVariables ? XDG_DATA_DIRS);
 
-    # A hjem configuration that is a caisson top gives what hjem's standalone
+    # A hjem configuration that is a top configuration gives what hjem's standalone
     # CLI reads from a file: the version 3 manifest of the user's files,
     # with targets in the user's home directory, and the packages. The
     # manifest of the evaluation result sits under `caisson.manifest`, behind an
@@ -9388,7 +9389,7 @@ let
       && builtins.toJSON top.caisson == builtins.toJSON "caisson manifest: read caisson.manifest"
       && top.caisson.manifest.type == "hjem";
 
-    # A hjem configuration evaluated alone, as a caisson top, and the
+    # A hjem configuration evaluated alone, as a top configuration, and the
     # same hjem configuration nested in a structural configuration
     # build the same manifest file.
     aHjemConfigurationInsideAParentHasTheSameEvaluationResult =
@@ -9605,7 +9606,7 @@ let
     # same user module, the systemd user unit of the user included. The
     # NixOS configuration activates it with the template units hjem's NixOS module writes, which read
     # the manifest file from the directory of this generation, installs
-    # the user's packages, and the caisson top publishes it as
+    # the user's packages, and the top configuration publishes it as
     # `hjemConfigurations.probe`.
     hjemInsideNixosIsActivated =
       let
@@ -9824,11 +9825,11 @@ let
     # `formatter.<system>`, and its wrapper is the
     # derivation the `mkWrapper` of treefmt-nix builds from the same
     # module on the same package set. Its outputs include the
-    # configuration file and the check over a source tree. A caisson
-    # top that knows its root has the check `treefmt`, of the category
+    # configuration file and the check over a source tree. A top
+    # configuration that knows its root has the check `treefmt`, of the category
     # `format`: the check over the root of the configuration that
     # `formatter` takes, whatever its name. It gathers that check into
-    # `checks.<system>.treefmt` and records it. A caisson top that
+    # `checks.<system>.treefmt` and records it. A top configuration that
     # exports no treefmt-nix configuration has no such check, and one
     # that exports two has a check `treefmt` that fails as `formatter`
     # refuses them. A treefmt-nix configuration has no default check,
@@ -9884,7 +9885,7 @@ let
             defaultEcosystemSrc = dependencies: { nixpkgs-lib = dependencies.nixpkgs; };
           }
         );
-        # A caisson top that knows its root and exports what `exported`
+        # A top configuration that knows its root and exports what `exported`
         # selects of its treefmt-nix configurations.
         rootedWith =
           exported:
@@ -9921,9 +9922,9 @@ let
       && evaluation.outputs.programs ? nixfmt
       && builtins.isString evaluation.outputs.configFile.drvPath
       && builtins.isString (evaluation.outputs.check ./.).drvPath
-      # The caisson top that has a root checks it with the exported
-      # configuration, beside the check `registries` that every caisson
-      # top carries, and the check record lists the check with its
+      # The top configuration that has a root checks it with the exported
+      # configuration, beside the check `registries` that every top
+      # configuration carries, and the check record lists the check with its
       # category. Each treefmt-nix configuration declares the check
       # `evaluation`.
       &&
@@ -10070,7 +10071,7 @@ let
       &&
         homeManagerConfig.systemd.user.sessionVariables.XDG_DATA_DIRS
         == "$HOME/.local/state/caisson/profiles/nvf/home-editor/share\${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
-      # The profile of `editor`, declared at the caisson top, is a profile of
+      # The profile of `editor`, declared in the top configuration, is a profile of
       # the user, and it points at the Neovim nvf builds.
       && topProfile.scope == "user"
       && topProfile.path == "$HOME/.local/state/caisson/profiles/nvf/editor"
@@ -10231,7 +10232,7 @@ let
     # configuration writes the unit that activates the profile as root, at boot and at a
     # switch, and installs the program with which a shell chooses the
     # profile. The unit runs `activate` of the activation package of the
-    # profile, and the caisson top publishes the configuration with the others.
+    # profile, and the top configuration publishes the configuration with the others.
     # Two nvf, nixvim, or nemacs configurations of the same name, nested
     # at different places under a NixOS configuration or a home-manager
     # configuration, would share one profile path and one unit. The
@@ -10672,7 +10673,7 @@ let
     # `./manifests/<name>`. A module of the configuration sets others
     # over those, as it does under `mkEnvs`. A nixidy configuration
     # nested in another configuration takes the name it is declared
-    # under there. A nixidy configuration that is a caisson top is
+    # under there. A nixidy configuration that is a top configuration is
     # declared under no name, and it renders the environment the
     # `mkEnv` of nixidy renders from the same module, whatever the
     # name of the composition.
@@ -11245,7 +11246,7 @@ let
           && builtins.isString top.packages.x86_64-linux.hello.drvPath
           && builtins.isAttrs top.lib.caisson.nixos
           && builtins.isString top.checks.x86_64-linux."good/toplevel".drvPath;
-        # A top whose module declares the NixOS configuration and the
+        # A top configuration whose module declares the NixOS configuration and the
         # home-manager configuration `refused` that `refused lib`
         # returns.
         nixosAndHome =
@@ -11597,10 +11598,10 @@ let
       && builtins.elem pkgs.hello.name (names box.users.users.probe.packages)
       && builtins.attrNames top.homeConfigurations == [ "probe@box" ];
 
-    # A terranix configuration that is a caisson top is its `config.tf.json`
+    # A terranix configuration that is a top configuration is its `config.tf.json`
     # file, built from the package set of the composition with the
     # evaluated configuration in its `passthru`, and its modules get the
-    # composed library. Declared under a structural caisson top, it is published
+    # composed library. Declared under a structural top configuration, it is published
     # as `terranixConfigurations.<name>`.
     terranixConfigurationEvaluatesEndToEnd =
       let
@@ -11668,12 +11669,12 @@ let
       in
       (fileFrom tree).drvPath == (fileFrom (dependencies: dependencies.terranix)).drvPath;
 
-    # A system-manager configuration that is a caisson top is its system, built
+    # A system-manager configuration that is a top configuration is its system, built
     # for the system it is evaluated for, and its modules get the composed
     # library. It runs on the package set caisson selects, the set named
     # `default`, and its userborn is built on that set. A configuration
     # that sets `nixpkgs.overlays`, which that set leaves without effect,
-    # is refused. Declared under a structural caisson top under the name
+    # is refused. Declared under a structural top configuration under the name
     # `default`, it is published as `systemConfigs.default`, which
     # `system-manager switch --flake` reads when no name is given.
     systemManagerConfigEvaluatesEndToEnd =
@@ -12144,7 +12145,7 @@ let
           probe = callPackage ({ hello }: hello) { };
         })).probe.pname == "hello";
 
-    # The structural integration: a caisson top over the empty class returns
+    # The structural integration: a top configuration over the empty class returns
     # the selected registries with the manifest beside them, and the
     # same selectors under flake-parts export the same registries.
     structuralTopMatchesFlakeParts =
@@ -12218,7 +12219,7 @@ let
       && exported.homeManager ? nixos-parent
       && exported.flake ? nixpkgs;
 
-    # A structural caisson top gathers the checks of the configurations nested
+    # A structural top configuration gathers the checks of the configurations nested
     # in it under `checks.<system>` of its outputs and returns them as its
     # `checks`, for each system its configuration is evaluated for: the
     # checks of `arm`, which `lab` evaluates for aarch64-linux, are
@@ -12263,7 +12264,7 @@ let
     # A structural configuration declares its checks under `perSystem`,
     # which is evaluated once for each system its children are evaluated
     # for, with `system`, `pkgs` and `pkgSets` among its module
-    # arguments. The structural caisson top evaluates its children for both
+    # arguments. The structural top configuration evaluates its children for both
     # systems of the composition, and the structural configuration `lab`
     # evaluates its children for aarch64-linux. A NixOS configuration
     # has an evaluation result for each system it is evaluated for, and
@@ -12376,7 +12377,7 @@ let
       && builtins.map (position: position.file) recorded.off.code == [ "tests/pinned-world/default.nix" ]
       && builtins.all (position: builtins.isInt position.line) recorded.off.code;
 
-    # The check record of the caisson top is keyed as the gathered checks are.
+    # The check record of the top configuration is keyed as the gathered checks are.
     # Each entry says where the check is declared, its category, its
     # description, whether its category is volatile and the system
     # features its derivation demands.
@@ -12428,7 +12429,7 @@ let
       && record.x86_64-linux."nas-1/smoke".volatile == false
       && record.x86_64-linux."nas-1/smoke".requiredFeatures == [ ];
 
-    # The caisson top records its stages, and the function of a stage selects
+    # The top configuration records its stages, and the function of a stage selects
     # from the entries of the check record.
     checkStagesRecordedOnTheCaissonTop =
       let
@@ -12459,7 +12460,7 @@ let
     # recorded on the manifests that declare them. A check whose
     # category nothing declares is refused, and so are checks that
     # would still be published under the same name: the check `smoke`
-    # of `nas-1` is `nas-1/smoke`, the name of a check the caisson top
+    # of `nas-1` is `nas-1/smoke`, the name of a check the top configuration
     # declares.
     checksRefusedWhereTheTreeDoesNotHold =
       let
@@ -12628,7 +12629,7 @@ let
       && fixedOutput.checks.x86_64-linux.reaches.drvAttrs ? outputHash
       && (record fixedOutput).volatile;
 
-    # A stage declared by a configuration nested in the caisson top,
+    # A stage declared by a configuration nested in the top configuration,
     # here the NixOS configuration `nas-1`, is refused in the checks of
     # `nas-1`. The names of the checks are read, and the check of the
     # NixOS configuration `pi` beside it evaluates.
@@ -12646,7 +12647,7 @@ let
                   category = "eval";
                 };
                 caisson.checkStages.inner = {
-                  description = "a stage inside the caisson top";
+                  description = "a stage inside the top configuration";
                   select = _: true;
                 };
               };
@@ -12729,7 +12730,7 @@ let
       && !checksFail { x86_64-linux = { inherit (x86_64-linux) smoke registries; }; }
       && !checksFail { x86_64-linux = { inherit (record) smoke registries; }; };
 
-    # `caisson.exportedChecks` keeps a check out of the `checks` the caisson top
+    # `caisson.exportedChecks` keeps a check out of the `checks` the top configuration
     # returns. The check stays in `outputs.checks` of the manifest and
     # in the check record.
     exportedChecksSelectsThePublishedChecks =
@@ -12801,7 +12802,7 @@ let
     # A flake that declares nothing in `caisson.checks` publishes the
     # entries of `checks` under `perSystem` as flake-parts does, for
     # every system of its `systems`, beside the check `registries` that
-    # every caisson top carries.
+    # every top configuration carries.
     flakePartsChecksUnchangedWithoutDeclarations =
       let
         flake = checksLib.caisson.flake-parts.mkTopConfiguration {
@@ -12829,7 +12830,7 @@ let
     # integration, computed from its outputs, with the categories it
     # declares. A configuration annotates a default check with the
     # entry of the same name in `caisson.checks`, or turns it off. The
-    # configuration is a caisson top, so it carries `registries` too.
+    # configuration is a top configuration, so it carries `registries` too.
     integrationDefaultChecks =
       let
         plain = stubChecksTopWith { };
@@ -12971,7 +12972,7 @@ let
     # The microvm integration declares `runner`, of the category
     # `build`: the runner microvm.nix builds to start the guest. The
     # check of the guest `upstream` of the NixOS configuration `host`
-    # is gathered at the caisson top.
+    # is gathered by the top configuration.
     microvmGuestChecksItsRunner =
       let
         record = microvmHostTop.caisson.manifest.checkRecord.x86_64-linux;
@@ -13067,7 +13068,7 @@ let
     # for aarch64-linux, has `lab/toplevel` under aarch64-linux alone.
     # The check is the system closure of the evaluation result. Its
     # record says where the nixos integration declares the check and
-    # where the caisson top declares `nas-1`.
+    # where the top configuration declares `nas-1`.
     nixosConfigurationChecksItsToplevel =
       let
         record = checksTop.caisson.manifest.checkRecord;
@@ -13142,7 +13143,7 @@ let
     # `config.tf.json` file of a terranix configuration as `json`, and
     # each package of a flake-parts configuration as `<name>-package`.
     # Each check is the output of the evaluation result, of the
-    # category `build`. The caisson top carries `registries`.
+    # category `build`. The top configuration carries `registries`.
     integrationsDeclareTheirDefaultChecks =
       let
         checks = defaultChecksTop.checks.x86_64-linux;
@@ -13178,7 +13179,7 @@ let
     # The hjem integration declares `manifest`, of the category `eval`:
     # the manifest file of the hjem configuration, whose build runs
     # `cue vet` against the manifest schema of hjem. A hjem
-    # configuration that is a caisson top records it with the position
+    # configuration that is a top configuration records it with the position
     # of the hjem integration alone, since no configuration declares
     # it.
     hjemConfigurationChecksItsManifest =
@@ -13220,7 +13221,7 @@ let
       == top.darwinConfigurations.family.config.system.build.toplevel.drvPath
       && top.caisson.manifest.checkRecord.${probe.system}.toplevel.category == "build";
 
-    # A caisson top carries the check `registries`, of the category
+    # A top configuration carries the check `registries`, of the category
     # `eval`, for each system. It passes where every registry entry
     # that defines an option under `caisson` imports a module that
     # declares it: the modules caisson registers, and the module
@@ -13397,7 +13398,7 @@ let
       && fails checks.environment.drvPath
       && builtins.isString checks.registries.drvPath;
 
-    # A caisson top that knows its root and exports a treefmt-nix
+    # A top configuration that knows its root and exports a treefmt-nix
     # configuration has the check `treefmt` whether or not the package
     # set and the source of that configuration evaluate. A treefmt-nix
     # configuration whose package set selection fails, or whose
@@ -13468,7 +13469,7 @@ let
     # modules directory is listed as a class that holds one such entry
     # under its name. An entry of a group of `configs` that names no
     # integration throws when it is read too. No configuration reads
-    # the stray entries, so the caisson top lists its checks, and the
+    # the stray entries, so the top configuration lists its checks, and the
     # check `registries` reads them: it fails to build, and its message
     # names each of them by the library attribute that gives its
     # error: under the manifest for an entry that a directory
@@ -13501,7 +13502,7 @@ let
     # A directory reader reads a symlink as what it points to: a
     # symlink to a directory is an entry, and a symlink to a file or to
     # nothing is listed and throws when it is read, as a stray file
-    # does. No configuration reads them, so the caisson top lists its
+    # does. No configuration reads them, so the top configuration lists its
     # checks, and the check `registries` names each symlink that is not
     # a directory, by its attribute under the manifest, and none that
     # is.

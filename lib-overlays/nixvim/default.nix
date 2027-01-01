@@ -20,7 +20,7 @@
 # configuration is published as `nixvimConfigurations.<system>.<name>`,
 # the evaluated configuration, under the output name the nixvim flake
 # uses for nixvim configurations, with `activationPackage` and `profile`
-# beside it, as a caisson top is.
+# beside it, as a top configuration is.
 #
 # A nixvim configuration is kept in a separate Nix profile, as an nvf
 # configuration is (`lib.caisson.integrations.profileOf`): its output
@@ -255,7 +255,7 @@
           The result is a configuration, called with `{ name, parent }`.
           The configuration that declares it under
           `caisson.children.nixvim.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top.
+          `mkTopConfiguration` finalizes it in a top configuration.
 
           # Inputs
 
@@ -266,7 +266,7 @@
           : The configuration's module. When null, the configuration
             registered under its name in `configs/nixvim`. A
             configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none.
@@ -345,7 +345,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.nixvim.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further

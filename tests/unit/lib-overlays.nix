@@ -826,7 +826,7 @@ in
     # A group of the registry of configurations that names the class of
     # an integration rather than the integration is refused, with the
     # directory it should move to, whether the configurations are read
-    # from the registry or found by name by a caisson top.
+    # from the registry or found by name by a top configuration.
     "test: configurations registered under a class name are refused with the integration directory" = {
       expr =
         (mkTestLib {
@@ -841,7 +841,7 @@ in
       };
     };
 
-    "test: a caisson top refuses configurations registered under a class name" = {
+    "test: a top configuration refuses configurations registered under a class name" = {
       expr =
         (mkTestLib {
           name = "class-keyed";
@@ -1785,8 +1785,8 @@ in
     };
 
     # A relative string is not a source tree. Its refusal fails only
-    # the configuration whose source it is: the outputs of the caisson
-    # top that do not read that configuration evaluate.
+    # the configuration whose source it is: the outputs of the top
+    # configuration that do not read that configuration evaluate.
     "test: an ecosystem source that is not a source tree fails only its configuration" = {
       expr =
         let
@@ -2432,16 +2432,16 @@ in
       expected = true;
     };
 
-    # A structural caisson top returns the registry parts of
-    # `caisson.exports`. A flake-parts caisson top keeps the flake
+    # A structural top configuration returns the registry parts of
+    # `caisson.exports`. A flake-parts top configuration keeps the flake
     # outputs in their upstream shapes and has every one of those parts
     # in its manifest, in its `lib` output and its `caisson.manifest`
     # output. It also publishes the modules that
     # `caisson.flakeOutputs.modules` selects in its `modules` output.
-    # A flake-parts caisson top that imports the `flake` module
+    # A flake-parts top configuration that imports the `flake` module
     # `caisson/nixpkgs` also publishes the package overlays in its
     # `overlays` output.
-    "test: a structural caisson top returns the registry exports and a flake-parts caisson top has them in its manifest" =
+    "test: a structural top configuration returns the registry exports and a flake-parts top configuration has them in its manifest" =
       {
         expr =
           let
@@ -3042,8 +3042,8 @@ in
       # (built from its source file, like the flake-parts
       # registration) alongside the harness's flake-parts
       # registration. A terranix configuration is evaluated per
-      # system the composition declares, here a single system, so a caisson
-      # top is the evaluation result for that system: what the stub returns.
+      # system the composition declares, here a single system, so a top
+      # configuration is the evaluation result for that system: what the stub returns.
       mkResolutionLib =
         extra:
         caisson.mkLib (
@@ -3184,7 +3184,7 @@ in
         nixos = dependencies.nixosStub;
       };
       # A composition with a module registered in the classes nixos,
-      # structural, and generic, and the caisson top `configModule`
+      # structural, and generic, and the top configuration `configModule`
       # makes in it. Each module adds its name to the option `notes`,
       # which the nixos module declares.
       classSelectionTop =
@@ -3279,7 +3279,7 @@ in
             // extraOverlays;
         };
       myLib = mkComposition { };
-      # A structural caisson top whose NixOS configuration `good`
+      # A structural top configuration whose NixOS configuration `good`
       # selects the nixos stub and whose NixOS configuration `bad`
       # selects no source, in a composition that gives the `nixos` key
       # no default and pins no dependency named `nixos`. Each sets
@@ -3353,7 +3353,7 @@ in
         };
       };
       # The `registeredAs` of each NixOS configuration that a structural
-      # caisson top over `registeringLib` declares with
+      # top configuration over `registeringLib` declares with
       # `configurations`.
       registeringTop =
         configurations:
@@ -3405,7 +3405,7 @@ in
             structural = registered callbackLib.caisson.structural.mkModule "structural";
           };
         };
-      # A structural caisson top over `selfNestingLib` with the config
+      # A structural top configuration over `selfNestingLib` with the config
       # module `configModule`.
       selfNestingTop =
         configModule:
@@ -3556,7 +3556,7 @@ in
       minimalConfiguration = myLib.caisson.nixos-minimal.mkTopConfiguration {
         configModule = probeModule;
       };
-      # A structural caisson top over one system that declares the
+      # A structural top configuration over one system that declares the
       # NixOS configuration `original` and exports what `exported`
       # selects of its NixOS configurations.
       selectorTop =
@@ -3581,7 +3581,7 @@ in
                 caisson.exported.nixos = exported;
               };
           };
-      # A structural caisson top over one system that declares the
+      # A structural top configuration over one system that declares the
       # NixOS configuration `original` and the structural configuration
       # `original`, and the selector `module` returns.
       sameNameTop =
@@ -3665,7 +3665,7 @@ in
     {
       # A configuration with no source for its evaluator's ecosystem
       # is refused whole, as one whose source the check refuses is:
-      # the other configurations and the caisson top's attribute names
+      # the other configurations and the top configuration's attribute names
       # evaluate, and the configuration fails with the refusal.
       "test: a nixos configuration with no nixos source fails only that configuration" = {
         expr = {
@@ -4147,7 +4147,7 @@ in
           };
       };
 
-      # Where no configuration from the caisson top down selects, a
+      # Where no configuration from the top configuration down selects, a
       # configuration runs on the set named `default`, and a
       # composition that declares none says so, with the sets it does
       # declare.
@@ -4170,7 +4170,7 @@ in
           }).config.nixpkgs.pkgs;
         expectedError = {
           type = "ThrownError";
-          msg = "runs on the package set named `default`,\\s+since no configuration from the caisson top down to it selects one, and the\\s+package sets available here are stable";
+          msg = "runs on the package set named `default`,\\s+since no configuration from the top configuration down to it selects one, and the\\s+package sets available here are stable";
         };
       };
 
@@ -4268,11 +4268,11 @@ in
           };
         };
 
-      # A NixOS configuration declared at the caisson top has an evaluation
+      # A NixOS configuration declared in the top configuration has an evaluation
       # result for each system the composition declares: finalizing it
       # gives its evaluation results by system, also when that is a
       # single system, and none when the composition declares no system.
-      # A caisson top read as a tool reads it is the evaluation result where
+      # A top configuration read as a tool reads it is the evaluation result where
       # there is a single system, and the evaluation results by system
       # where there are several.
       "test: a nixos configuration has an evaluation result for each system the composition declares" = {
@@ -4725,7 +4725,7 @@ in
       # A module that defines `caisson.children.<integration>` with the
       # priority of an option default, as `lib.mkOptionDefault` gives
       # it, declares the configurations it holds as children: they are
-      # children of the manifest and the caisson top publishes them.
+      # children of the manifest and the top configuration publishes them.
       "test: children defined with mkOptionDefault are children and are published" = {
         expr =
           let
@@ -5122,10 +5122,10 @@ in
           };
         };
 
-      # A structural caisson top whose name finds no registered
+      # A structural top configuration whose name finds no registered
       # structural configuration is refused where configurations are
       # registered for the structural integration.
-      "test: a structural caisson top whose name finds no registered structural configuration is refused" =
+      "test: a structural top configuration whose name finds no registered structural configuration is refused" =
         {
           expr = builtins.attrNames (
             selfNestingLib.caisson.structural.mkTopConfiguration { moduleImports = _lib: [ ]; }
@@ -5714,7 +5714,7 @@ in
           expr = builtins.deepSeq host.value.config.notes true;
           expectedError = {
             type = "ThrownError";
-            msg = "the caisson top, in the inline module of the structural configuration `class-selection`, at the caisson top: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
+            msg = "the top configuration, in the inline module of the structural top configuration `class-selection`: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
           };
         };
 
@@ -5785,7 +5785,7 @@ in
           expr = builtins.attrNames top.value.config.caisson.forChildren;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.forChildren\\.excludedDefaultModuleImports` has the key `generic`, in the inline module of the structural configuration `[^`]*`, at the caisson top, and no configuration is of the class `generic`\\. A module of the class `generic` is taken in a configuration of any class, so exclude it under the class of the configurations it is excluded from\\. The classes are: ";
+            msg = "`caisson\\.forChildren\\.excludedDefaultModuleImports` has the key `generic`, in the inline module of the structural top configuration `[^`]*`, and no configuration is of the class `generic`\\. A module of the class `generic` is taken in a configuration of any class, so exclude it under the class of the configurations it is excluded from\\. The classes are: ";
           };
         };
 
@@ -5802,7 +5802,7 @@ in
           expr = builtins.attrNames top.value.config.caisson.forChildren;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.forChildren\\.extraDefaultTags` has the key `generic`, in the inline module of the structural configuration `[^`]*`, at the caisson top, and no configuration is of the class `generic`, so name the class of the configurations the tags are for\\. The classes are: ";
+            msg = "`caisson\\.forChildren\\.extraDefaultTags` has the key `generic`, in the inline module of the structural top configuration `[^`]*`, and no configuration is of the class `generic`, so name the class of the configurations the tags are for\\. The classes are: ";
           };
         };
 
@@ -5819,7 +5819,7 @@ in
           expr = builtins.attrNames top.value.config.caisson.forChildren;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.forChildren\\.unsafeCrossChildReferences` has the key `generic`, in the inline module of the structural configuration `[^`]*`, at the caisson top, and no configuration is of the class `generic`, so name the class of the configurations the setting is for\\. The classes are: ";
+            msg = "`caisson\\.forChildren\\.unsafeCrossChildReferences` has the key `generic`, in the inline module of the structural top configuration `[^`]*`, and no configuration is of the class `generic`, so name the class of the configurations the setting is for\\. The classes are: ";
           };
         };
 
@@ -6276,9 +6276,9 @@ in
         };
 
       # A structural configuration is no level for
-      # `caisson.forDirectChildren`: what the caisson top gives its
+      # `caisson.forDirectChildren`: what the top configuration gives its
       # direct NixOS children reaches a NixOS configuration declared in
-      # a structural configuration that the caisson top declares, and
+      # a structural configuration that the top configuration declares, and
       # the additions of that structural configuration follow. The
       # structural configuration gets none of the additions for its
       # class. A NixOS configuration nested in that NixOS configuration
@@ -6368,7 +6368,7 @@ in
       # Where the parent of a configuration is structural, the
       # configurations above it add for its direct children too, up to
       # and including the first that is not structural, or up to the
-      # caisson top. Their entries come before the parent's entries,
+      # top configuration. Their entries come before the parent's entries,
       # with the entries of the configuration furthest up first.
       "test: forDirectChildren additions through a structural parent list the levels furthest up first" =
         let
@@ -7518,7 +7518,7 @@ in
           };
         };
 
-      # A configuration is exported to the caisson top through each level
+      # A configuration is exported to the top configuration through each level
       # above it, whatever their integrations: each level exports the
       # configurations that it declares. Here a flake-parts configuration
       # declares a structural configuration, the structural configuration
@@ -7587,10 +7587,10 @@ in
       };
 
       # The child configurations of a NixOS configuration, in the tree of
-      # manifests and in what a caisson top publishes. They are in the
+      # manifests and in what a top configuration publishes. They are in the
       # manifest of the NixOS configuration, under their system where
       # they are evaluated per system. They see the NixOS configuration
-      # as the nearest NixOS configuration. A caisson top publishes them
+      # as the nearest NixOS configuration. A top configuration publishes them
       # with the others.
       "test: a nixos configuration holds configurations declared inside it" = {
         expr =
@@ -7654,13 +7654,13 @@ in
         };
       };
 
-      # What a caisson top publishes: the NixOS configurations nested in
-      # the caisson top, at any depth, as `nixosConfigurations.<name>`, each
+      # What a top configuration publishes: the NixOS configurations nested in
+      # the top configuration, at any depth, as `nixosConfigurations.<name>`, each
       # the evaluated configuration. The names come from the paths: a
       # name that is alone stays bare, with the system above it and the
       # structural configuration that declares it left out, and the same
       # name in several structural configurations gains their names.
-      "test: a caisson top publishes the nixos configurations inside it under names from their paths" = {
+      "test: a top configuration publishes its nested nixos configurations by their paths" = {
         expr =
           let
             nixosConfigurationNamed =
@@ -7727,7 +7727,7 @@ in
         };
       };
 
-      # Both kinds of caisson top publish the output `configurations`:
+      # Both kinds of top configuration publish the output `configurations`:
       # each exported configuration under
       # `configurations.<integration>.<name>`, with the names the paths
       # give. `nixosConfigurations` is derived from it and holds the same
@@ -7735,7 +7735,7 @@ in
       # `configurations` that each name of `nixosConfigurations` is
       # derived from. A configuration that `caisson.exported.nixos`
       # leaves out is in neither output.
-      "test: a caisson top publishes its configurations by integration and derives nixosConfigurations from them" =
+      "test: a top configuration publishes its configurations by integration and derives nixosConfigurations from them" =
         {
           expr =
             let
@@ -7863,7 +7863,7 @@ in
       # published for each evaluation result, told apart by the system.
       # `exported` selects what is exported, and what it leaves out is
       # not published.
-      "test: a caisson top publishes an evaluation result per system, and only what is selected" = {
+      "test: a top configuration publishes an evaluation result per system, and only what is selected" = {
         expr =
           let
             severalLib = caisson.mkLib {
@@ -8319,7 +8319,7 @@ in
       # under each system. The treefmt-nix configuration `a` inside the
       # structural configuration `lab`, evaluated for both systems,
       # collides under x86_64-linux with the treefmt-nix configuration `a`
-      # declared at the caisson top, and is `lab/a` under both.
+      # declared in the top configuration, and is `lab/a` under both.
       "test: an output keyed by system names an entry the same under every system" = {
         expr =
           let
@@ -8768,7 +8768,7 @@ in
     };
 
   # The checks of configurations: what a configuration declares in
-  # `caisson.checks`, what a caisson top gathers under `checks.<system>` of its
+  # `caisson.checks`, what a top configuration gathers under `checks.<system>` of its
   # outputs, and the check record. The NixOS configurations evaluate
   # the stand-in nixos tree, and a check is a stand-in derivation: an
   # attribute set of type `derivation` with a store path.
@@ -8806,7 +8806,7 @@ in
           moduleImports = _lib: [ ];
           configModule = module;
         };
-      # A structural caisson top with the NixOS configurations `nas-1`
+      # A structural top configuration with the NixOS configurations `nas-1`
       # and `pi`, each declaring the check `smoke`. `nas-1` declares the
       # stage `inner`.
       stagedTop = topWith (
@@ -8818,7 +8818,7 @@ in
               category = "eval";
             };
             caisson.checkStages.inner = {
-              description = "a stage inside the caisson top";
+              description = "a stage inside the top configuration";
               select = _: true;
             };
           };
@@ -8830,7 +8830,7 @@ in
           };
         }
       );
-      # A structural caisson top with the NixOS configuration `nas-1`, which
+      # A structural top configuration with the NixOS configuration `nas-1`, which
       # declares the checks `smoke` and `off`, and turns `off` off, and
       # the structural configuration `lab`. `lab` declares the NixOS
       # configuration `arm`, which declares the check `smoke`. `lab`
@@ -8872,9 +8872,9 @@ in
           category = "eval";
         };
       };
-      # A structural caisson top with the NixOS configurations `nas-1`
+      # A structural top configuration with the NixOS configurations `nas-1`
       # and `pi`, each declaring the check `smoke`, and `module`, a
-      # function of the library of the caisson top, beside them.
+      # function of the library of the top configuration, beside them.
       failingTopWith =
         module:
         topWith (
@@ -8957,7 +8957,7 @@ in
         );
         inherit failing;
       };
-      # A test caisson top with the check `a`, of the category `lab`,
+      # A test top configuration with the check `a`, of the category `lab`,
       # which it declares volatile. A check of a volatile category is a
       # fixed-output derivation.
       suiteTop = {
@@ -8996,7 +8996,7 @@ in
           };
         };
       };
-      # A structural caisson top on `twoSystemsLib` with the
+      # A structural top configuration on `twoSystemsLib` with the
       # configuration `module` makes, and what `confinement` returns for
       # it on each system.
       twoSystemsConfinement =
@@ -9007,7 +9007,7 @@ in
             configModule = module;
           }
         );
-      # What `confinement` returns for the caisson top `top` on each
+      # What `confinement` returns for the top configuration `top` on each
       # system of `twoSystemsLib`.
       twoSystemsTopConfinement =
         top:
@@ -9044,7 +9044,7 @@ in
           x86_64-linux = each;
           aarch64-linux = each;
         };
-      # What `twoSystemsTopConfinement` returns where the caisson top
+      # What `twoSystemsTopConfinement` returns where the top configuration
       # has the check `registries` alone on both systems, and it
       # passes.
       registriesOnBoth =
@@ -9060,7 +9060,7 @@ in
         };
     in
     {
-      "test: a caisson top names the checks inside it by the segments that tell them apart" = {
+      "test: a top configuration names the checks inside it by the segments that tell them apart" = {
         expr = {
           published = names gathering;
           inManifest = builtins.mapAttrs (_: builtins.attrNames) gathering.caisson.manifest.outputs.checks;
@@ -9212,7 +9212,7 @@ in
         };
       };
 
-      "test: a category a configuration declares applies to every check the caisson top gathers" = {
+      "test: a category a configuration declares applies to every check the top configuration gathers" = {
         expr =
           let
             top = topWith (
@@ -9255,14 +9255,14 @@ in
       };
 
       # The category `lab`, which the NixOS configuration `nas-1`
-      # declares, is declared for every check the caisson top gathers.
-      # The caisson top's manifest publishes it in `checkCategoryRecord`,
+      # declares, is declared for every check the top configuration gathers.
+      # The top configuration's manifest publishes it in `checkCategoryRecord`,
       # with its description and its volatility. The `checkCategories`
-      # of that manifest hold the categories the caisson top declares,
+      # of that manifest hold the categories the top configuration declares,
       # without `lab`. A category declared with different properties,
       # here `rack`, is refused where its entry is read, and the other
       # entries can still be read.
-      "test: the check category record of a caisson top holds the categories of nested configurations" = {
+      "test: the check category record of a top configuration holds nested categories" = {
         expr =
           let
             top = topWith (
@@ -9310,7 +9310,7 @@ in
         };
       };
 
-      # A flake-parts caisson top publishes the same record in the
+      # A flake-parts top configuration publishes the same record in the
       # flake's manifest.
       "test: a flake publishes the check category record of the categories its nested configurations declare" =
         {
@@ -9335,13 +9335,13 @@ in
           };
         };
 
-      # The test caisson top of a check of the NixOS configuration
-      # `nas-1` declares the category `lab`, and the caisson top's check
-      # category record holds it. The categories that the test caisson
-      # top of a check in `perSystem` of a flake-parts caisson top
-      # declares are in the `checkCategories` of the caisson top's
+      # The test top configuration of a check of the NixOS configuration
+      # `nas-1` declares the category `lab`, and the top configuration's check
+      # category record holds it. The categories that the test top
+      # configuration of a check in `perSystem` of a flake-parts top configuration
+      # declares are in the `checkCategories` of the top configuration's
       # manifest.
-      "test: the check category record holds the categories of test caisson tops" = {
+      "test: the check category record holds the categories of test top configurations" = {
         expr =
           let
             nested = topWith (
@@ -9396,9 +9396,9 @@ in
       };
 
       # The refusal says which configurations' categories count. A
-      # caisson top that nests no deferred configuration gets no
+      # top configuration that nests no deferred configuration gets no
       # sentence about deferred configurations.
-      "test: an undeclared category is refused as declared by no configuration the caisson top gathers checks from" =
+      "test: an undeclared category is refused as declared by no configuration the top configuration gathers checks from" =
         {
           expr =
             let
@@ -9417,7 +9417,7 @@ in
             top.checks.x86_64-linux.smoke.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "^(?![\\s\\S]*deferred)[\\s\\S]*names the category `undeclared`, which no\\s+configuration the caisson top gathers checks from declares\\.\\s+Declare it in";
+            msg = "^(?![\\s\\S]*deferred)[\\s\\S]*names the category `undeclared`, which no\\s+configuration the top configuration gathers checks from declares\\.\\s+Declare it in";
           };
         };
 
@@ -9737,7 +9737,7 @@ in
       # `caisson.checkCategories` or `perSystem` the module system
       # refuses fails the checks it declares, and the names of every
       # check are read. The checks of the configurations beside it and
-      # of the caisson top evaluate.
+      # of the top configuration evaluate.
       "test: a misspelled field of an entry of caisson.checks fails the checks of its configuration alone" =
         {
           expr = confinement (failingTop {
@@ -9899,10 +9899,10 @@ in
           };
         };
 
-      # The names of the checks of a test caisson top are read to list
+      # The names of the checks of a test top configuration are read to list
       # the checks, so an error other than a throw there fails the
       # listing.
-      "test: an entry of caisson.checks whose test caisson top has checks that refer to a missing attribute fails the listing" =
+      "test: an entry of caisson.checks whose test top configuration has checks that refer to a missing attribute fails the listing" =
         {
           expr =
             let
@@ -9970,17 +9970,17 @@ in
           };
         };
 
-      # A test caisson top whose checks throw when they are read gives
+      # A test top configuration whose checks throw when they are read gives
       # the entry a single check, named after the entry, which fails
       # with that error.
-      "test: an entry of caisson.checks whose test caisson top throws fails its check alone" = {
+      "test: an entry of caisson.checks whose test top configuration throws fails its check alone" = {
         expr = confinement (failingTop {
           caisson.checks.suite.top.checks = throw "the suite fails";
         });
         expected = confined [ "suite" ];
       };
 
-      "test: an entry of caisson.checks whose test caisson top throws fails with that error" = {
+      "test: an entry of caisson.checks whose test top configuration throws fails with that error" = {
         expr =
           (failingTop { caisson.checks.suite.top.checks = throw "the suite fails"; })
           .checks.x86_64-linux.suite.drvPath;
@@ -9990,18 +9990,18 @@ in
         };
       };
 
-      "test: an entry of caisson.checks whose test caisson top has no attribute set of checks for the system is refused" =
+      "test: an entry of caisson.checks whose test top configuration has no attribute set of checks for the system is refused" =
         {
           expr =
             (failingTop { caisson.checks.suite.top.checks.x86_64-linux = "none"; })
             .checks.x86_64-linux.suite.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks\\.x86_64-linux` of the test caisson top is not an attribute set of checks,\\s+but a string\\.";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test top configuration, and\\s+`checks\\.x86_64-linux` of the test top configuration is not an attribute set of checks,\\s+but a string\\.";
           };
         };
 
-      "test: an entry of caisson.checks whose test caisson top has checks that are not an attribute set fails its check alone" =
+      "test: an entry of caisson.checks whose test top configuration has checks that are not an attribute set fails its check alone" =
         {
           expr = confinement (failingTop {
             caisson.checks.suite.top.checks = 5;
@@ -10009,27 +10009,27 @@ in
           expected = confined [ "suite" ];
         };
 
-      "test: an entry of caisson.checks whose test caisson top has checks that are not an attribute set is refused" =
+      "test: an entry of caisson.checks whose test top configuration has checks that are not an attribute set is refused" =
         {
           expr = (failingTop { caisson.checks.suite.top.checks = 5; }).checks.x86_64-linux.suite.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks` of the test caisson top is not an attribute set of checks by system,\\s+but an int\\.";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test top configuration, and\\s+`checks` of the test top configuration is not an attribute set of checks by system,\\s+but an int\\.";
           };
         };
 
-      "test: an entry of caisson.checks whose test caisson top has no checks is refused" = {
+      "test: an entry of caisson.checks whose test top configuration has no checks is refused" = {
         expr = (failingTop { caisson.checks.suite.top = { }; }).checks.x86_64-linux.suite.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+the test caisson top has no `checks`\\.";
+          msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test top configuration, and\\s+the test top configuration has no `checks`\\.";
         };
       };
 
-      # A check of a test caisson top under the name of another check
+      # A check of a test top configuration under the name of another check
       # of the configuration is listed once, and refused where it is
       # read. The other checks evaluate.
-      "test: a check of a test caisson top under the name of another check of a NixOS configuration fails alone" =
+      "test: a check of a test top configuration under the name of another check of a NixOS configuration fails alone" =
         {
           expr = confinement (failingTop {
             caisson.checks.suite-a = {
@@ -10041,7 +10041,7 @@ in
           expected = confined [ "suite-a" ];
         };
 
-      "test: a check of a test caisson top under the name of another check of a NixOS configuration is refused" =
+      "test: a check of a test top configuration under the name of another check of a NixOS configuration is refused" =
         {
           expr =
             (failingTop {
@@ -10053,11 +10053,11 @@ in
             }).checks.x86_64-linux.suite-a.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `suite-a` of its test caisson top, and the\\s+configuration declares another check of that name\\.";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `suite-a` of its test top configuration, and the\\s+configuration declares another check of that name\\.";
           };
         };
 
-      "test: a check of a test caisson top under the name of the check of a package of a flake-parts configuration fails alone" =
+      "test: a check of a test top configuration under the name of the check of a package of a flake-parts configuration fails alone" =
         {
           expr = confinement (
             failingTopWith (lib: {
@@ -10079,7 +10079,7 @@ in
           };
         };
 
-      "test: a check of a test caisson top under the name of the check of a package of a flake-parts configuration is refused" =
+      "test: a check of a test top configuration under the name of the check of a package of a flake-parts configuration is refused" =
         {
           expr =
             (failingTopWith (lib: {
@@ -10090,13 +10090,13 @@ in
             })).checks.x86_64-linux.hello-package.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.hello` of the flake-parts configuration `sub`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `hello-package` of its test caisson top, and the\\s+configuration declares another check of that name\\.";
+            msg = "`caisson\\.checks\\.hello` of the flake-parts configuration `sub`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `hello-package` of its test top configuration, and the\\s+configuration declares another check of that name\\.";
           };
         };
 
-      # The categories a test caisson top declares are declared for the
-      # checks of the caisson top that gathers its checks.
-      "test: a category a test caisson top declares applies to its checks" = {
+      # The categories a test top configuration declares are declared for the
+      # checks of the top configuration that gathers its checks.
+      "test: a category a test top configuration declares applies to its checks" = {
         expr =
           let
             top = failingTop {
@@ -10114,7 +10114,7 @@ in
         };
       };
 
-      "test: a category a test caisson top declares with other properties than its configuration fails its checks alone" =
+      "test: a category a test top configuration declares with other properties than its configuration fails its checks alone" =
         {
           expr = confinement (failingTop {
             caisson.checkCategories.lab.description = "the machine passes the lab tests";
@@ -10123,7 +10123,7 @@ in
           expected = confined [ "suite-a" ];
         };
 
-      "test: a category a test caisson top declares with other properties than its configuration fails with the conflict" =
+      "test: a category a test top configuration declares with other properties than its configuration fails with the conflict" =
         {
           expr =
             (failingTop {
@@ -10206,16 +10206,16 @@ in
           expected = evaluationOnBoth;
         };
 
-      # A caisson top has the check `registries` on each system in
+      # A top configuration has the check `registries` on each system in
       # force, including the systems its children, or its `systems`,
       # leave out.
-      "test: a structural caisson top whose children are evaluated for no system has the check registries on each system" =
+      "test: a structural top configuration whose children are evaluated for no system has the check registries on each system" =
         {
           expr = twoSystemsConfinement { caisson.forChildren.systems = [ ]; };
           expected = registriesOnBoth;
         };
 
-      "test: a flake-parts caisson top with no systems has the check registries on each system" = {
+      "test: a flake-parts top configuration with no systems has the check registries on each system" = {
         expr = twoSystemsTopConfinement (
           twoSystemsLib.caisson.flake-parts.mkTopConfiguration {
             moduleImports = _lib: [ ];
@@ -10225,7 +10225,7 @@ in
         expected = registriesOnBoth;
       };
 
-      "test: a flake-parts caisson top with some of the systems has the check registries on each system" =
+      "test: a flake-parts top configuration with some of the systems has the check registries on each system" =
         {
           expr = twoSystemsTopConfinement (
             twoSystemsLib.caisson.flake-parts.mkTopConfiguration {
@@ -10238,10 +10238,10 @@ in
 
       # A structural configuration that lists a system not in force
       # where it is declared in `caisson.forChildren.systems` is refused,
-      # and the refusal fails every output of the caisson top, whether
+      # and the refusal fails every output of the top configuration, whether
       # or not a configuration nested in it is evaluated per system. No
       # check is published for that system.
-      "test: a structural configuration that lists a system not in force fails the outputs of the caisson top" =
+      "test: a structural configuration that lists a system not in force fails the outputs of the top configuration" =
         {
           expr = builtins.attrNames (
             twoSystemsLib.caisson.structural.mkTopConfiguration {
@@ -10545,7 +10545,7 @@ in
           flake.checks.x86_64-linux.hello-package.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "`checks\\.hello-package` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check: the flake-parts integration\\s+adds the check `hello-package` itself, which checks this:\\s+the package `hello` of the flake builds\\s+Rename `checks\\.hello-package`\\. To give the default check a category or a\\s+description, or to turn it off, define `caisson\\.checks\\.hello-package` without a\\s+`derivation` in place of `checks\\.hello-package`\\.";
+          msg = "`checks\\.hello-package` of the flake-parts top configuration, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check: the flake-parts integration\\s+adds the check `hello-package` itself, which checks this:\\s+the package `hello` of the flake builds\\s+Rename `checks\\.hello-package`\\. To give the default check a category or a\\s+description, or to turn it off, define `caisson\\.checks\\.hello-package` without a\\s+`derivation` in place of `checks\\.hello-package`\\.";
         };
       };
 
@@ -10569,7 +10569,7 @@ in
             flake.checks.x86_64-linux.hello-package.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`checks\\.hello-package` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+, [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check";
+            msg = "`checks\\.hello-package` of the flake-parts top configuration, defined at [^ ]*lib-overlays\\.nix:[0-9]+, [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check";
           };
         };
 
@@ -10595,11 +10595,11 @@ in
           flake.checks.x86_64-linux.hello-package.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.checks\\.hello-package` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets a `derivation`, and the flake-parts integration declares a\\s+default check named `hello-package`, which checks this:\\s+the package `hello` of the flake builds\\s+Declare the check under another name, or leave `derivation` out to\\s+annotate the default check\\.";
+          msg = "`caisson\\.checks\\.hello-package` of the flake-parts top configuration, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets a `derivation`, and the flake-parts integration declares a\\s+default check named `hello-package`, which checks this:\\s+the package `hello` of the flake builds\\s+Declare the check under another name, or leave `derivation` out to\\s+annotate the default check\\.";
         };
       };
 
-      "test: the caisson top records its stages" = {
+      "test: the top configuration records its stages" = {
         expr =
           let
             top = topWith {
@@ -10622,7 +10622,7 @@ in
       # A stage declared in the NixOS configuration `nas-1` fails the
       # checks of `nas-1` with the refusal. The names of the checks are
       # read, and the check of `pi` evaluates.
-      "test: a stage declared inside the caisson top is refused in the checks of its configuration" = {
+      "test: a stage declared inside the top configuration is refused in its checks" = {
         expr =
           let
             top = stagedTop;
@@ -10634,7 +10634,7 @@ in
         };
       };
 
-      "test: a stage declared inside the caisson top leaves the other checks" = {
+      "test: a stage declared inside the top configuration leaves the other checks" = {
         expr = {
           names = builtins.attrNames stagedTop.checks.x86_64-linux;
           pi = stagedTop.checks.x86_64-linux."pi/smoke".drvPath;
@@ -10736,7 +10736,7 @@ in
         };
       };
 
-      "test: a caisson top whose configurations declare no checks gathers the default checks alone" = {
+      "test: a top configuration with no declared checks gathers the default checks alone" = {
         expr =
           let
             top = topWith (
@@ -10762,14 +10762,14 @@ in
         };
       };
 
-      "test: a check with `top` publishes the checks of the test caisson top under its name" = {
+      "test: a check with `top` publishes the checks of the test top configuration under its name" = {
         expr =
           let
             flake = checksLib.caisson.flake-parts.mkTopConfiguration {
               moduleImports = _lib: [ ];
               configModule = {
                 perSystem = {
-                  # A test caisson top that publishes a check record.
+                  # A test top configuration that publishes a check record.
                   caisson.checks.basic.top = {
                     checks.x86_64-linux = {
                       smoke = check "smoke";
@@ -10780,7 +10780,7 @@ in
                       description = "the smoke test passes";
                     };
                   };
-                  # A flake that is no caisson top, with a category for
+                  # A flake that is no top configuration, with a category for
                   # its checks.
                   caisson.checks.other = {
                     top.checks.x86_64-linux.a = check "a";
@@ -10789,8 +10789,8 @@ in
                 };
               };
             };
-            # The record entries of the checks of the test caisson tops,
-            # beside which the caisson top records its default check
+            # The record entries of the checks of the test top configurations,
+            # beside which the top configuration records its default check
             # `registries`.
             record = builtins.removeAttrs flake.caisson.manifest.checkRecord.x86_64-linux [ "registries" ];
           in
@@ -10858,11 +10858,11 @@ in
           flake.checks.x86_64-linux.basic-smoke.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.checks\\.basic` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets both a `derivation` and a `top`";
+          msg = "`caisson\\.checks\\.basic` of the flake-parts top configuration, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets both a `derivation` and a `top`";
         };
       };
 
-      "test: a refused check with `top` and `enable = false` lists none of the checks of its test caisson top and fails the other checks of its configuration" =
+      "test: a refused check with `top` and `enable = false` lists none of the checks of its test top configuration and fails the other checks of its configuration" =
         {
           expr =
             let
@@ -10894,7 +10894,7 @@ in
           };
         };
 
-      "test: a check with `top` beside an entry of `checks` of the same name lists the checks of its test caisson top and refuses each" =
+      "test: a check with `top` beside an entry of `checks` of the same name lists the checks of its test top configuration and refuses each" =
         {
           expr =
             let
@@ -10945,7 +10945,7 @@ in
         };
       };
 
-      "test: a check with `top` under the name of a default check lists the checks of its test caisson top and refuses each" =
+      "test: a check with `top` under the name of a default check lists the checks of its test top configuration and refuses each" =
         {
           expr =
             let
@@ -11284,7 +11284,7 @@ in
   # The nemacs integration takes the core module of the class from the
   # registry, where the nemacs project registers it. This composition
   # lists no nemacs project, so no module declares `build.package`. Its
-  # caisson top declares the nemacs configuration `ed`, which leaves it
+  # top configuration declares the nemacs configuration `ed`, which leaves it
   # at that, and `stand-in`, whose module declares `build.package` in
   # place of the core module of nemacs.
   nemacs =
@@ -11542,10 +11542,10 @@ in
     };
 
   # The dependencies that a flake-parts configuration nested in a
-  # caisson top adds to those of the caisson top. The `inputs` of the
-  # nested flake have the dependencies of the caisson top and the added
-  # dependencies. A name the caisson top pins keeps the dependency of
-  # the caisson top. The manifest records the added dependencies with
+  # top configuration adds to those of the top configuration. The `inputs` of the
+  # nested flake have the dependencies of the top configuration and the added
+  # dependencies. A name the top configuration pins keeps the dependency of
+  # the top configuration. The manifest records the added dependencies with
   # their pin files relative to the root.
   nestedDependencies =
     let
@@ -11602,7 +11602,7 @@ in
       child = flake.caisson.manifest.children.flake-parts.checks;
     in
     {
-      "test: a nested flake-parts configuration sees the added dependencies beside those of the caisson top" =
+      "test: a nested flake-parts configuration sees the added dependencies beside those of the top configuration" =
         {
           expr = child.outputs.flake.seen;
           expected = {
@@ -11637,11 +11637,11 @@ in
           };
         };
 
-      # The `self` of a flake-parts caisson top has the source-info
+      # The `self` of a flake-parts top configuration has the source-info
       # names of the `self` Nix gives the flake, for a clean git flake,
       # a dirty one, a path flake, and a github flake: the root's
       # `dirty` and its null fields are left out.
-      "test: the self of a flake-parts caisson top has the source-info names Nix gives each kind of flake" =
+      "test: the self of a flake-parts top configuration has the source-info names Nix gives each kind of flake" =
         let
           given = {
             git = {
@@ -11707,7 +11707,7 @@ in
           }) given;
         };
 
-      "test: an added dependency the caisson top already pins is recorded as shadowed" = {
+      "test: an added dependency the top configuration already pins is recorded as shadowed" = {
         expr = {
           dependencies = builtins.attrNames child.dependencies;
           shadowed = builtins.attrNames child.shadowedDependencies;
@@ -11782,8 +11782,8 @@ in
 
       # An added dependency without a `pin` has no pin system to move
       # it and carries no updater, as mkLib records a dependency of the
-      # caisson top without a `pin`.
-      "test: an added dependency moves natively by default, as a dependency of the caisson top that upgrades does not name" =
+      # top configuration without a `pin`.
+      "test: an added dependency moves natively by default, as a dependency of the top configuration that upgrades does not name" =
         {
           expr =
             let
@@ -11846,7 +11846,7 @@ in
         expected = "/extra";
       };
 
-      "test: reading the exports of the caisson top reads no dependency of a configuration its selector passes up to nothing" =
+      "test: reading the exports of the top configuration reads no dependency of a configuration its selector passes up to nothing" =
         {
           expr =
             let
@@ -11884,12 +11884,12 @@ in
           };
         };
 
-      "test: a configuration passed up whose imports read an added dependency evaluates when the root of the caisson top is read from its outputs" =
+      "test: a configuration passed up whose imports read an added dependency evaluates when the root of the top configuration is read from its outputs" =
         {
           expr =
             let
               # The root a flake's `self` gives: reading its out path
-              # forces the outputs of the caisson top, which publish
+              # forces the outputs of the top configuration, which publish
               # the configuration passed up.
               selfLib = caisson.mkLib {
                 dependencies = mockDependencies;
@@ -11933,7 +11933,7 @@ in
           };
         };
 
-      "test: dependencies given to the configuration at the caisson top are refused" = {
+      "test: dependencies given to the top configuration are refused" = {
         expr =
           builtins.attrNames
             (dependenciesLib.caisson.flake-parts.mkTopConfiguration {
@@ -11946,9 +11946,9 @@ in
         };
       };
 
-      # `dependencies = null` is the default, and the caisson top takes
+      # `dependencies = null` is the default, and the top configuration takes
       # it as it takes no `dependencies`.
-      "test: a flake-parts caisson top given dependencies = null evaluates as without it" = {
+      "test: a flake-parts top configuration given dependencies = null evaluates as without it" = {
         expr =
           let
             pinCount =
@@ -11967,10 +11967,10 @@ in
         expected = true;
       };
 
-      # A caisson top from `mkModuleConfiguration` given
+      # A top configuration from `mkModuleConfiguration` given
       # `dependencies = null`, its default, evaluates as one given no
       # `dependencies`.
-      "test: mkModuleConfiguration as the caisson top given dependencies = null evaluates as without it" =
+      "test: mkModuleConfiguration as the top configuration given dependencies = null evaluates as without it" =
         {
           expr =
             let
@@ -12248,7 +12248,7 @@ in
             };
           };
         };
-      # A home-manager configuration finalized as a caisson top, read as the
+      # A home-manager configuration finalized as a top configuration, read as the
       # home-manager CLI reads it: the evaluated home-manager
       # configuration.
       configuration = myLib.caisson.home-manager.mkTopConfiguration {
@@ -12758,7 +12758,7 @@ in
             true;
         expectedError = {
           type = "ThrownError";
-          msg = "caisson\\.home-manager: the home-manager configuration .* has no `home-manager` ecosystem source\\.";
+          msg = "caisson\\.home-manager: the home-manager top configuration .* has no `home-manager` ecosystem source\\.";
         };
       };
 
@@ -12839,7 +12839,7 @@ in
       # names another. It runs on the package set selected by its parent.
       # Nested in a NixOS configuration, it runs on the set of that NixOS
       # configuration, unless the home-manager configuration selects.
-      # A caisson top publishes it under `homeConfigurations`. Nested in a
+      # A top configuration publishes it under `homeConfigurations`. Nested in a
       # NixOS configuration, its name is `<user>@<name>`, where `<name>`
       # is the name of the NixOS configuration. Elsewhere its name is its
       # attribute name.
@@ -13329,7 +13329,7 @@ in
       # modules and its package overlays. A configuration and its child
       # configurations share the library, so they have the same
       # registries, and every entry a child configuration holds is an
-      # entry of the project. The selectors of the caisson top decide
+      # entry of the project. The selectors of the top configuration decide
       # what the project exports: a configuration exports to its parent
       # its child configurations, and none of its registry entries.
       #
@@ -13338,7 +13338,7 @@ in
       # the home-manager configuration `alice`. Each of them keeps the
       # default selectors, which choose every entry the project
       # registers.
-      "test: a caisson top exports the registry entries its selectors choose, whatever its child configurations select" =
+      "test: a top configuration exports the registry entries its selectors choose, whatever its child configurations select" =
         {
           expr =
             let
@@ -13380,8 +13380,8 @@ in
         };
 
       # `export.enabled = false` turns the export of a registry off at
-      # the caisson top, with child configurations declared in it.
-      "test: a caisson top whose export is disabled exports no registry entry of its child configurations" =
+      # the top configuration, with child configurations declared in it.
+      "test: a top configuration whose export is disabled exports no registry entry of its child configurations" =
         {
           expr =
             let
@@ -13414,8 +13414,8 @@ in
         };
 
       # A flake that lists the project in `projects` registers what the
-      # caisson top of the project exports, under `<project>/<name>`.
-      "test: a project that lists a caisson top with child configurations registers the entries its selectors choose" =
+      # top configuration of the project exports, under `<project>/<name>`.
+      "test: a project that lists a top configuration with child configurations registers the entries its selectors choose" =
         {
           expr =
             let
@@ -13543,7 +13543,7 @@ in
       # and the value. A library that composes neither the nixos nor the
       # home-manager integration publishes such entries: it reads
       # nothing but the entries.
-      "test: an entry holds what a caisson top needs to publish it" = {
+      "test: an entry holds what a top configuration needs to publish it" = {
         expr =
           let
             lib = flakeLibWith [ "x86_64-linux" ];
@@ -13767,7 +13767,7 @@ in
         {
           options.marker = lib.mkOption { type = lib.types.str; };
         };
-      # A composition whose registered configurations nest: the caisson top,
+      # A composition whose registered configurations nest: the top configuration,
       # found under the name the composition declares, declares `inner`
       # (found under its name) and `plain` (a module passed), and
       # `inner` declares `leaf`, which reads the marker of the
@@ -13857,7 +13857,7 @@ in
         };
       };
 
-      "test: a caisson top returns the selected exports with the manifest beside them" = {
+      "test: a top configuration returns the selected exports with the manifest beside them" = {
         expr =
           let
             top = registeringLib.caisson.structural.mkTopConfiguration {
@@ -13907,7 +13907,7 @@ in
         };
       };
 
-      "test: flake-parts and structural caisson tops export the same registries" = {
+      "test: flake-parts and structural top configurations export the same registries" = {
         expr =
           let
             top = registeringLib.caisson.structural.mkTopConfiguration {
@@ -13931,7 +13931,7 @@ in
               builtins.attrNames flake.lib.caisson-core.evalManifest.outputs.exports.libOverlays
               == builtins.attrNames top.libOverlays;
             # Both publish the composed library as `lib`, with the
-            # manifest of the caisson top in it.
+            # manifest of the top configuration in it.
             sameLib =
               builtins.attrNames top.lib.caisson-core.evalManifest.outputs.exports.libOverlays
               == builtins.attrNames top.libOverlays
@@ -14090,10 +14090,10 @@ in
         expected = false;
       };
 
-      # A caisson top whose mkLib call passes no `name`, with a
+      # A top configuration whose mkLib call passes no `name`, with a
       # flake-parts configuration registered, is refused, with the
       # registered names, rather than evaluated with no config module.
-      "test: a caisson top with no name and registered configurations of its integration is refused" = {
+      "test: a top configuration with no name and registered configurations is refused" = {
         expr =
           (caisson.mkLib {
             dependencies = mockDependencies;
@@ -14114,14 +14114,14 @@ in
             { moduleImports = _lib: [ ]; };
         expectedError = {
           type = "ThrownError";
-          msg = "the flake-parts configuration at the caisson top has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for flake-parts are my-project.[[:space:]]+Set `name` in the mkLib call";
+          msg = "the flake-parts top configuration has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for flake-parts are my-project.[[:space:]]+Set `name` in the mkLib call";
         };
       };
 
-      # A caisson top whose mkLib call passes no `name`, with nothing
+      # A top configuration whose mkLib call passes no `name`, with nothing
       # registered for its integration, has no config module: a
       # project that only registers modules evaluates.
-      "test: a caisson top with no name and nothing registered for its integration has no config module" =
+      "test: a top configuration with no name and nothing registered for its integration has no config module" =
         {
           expr =
             let
@@ -14139,9 +14139,9 @@ in
           expected = [ "x86_64-linux" ];
         };
 
-      # A structural caisson top is refused the same way where
+      # A structural top configuration is refused the same way where
       # configurations are registered for the structural integration.
-      "test: a structural caisson top with no name and registered structural configurations is refused" =
+      "test: a structural top configuration with no name and registered structural configurations is refused" =
         {
           expr = builtins.attrNames (
             (caisson.mkLib {
@@ -14155,13 +14155,13 @@ in
           );
           expectedError = {
             type = "ThrownError";
-            msg = "the structural configuration at the caisson top has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for structural are my-project.[[:space:]]+Set `name` in the mkLib call";
+            msg = "the structural top configuration has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for structural are my-project.[[:space:]]+Set `name` in the mkLib call";
           };
         };
 
-      # A structural caisson top with no name and nothing registered for
+      # A structural top configuration with no name and nothing registered for
       # the structural integration has no config module.
-      "test: a structural caisson top with no name and nothing registered for its integration has no config module" =
+      "test: a structural top configuration with no name and nothing registered for its integration has no config module" =
         {
           expr = builtins.attrNames (
             (caisson.mkLib {
@@ -14285,7 +14285,7 @@ in
 
       # Re-export: a configuration exports the configurations nested
       # in it that `exported` selects, and none of their registry
-      # entries. The registry entries of the caisson top are what its
+      # entries. The registry entries of the top configuration are what its
       # own selectors choose, whatever the configurations nested in it
       # select.
       "test: what the configurations declared inside select is not passed up" = {
@@ -15249,7 +15249,7 @@ in
       };
 
       # A colmena configuration with the attribute name `colmenaHive`
-      # fills the `colmenaHive` output of the caisson top that declares
+      # fills the `colmenaHive` output of the top configuration that declares
       # it. That output has a single value: the hive, with the `meta` of
       # the colmena configuration. The hive has no nodes when the colmena
       # configuration declares no NixOS configuration.
@@ -15449,7 +15449,7 @@ in
       # The alt finds its module under `configs/home-manager-minimal/<name>`,
       # so its `mkConfigurations` declares a configuration for each
       # configuration registered there, evaluated by the alt with the
-      # module registered under its name. Declared in a caisson top,
+      # module registered under its name. Declared in a top configuration,
       # each is a home-manager configuration, published in
       # `configurations.home-manager` and in `homeConfigurations`,
       # which is derived from it.
@@ -15460,7 +15460,7 @@ in
               dependencies = mockDependencies // {
                 inherit hmStub;
               };
-              # The name of a caisson top, which `alice` is finalized as.
+              # The name of a top configuration, which `alice` is finalized as.
               name = "alice";
               defaultEcosystemSrc = dependencies: { home-manager = dependencies.hmStub; };
               systems = [ "x86_64-linux" ];
@@ -15746,7 +15746,7 @@ in
             };
         }
       );
-      # A project that is not a caisson top is selected as the attribute
+      # A project that is not a top configuration is selected as the attribute
       # set of the entries it exports.
       listingLib = caisson.mkLib {
         dependencies = mockDependencies;
@@ -15909,7 +15909,7 @@ in
                 structural.${entry} = entries.${entry};
               };
             };
-          # The message of the check `registries` of a caisson top whose
+          # The message of the check `registries` of a top configuration whose
           # structural configuration `child` selects the entry.
           messageOf =
             entry:
@@ -15924,7 +15924,7 @@ in
                   };
                 };
             }).caisson.manifest.checks.x86_64-linux.registries.derivation.message;
-          # The message of the check `registries` of a caisson top that
+          # The message of the check `registries` of a top configuration that
           # selects no entry.
           unselectedMessageOf =
             entry:
@@ -15955,12 +15955,12 @@ in
         };
     };
 
-  # The checks over the root of a caisson top share the names of its
+  # The checks over the root of a top configuration share the names of its
   # default checks. The integration `rooted` declares the default check
   # `probe`, and its upstream mapping gives a check over the root under
   # the name its configuration sets as `rootCheckName`. Its `top`
   # returns the manifests by system, so a test reads the checks of the
-  # caisson top from its manifest.
+  # top configuration from its manifest.
   rootCheckNames =
     let
       pass =
@@ -16071,7 +16071,7 @@ in
           };
         };
       };
-      # The names of the checks of a rooted caisson top that holds a
+      # The names of the checks of a rooted top configuration that holds a
       # rooted configuration whose check over the root is named
       # `rootCheckName`.
       checkNamesWith =
@@ -16088,7 +16088,7 @@ in
           }).x86_64-linux.checks.x86_64-linux;
     in
     {
-      "test: a check over the root beside the default checks of the caisson top keeps its name" = {
+      "test: a check over the root beside the default checks of the top configuration keeps its name" = {
         expr = checkNamesWith "root";
         expected = [
           "probe"
@@ -16101,16 +16101,16 @@ in
         expr = checkNamesWith "registries";
         expectedError = {
           type = "ThrownError";
-          msg = "the check `registries` of .* for x86_64-linux is declared[[:space:]]+twice: as the check that every caisson top carries, declared at .*[[:space:]]+and as a check over the root of the caisson top \\(`rootChecksOf`\\), declared at";
+          msg = "the check `registries` of .* for x86_64-linux is declared[[:space:]]+twice: as the check that every top configuration carries, declared at .*[[:space:]]+and as a check over the root of the top configuration \\(`rootChecksOf`\\), declared at";
         };
       };
 
-      "test: a check over the root named as a default check of the caisson top is refused, naming both sources" =
+      "test: a check over the root named as a default check of the top configuration is refused, naming both sources" =
         {
           expr = checkNamesWith "probe";
           expectedError = {
             type = "ThrownError";
-            msg = "the check `probe` of .* for x86_64-linux is declared[[:space:]]+twice: as a check over the root of the caisson top \\(`rootChecksOf`\\), declared at .*[[:space:]]+and as a default check of the rooted integration, declared at";
+            msg = "the check `probe` of .* for x86_64-linux is declared[[:space:]]+twice: as a check over the root of the top configuration \\(`rootChecksOf`\\), declared at .*[[:space:]]+and as a default check of the rooted integration, declared at";
           };
         };
     };
@@ -16289,7 +16289,7 @@ in
       };
 
       # A name path reads as the address under `children` of the
-      # manifests, and the empty path as the caisson top.
+      # manifests, and the empty path as the top configuration.
       "test: showNamePath writes a name path as an address under children" = {
         expr = {
           top = integrations.showNamePath [ ];
@@ -16299,7 +16299,7 @@ in
           ];
         };
         expected = {
-          top = "the caisson top";
+          top = "the top configuration";
           nested = "children.structural.rack.children.nixos.nas-1";
         };
       };
@@ -16359,7 +16359,7 @@ in
           )
         );
         expected = [
-          "the caisson top"
+          "the top configuration"
           "children.nixos.laptop"
           "children.nixos.laptop.children.home-manager.alice"
           "children.system.x86_64-linux.children.nixos.server"
@@ -16471,11 +16471,11 @@ in
         };
       };
 
-      # The paths of the nodes start from the caisson top, also where
+      # The paths of the nodes start from the top configuration, also where
       # the checks are gathered in a nested configuration, so the
-      # first node is written as its address and not as the caisson
-      # top.
-      "test: checkNodesOf gives paths from the caisson top for a nested configuration" = {
+      # first node is written as its address and not as the top
+      # configuration.
+      "test: checkNodesOf gives paths from the top configuration for a nested configuration" = {
         expr = builtins.map (node: integrations.showNamePath node.namePath) (
           integrations.checkNodesOf (
             manifestOf "nixos" {
@@ -16497,9 +16497,9 @@ in
       };
 
       # The checks a nested configuration gathers keep the names they
-      # would have in a caisson top: the segments of the path above
+      # would have in a top configuration: the segments of the path above
       # that configuration are dropped.
-      "test: checksOf names the checks of a nested configuration as in a caisson top" = {
+      "test: checksOf names the checks of a nested configuration as in a top configuration" = {
         expr =
           let
             check = derivation: {
@@ -16552,7 +16552,7 @@ in
           )
         );
         expected = [
-          "the caisson top"
+          "the top configuration"
           "children.nixos.server"
         ];
       };

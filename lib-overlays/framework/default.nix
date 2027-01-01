@@ -370,8 +370,8 @@ let
       Builds a project's library. A project calls it once, in its
       `flake.nix` or `default.nix`, with its pinned dependencies and the
       directories to register files from. The library it returns contains the project's
-      modules, configurations, overlays, and package sets. The caisson
-      top's outputs come from it. How `mkLib` composes the library is
+      modules, configurations, overlays, and package sets. The outputs of
+      the top configuration come from it. How `mkLib` composes the library is
       described in
       [Composing `lib`](../deep-dives/how-lib-is-composed.md).
 
@@ -481,7 +481,7 @@ let
         returns it, such as
         `root = caisson.lib.caisson.roots.flake inputs ./.;` (see
         [`roots`](lib.md#roots)). Null for a composition that is not a
-        caisson top.
+        top configuration.
 
       `conventions` (Null | (Path -> AttrSet); default `lib.caisson.conventions` where `root.path` is not null, else `null`)
 
@@ -511,10 +511,10 @@ let
       : The project name, such as `"my-project"`. It is the namespace
         that the project contributes overlays to in the composed
         library, `lib.my-project`. It also names a configuration
-        that no parent declares, such as the caisson top. A composition
+        that no parent declares, such as the top configuration. A composition
         with no `name` and no `configModule` is refused when
         configurations are registered for the integration that its
-        caisson top uses. When none are, its caisson top has no config
+        top configuration uses. When none are, its top configuration has no config
         module.
 
         Each project entry's key contains the name. A module in the
@@ -542,8 +542,8 @@ let
         refuses it listed under two names from the same source. The
         error says to pass a `name` to `mkLib` in that project, or to
         list it once. The error names the projects and the names they
-        are listed under. The refusal fails every output of the caisson
-        top. A project that a listed project lists is not checked. It is
+        are listed under. The refusal fails every output of the top
+        configuration. A project that a listed project lists is not checked. It is
         a dependency of that project, and a project with the same name
         and another revision is the same project.
 
@@ -735,7 +735,7 @@ let
         A function, a path, a derivation, a list, or a string with a
         store path in it could contain code for the workstation to run, and
         the composition supplies no such code. Only `mkLib` takes
-        `upgrades`. A configuration nested in the caisson top, such as a
+        `upgrades`. A configuration nested in the top configuration, such as a
         NixOS configuration, has no `upgrades`.
 
       `systems` (Null | [String]; default `null`)
@@ -791,7 +791,7 @@ let
         - Under `pins.npins`, a dependency is the source tree that npins
           fetched. The tree has no manifest. The project is what the
           `default.nix` at its root evaluates to. For a caisson project,
-          that value is the caisson top.
+          that value is the top configuration.
 
         ```nix
         # pins.flake or pins.flake-compat

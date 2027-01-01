@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 #
 # The checks of caisson: a flake-parts configuration nested in
-# the flake-parts caisson top (configs/flake-parts/caisson), whose
-# dependencies are those of the caisson top with the pins of
+# the flake-parts top configuration (configs/flake-parts/caisson), whose
+# dependencies are those of the top configuration with the pins of
 # eval-data-dirs/flake-pins/dev-dependencies beside them, whose lock
 # `pins.flake-compat` reads from the eval data directory
-# `lib.caisson.evalDataDirs.flake-pins.dev-dependencies`. The caisson
-# top gathers the checks declared here into its `checks` output. A
+# `lib.caisson.evalDataDirs.flake-pins.dev-dependencies`. The top
+# configuration gathers the checks declared here into its `checks` output. A
 # flake that uses caisson evaluates nothing of this configuration, so it
 # locks none of those pins.
 #
@@ -258,8 +258,8 @@ in
       '';
 
       # The checks of the test flake `name` for this system. A test
-      # flake that is a caisson top has the check `registries`, and the
-      # caisson top of caisson publishes the check `registries` of
+      # flake that is a top configuration has the check `registries`, and the
+      # top configuration of caisson publishes the check `registries` of
       # caisson under that name, so the check `registries` of the test
       # flake is published as `<name>-registries`.
       testChecksOf =
@@ -387,7 +387,7 @@ in
           };
           # The nix-unit integration: the checks of a passing and a
           # failing nix-unit configuration, declared in a flake-parts
-          # caisson top evaluated for x86_64-linux and aarch64-linux.
+          # top configuration evaluated for x86_64-linux and aarch64-linux.
           # The passing check builds and the failing check fails to
           # build (tests/nix-unit).
           nix-unit-integration = import (root + "/tests/nix-unit") {
@@ -518,7 +518,7 @@ in
           '';
           # The `configModule` comment of each integration says that a
           # configuration with nothing registered under its name is
-          # refused, and that a caisson top whose `mkLib` call passes no
+          # refused, and that a top configuration whose `mkLib` call passes no
           # `name` is not refused when nothing is registered for the
           # integration (tests/config-module-comments.sh).
           config-module-comments = pkgs.runCommand "config-module-comments" { } ''
@@ -554,7 +554,7 @@ in
               # composed lib, since the raw scenario's flake-parts is
               # built over the plain nixpkgs lib and is not shared,
               # and the evaluation of the structural configuration
-              # that the caisson top of caisson's flake declares, which a
+              # that the top configuration of caisson's flake declares, which a
               # consumer pays for when it uses caisson's outputs.
               {
                 name = "caisson-overhead";
@@ -622,7 +622,7 @@ in
         # configuration and a hjem configuration nested in it, whose
         # system holds the activation of the home-manager
         # configuration and the launchd agents of hjem. Beside them,
-        # the manifests of a hjem configuration that is a caisson top, in the
+        # the manifests of a hjem configuration that is a top configuration, in the
         # versions v1 and v2, and the hjem CLI, with which the darwin
         # job applies it on the runner
         # (tests/darwin-system/hjem-standalone.sh).
@@ -679,7 +679,7 @@ in
     {
       # Duplicated in configs/flake-parts/caisson/partitions/formatter.nix:
       # the formatter partition is a separate evaluation of the modules
-      # of the caisson top, so sharing the settings would need more
+      # of the top configuration, so sharing the settings would need more
       # wiring than the duplication. The check of the formatter is a
       # check for x86_64-linux.
       treefmt = {
@@ -710,7 +710,7 @@ in
   # build sandbox only where Nix runs with
   # `auto-allocate-uids = true`, so the tests are not checks
   # `nix flake check` builds; the workflow builds them by name. The
-  # caisson top publishes them as its `containerTests` output.
+  # top configuration publishes them as its `containerTests` output.
   flake.containerTests.x86_64-linux =
     let
       distros = builtins.attrNames (
@@ -738,7 +738,7 @@ in
   # it needs nested KVM. On a CI runner, which is itself a VM, the
   # guest is three levels deep and does not finish booting within
   # the start timeout, so the test is not a check; it is built by
-  # name on a machine with KVM. The caisson top publishes it as its
+  # name on a machine with KVM. The top configuration publishes it as its
   # `nestedVmTests` output.
   flake.nestedVmTests.x86_64-linux.microvm-host-vm = import (root + "/tests/microvm-host-vm") {
     inputs = testInputs;

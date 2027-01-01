@@ -133,7 +133,7 @@ pkg-overlays/default/default.nix
 }
 ```
 
-`configs/flake-parts/my-project/default.nix`, the caisson top:
+`configs/flake-parts/my-project/default.nix`, the top configuration:
 
 ```nix
 { ... }:
@@ -233,7 +233,7 @@ Where a tool has an integration named `caisson-<tool>` and one named
 configurations in caisson's tree. The `<tool>` integration takes
 configurations written in the tool's upstream form, for porting.
 
-A configuration nested in the caisson top behaves the same way whether
+A configuration nested in the top configuration behaves the same way whether
 an integration in the table evaluates it or an integration written by
 following
 [Writing an integration](https://nix-caisson.org/docs/guides/writing-an-integration.html)
@@ -242,7 +242,7 @@ is given none, and selects modules from `modules/<class>/<name>`. When
 it passes no `moduleImports`, it also gets the modules that
 `caisson.forChildren`, `caisson.forNearestChildren`, and
 `caisson.forDirectChildren` add to what it selects by default. It
-declares checks that the caisson top gathers under `checks.<system>`,
+declares checks that the top configuration gathers under `checks.<system>`,
 and a misspelled option in it fails only the outputs built from it.
 
 ## Ecosystem sources

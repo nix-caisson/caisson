@@ -6,7 +6,7 @@
 # registry selectors (`caisson.libOverlays`, `caisson.pkgOverlays`,
 # `caisson.modules.<class>`, `caisson.evalDataDirs`,
 # `caisson.sourceDirs`),
-# `caisson.exports`, what the selectors chose, which a caisson top returns and
+# `caisson.exports`, what the selectors chose, which a top configuration returns and
 # any other configuration exports to its parent, and, through
 # `childrenModuleOfLib` of the composed library, the child
 # configurations a configuration declares
