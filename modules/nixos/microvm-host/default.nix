@@ -181,8 +181,8 @@ in
       builtins.map (name: {
         assertion = config.microvm.vms.${name}.config == null && config.microvm.vms.${name}.flake == null;
         message = ''
-          The guest `${name}` of this host is a configuration nested in this host, and
-          caisson's `microvm-host` NixOS module gives microvm.nix its evaluation result as
+          ${context}: the guest `${name}` of this host is a configuration nested in
+          this host, and the module gives microvm.nix its evaluation result as
           `microvm.vms.${name}.evaluatedConfig`. Leave `microvm.vms.${name}.config`
           and `microvm.vms.${name}.flake` unset.
         '';
@@ -190,8 +190,8 @@ in
       ++ builtins.map (name: {
         assertion = toString guests.${name}.src == toString src;
         message = ''
-          The guest `${name}` of this host runs on the microvm.nix source
-          `${toString guests.${name}.src}`, and ${context} imports microvm.nix's
+          ${context}: the guest `${name}` of this host runs on the microvm.nix source
+          `${toString guests.${name}.src}`, and the module imports microvm.nix's
           host module from `${toString src}`, the source the composition declares or
           pins under the name `microvm`. Give the guest that source, or return the
           guest's source as `microvm` from the `defaultEcosystemSrc` function of the
