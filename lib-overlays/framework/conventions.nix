@@ -31,7 +31,7 @@
 # only evaluating it would show.
 #
 # It takes the `defaultDirs` of caisson-core and no library, so a
-# caisson top reads it before any library exists.
+# top configuration calls it before any library exists.
 defaultDirs: path:
 let
   defaultPkgSets = builtins.import ./default-pkg-sets.nix;

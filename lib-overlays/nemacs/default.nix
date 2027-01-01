@@ -221,7 +221,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nemacs";
         class = "nemacs";
-        # A nemacs configuration that is a caisson top, as a tool reads
+        # A nemacs configuration that is the top configuration, as a tool uses
         # it: the evaluation result, or the evaluation results by system
         # where the composition declares several systems.
         top = final.caisson.integrations.profileTopValue;

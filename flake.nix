@@ -32,7 +32,7 @@
       core = caisson-core.lib.caisson-core;
 
       # The pin readers, the root readers and `conventions` live in this
-      # repository and are read by path: no library exists yet at this
+      # repository and are imported by path: no library exists yet at this
       # point.
       pins = import ./lib-overlays/framework/pins;
       roots = import ./lib-overlays/framework/roots.nix;
@@ -45,7 +45,7 @@
         root = roots.flake inputs ./.;
         name = "caisson";
         systems = import ./systems.nix;
-        # The registrations read from modules, configs, lib-overlays and
+        # The registries filled from modules, configs, lib-overlays and
         # eval-data-dirs under the root's path.
         conventions = import ./lib-overlays/framework/conventions.nix core.defaultDirs;
       };

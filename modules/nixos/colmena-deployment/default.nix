@@ -2,7 +2,7 @@
 #
 # A NixOS module for a NixOS configuration that colmena deploys. It
 # declares colmena's `deployment` options, the settings of a node that
-# colmena reads: its address, its tags and the keys its services need.
+# colmena uses: its address, its tags and the keys its services need.
 # It also imports colmena's modules that act on those settings: the
 # assertions on them and the services that install the keys.
 #
@@ -31,7 +31,7 @@
 # that the node is nested in, which that configuration's `ecosystemSrc`
 # selects, so these options match the colmena that builds the hive.
 # That configuration checks the source. A NixOS configuration nested in
-# no caisson-colmena configuration reads the source the composition
+# no caisson-colmena configuration takes the source the composition
 # declares or pins under the name `colmena`, from the NixOS
 # configuration's library.
 { ... }:

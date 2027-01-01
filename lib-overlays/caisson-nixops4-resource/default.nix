@@ -14,7 +14,7 @@
 # (`nix/component/resource.nix`), its `type` option and its
 # `providers` option. `type` is a resource type of a provider, which
 # the composite usually writes from its `providers`. The resource
-# reads its own outputs as `config.outputs`. It reads the outputs of
+# gets its outputs as `config.outputs`. It gets the outputs of
 # the other members of its composite through what the composite writes
 # into it, from the composite's `members` module argument. It holds no
 # NixOps4 members: `members` is not an option here, and setting it is
@@ -22,7 +22,7 @@
 #
 # Caisson configurations may be nested in a resource, such as a
 # NixOS configuration with its home-manager configurations. NixOps4
-# does not see them. A module of the class turns them into the
+# does not evaluate them. A module of the class turns them into the
 # resource's inputs: the NixOS adapter, registered as `nixos` in the
 # class and selected by its default module, deploys the NixOS
 # configuration that belongs to a resource. That NixOS configuration
@@ -61,7 +61,7 @@
 
       # A configuration's NixOps4 ecosystem, whose refusals name its
       # manifest's integration: this integration, or the composite and
-      # nixops4 integrations, which read NixOps4 through it.
+      # nixops4 integrations, which take NixOps4 through it.
       ecosystemOf = manifest: ecosystem // { context = "caisson.${manifest.type or resourceType}"; };
       resolveEcosystemSrc =
         args: final.caisson.integrations.resolveEcosystemSrc (ecosystemOf args.manifest) args;
@@ -224,7 +224,7 @@
 
         The path is empty for a component whose parent is not a
         composite, which is the root. Otherwise it is the path of the
-        parent, read from the childless manifest of the composite,
+        parent, taken from the childless manifest of the composite,
         followed by the name of the component. It is built from the
         attribute names that the components are declared under, such
         as `nas-1` for
@@ -264,7 +264,7 @@
 
         `context` (String; _required_)
 
-        : The module that asks, which the messages name.
+        : The module that calls the function, which the messages name.
 
         `resource` (String; _required_)
 
@@ -444,7 +444,7 @@
 
       # The module that declares `ecosystemSrc`, the NixOps4 source
       # `src` that the resource resolved, for the resource modules that
-      # read the source, such as the NixOS adapter.
+      # use the source, such as the NixOS adapter.
       ecosystemSrcModule =
         src:
         { lib, ... }:
@@ -591,7 +591,7 @@
                   // selection.ecosystemArgsBeside { } settings
                 );
               # The outputs are the output values NixOps4 passes. An
-              # output NixOps4 has not passed fails when it is read,
+              # output NixOps4 has not passed fails when it is forced,
               # naming itself.
               moduleList = modulesWith args.outputValues;
               deferred = final.caisson.integrations.deferOptionCheck manifest (evaluationOf moduleList);
@@ -602,7 +602,7 @@
               # outputs before it has their values.
               naming = evaluationOf (
                 modulesWith (throw ''
-                  caisson.${resourceType}: the resource at ${showPath path} reads its outputs in its
+                  caisson.${resourceType}: the resource at ${showPath path} uses its outputs in its
                   `outputsSkeleton`, which names its outputs. NixOps4 needs the names of the
                   outputs of a resource before it has their values.
                 '')
@@ -624,7 +624,7 @@
               modules = moduleList;
               outputs = {
                 inherit path cacheableOutputs;
-                # What NixOps4 reads of the resource.
+                # What NixOps4 evaluates of the resource.
                 export.resource = evaluated.config._resourceForNixOps;
                 providerConfigs = evaluated.config.providers;
               };

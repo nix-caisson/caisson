@@ -30,8 +30,8 @@ in
     };
 
     # The modules of a class are a lazy attribute set: listing them
-    # reads none of them, so a module that throws when it is read fails
-    # only what reads it.
+    # forces none of them, so a module that throws when it is forced fails
+    # only what forces it.
     modules = lib.mkOption {
       type = lib.types.attrsOf (lib.types.lazyAttrsOf lib.types.deferredModule);
       description = ''

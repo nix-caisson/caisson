@@ -3,13 +3,13 @@
 # The nix-topology integration: it owns the `topology` class, the class of
 # nix-topology's modules. A nix-topology configuration is the diagram of a
 # network of computers: the NixOS configurations nested in the nix-topology configuration,
-# whose `topology` options nix-topology reads, and the modules of the
+# whose `topology` options nix-topology uses, and the modules of the
 # class, which add further nodes and networks. It is evaluated per
 # system, for each system its parent evaluates its children for, on the package set
 # selected for it.
 #
 # nix-topology evaluates its modules with `evalModules` over its
-# `topology` directory, given the NixOS configurations to read as the
+# `topology` directory, given the NixOS configurations to draw as the
 # option `nixosConfigurations`. caisson runs that evaluation on the
 # composed library, on the selected package set extended with the
 # package overlay of nix-topology, and sets `nixosConfigurations` to
@@ -106,12 +106,12 @@
 
           # The NixOS configurations that belong to this configuration,
           # evaluated for its system, as the configurations nix-topology
-          # reads, by the names this configuration publishes them under,
-          # relative to this configuration. They are read
+          # draws, by the names this configuration publishes them under,
+          # relative to this configuration. They are taken
           # from the configurations this configuration exports, so its
-          # `caisson.exported.nixos` selector decides which it reads. They
-          # are read in the full evaluation; the childless evaluation
-          # reads none.
+          # `caisson.exported.nixos` selector decides which it draws. They
+          # are taken in the full evaluation; the childless evaluation
+          # takes none.
           nixosConfigurationsModule = selection.caissonModule {
             key = "caisson.topology.nixosConfigurations";
             file = "caisson-topology:nixosConfigurations";
@@ -236,7 +236,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nix-topology";
         class = "topology";
-        # A nix-topology configuration that is a caisson top, as a tool reads it:
+        # A nix-topology configuration that is the top configuration, as a tool uses it:
         # the evaluation result, or the evaluation results by system where the
         # composition declares several systems.
         top = final.caisson.integrations.topValue;
@@ -257,7 +257,7 @@
           `configModule` (Null | Module; default `null`)
 
           : The configuration's module: the diagram's nodes and
-            networks, and the NixOS configurations it reads under
+            networks, and the NixOS configurations it declares under
             `caisson.children.nixos`. When null, the configuration
             registered under its name in `configs/nix-topology`. A
             configuration with nothing registered under its name is
@@ -338,7 +338,7 @@
         mkConfiguration =
           {
             # The configuration's module: the nodes and networks of the
-            # diagram, and the NixOS configurations it reads under
+            # diagram, and the NixOS configurations it declares under
             # `caisson.children.nixos`. When absent, the
             # configuration registered under the configuration's name
             # (`lib.caisson.configs.nix-topology.<name>`). A configuration

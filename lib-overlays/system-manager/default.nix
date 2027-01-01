@@ -7,7 +7,7 @@
 # system, once for each system its parent evaluates its children for, and
 # published as
 # `systemConfigs.<name>`, the system `system-manager switch --flake`
-# reads.
+# evaluates.
 #
 # A system-manager configuration runs on the package set selected for
 # it (`defaultPkgs`, else the set named `default`), as every other
@@ -59,8 +59,8 @@
         name = "system-manager";
         context = "caisson.system-manager";
         # The system-manager flake holds its library, its modules, the
-        # module whose ignored options the bridges below read, the
-        # userborn module whose `previousConfigPath` bridge (4) reads,
+        # module whose ignored options the bridges below use, the
+        # userborn module whose `previousConfigPath` bridge (4) uses,
         # and the packages of its command, and pins the userborn flake
         # its modules run.
         holds = [
@@ -79,7 +79,7 @@
         ];
       };
 
-      # The source of the NixOS module collection the evaluation reads
+      # The source of the NixOS module collection the evaluation imports
       # modules from: the composition's `nixos` key, as for a NixOS
       # configuration.
       resolveNixpkgsSrc = final.caisson.integrations.resolveEcosystemSrc nixosEcosystem;
@@ -104,7 +104,7 @@
       # the evaluation runs on. In nixos-unstable,
       # nixos/modules/config/nix.nix declares and defines options in two
       # ways, (1) and (2) below, and
-      # nixos/modules/services/system/userborn.nix reads options in a
+      # nixos/modules/services/system/userborn.nix uses options in a
       # third, (3) below, and defines one in a fourth, (4) below, that
       # system-manager's module set does not absorb. They are bridged
       # here, where every system-manager evaluation composes. When the
@@ -125,7 +125,7 @@
       # - (3) is left out, without an error, once system-manager's
       #   ignored-options file mentions `loginDefs` or imports NixOS'
       #   programs/shadow.nix, which declares the options, or once
-      #   NixOS' userborn.nix no longer reads `security.loginDefs`. If
+      #   NixOS' userborn.nix no longer uses `security.loginDefs`. If
       #   system-manager declares the options in another file, the
       #   evaluation fails with a duplicate declaration of the option.
       # - (4) is left out, without an error, once NixOS' userborn.nix
@@ -197,7 +197,7 @@
           # distro's existing file, flakes stay on by default, and
           # `nix.enable` keeps the stub's off-by-default. The NixOS
           # declaration defaults it on, which would create nixbld users
-          # for system-manager configurations that did not ask for nix management.
+          # for system-manager configurations that did not enable nix management.
           nixStubReplacementModule = final.caisson.integrations.caissonModule {
             key = "caisson.systemManager.nixpkgsCompatNixStub";
             file = "caisson-system-manager:nixpkgs-compat-nix-stub";
@@ -223,13 +223,13 @@
             };
           };
 
-          # (3) NixOS' userborn.nix, which system-manager imports, reads
+          # (3) NixOS' userborn.nix, which system-manager imports, takes
           # the ID ranges of normal users and groups from
           # `security.loginDefs.settings` and passes them to userborn.
           # NixOS declares those options in programs/shadow.nix, which
-          # system-manager does not import, and reading an undeclared
+          # system-manager does not import, and using an undeclared
           # option fails the userborn service's evaluation. Declare the
-          # four settings it reads, with NixOS' defaults. No module of a
+          # four settings it uses, with NixOS' defaults. No module of a
           # system-manager evaluation writes /etc/login.defs, which
           # stays the distribution's file. The bridge is left out when
           # system-manager's ignored-options file mentions `loginDefs`
@@ -264,7 +264,7 @@
                     };
                   };
                   default = { };
-                  description = "Compatibility sink for the ID ranges of normal users and groups that NixOS' userborn module reads. No module of a system-manager configuration writes /etc/login.defs.";
+                  description = "Compatibility sink for the ID ranges of normal users and groups that NixOS' userborn module uses. No module of a system-manager configuration writes /etc/login.defs.";
                 };
               };
           };
@@ -323,16 +323,16 @@
       # makes beside the system it returns. It takes the arguments of
       # `makeSystemConfig` and returns `value`, the system
       # `makeSystemConfig` returns, and the `config`, `options` and
-      # `graph` caisson reads (`deferOptionCheck`).
+      # `graph` caisson uses (`deferOptionCheck`).
       #
       # `makeSystemConfig` returns the system alone, and checks the
       # assertions of the configuration before it returns it, so
-      # nothing of the evaluation can be read when an assertion fails.
-      # caisson reads the evaluation of each configuration it evaluates
+      # nothing of the evaluation can be forced when an assertion fails.
+      # caisson forces the evaluation of each configuration it evaluates
       # to find the outputs of a flake, so through `makeSystemConfig`
       # one failed assertion in one configuration fails every output.
-      # Here the system fails when it is read, and the evaluation can
-      # be read either way.
+      # Here the system fails when it is forced, and the evaluation can
+      # be forced either way.
       #
       # The system is built in a module from the `config` of that
       # module. `makeSystemConfig` builds it from the `config` of its
@@ -611,7 +611,7 @@
           # system-manager's `nix/lib.nix`, called as system-manager's
           # flake calls it, with the composition's nixpkgs and the
           # composed library in place of the nixpkgs and library
-          # system-manager pins. `systemConfigOf` reads `printAttrPos`
+          # system-manager pins. `systemConfigOf` takes `printAttrPos`
           # from it.
           systemManagerLib = import "${src}/nix/lib.nix" {
             nixpkgs = nixpkgsSrc;
@@ -771,7 +771,7 @@
 
       # A system-manager configuration is published as
       # `systemConfigs.<name>`, which `system-manager switch --flake`
-      # reads, with `default` as the name it reads when none is given.
+      # evaluates, with `default` as the name it uses when none is given.
       exportsTo = {
         value = manifest: manifest.value;
         upstream.attrset = "systemConfigs";
@@ -813,7 +813,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "system-manager";
         class = "systemManager";
-        # A system-manager configuration that is a caisson top, as a tool reads
+        # A system-manager configuration that is the top configuration, as a tool uses
         # it: the system, or the systems by system where several are in
         # force.
         top = final.caisson.integrations.topValue;

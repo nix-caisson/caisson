@@ -53,12 +53,12 @@ in
       The derivation for each such check in `checks` fails, so
       `nix flake check` reports the conflict. Its entry in the check
       record fails too, and so does the category's entry in the check
-      category record. The check names are read, and the checks in the
+      category record. The check names are evaluated, and the checks in the
       other categories evaluate. Two definitions of a category with
       different properties in one configuration nested in the caisson
       top fail every check in that configuration, as an option
       definition the module system refuses does. The checks in the
-      other configurations evaluate, and the check names are read. In
+      other configurations evaluate, and the check names are evaluated. In
       the caisson top, two such definitions fail every check in that
       category.
 

@@ -40,7 +40,7 @@
 # configuration are left out. Hjem configurations evaluated for another
 # system are left out too. caisson's `default` darwin module imports this module.
 #
-# The module reads the hjem configurations from the result of the full
+# The module takes the hjem configurations from the result of the full
 # evaluation of the nix-darwin configuration; in the childless evaluation it defines
 # nothing.
 { closure-lib, ... }:
@@ -230,7 +230,7 @@ let
     builtins.filter (name: lib.lists.count (other: other == name) names > 1) names
   );
 
-  # The accounts this nix-darwin configuration declares, read from the
+  # The accounts this nix-darwin configuration declares, taken from the
   # result of its childless evaluation: this module adds the packages
   # of each user to `users.users`, so the full evaluation result has an
   # entry for every user it activates.
@@ -251,7 +251,7 @@ let
   context = "caisson's `hjem-activation` nix-darwin module";
 in
 {
-  # The module reads `config.caisson.exports.configurations`. The core
+  # The module uses `config.caisson.exports.configurations`. The core
   # module declares that option.
   imports = [ closure-lib.caisson.modules.darwin.core ];
 

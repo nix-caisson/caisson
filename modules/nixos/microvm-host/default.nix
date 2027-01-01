@@ -12,7 +12,7 @@
 # other NixOS configurations by their output `runner`. A guest belongs
 # to the host when no other NixOS configuration is between the guest and
 # the host (`lib.caisson.integrations.belongsHere`), so a guest nested in
-# another guest belongs to that other guest. Each guest is read from
+# another guest belongs to that other guest. Each guest is taken from
 # the configurations the host exports, so the host's
 # `caisson.exported.<integration>` selectors decide which guests it
 # runs. A guest is named in `microvm.vms` after its attribute name in
@@ -30,7 +30,7 @@
 # into the units `microvm@<guest>.service` and the working directories
 # of the guests under `microvm.stateDir`.
 #
-# The module reads the guests in the full evaluation of the host. The
+# The module takes the guests from the full evaluation of the host. The
 # guests get the result of the childless evaluation of the host, and
 # there the host has no guests.
 #
@@ -40,8 +40,8 @@
 # caisson-microvm configuration, or the `microvmSrc` of a guest of the
 # microvm integration. The host refuses a guest whose source differs
 # from the host module's source, so a guest's guest module and the host
-# module come from the same microvm.nix. The host's imports cannot read
-# the guests, because the guests are read from the evaluation that those
+# module come from the same microvm.nix. The host's imports cannot use
+# the guests, because the guests are taken from the evaluation that those
 # imports are part of.
 { ... }:
 {

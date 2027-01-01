@@ -16,7 +16,7 @@
 # configuration that passes `moduleImports` selects its modules itself,
 # and gets this module only if it lists it.
 #
-# The module reads the nearest NixOS, nix-darwin, or system-manager
+# The module gets the nearest NixOS, nix-darwin, or system-manager
 # configuration above the hjem configuration through its manifest, as
 # the activation of the hjem configuration finds it. It sets
 # `directory` only when that configuration is a nix-darwin
@@ -36,9 +36,9 @@ let
   account = parentConfig.users.users.${config.user} or null;
 in
 {
-  # When the nix-darwin configuration gives no home directory, reading
+  # When the nix-darwin configuration gives no home directory, forcing
   # `directory` fails with a message that names the user, in case it is
-  # read before the activation module refuses the hjem configuration.
+  # forced before the activation module refuses the hjem configuration.
   config.directory = lib.mkIf onDarwin (
     lib.mkDefault (
       if account == null then

@@ -5,7 +5,7 @@
 # nix-darwin configuration describes a macOS system, evaluated per
 # system, once for each system its parent evaluates its children for,
 # as a NixOS configuration is, and published as
-# `darwinConfigurations.<name>`, the value `darwin-rebuild` reads: the
+# `darwinConfigurations.<name>`, the value `darwin-rebuild` evaluates: the
 # evaluated configuration with its `system` beside it.
 #
 # caisson evaluates it as nix-darwin's `darwinSystem` does: the
@@ -208,7 +208,7 @@
 
       # A nix-darwin configuration is published as
       # `darwinConfigurations.<name>`, the evaluated configuration with
-      # `system` beside `config`, which is what `darwin-rebuild` reads.
+      # `system` beside `config`, which is what `darwin-rebuild` evaluates.
       exportsTo = {
         value = manifest: manifest.value;
         upstream.attrset = "darwinConfigurations";
@@ -250,7 +250,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nix-darwin";
         class = "darwin";
-        # A nix-darwin configuration that is a caisson top, as a tool reads it: the
+        # A nix-darwin configuration that is the top configuration, as a tool uses it: the
         # evaluated configuration, or the evaluated configurations by
         # system where the composition declares several systems, as for NixOS.
         top = final.caisson.integrations.topValue;

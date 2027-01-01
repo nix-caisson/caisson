@@ -17,7 +17,7 @@
 # `moduleImports` selects its modules itself, and gets this module only
 # if it lists it.
 #
-# The module reads the nearest NixOS, nix-darwin, or system-manager
+# The module gets the nearest NixOS, nix-darwin, or system-manager
 # configuration above the home-manager configuration through its
 # manifest, as the activation of the home-manager configuration finds
 # it. It sets its options only when that configuration is a nix-darwin
@@ -52,8 +52,8 @@ let
   # nix-darwin configuration declares one.
   account = parentConfig.users.users.${config.home.username} or null;
 
-  # nix-darwin can declare `uid` without a value, so it is read with
-  # `tryEval`, as home-manager's nix-darwin module reads it.
+  # nix-darwin can declare `uid` without a value, so it is forced with
+  # `tryEval`, as home-manager's nix-darwin module forces it.
   uid = if account == null then null else builtins.tryEval account.uid;
 
   # Why the nix-darwin configuration gives the home-manager
@@ -75,7 +75,7 @@ in
   config = lib.mkIf onDarwin (
     lib.mkMerge [
       {
-        # home-manager reads this option to tell that the home-manager
+        # home-manager uses this option to tell that the home-manager
         # configuration is activated by its parent configuration.
         # `externalPackageInstall` stays false, so the home-manager
         # configuration's activation installs its packages.
@@ -92,9 +92,9 @@ in
         home.uid = lib.mkIf (uid.success && uid.value != null) uid.value;
       })
 
-      # When the nix-darwin configuration gives no home directory, reading
+      # When the nix-darwin configuration gives no home directory, forcing
       # the home directory fails with a message that says why.
-      # home-manager reads it while it checks the home-manager
+      # home-manager forces it while it checks the home-manager
       # configuration's assertions, before the nix-darwin configuration's
       # activation module can refuse the home-manager configuration. A
       # home-manager configuration that

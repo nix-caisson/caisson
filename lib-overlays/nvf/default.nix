@@ -11,7 +11,7 @@
 # `neovimConfiguration` passes (`self` and `inputs`, the nvf flake, and
 # `modulesPath`), on the composed library extended with `lib.nvim`
 # built from the same nvf source. So the integration needs the nvf
-# flake, whose inputs nvf's modules read.
+# flake, whose inputs nvf's modules use.
 #
 # The output is `neovim`, the wrapped Neovim, the `neovim` that
 # `neovimConfiguration` returns. A configuration is published as
@@ -61,7 +61,7 @@
         name = "nvf";
         context = "caisson.nvf";
         # The nvf flake holds its library at `lib` and its modules at
-        # `modules/modules.nix`, and carries the inputs its modules read.
+        # `modules/modules.nix`, and carries the inputs its modules use.
         holds = [
           "modules/modules.nix"
           "lib/default.nix"
@@ -78,7 +78,7 @@
             explicit = args.ecosystemSrc or null;
             inherit manifest;
           };
-          # The inputs nvf's modules read, with the flake as `self`, as a
+          # The inputs nvf's modules use, with the flake as `self`, as a
           # flake's `outputs` receives them.
           inputs = src.inputs // {
             self = src;
@@ -255,7 +255,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nvf";
         class = "nvf";
-        # An nvf configuration that is a caisson top, as a tool reads it: the
+        # An nvf configuration that is the top configuration, as a tool uses it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
         top = final.caisson.integrations.profileTopValue;

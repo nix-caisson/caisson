@@ -41,15 +41,15 @@ in
       string;
 
   /**
-    The project whose source contains a file, as the library manifest
-    knows the sources.
+    The project whose source contains a file, among the sources the
+    library manifest records.
 
     It is
     [`lib.caisson.projectOfFile`](lib-caisson.md#lib.caisson.projectOfFile)
     applied to the library manifest. The project is named as a
     `declaration` event's `origin` names it. The result is null
     when no source contains the file. A composition with no manifest
-    knows no source.
+    records no source.
 
     # Inputs
 
@@ -110,7 +110,7 @@ in
     coming from a file, written as the record writes files.
 
     The module system records a module imported from a directory under
-    the directory, and Nix reads that module from the directory's
+    the directory, and Nix imports that module from the directory's
     `default.nix`, so a directory gives that file.
 
     # Inputs
@@ -464,6 +464,6 @@ in
   displayName = builtins.concatStringsSep "/";
 
   # The path of an entry as a refusal prints it: with the systems
-  # on it, which its name is read without.
+  # on it, which its name leaves out.
   showEntryPath = entry: showPath (entry.pathWithSystems or entry.path);
 }

@@ -12,7 +12,7 @@
 # configuration embedded in another, `submodule-modules`, with `pkgs`
 # set to the selected package set. Those modules need treefmt-nix's
 # special arguments, which treefmt-nix publishes only inside the type
-# its `submoduleWith` returns, so caisson reads them from that type.
+# its `submoduleWith` returns, so caisson takes them from that type.
 #
 # The outputs are what treefmt-nix builds: `wrapper`, treefmt with its
 # configuration, which `nix fmt` runs; `configFile`, the `treefmt.toml`;
@@ -20,9 +20,9 @@
 # takes a source tree and builds a derivation that fails when the tree
 # is not formatted. An exported configuration is published as its
 # wrapper in `configurations.treefmt-nix.<name>`, and from there in
-# `formatter.<system>`, which `nix fmt` reads. That output takes the
-# one exported configuration and refuses a second. A caisson top that
-# knows its root (`mkLib`'s `root`) has the check `treefmt`, of the
+# `formatter.<system>`, which `nix fmt` evaluates. That output takes the
+# one exported configuration and refuses a second. A top configuration
+# with a root (`mkLib`'s `root`) has the check `treefmt`, of the
 # category `format`: the `check` of that configuration over the root,
 # which fails with the refusal where `formatter` refuses. The caisson
 # top gathers that check into its `checks`, which `nix flake check`
@@ -54,7 +54,7 @@
         name = "treefmt-nix";
         context = "caisson.treefmt-nix";
         # The treefmt-nix flake or source tree, whose `default.nix` is
-        # its library, which reads the options of `module-options.nix`.
+        # its library, which imports the options of `module-options.nix`.
         holds = [
           "default.nix"
           "module-options.nix"
@@ -176,8 +176,8 @@
         };
 
       # A configuration is published as its wrapper, which `nix fmt`
-      # reads from `formatter.<system>`. That output holds one
-      # configuration per system. A caisson top that knows its root
+      # evaluates from `formatter.<system>`. That output holds one
+      # configuration per system. A top configuration with a root
       # checks the root with the configuration that output takes, as
       # the check `treefmt`, so `nix flake check` fails when the tree
       # is not formatted.
@@ -219,7 +219,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "treefmt-nix";
         class = "treefmt";
-        # A treefmt-nix configuration that is a caisson top, as a tool reads it: the
+        # A treefmt-nix configuration that is the top configuration, as a tool uses it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
         top = final.caisson.integrations.topValue;

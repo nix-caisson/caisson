@@ -16,7 +16,7 @@
 # configuration's module, on the composed library. A project extends
 # the class with further options about the hardware, beside the
 # report. The outputs are the report, checked against the report
-# versions the integration knows, the report as the file nixos-facter
+# versions the integration supports, the report as the file nixos-facter
 # writes, the configuration as data and its hash. Every output fails
 # with the messages of the assertions that do not hold.
 #
@@ -31,7 +31,7 @@
 # `facter.report`.
 #
 # A facter configuration is published under no output attribute set:
-# no tool reads a facter configuration from a flake. Its outputs are on
+# no tool takes a facter configuration from a flake. Its outputs are on
 # its manifest.
 {
   mkLibOverlay,
@@ -55,7 +55,7 @@
       context = "caisson.caisson-facter";
 
       # The versions of the report nixos-facter writes that the
-      # integration knows. A report of another version is refused, so
+      # integration supports. A report of another version is refused, so
       # an unknown report is not handed to nixpkgs' `hardware.facter`.
       supportedReportVersions = [ 1 ];
 
@@ -162,7 +162,7 @@
                 [
                   "the facter report has version ${
                     builtins.toJSON (report.version or null)
-                  }, and the versions caisson knows are ${builtins.toJSON supportedReportVersions}"
+                  }, and the versions caisson supports are ${builtins.toJSON supportedReportVersions}"
                 ]
             );
           checked =

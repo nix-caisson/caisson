@@ -23,8 +23,10 @@
 ---
 
 caisson is a Nix library for declaring configurations nested inside one
-another and publishing them as outputs. A project's outermost
-configuration is its caisson top. The caisson top can declare NixOS,
+another and publishing them as outputs. A project's top configuration
+is the configuration that its `mkTopConfiguration` call evaluates, and
+every other configuration of the project is nested in it. The
+top configuration can declare NixOS,
 nix-darwin, home-manager, system-manager, hjem, colmena, disko,
 microvm.nix, terranix, nvf, nixvim, and other configurations. Each of
 those can declare more configurations. A colmena configuration holds
@@ -42,9 +44,10 @@ their parent allows it, as the NixOS configurations in a colmena hive
 do.
 
 caisson keeps library functions, modules, and configurations in
-separate files and finds each file by its path. By convention,
-library functions live in `lib` under the project name. Modules are
-registered under their class, the module system they belong to. A
+separate files and registers each file under the name its path gives.
+By convention, library functions live in `lib` under the project name.
+Modules are registered under their class, the name of the module
+system that evaluates them, such as `nixos` or `homeManager`. A
 NixOS module therefore stays out of a home-manager configuration.
 Each file registered with a constructor such as `mkModule` gets the
 dependencies pinned by the project that defines it, its closed-over
@@ -104,11 +107,11 @@ pkg-overlays/default/default.nix
     inputs@{ caisson, ... }:
     let
       lib = caisson.lib.caisson.mkLib {
-        # The pinned dependencies of the project, read from the inputs
+        # The pinned dependencies of the project, taken from the inputs
         # of the flake.
         dependencies = caisson.lib.caisson.pins.flake inputs;
         # The identity of the project: this directory, with its revision
-        # from `inputs.self`. mkLib reads the registrations from the
+        # from `inputs.self`. mkLib fills the registries from the
         # directories under it.
         root = caisson.lib.caisson.roots.flake inputs ./.;
 
@@ -184,10 +187,11 @@ pkg-overlays/default/default.nix
 
 ## Integrations
 
-An integration evaluates the configurations written for a tool. Each
-integration is a library overlay in caisson, under
-`lib.caisson.<integration>`. The ecosystem keys are the names it looks
-up the tool's sources by.
+An integration is a library overlay in caisson, under
+`lib.caisson.<integration>`, whose functions evaluate the
+configurations written for one tool. Its ecosystem keys are the
+dependency names it takes the tool's sources from (see Ecosystem
+sources).
 [Choosing an integration](https://nix-caisson.org/docs/guides/integrations.html)
 lists the module class, output, and checks for each integration.
 
@@ -208,10 +212,10 @@ lists the module class, output, and checks for each integration.
 | `caisson-colmena` | `colmena` | a colmena hive whose nodes are the NixOS configurations nested in it |
 | `colmena` | `colmena` | a hive written for colmena, taken as it is |
 | `caisson-disko` | `disko` | a disk layout, with the NixOS configurations installed onto it nested in it |
-| `disko` | `disko` | a standalone disk layout, written as disko reads it |
+| `disko` | `disko` | a standalone disk layout, in disko's upstream form |
 | `caisson-facter` | | the hardware in a machine, as a nixos-facter report, with its NixOS configurations and disk layouts nested in it |
 | `caisson-microvm` | `microvm` | microvm.nix guests nested in the NixOS configuration that runs them |
-| `microvm` | `microvm`, `nixos` | a microvm.nix guest written as microvm.nix reads it |
+| `microvm` | `microvm`, `nixos` | a microvm.nix guest in microvm.nix's upstream form |
 | `caisson-nixops4-composite` | `nixops4`, `nixops4-nixos` | a composite in a NixOps4 root, a component that holds members |
 | `caisson-nixops4-resource` | `nixops4`, `nixops4-nixos` | a resource in a NixOps4 root, a component that a provider manages |
 | `nixops4` | `nixops4`, `nixops4-nixos` | the root modules for NixOps4, as NixOps4's `mkRoot` takes them |
@@ -258,7 +262,7 @@ configuration above already pins keeps that pin. The nixpkgs library
 comes from the `nixpkgs-lib` key, by the second and third steps.
 
 An integration refuses a source that lacks a file or an attribute it
-reads. The message names the configuration, the key, the source, and
+uses. The message names the configuration, the key, the source, and
 what the source lacks. The refusal fails that configuration, its
 outputs, and its checks, and the configurations beside it and above it
 keep working. A refused `nixpkgs-lib` source fails every output, and a

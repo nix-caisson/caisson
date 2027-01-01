@@ -415,7 +415,7 @@ in
           }
         )
       )).argsNeeded;
-    message = "the composite at the root reads its members, or their";
+    message = "the composite at the root uses its members, or their";
   };
 
   # The error names the composite that reads them. Here that composite
@@ -437,7 +437,7 @@ in
           }
         )
       )).argsNeeded;
-    message = "the composite at a reads its members, or their";
+    message = "the composite at a uses its members, or their";
   };
 
   # Whether an upstream member is a composite or a resource may not
@@ -458,7 +458,7 @@ in
           }
         )
       ])).argsNeeded;
-    message = "the composite at the root reads its members, or their";
+    message = "the composite at the root uses its members, or their";
   };
 
   # A resource may not compute the names of its outputs from the values
@@ -483,7 +483,7 @@ in
           }
         )
       )).argsNeeded;
-    message = "the resource at selfish reads its outputs in its";
+    message = "the resource at selfish uses its outputs in its";
   };
 
   # A member is a composite or a resource.

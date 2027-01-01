@@ -10,7 +10,7 @@ let
   # `registered.modules.<class>.<name>@<project>` with the name the
   # entry has in the registry of the project that registered it
   # (`lib.caisson.modules`). An exported module carries that key, under
-  # whatever name a selector exports it, so a flake that reads the
+  # whatever name a selector exports it, so a flake that takes the
   # module from this project and from the project that registered it
   # imports it once. A module the library does not key is exported as
   # registered.
@@ -35,7 +35,7 @@ let
   localModules = class: lib.filterAttrs (name: _: (moduleProjects.${class}.${name} or null) == null);
 
   # A setting for a class that has no registered module is refused
-  # (classKeys.nix), and is never read here.
+  # (classKeys.nix), and is never forced here.
   settings = config.caisson.modules;
   settingsNames = [
     "export"
@@ -86,7 +86,7 @@ in
     description = ''
       With this option, a project chooses which of its registered
       modules it exports, class by class. A project that lists this
-      project in `projects` reads those modules.
+      project in `projects` gets those modules.
 
       The option holds the export settings for each module class in the
       composition. Each class takes two settings:
@@ -110,7 +110,7 @@ in
       that sets it, with an error that names the closest class and lists
       the classes. The refusal fails only the outputs built from that
       configuration. A setting other than `export.enabled` and
-      `exported` is refused when the exports are read. A misspelled
+      `exported` is refused when the exports are forced. A misspelled
       class name or setting name is therefore an error.
 
       The settings for every class are held in this single option, an
@@ -121,7 +121,7 @@ in
       rather than merge.
 
       The selected modules are the exported modules. They are in the
-      manifest, and `mkLib` reads them from there for each entry of
+      manifest, and `mkLib` takes them from there for each entry of
       `projects`. The exported modules are also published under
       `flake.modules.<class>`, and
       [`caisson.flakeOutputs.modules`](#caissonflakeoutputsmodules)

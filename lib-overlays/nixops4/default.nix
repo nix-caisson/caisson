@@ -20,7 +20,7 @@
 #
 # Upstream declares `members` and the resource options on every
 # component and decides which kind a component is when its export is
-# read: a component whose `resourceType` is defined is a resource. A
+# forced: a component whose `resourceType` is defined is a resource. A
 # composite here declares `members` again, as `lazyAttrsOf
 # deferredModule`, and decides the same way for each member, with a
 # probe evaluation of the member's modules over the base modules of
@@ -28,14 +28,14 @@
 # caisson-nixops4-composite configuration nested in the
 # composite, evaluated with the same modules. A member that sets `type`
 # and also has members is refused; upstream drops the members. A root
-# that sets `type` is refused where its members are read, as NixOps4
+# that sets `type` is refused where its members are forced, as NixOps4
 # refuses a root that is a resource.
 #
 # The `members` module argument and `config.members` are what upstream
 # gives: in a composite, the configs of its members, which a composite
-# reads to wire one member to another (`members.db.outputs.address`)
+# uses to wire one member to another (`members.db.outputs.address`)
 # and to name the state resource another member is tracked in
-# (`state = members.state`); in a resource, nothing. A composite reads
+# (`state = members.state`); in a resource, nothing. A composite gets
 # its members' configs through its full evaluation, so every composite
 # sets `unsafeCrossChildReferences` for the class of its members.
 #
@@ -98,7 +98,7 @@
       # with the special arguments the member receives, without the
       # check of definitions of options that do not exist
       # (`uncheckedModule`). The configuration the member becomes checks
-      # them where it is read, so a misspelled option fails that member
+      # them where it is forced, so a misspelled option fails that member
       # alone.
       kindOf =
         {
@@ -143,7 +143,7 @@
       # the composite because the composite sets
       # `unsafeCrossChildReferences`. The root is a composite: a root
       # whose `resourceType` is defined is refused where its members are
-      # read, as NixOps4 refuses a root that is a resource. A member is
+      # forced, as NixOps4 refuses a root that is a resource. A member is
       # a resource or a composite by `kindOf`.
       membersModule =
         ctx:
@@ -200,7 +200,7 @@
                   Read back, each is the config of that member.
                 '';
               };
-              # A composite reads its members' configs, through its full
+              # A composite gets its members' configs, through its full
               # evaluation.
               config.caisson.forDirectChildren.unsafeCrossChildReferences.${upstreamClass} = true;
               config.caisson.children.${compositeType} = builtins.mapAttrs (

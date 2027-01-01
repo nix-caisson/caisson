@@ -3,7 +3,7 @@
 # What an integration is written from: the functions every integration
 # overlay shares, under `lib.caisson.integrations`. Each integration
 # imports this overlay by key, so composing any of them composes
-# this, and reads the functions through `final`. `mkIntegration` and
+# this, and takes the functions through `final`. `mkIntegration` and
 # `mkAltIntegration` generate an integration from its declaration
 # (design section 8) out of these pieces.
 #
@@ -44,7 +44,7 @@
 #                        with `? null`; the composition supplies the
 #                        value of an omitted argument, so the pattern
 #                        binds `@args` and hands the call on as it came.
-#                        `builtins.functionArgs` reads the signature
+#                        `builtins.functionArgs` returns the signature
 #                        back as data.
 #   resolveEcosystemSrc  the layered ecosystem-source resolution:
 #                        caisson-core's `resolve` (the explicit
@@ -53,15 +53,15 @@
 #                        call returns, then the pinned
 #                        source with exactly the declared name), with
 #                        the miss interpreted here, where the
-#                        integration knows what to say; the resolver
+#                        integration has the context for the message; the resolver
 #                        itself never formats a message, because a miss
 #                        is the plain value null. The declarations and
-#                        dependencies are read from the manifest the
+#                        dependencies are taken from the manifest the
 #                        caller passes: a configuration passes its own
 #                        manifest, which records the dependencies the
 #                        configurations it is declared inside add, and
 #                        what is declared on the lib itself (its
-#                        package configs and library entries) reads
+#                        package configs and library entries) uses
 #                        the manifest of the lib, the default. A
 #                        manifest-less composition resolves only the
 #                        explicit argument.
@@ -130,17 +130,17 @@
 # alone. ecosystem-sources.nix and the nixpkgs-lib entry import it
 # directly, so the nixpkgs-lib entry can apply it before a library
 # exists. `h` is the attribute set of the functions
-# of every file, and a file reads every function it uses from `h`,
+# of every file, and a file takes every function it uses from `h`,
 # including the functions of the same file. The names of the set a file
 # returns do not depend on `h`, so `h` can be built from the files that
-# read it.
+# take it.
 { closure-lib, mkLibOverlay, ... }:
 {
 
   # These functions use `builtins`, the list, attribute set, string and
   # function helpers of caisson-core (`caisson-core.lists` and its
   # neighbours), and functions of the library of nixpkgs that they
-  # read from the composed library, such as `splitString`, `hasPrefix`,
+  # take from the composed library, such as `splitString`, `hasPrefix`,
   # and `escapeShellArg`. So this overlay imports the library of
   # nixpkgs by the key `nixpkgs-lib`, and a library that holds it needs
   # a source for that library, the `nixpkgs-lib` of its dependencies.
@@ -298,7 +298,7 @@
             `core`: `core` and the `<project>/core` entry of each listed
             project. These are the keys that
             [`namedKeys`](lib-caisson.md#lib.caisson.namedKeys) gives over
-            the manifest of the library that the function is read from.
+            the manifest of the library that the function is taken from.
             An entry that a listed project re-exports, such as
             `<project>/<other>/core`, is not among them. `coreModules` is
             [`select "core"`](lib-caisson-integrations.md#lib.caisson.integrations.select).

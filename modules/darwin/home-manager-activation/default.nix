@@ -36,7 +36,7 @@
 # profile. home-manager's nix-darwin module passes `--driver-version 1`,
 # which leaves the profile alone.
 #
-# The module reads the home-manager configurations from the result of
+# The module takes the home-manager configurations from the result of
 # the full evaluation of the nix-darwin configuration, so in the
 # childless evaluation it defines nothing.
 { closure-lib, ... }:
@@ -111,7 +111,7 @@ let
   '';
 in
 {
-  # The module reads `config.caisson.exports.configurations`. The core
+  # The module uses `config.caisson.exports.configurations`. The core
   # module declares that option.
   imports = [ closure-lib.caisson.modules.darwin.core ];
 

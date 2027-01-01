@@ -132,10 +132,10 @@ in
     or an attribute listed in `publishes`. The refusal names the
     caller, the key, the configuration that `manifest` describes, the
     source, how it was selected, and each file or attribute it lacks.
-    An integration lists in `holds` every file it reads directly from
-    the source. It lists in `publishes` every attribute it reads from
+    An integration lists in `holds` every file it uses directly from
+    the source. It lists in `publishes` every attribute it uses from
     the source. A source for another ecosystem is therefore refused
-    before the evaluator reads it. `holds` leaves out a file that a
+    before the evaluator uses it. `holds` leaves out a file that a
     listed file loads, such as a module that nixpkgs lists in
     `module-list.nix`.
     [`ecosystemSrcRefusalOf`](lib-caisson-integrations.md#lib.caisson.integrations.ecosystemSrcRefusalOf)
@@ -144,7 +144,7 @@ in
     # Inputs
 
     The first argument is an attribute set that names the ecosystem
-    and the caller, and says what the integration reads from the
+    and the caller, and says what the integration uses from the
     source. It has these attributes:
 
     `name` (String; _required_)
@@ -182,7 +182,7 @@ in
 
     `manifest` (AttrSet; default the library's manifest)
 
-    : The configuration's manifest. The function reads the
+    : The configuration's manifest. The function takes the
       dependencies and the declarations from it.
 
     # Type
@@ -248,7 +248,7 @@ in
     `ecosystems` is refused whole when the refusal is not null. The
     configuration's value, outputs, and checks fail with the refusal.
     It has no nested configurations and no exports. A NixOS module that
-    reads a source imports `lib.caisson.integrations.refusalModule`
+    uses a source imports `lib.caisson.integrations.refusalModule`
     with the refusal in place of the source modules. That module
     refuses the NixOS configuration that imports it.
 
@@ -290,7 +290,7 @@ in
 
     `manifest` (AttrSet; default the library's manifest)
 
-    : The configuration's manifest. The function reads the
+    : The configuration's manifest. The function takes the
       dependencies and the declarations from it.
 
     # Type
@@ -459,12 +459,12 @@ in
     `refusal` is the message that `resolveEcosystemSrc` throws for a
     missing source. For
     a selection that is not a function, `from` is the `argument` that
-    the record names, and reading `source` throws that selection's
-    refusal. The name in `source` is read from the selection applied to
+    the record names, and forcing `source` throws that selection's
+    refusal. The name in `source` is taken from the selection applied to
     the sources tagged with their names
     ([`selectedSourceName`](lib-caisson.md#lib.caisson.selectedSourceName)),
-    so reading the account forces no source that the selection does not
-    read.
+    so forcing the account forces no source that the selection does not
+    use.
 
     Every configuration manifest records `ecosystems`, an account for
     each part of the stack that the configuration used, keyed as the
@@ -558,7 +558,7 @@ in
       dependencies = manifest.dependencies or { };
       # A selection that returns null and a null default give no
       # source, as in `resolve`. A selection that is not a function
-      # keeps the selection place, and reading its `source` throws the
+      # keeps the selection place, and forcing its `source` throws the
       # refusal.
       account =
         if
@@ -588,7 +588,7 @@ in
             source = null;
           };
     in
-    # An ecosystem that lists what the integration reads carries
+    # An ecosystem that lists what the integration uses carries
     # the refusal of its source, which the manifest does not record.
     if ecosystem ? holds then
       account // { refusal = ecosystemSrcRefusalOf ecosystem { inherit explicit manifest; }; }

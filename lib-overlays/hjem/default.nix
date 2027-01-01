@@ -16,12 +16,12 @@
 # `caisson.children.hjem.alice`), unless a module of the
 # configuration sets `user`.
 #
-# The outputs are what hjem's tools read: `manifest`, the version 3
+# The outputs are what hjem's tools use: `manifest`, the version 3
 # manifest of the user's files as hjem's OS modules write it,
 # `manifestFile`, that manifest as a JSON file checked against hjem's
 # schema, and `packages`. The configuration is published as
 # `hjemConfigurations.<name>` with `manifest` and `packages`, which
-# `hjem standalone switch --flake` reads. A failed assertion of the
+# `hjem standalone switch --flake` evaluates. A failed assertion of the
 # user fails every output.
 #
 # `standaloneActivationPackage` activates the configuration on its own.
@@ -260,7 +260,7 @@
               // selection.ecosystemArgsBeside { } args
             );
           evaluation = evaluationOf moduleList;
-          # The evaluation caisson reads the nested configurations, the
+          # The evaluation caisson takes the nested configurations, the
           # exports and the checks from, whose module list needs no
           # package set (`deferOptionCheckBeside`).
           unchecked = evaluationOf (
@@ -400,7 +400,7 @@
 
       # A hjem configuration is published as
       # `hjemConfigurations.<name>`, with `manifest` and `packages`,
-      # which is what `hjem standalone switch --flake` reads, and with
+      # which is what `hjem standalone switch --flake` evaluates, and with
       # the standalone activation of the hjem configuration as
       # `caisson.activationPackage`. Its `activate` checks for drift
       # against the configurations above, then runs
@@ -412,7 +412,7 @@
       # hjem's CLI serializes the whole value with `nix eval --json`, and
       # builds what the result refers to. An attribute set with `outPath`
       # is serialized as that string, so the activation stays out of
-      # what the CLI reads and builds.
+      # what the CLI evaluates and builds.
       exportsTo = {
         upstream.attrset = "hjemConfigurations";
         value = manifest: {
@@ -428,7 +428,7 @@
       # a caisson top: `manifest` and `packages`, which `hjem standalone switch
       # --config` reads, and under `caisson` the manifest of the
       # configuration and its standalone activation, out of what the CLI
-      # reads, as for `exportsTo`.
+      # evaluates, as for `exportsTo`.
       topOf = manifest: {
         inherit (manifest.outputs) manifest packages;
         caisson = {

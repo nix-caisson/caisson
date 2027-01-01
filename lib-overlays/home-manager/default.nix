@@ -67,7 +67,7 @@
       # that the `defaultEcosystemSrc` function of the mkLib call
       # returns, else the
       # pinned source of that name; null when it declares none. The layered
-      # lookup of the integrations entry, read without its miss
+      # lookup of the integrations entry, taken without its miss
       # message: a composition may leave the home-manager source to the
       # `ecosystemSrc` of each home-manager configuration.
       declaredSrc =
@@ -88,20 +88,20 @@
       # home-manager's library over a library: `modules/lib/default.nix`
       # of the source tree at `src` applied to `lib`. Its functions call each
       # other through `lib.hm`, so the library they are applied to
-      # carries the result as `hm`, and every nixpkgs name they read
+      # carries the result as `hm`, and every nixpkgs name they use
       # is a name that library has.
       mkHmLib = src: lib: import "${src}/modules/lib" { inherit lib; };
 
       # The declared home-manager's library over the composed library,
       # the `hm` entry this integration contributes; forced only when
-      # read. Reading it in a composition that declares no
+      # used. Forcing it in a composition that declares no
       # home-manager names the places a home-manager source comes from.
       hmLibDeclared =
         if declaredSrc != null then
           mkHmLib declaredSrc final
         else
           throw ''
-            caisson.home-manager: `lib.hm` is read, and this composition declares no
+            caisson.home-manager: `lib.hm` is forced, and this composition declares no
             home-manager. Return a `home-manager` from the `defaultEcosystemSrc` function of the mkLib
             call, or pin a source named `home-manager` in the `dependencies`
             passed to mkLib; a configuration
@@ -320,7 +320,7 @@
 
           hmSource = resolveOutPath (resolveSrc manifest (args.ecosystemSrc or null));
 
-          # The module tree the evaluation reads: home-manager's
+          # The module tree the evaluation imports: home-manager's
           # module list, its module files, and the `modulesPath` special
           # argument its news entries interpolate.
           modulesPath = "${hmSource}/modules";
@@ -370,7 +370,7 @@
                 # home-manager's legacy argument `nixosConfig` is left at
                 # null, the value home-manager gives it in a home-manager
                 # configuration nested in no system configuration.
-                # home-manager's fontconfig module reads
+                # home-manager's fontconfig module uses
                 # `nixosConfig.home-manager`, an option that only
                 # home-manager's NixOS module declares, and caisson does not
                 # use that module.
@@ -404,8 +404,8 @@
           };
           # The library the configuration is evaluated with, with the
           # module system tied over it, is what its modules run on, and it carries
-          # `lib.hm`, so the modules see one library with the
-          # home-manager namespace under the name home-manager reads.
+          # `lib.hm`, so the modules get one library with the
+          # home-manager namespace under the name home-manager uses.
           lib = libFor lib manifest (args.ecosystemSrc or null);
           # The special arguments home-manager hands its modules
           # (`special`).
@@ -418,7 +418,7 @@
         configuration, and the evaluator call built from it. An
         integration that evaluates the `homeManager` class with
         another module list, such as `lib.caisson.home-manager-minimal`,
-        reads it.
+        uses it.
 
         The result contains the composition and `ecosystemArgs`, the
         evaluator call: `configuration`, `pkgs`, `lib`, `modulesPath`,
@@ -518,8 +518,8 @@
 
         The result contains the evaluation as the upstream entry point
         returns it, as `value`, beside the `config`, `options`, and
-        `graph` that caisson reads. The value checks the assertions and
-        the option definitions when it is read. `config`, `options`,
+        `graph` that caisson uses. The value checks the assertions and
+        the option definitions when it is forced. `config`, `options`,
         and `graph` check neither.
 
         # Inputs
@@ -650,7 +650,7 @@
             # The `lib` argument every module receives.
             # `evalModules` builds that argument from the `lib` its
             # `lib/modules.nix` closed over, which is the
-            # fixpoint the `nixpkgs-lib` entry read rather than
+            # fixpoint the `nixpkgs-lib` entry imported rather than
             # what this composition built, and `// specialArgs` in
             # that file is where a caller says otherwise. Naming it
             # here is what puts the composed library, `lib.hm` among
@@ -660,7 +660,7 @@
 
           rawModule = evaluationOf ([ configuration ] ++ hmModules);
 
-          # The evaluation caisson reads the nested configurations, the
+          # The evaluation caisson takes the nested configurations, the
           # exports and the checks from, whose module list needs no
           # package set (`deferOptionCheckBeside`).
           unchecked = evaluationOf (
@@ -698,7 +698,7 @@
               inherit (module.config.home) activationPackage;
 
               # home-manager keeps this name beside activationPackage
-              # for the configurations that read it.
+              # for the configurations that use it.
               activation-script = module.config.home.activationPackage;
 
               newsDisplay = rawModule'.config.news.display;
@@ -803,12 +803,12 @@
           # it.
           #
           # `username` is the user of the home-manager configuration,
-          # `home.username`, read from the evaluated options without
+          # `home.username`, taken from the evaluated options without
           # checking the assertions of the home-manager configuration.
-          # home-manager's assertions read `home.homeDirectory`. A
+          # home-manager's assertions use `home.homeDirectory`. A
           # home-manager configuration whose user has no account in the
           # configuration above may leave it unset. The configuration
-          # above reads the user from here and refuses that
+          # above takes the user from here and refuses that
           # home-manager configuration with an assertion that names it.
           outputs = {
             inherit (evaluated.config.home) username;
@@ -836,7 +836,7 @@
                     jq = "${value.pkgs.jq}/bin/jq";
                     optionText = "`caisson.drift.warn`";
                     # The profiles of this home-manager configuration
-                    # that the NixOS configuration above sets, read from
+                    # that the NixOS configuration above sets, taken from
                     # the profile adapter over these evaluated options.
                     profiles = selection.profilesSetBySystemConfiguration (
                       given.manifest // { value = { inherit (value) config; }; }
@@ -859,7 +859,7 @@
 
       # A home-manager configuration is published as
       # `homeConfigurations.<name>`, the evaluated home-manager
-      # configuration, which is what the home-manager CLI reads, with
+      # configuration, which is what the home-manager CLI evaluates, with
       # the standalone activation as `activationPackage`
       # (`standaloneActivationPackage` of the outputs). A
       # home-manager configuration nested in a NixOS, nix-darwin, or
@@ -900,10 +900,10 @@
 
       # The profile adapter of a home-manager configuration: where the
       # Nix profiles of the home-manager configuration are, what each
-      # holds, and what sets each, as data read from the evaluated
+      # holds, and what sets each, as data taken from the evaluated
       # home-manager configuration of `manifest`. The activation
-      # module of a NixOS or nix-darwin configuration reads it to install the packages it sets,
-      # and `topside profile list` reads it to show the profiles.
+      # module of a NixOS or nix-darwin configuration uses it to install the packages it sets,
+      # and `topside profile list` prints the profiles from it.
       #
       # `activate` is the program that activates the home-manager
       # configuration, the `activate` script of its activation
@@ -1017,7 +1017,7 @@
           # identity is its activation package; its marker is a file
           # under `$HOME/.local/state`, named by `$HOME` and not by
           # `$XDG_STATE_HOME`, which a unit of a NixOS configuration and a shell
-          # may see differently. The home-manager module
+          # may set differently. The home-manager module
           # `activation-marker` writes. The configurations with an
           # activation nested in the home-manager configuration
           # check it. Its profile adapter (`profileAdapter`) says where
@@ -1046,7 +1046,7 @@
         name = "home-manager";
         class = "homeManager";
         # A home-manager configuration that is a caisson top, as the
-        # home-manager CLI reads it: the evaluated home-manager
+        # home-manager CLI evaluates it: the evaluated home-manager
         # configuration, with its `activationPackage`. Where the
         # composition declares several systems, it is the evaluated
         # home-manager configurations by system, and where it has none,
@@ -1098,8 +1098,8 @@
           `lib.caisson.nixpkgs.pkgSets`.
 
           A home-manager configuration nested in a NixOS, nix-darwin, or
-          system-manager configuration reads the childless evaluation
-          result from the nearest such configuration above it. The
+          system-manager configuration gets the childless evaluation
+          result of the nearest such configuration above it. The
           integration passes `config` from that result to the
           home-manager configuration as the module argument `osConfig`,
           and that configuration's class as `osClass`. That class is
@@ -1114,7 +1114,7 @@
           of that `config`.
 
           home-manager's legacy argument `nixosConfig` stays null. Its
-          fontconfig module reads `nixosConfig.home-manager.useUserPackages`,
+          fontconfig module uses `nixosConfig.home-manager.useUserPackages`,
           an option that only home-manager's NixOS module declares, and
           caisson does not use that module.
 
@@ -1426,20 +1426,20 @@
       };
 
       # home-manager's library under the name home-manager's modules
-      # read, from the composition's declared home-manager; forced
-      # only when read. This entry is where `lib.hm` comes from, so a
+      # use, from the composition's declared home-manager; forced
+      # only when used. This entry is where `lib.hm` comes from, so a
       # home-manager evaluation runs on one composed library that
       # already carries it.
       hm = (prev.hm or { }) // hmLibDeclared;
 
       # The home-manager maintainers merged into the nixpkgs
       # maintainer list, which is what the `meta.maintainers` type
-      # check of nixpkgs reads (modules/lib/stdlib-extended.nix of the
-      # home-manager source does the same). nixpkgs reads its list
+      # check of nixpkgs uses (modules/lib/stdlib-extended.nix of the
+      # home-manager source does the same). nixpkgs imports its list
       # from a file beside the `lib` directory, so this name forces
       # that file, and a composition whose `nixpkgs-lib` part is the
       # lib directory alone (the nixpkgs.lib mirror) has no list to
-      # read: forced only when a reader asks for the merged list. A
+      # import: forced only when something uses the merged list. A
       # composition that declares no home-manager has no maintainers
       # to merge and leaves the list as it found it.
       maintainers =

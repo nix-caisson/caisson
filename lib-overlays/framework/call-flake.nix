@@ -12,7 +12,7 @@
   src,
   inputs ? { },
   # Flakes normally expose sourceInfo attrs (lastModified, rev, ...) on
-  # self; provide them here if the subject's evaluation reads them.
+  # self; provide them here if the subject's evaluation uses them.
   sourceInfo ? { },
 }:
 let

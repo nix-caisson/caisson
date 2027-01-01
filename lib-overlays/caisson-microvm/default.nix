@@ -174,7 +174,7 @@
           # module of the class, the modules selected from the registry
           # and the configuration's module.
           modules = moduleList;
-          # What the guests and the host read. `ecosystemSrc` is the
+          # What the guests and the host use. `ecosystemSrc` is the
           # microvm.nix source the guests import the guest module from.
           # `start` is how the host starts the guests.
           outputs = {
@@ -424,7 +424,7 @@
           }@args:
           configuration args;
         # What the upstream-compatible microvm integration builds on,
-        # so it reads microvm.nix as this integration does.
+        # so it takes microvm.nix as this integration does.
         extra = {
           # The microvm.nix ecosystem: its key and the files a source
           # holds. The microvm integration resolves it with a different

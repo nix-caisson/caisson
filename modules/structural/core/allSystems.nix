@@ -3,7 +3,7 @@
 # The results of `perSystem` (./perSystem.nix), one for each system
 # the children of the structural configuration are evaluated for: the systems `caisson.forChildren.systems` states, and otherwise
 # the systems the configuration is evaluated for. The stated systems
-# are read from the manifest, where caisson-core refuses a system that
+# are taken from the manifest, where caisson-core refuses a system that
 # is not in force where the configuration is declared, so `perSystem`
 # is evaluated for no such system.
 { config, lib, ... }:

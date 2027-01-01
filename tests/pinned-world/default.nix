@@ -13481,7 +13481,7 @@ let
         inManifest = name: has "  lib.caisson.libManifest.${name}\n";
       in
       builtins.attrNames registriesStrayTop.checks.x86_64-linux == [ "registries" ]
-      && has "caisson: these registry entries throw when they are read or imported."
+      && has "caisson: these registry entries throw when they are forced or imported."
       && inManifest "configs.nixos.\"notes.md\""
       && inManifest "configs.nixos.no-default"
       && inManifest "configs.\"README.md\".\"README.md\""
@@ -13609,7 +13609,7 @@ let
           ]).checks.x86_64-linux.registries;
         has = infix: pkgs.lib.hasInfix infix check.message;
       in
-      has "caisson: these registry entries throw when they are read or imported."
+      has "caisson: these registry entries throw when they are forced or imported."
       && has "  lib.caisson.modules.nixos.throws-on-import\n"
       && has "  lib.caisson.libManifest.libOverlays.overlay-throws-on-import\n"
       && !(has "throws-in-body")

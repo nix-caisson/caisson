@@ -40,8 +40,8 @@ in
   # The `mkTopConfiguration` of an integration: it takes the
   # arguments of `mkConfiguration`, finalizes the configuration
   # with no parent, and applies `top` to the manifest. It has the
-  # argument pattern of `mkConfiguration`, so a reader of
-  # `builtins.functionArgs` sees the same arguments.
+  # argument pattern of `mkConfiguration`, so
+  # `builtins.functionArgs` gives the same arguments.
   topConfiguration =
     top: mkConfiguration:
     setFunctionArgs (args: top (final.caisson-core.finalizeTop (mkConfiguration args))) (
@@ -54,7 +54,8 @@ in
 
     The result is true when `mkConfiguration` takes `configModule` as
     optional, and false when it requires `configModule` or does not
-    take it. It reads the argument pattern and calls nothing.
+    take it. It inspects the argument pattern with
+    `builtins.functionArgs` and calls nothing.
     [`mkIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkIntegration)
     and
     [`mkAltIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkAltIntegration)
@@ -152,7 +153,7 @@ in
 
     A module with `_class` states that class. A registered
     configuration (`lib.caisson.configs.<integration>.<name>`) has its
-    integration's class as its `_class`. A module read from the
+    integration's class as its `_class`. A module taken from the
     registry (`lib.caisson.modules.<class>.<name>`) states the class in
     its key, `modules.<class>.<name>@<project>`, and the module that
     the registry entry wraps states it in the key
@@ -160,13 +161,13 @@ in
     `_class` and such a key states the class in its `_class`. A module
     registered in the class `generic` states no class, since a module
     of any class may import it. A function or a path states no class,
-    since reading one would call the function or import the file.
+    since finding its class would call the function or import the file.
 
     # Inputs
 
     `module`
 
-    : The module to read.
+    : The module whose class to return.
 
     # Type
 
@@ -254,7 +255,7 @@ in
     classChecked lib.types.deferredModule;
 
   /**
-    The integration that a configuration belongs to, read from what
+    The integration that a configuration belongs to, taken from what
     calling it returned, so an option can refuse a configuration of
     the wrong integration.
 
@@ -262,8 +263,8 @@ in
     of a per-system configuration's evaluation results, or of what a
     per-system configuration returns where no system is in force (see
     [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration)).
-    Reading it evaluates no system. It returns null for any other
-    value. The configuration option type uses it to read which
+    Finding it evaluates no system. It returns null for any other
+    value. The configuration option type uses it to find which
     integration a plain function of `{ name, parent }` belongs to.
 
     # Inputs
@@ -300,10 +301,10 @@ in
   # A configuration of another integration is refused when it is
   # finalized, with the option and the file that define it. A
   # configuration holds its integration as `type` before it is
-  # finalized, so the type reads it there whatever systems are in
-  # force, as it reads the type a deferred configuration states.
+  # finalized, so the type takes it from there whatever systems are in
+  # force, as it takes the type a deferred configuration states.
   # A plain function of `{ name, parent }` holds no `type`, so the
-  # type reads its integration from what finalizing it returns
+  # type takes its integration from what finalizing it returns
   # (`typeOfFinalized`), which holds the integration whatever
   # systems are in force.
   configurationTypeOf =
@@ -388,7 +389,7 @@ in
     `mkIntegration` builds them on the library that the integration is
     composed into, and
     [Integration namespaces](lib.md#integration-namespaces) describes
-    how they read a definition.
+    how they check a definition.
 
     # Inputs
 
@@ -631,9 +632,9 @@ in
   # finished manifest, `caisson.exported.<name>`, which selects
   # those that it exports to its parent, and `caisson.exportNote.<name>`,
   # a sentence the caisson top records in the export record for
-  # them. A configuration learns its name and
+  # them. A configuration gets its name and
   # its parent from where it is declared, so the option finalizes
-  # each entry when it is read, with its attribute name, such as
+  # each entry when it is forced, with its attribute name, such as
   # `laptop` in `caisson.children.nixos.laptop`, and the
   # manifest of the childless evaluation of its parent. The core module of caisson
   # declares these options for every integration of the composed
@@ -700,7 +701,7 @@ in
   # A library that composes the integration publishes the same type
   # as `lib.caisson.<name>.types.configuration`. The module system
   # builds the type of an option when the value of the option is
-  # read, and caisson reads the configurations of an
+  # forced, and caisson forces the configurations of an
   # integration only where a module defines them
   # (`integrationsDeclaringIn`). `exported` is the type of
   # `exported`, the same for every integration.
@@ -744,12 +745,12 @@ in
           ''
         else if manifest.childless then
           throw ''
-            ${what childName} was read in the childless evaluation of the ${manifest.type}
+            ${what childName} was forced in the childless evaluation of the ${manifest.type}
             configuration. Its child configurations get the result of that evaluation. The childless evaluation
             leaves out the child configurations of the ${manifest.type}
             configuration, so `${childName}` has no value there. A child configuration
             got `${childName}` through its parent, or it got a value of the
-            ${manifest.type} configuration whose definition reads `${childName}`.
+            ${manifest.type} configuration whose definition uses `${childName}`.
             Guard such a definition with `!lib.caisson.evalManifest.childless`.
             The child configurations then get the value without that definition.
           ''
@@ -800,7 +801,7 @@ in
           output holds modules by class and name. The caisson top then
           derives a compatibility output from `configurations` for each
           integration that declares one, such as `nixosConfigurations`,
-          which `nixos-rebuild` reads. Each value in a compatibility
+          where `nixos-rebuild` looks for configurations. Each value in a compatibility
           output is the value in `configurations` that it is derived
           from. An integration declares its compatibility output in its
           upstream mapping, `upstream` in its
@@ -948,15 +949,15 @@ in
           }
           ```
 
-          Each entry is finalized when it is read. Its name is its
+          Each entry is finalized when it is forced. Its name is its
           attribute name in this option: `inner` for
           `caisson.children.structural.inner`. Its parent is this
           configuration's childless manifest. Some integrations, such as
           nixos, evaluate a configuration for each system. An entry for
-          such an integration reads back as an attribute set by system,
+          such an integration evaluates to an attribute set by system,
           with a manifest for each system:
           `config.caisson.children.nixos.laptop.x86_64-linux`. The names
-          are known without finalizing anything, so
+          are available without finalizing anything, so
           `builtins.attrNames config.caisson.children.structural`
           evaluates no configuration.
 
@@ -965,10 +966,10 @@ in
           configuration nor a declaration. The names of the entries
           depend on their conditions, so a condition must not depend on
           those names, or it recurses infinitely. A condition of an
-          entry in `caisson.children.structural` that reads
+          entry in `caisson.children.structural` that uses
           `caisson.children.structural` depends on them. So does a
-          condition that reads `caisson.children.nixos` when a condition
-          of an entry there reads `caisson.children.structural`.
+          condition that uses `caisson.children.nixos` when a condition
+          of an entry there uses `caisson.children.structural`.
 
           ```nix
           { config, lib, ... }:
@@ -986,8 +987,8 @@ in
           A child configuration, such as `inner` above, gets the result
           of this configuration's childless evaluation. That result
           leaves out `inner` and the other children. In the childless
-          evaluation an entry's result is not readable, and reading it
-          fails with a message saying so. A definition that reads an
+          evaluation an entry has no result, and forcing it
+          fails with a message saying so. A definition that uses an
           entry is therefore written under
           `!lib.caisson.evalManifest.childless`:
 
@@ -1011,11 +1012,11 @@ in
           configuration type for its integration. The refusal therefore
           names the option and the file that defines the entry. It also
           names the option that takes a configuration of that
-          integration. The type reads the integration from `type` in the
+          integration. The type takes the integration from `type` in the
           entry ([`mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration)).
-          Reading `type` evaluates nothing of the entry. An entry that is
+          Forcing `type` evaluates nothing else of the entry. An entry that is
           a plain function of `{ name, parent }` holds no `type`, so the
-          configuration type reads the integration from what calling the
+          configuration type takes the integration from what calling the
           function returns. Such an entry is refused whatever systems
           are in force. It is also refused where no system is in force,
           when a
@@ -1054,7 +1055,7 @@ in
     [`mkIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkIntegration)
     returns. The registries `modules`, `configs`, `libOverlays`,
     `pkgOverlays`, `evalDataDirs`, and `sourceDirs` are left out
-    unread, because reading `lib.caisson.configs` checks that registry
+    and not forced, because forcing `lib.caisson.configs` checks that registry
     against the library's integrations.
 
     # Inputs
@@ -1156,7 +1157,7 @@ in
     are the integrations whose `childrenModule` the configuration
     imports. That module declares `caisson.children.<integration>`,
     `caisson.exported.<integration>`, and
-    `caisson.exportNote.<integration>`. `integrationsIn` reads the names
+    `caisson.exportNote.<integration>`. `integrationsIn` returns the names
     under `caisson.children`.
 
     # Inputs
@@ -1185,10 +1186,10 @@ in
     priority, as `lib.mkOptionDefault` does, the option has more than
     one definition, the declared default among them.
     [`childrenOf`](lib-caisson-integrations.md#lib.caisson.integrations.childrenOf)
-    and the export of child configurations read only those
+    and the export of child configurations force only those
     integrations. So caisson does not merge the options for an
     integration when the configuration declares no configurations for
-    it. Reading the option priority and the definitions merges no
+    it. Forcing the option priority and the definitions merges no
     value.
 
     # Inputs
@@ -1220,12 +1221,12 @@ in
     `childrenOf` takes the options and `config` from an evaluated
     configuration. It returns the values of its
     `caisson.children.<integration>` options, which finalize each
-    entry when read. It leaves out an integration with no child
+    entry when forced. It leaves out an integration with no child
     configurations. The result is the `children` that
     [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)
     passes to
     [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration).
-    `childrenOf` reads only the options that some module in the
+    `childrenOf` forces only the options that some module in the
     configuration defines
     ([`integrationsDeclaringIn`](lib-caisson-integrations.md#lib.caisson.integrations.integrationsDeclaringIn)).
 
@@ -1264,9 +1265,9 @@ in
   # Each child is finalized as `caisson.children.<integration>`
   # finalizes it, with the childless manifest of this configuration
   # as its parent, from the merged definitions of that option, and
-  # only its declaration is read. So the declarations are read in
-  # the childless evaluation too, and reading them evaluates no child.
-  # A child configuration reads the declarations of its siblings
+  # only its declaration is forced. So the declarations are forced in
+  # the childless evaluation too, and forcing them evaluates no child.
+  # A child configuration gets the declarations of its siblings
   # from its parent, the childless manifest.
   childDeclarationsOf =
     { options, lib }:
@@ -1359,7 +1360,7 @@ in
 
     `over` (AttrSet; _required_)
 
-    : The integration that owns the class, read through the lib, such
+    : The integration that owns the class, taken from the lib, such
       as `final.caisson.nixos`.
 
     `mkConfiguration` (AttrSet -> a; _required_)

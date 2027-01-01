@@ -86,11 +86,11 @@
 # listed in `usersDeclaredElsewhere`, which has no entry in
 # `users.users`, the module builds `/etc/profiles/per-user/<user>` from
 # `home.path` as NixOS builds it from `users.users.<user>.packages`.
-# The module reads the path of the profile and what it holds from the
+# The module takes the path of the profile and what it holds from the
 # profile adapter of the home-manager configuration
 # (`activation.profileAdapter` of the home-manager integration).
 #
-# The module reads the home-manager configurations from the result of
+# The module takes the home-manager configurations from the result of
 # the full evaluation of the NixOS configuration. The childless
 # evaluation leaves out the child configurations of the NixOS
 # configuration, so there the module defines nothing.
@@ -105,10 +105,10 @@
 # configuration activates the home-manager configurations nested in it
 # the same way: system-manager declares `users.users` and runs the
 # units, and starts those wanted by `multi-user.target` with
-# `system-manager.target`. The module reads
+# `system-manager.target`. The module uses
 # `config.caisson.exports.configurations`, which the core module
 # declares; it imports the core module of the configuration's class,
-# read from its manifest.
+# taken from its manifest.
 { closure-lib, ... }:
 {
   config,
@@ -179,10 +179,10 @@ let
     # messages.
     name = entry.manifest.name;
     # The user, from the outputs of the home-manager configuration.
-    # Reading the evaluated options of the home-manager configuration
-    # checks its assertions, and home-manager's assertions read
+    # Forcing the evaluated options of the home-manager configuration
+    # checks its assertions, and home-manager's assertions use
     # `home.homeDirectory`, which a home-manager configuration whose
-    # user has no account may leave unset. The output is read without
+    # user has no account may leave unset. The output is taken without
     # that check, so the assertion of this module names the
     # home-manager configuration first.
     inherit (entry.manifest.outputs) username;
@@ -250,16 +250,16 @@ let
   elsewhere = config.caisson.home-manager.activation.usersDeclaredElsewhere;
   isElsewhere = homeManagerConfiguration: builtins.elem homeManagerConfiguration.username elsewhere;
 
-  # The home-manager configurations whose user has no account the
-  # NixOS configuration knows of: not in `users.users`, and not listed as declared
+  # The home-manager configurations whose user has no account in the
+  # NixOS configuration: not in `users.users`, and not listed as declared
   # elsewhere. The module refuses these.
   withoutAccount = builtins.filter (
     homeManagerConfiguration:
     !(isDeclared homeManagerConfiguration) && !(isElsewhere homeManagerConfiguration)
   ) homeManagerConfigurations;
 
-  # True when every home-manager configuration has an account the
-  # NixOS configuration knows of. The definitions below that read the
+  # True when every home-manager configuration has an account in the
+  # NixOS configuration. The definitions below that use the
   # evaluated options of a home-manager configuration are made only
   # then. Reading those options checks the assertions of the
   # home-manager configuration, and a home-manager configuration whose
@@ -484,7 +484,7 @@ in
       It is activated by a user unit that runs when the user logs in,
       which is when systemd-homed mounts the home directory. The
       home-manager configuration sets its home directory itself, because
-      the NixOS configuration has no account to read it from.
+      the NixOS configuration has no account to take it from.
 
       A user that is listed here and also declared in `users.users` is
       refused, because the statements contradict each other.

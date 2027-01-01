@@ -65,7 +65,7 @@
       };
 
       # The tree of a source: its `outPath` for a flake. Only the tree
-      # is read.
+      # is used.
       pathOf = src: if builtins.isAttrs src then src.outPath else src;
 
       evaluate =
@@ -244,7 +244,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nixvim";
         class = "nixvim";
-        # A nixvim configuration that is a caisson top, as a tool reads it: the
+        # A nixvim configuration that is the top configuration, as a tool uses it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
         top = final.caisson.integrations.profileTopValue;

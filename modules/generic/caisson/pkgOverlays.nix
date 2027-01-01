@@ -3,7 +3,7 @@
 # The package overlay registry's export selector: what of the entries
 # registered through mkLib's `pkgOverlays` leaves the project. The
 # selected entries are published as they are registered, keys and
-# imports included, which is what a consumer's `projects` merge reads.
+# imports included, which is what a consumer's `projects` merge takes.
 { config, lib, ... }:
 let
   # The project each registered package overlay came from, by name:
@@ -23,7 +23,7 @@ in
 
         When enabled, the package overlays selected by
         [`caisson.pkgOverlays.exported`](#caissonpkgoverlaysexported)
-        are exported. They are in the manifest. `mkLib` reads them from
+        are exported. They are in the manifest. `mkLib` takes them from
         there for each entry of `projects`, and registers each as
         `<project>/<name>`. A package overlay is an entry in the shape
         caisson registers, so there is no `pkgOverlays` output. The
@@ -35,7 +35,7 @@ in
     exported = lib.mkOption {
       type = lib.types.functionTo (lib.types.lazyAttrsOf lib.types.raw);
       # The entries are told apart by name, so an entry that throws
-      # when it is read fails only what reads it.
+      # when it is forced fails only what forces it.
       default = lib.filterAttrs (name: _: (projects.${name} or null) == null);
       defaultText = lib.literalMD "the package overlays that the composition registers itself";
       example = lib.literalExpression "overlays: { inherit (overlays) default; }";

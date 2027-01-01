@@ -57,7 +57,7 @@
         overlays contribute your extensions (here, `lib.literate-flake`).
 
         - `dependencies` are the pinned source trees the composition is built
-          from. A module or overlay reads them through `closure-lib`, as
+          from. A module or overlay gets them through `closure-lib`, as
           `closure-lib.caisson.dependencies.<name>`, without threading
           them through every call site.
         - `projects` registers whole upstream contributions: a consumed

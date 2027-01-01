@@ -13,17 +13,17 @@
 #
 # The check of definitions of options that do not exist
 # (`_module.check`) of `perSystem` follows that of the flake. caisson
-# reads the checks of a flake nested in a caisson top from an
+# takes the checks of a flake nested in a top configuration from an
 # evaluation of the flake with the check off, so the checks of a
 # flake whose `perSystem` defines an option that does not exist are
-# listed, and fail where they are read
+# listed, and fail where they are forced
 # (`lib.caisson.integrations.deferOptionCheckFollowing`).
 { lib, config, ... }:
 let
   flakeCheck = config._module.check;
 
   # The `packages` output of the flake, as the flake-parts integration
-  # reads it to name its default checks
+  # uses it to name its default checks
   # (lib-overlays/flake-parts/default.nix).
   flakePackages = (config.processedFlake or config.flake).packages or { };
 in
@@ -45,7 +45,7 @@ in
 
       # The names of the default checks of the flake-parts integration
       # for this system: `<name>-package` for each package of the
-      # `packages` output. They are read from the names of the packages,
+      # `packages` output. They are computed from the names of the packages,
       # which no definition of `checks` decides.
       defaultNames = lib.genAttrs (builtins.map (name: "${name}-package") (
         builtins.attrNames (flakePackages.${system} or { })
@@ -97,9 +97,9 @@ in
       # `checks` of the same name is refused beside it. The entry
       # carries the message in `refusal`, and the integration lists the
       # checks of the test caisson top and refuses each where it is
-      # read. The `enable`, `top`, and `description` of the entry are
+      # forced. The `enable`, `top`, and `description` of the entry are
       # those of the declaration, so the integration lists the checks
-      # without reading its `derivation`.
+      # without forcing its `derivation`.
       annotated =
         name: declaration:
         let
@@ -173,7 +173,7 @@ in
       # Each entry of `caisson.checks` with `enable = true` and no
       # `top`, whose name is not that of a default check of the
       # flake-parts integration, defines the entry of `checks` of the
-      # same name. The names of `checks` are therefore read from the
+      # same name. The names of `checks` are therefore computed from the
       # names and the `enable` and `top` of the entries and the names of
       # the packages of the flake, and not from a `derivation`. The
       # value has the lowest priority, so the definition of another

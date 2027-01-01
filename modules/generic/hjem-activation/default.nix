@@ -40,7 +40,7 @@
 # A NixOS configuration that passes `moduleImports` activates its hjem
 # configurations only if it lists it.
 #
-# The module reads the hjem configurations from the result of the full
+# The module takes the hjem configurations from the result of the full
 # evaluation of the NixOS configuration; in the childless evaluation,
 # and in a configuration without systemd options, it defines nothing.
 #
@@ -50,10 +50,10 @@
 # same way, with the units written for each user rather than as
 # templates (`perUser` below). system-manager has no
 # `system.extraDependencies`, so there the module keeps no extra
-# dependencies in the system. The module reads
+# dependencies in the system. The module uses
 # `config.caisson.exports.configurations`, which the core module
 # declares; it imports the core module of the configuration's class,
-# read from its manifest.
+# taken from its manifest.
 { closure-lib, ... }:
 {
   config,
@@ -251,7 +251,7 @@ let
     builtins.filter (name: lib.lists.count (other: other == name) names > 1) names
   );
 
-  # The accounts this configuration declares, read from the result of
+  # The accounts this configuration declares, taken from the result of
   # its childless evaluation: this module adds the packages of each
   # user to `users.users`, so the full evaluation result has an entry
   # for every user it activates.

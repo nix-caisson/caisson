@@ -16,7 +16,7 @@
 # `flake.configurations.<integration>.<name>`, named from their paths:
 # a name that is alone stays bare, and names that collide gain the
 # segments that tell them apart. The compatibility outputs that
-# upstream tools read (`flake.nixosConfigurations`) are derived from
+# upstream tools evaluate (`flake.nixosConfigurations`) are derived from
 # `configurations`, each through the upstream mapping its integration
 # declares.
 #
@@ -78,18 +78,18 @@ in
 
       The exported modules are the modules that the
       [`caisson.modules`](#caissonmodules) selectors chose. They are in
-      the manifest, and `mkLib` reads them from there for each entry of
+      the manifest, and `mkLib` takes them from there for each entry of
       `projects`. `mkLib` takes every exported module from the manifest,
-      whatever this function returns, and reads a module when a
+      whatever this function returns, and imports a module when a
       selection includes it.
 
       The `modules` output is for an import by hand, as
       `inputs.<input>.modules.<class>.<name>`. Leave a module out of the
       output when it only works inside an evaluation that caisson makes.
-      Such a module reads the options under `caisson`, the library under
+      Such a module uses the options under `caisson`, the library under
       `lib.caisson`, or a function that a library overlay adds to `lib`.
-      A module reads the library of the project that registers it from
-      `closure-lib`. A module has `closure-lib` wherever it is imported.
+      A module gets the library of the project that registers it as the
+      argument `closure-lib`. A module has `closure-lib` wherever it is imported.
 
       caisson sets the option to `_: { }`. Each module that caisson
       exports works only inside an evaluation that caisson makes.
@@ -100,7 +100,7 @@ in
 
   config = {
     flake = builtins.removeAttrs published [ "checks" ] // {
-      # The manifest of the flake, for the tools that read a caisson top
+      # The manifest of the flake, for the tools that evaluate a top configuration
       # (`topside --flake`). It holds the export record of what the
       # flake publishes, keyed as the outputs are. It holds the check
       # record of the checks the flake gathers, keyed as the manifest's
@@ -124,7 +124,7 @@ in
       # The `lib` output is the composed library of this configuration.
       #
       # The manifest of this configuration is in the composed library,
-      # at `lib.caisson-core.evalManifest`. `mkLib` reads the exports
+      # at `lib.caisson-core.evalManifest`. `mkLib` takes the exports
       # from that manifest for each entry of `projects`. The manifest
       # is published in `lib` because the other outputs each have a
       # fixed shape.

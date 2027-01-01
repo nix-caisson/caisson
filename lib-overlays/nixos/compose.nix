@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # The composition the nixos integration's entry points share, and the
-# nixos-minimal integration reads through `lib.caisson.nixos.compose`:
+# nixos-minimal integration takes through `lib.caisson.nixos.compose`:
 # the definition of the library, the module list, the special
 # argument `lib`, the system and the package set, so the evaluators of the
 # class cannot express different NixOS configurations from the same
@@ -97,7 +97,7 @@ in
   # joined by those the `WithEcosystemArgs` variant gives in
   # `ecosystemArgs.specialArgs`. `evalModules` builds the `lib`
   # argument from the `lib` its `lib/modules.nix` closed over, which is
-  # the fixpoint the `nixpkgs-lib` entry read rather than the library
+  # the fixpoint the `nixpkgs-lib` entry took rather than the library
   # this composition built, and `// specialArgs` in that file is where
   # a caller says otherwise. Naming it here is what puts the composed
   # library in front of the modules.

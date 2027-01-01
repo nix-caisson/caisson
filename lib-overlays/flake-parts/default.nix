@@ -4,7 +4,7 @@
 # flake outputs. It owns the `flake` class and evaluates it with
 # flake-parts' `evalFlakeModule`, as `mkFlake` does. Beside the entry
 # points it carries the export machinery (the core flake-parts
-# module reads the manifest of the configuration, writes the `lib` and
+# module takes the manifest of the configuration, writes the `lib` and
 # `modules` flake outputs from it, and defaults flake-parts' `systems`
 # from the `systems` the composition declared), and the `flake-parts`
 # library, copied into the composed library.
@@ -219,7 +219,7 @@
             ++ compositionModules;
           };
 
-          # flake-parts reads the flake's `self` from `inputs.self`, and
+          # flake-parts takes the flake's `self` from `inputs.self`, and
           # its modules take `self` and `self'` as arguments. The
           # integration ties that knot the way Nix does for a flake:
           # `self` is the outputs of the evaluation result with the root's source
@@ -232,8 +232,8 @@
           given = callArgs.inputs or { };
           root = manifest.root or null;
           # The root's source-info fields that name something: a flake's
-          # `self` carries only the fields its source tree has, so a reader of
-          # `self.rev or …` sees a dirty source tree as Nix hands it over.
+          # `self` carries only the fields its source tree has, so an expression
+          # `self.rev or …` gets a dirty source tree as Nix hands it over.
           # The source information is the fields of the root, less
           # `path`, the location of the tree, and `dirty`, which a
           # flake's `self` does not carry: a dirty flake's `self` has
@@ -259,7 +259,7 @@
               outPath =
                 if root == null then
                   throw ''
-                    caisson.flake-parts: `self.outPath` was read, but the
+                    caisson.flake-parts: `self.outPath` was forced, but the
                     composition names no root. Pass `root` to mkLib
                     (`root = caisson.lib.caisson.roots.flake inputs ./.;` in a flake).
                   ''
@@ -305,7 +305,7 @@
           outputs = {
             flake = outputs;
             # The names of the packages of the `packages` output, by
-            # system, read from the evaluation that does not check the
+            # system, taken from the evaluation that does not check the
             # definitions (`deferOptionCheck`), which name the default
             # checks of the configuration.
             packageNames = builtins.mapAttrs (_: builtins.attrNames) (
@@ -313,7 +313,7 @@
             );
           };
           # The checks the flake declares for each system of its
-          # `systems`, as the core module of the flake class reads them
+          # `systems`, as the core module of the flake class takes them
           # under `perSystem` (modules/flake/core/perSystem.nix).
           checkDeclarations = lib.genAttrs deferred.config.systems (
             system: deferred.config.allSystems.${system}.caisson.checkDeclarations
@@ -425,7 +425,7 @@
           builds none of them. This check builds them. An entry in
           `checks` under such a check name is refused, and so is a
           `caisson.checks` entry with a `derivation`. The refusal comes
-          when the checks are read. The error names the entry and where
+          when the checks are forced. The error names the entry and where
           it is defined. It also names the package whose check has that
           name. Give the entry another name.
           `caisson.checks.hello-package` without a `derivation` annotates
@@ -729,7 +729,7 @@
 
       # The flake-parts library copied into the composed library,
       # from the composition's declared flake-parts; forced only when
-      # read.
+      # used.
       flake-parts = (prev.flake-parts or { }) // flakePartsDefault.lib;
 
     };

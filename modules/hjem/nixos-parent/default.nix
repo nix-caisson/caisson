@@ -15,7 +15,7 @@
 # hjem configuration that passes `moduleImports` selects its modules
 # itself, and gets this module only if it lists it.
 #
-# The module reads the NixOS or system-manager configuration through
+# The module gets the NixOS or system-manager configuration through
 # the manifest of the hjem configuration, so it can only be imported by
 # a hjem configuration that has a NixOS or system-manager configuration
 # above it.
@@ -38,9 +38,9 @@ let
   account = (parentConfig.users.users or { }).${config.user} or null;
 in
 {
-  # When that configuration declares no account for the user, reading
+  # When that configuration declares no account for the user, forcing
   # `directory` fails with a message that names the user, in case it is
-  # read before the activation module refuses the hjem configuration.
+  # forced before the activation module refuses the hjem configuration.
   config.directory = lib.mkDefault (
     if account == null then
       throw "caisson's `nixos-parent` hjem module finds no account for the hjem user `${config.user}` in `users.users` of the ${

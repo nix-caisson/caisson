@@ -44,7 +44,7 @@ export machinery that writes a composition's manifest into flake
 outputs). The pkgs-dependent tooling (`eval-weight`,
 `mkMemoizedDerivationRead`) lives here too. The flake of caisson
 declares the inputs caisson-core, nixpkgs-lib and flake-parts,
-used when caisson itself is evaluated; a consumer's evaluation reads none of them,
+used when caisson itself is evaluated; a consumer's evaluation uses none of them,
 since every ecosystem comes from the consumer's declarations, and a
 consumer that composes with caisson-core directly registers
 caisson's exported overlays and modules. Hand-wired evaluations (the
@@ -56,7 +56,7 @@ caisson top calls: `mkLib`, the directory readers and the registries
 of caisson-core, the pin readers, the root readers (`roots`), and
 `conventions`. `conventions path` gives the arguments of a `mkLib`
 call that the layout settles for the tree at `path`: the
-registrations read from `modules`, `configs`, `lib-overlays`,
+registries filled from `modules`, `configs`, `lib-overlays`,
 `pkg-overlays`, `eval-data-dirs`, and `source-dirs`, and a package
 config for each configuration under `configs/nixpkgs`.
 `lib.caisson.mkLib` takes it as `conventions` where a call gives a

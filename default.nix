@@ -37,7 +37,7 @@ let
     root = roots.git ./.;
     name = "caisson";
     systems = import ./systems.nix;
-    # The registrations read from modules, configs, lib-overlays and
+    # The registries filled from modules, configs, lib-overlays and
     # eval-data-dirs under the root's path.
     conventions = import ./lib-overlays/framework/conventions.nix core.defaultDirs;
   };

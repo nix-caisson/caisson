@@ -3,7 +3,7 @@
 # The default module of the colmena class.
 #
 # The nearest NixOS configurations nested in a colmena
-# configuration are its nodes, and colmena reads the `deployment`
+# configuration are its nodes, and colmena takes the `deployment`
 # options back from each of them. This module adds caisson's NixOS
 # module `colmena-deployment`, which declares those options, to the
 # modules that such a NixOS configuration imports by default. The NixOS

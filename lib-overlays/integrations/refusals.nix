@@ -83,13 +83,13 @@ in
     [`pkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholder)
     and
     [`uncheckedModule`](lib-caisson-integrations.md#lib.caisson.integrations.uncheckedModule)
-    added. caisson reads `config`, `options`, and `graph` from
+    added. caisson takes `config`, `options`, and `graph` from
     `unchecked`, so it finds the nested configurations, the exports,
     and the check names without the package set. `value` is
     `evaluation`, and each of its attributes other than `_type`,
-    `class`, `extendModules`, `type`, and `graph` is read after
+    `class`, `extendModules`, `type`, and `graph` is forced after
     `evaluation`'s check passes. A package set selection that fails
-    then fails each value read from it, and not the listing. `confirm`
+    then fails each value taken from it, and not the listing. `confirm`
     is as `deferOptionCheck` returns it. A caisson top gets
     `deferOptionCheck manifest evaluation`, which does not evaluate
     `unchecked`.
@@ -157,9 +157,9 @@ in
     with `mkOverride 50`. That priority is above the default and below
     [`uncheckedModule`](lib-caisson-integrations.md#lib.caisson.integrations.uncheckedModule).
     The evaluation that the configuration publishes runs the check, so
-    each value read from it fails with `message`. The evaluation with
-    the check off takes `false` from `uncheckedModule` and never reads
-    the error. caisson reads the child configurations, the exports,
+    each value taken from it fails with `message`. The evaluation with
+    the check off takes `false` from `uncheckedModule` and never forces
+    the error. caisson takes the child configurations, the exports,
     and the checks from that evaluation (see
     [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)).
     caisson refuses a constructor argument this way when it does not
@@ -192,7 +192,7 @@ in
 
     `refusalModuleRaising error` is a refusal module whose refusal is
     the error that evaluating `error` raises, such as a registry entry
-    that throws when it is read.
+    that throws when it is forced.
 
     # Inputs
 
@@ -267,12 +267,12 @@ in
     `evaluate` takes a list of modules, and returns what the entry
     point returns for the configuration's modules with those added.
     `checked` is `evaluate [ ]`, which the integration publishes. `unchecked` is `evaluate [ uncheckedModule ]`, which the
-    integration reads the caisson options from (see
+    integration takes the caisson options from (see
     [`uncheckedModule`](lib-caisson-integrations.md#lib.caisson.integrations.uncheckedModule)).
-    Each is evaluated when it is read. A caisson top gets `checked` as
-    both. The entry point decides which read of `checked` checks the
+    Each is evaluated when it is forced. A top configuration gets `checked` as
+    both. The entry point decides which use of `checked` checks the
     definitions and the assertions. So the integration returns
-    `confirm` to `mkModuleConfiguration` itself, from a read of
+    `confirm` to `mkModuleConfiguration` itself, from a use of
     `checked` that does.
 
     # Inputs
@@ -309,11 +309,11 @@ in
     };
 
   # Why the check is deferred: the module system checks the
-  # definitions of an evaluation on every read of its `config` or
-  # `options`. caisson reads those of each configuration it evaluates
+  # definitions of an evaluation whenever its `config` or `options`
+  # is forced. caisson forces those of each configuration it evaluates
   # to find the outputs of a flake, so without `deferOptionCheck` one
   # misspelled option in one configuration fails every output.
-  # The check of `evaluation` merges its option tree and reads no
+  # The check of `evaluation` merges its option tree and forces no
   # option value. Nothing else of `evaluation` is evaluated.
   #
   # This keeps a misspelled option or a failed assertion confined
@@ -327,7 +327,7 @@ in
   # is one, and so is a missing ecosystem source
   # (`resolveEcosystemSrc`). A constructor called with an argument
   # its pattern does not name is one: Nix refuses the call, so there
-  # is no configuration to read the integration, the systems or the
+  # is no configuration to take the integration, the systems, or the
   # children from, as in `mkConfiguration { system = "x86_64-linux"; }`.
   # A `caisson.exported.<integration>` selector that fails is one,
   # since what it returns names the exported configurations, as in
@@ -350,7 +350,7 @@ in
   #
   # A package set that fails is not needed to find the outputs
   # either: the options of a configuration take the package set as
-  # a module argument, which caisson reads no option through. An
+  # a module argument, which caisson forces no option through. An
   # evaluator whose module list imports modules from the path of the
   # package set builds that list over a placeholder in the
   # evaluation with the check off (`deferOptionCheckBeside`). An
@@ -360,7 +360,7 @@ in
   #
   # An ecosystem source that is not of its ecosystem, and an
   # `ecosystemSrc` that is not a function (`ecosystemSrcRefusalOf`),
-  # fail the configuration that reads them and nothing beside it
+  # fail the configuration that uses them and nothing beside it
   # (`mkModuleConfiguration`). So does the `ecosystemSrc` of a
   # home-manager configuration that names a home-manager other than
   # the declared one, which the account of its source carries as its
@@ -369,16 +369,16 @@ in
   # and so fails every output, as every refusal of a caisson top does. A configuration
   # of one integration declared under another (`configurationTypeOf`)
   # is a structure error, and so is a colmena hive whose nodes cannot
-  # be read, and a NixOps4 member that is both a resource and a
+  # be evaluated, and a NixOps4 member that is both a resource and a
   # composite.
   #
   # A caisson top has nothing beside it to keep from failing, since
-  # every output is read from it, so the evaluation of a caisson top
+  # every output is taken from it, so the evaluation of a top configuration
   # is returned as it is and evaluated once.
 
   /**
     A module evaluation that checks for definitions of options that do
-    not exist when its value or one of its checks is read, and not when
+    not exist when its value or one of its checks is forced, and not when
     caisson lists its nested configurations, its exports, or its check
     names. So caisson lists the checks and nested configurations of a
     configuration that misspells an option, and the misspelling fails
@@ -390,23 +390,23 @@ in
     eval-config returns. The function evaluates the modules once more
     with the check (`_module.check`) off, and returns:
 
-    - `value`, the evaluation with each attribute read from the
+    - `value`, the evaluation with each attribute taken from the
       evaluation with the check off, after `evaluation`'s check
       passes. `_type`, `class`, `extendModules`, and `type` are taken
       from `evaluation`, so an extension of `value` is checked.
-      `graph` is read without the check, since the import graph
+      `graph` is taken without the check, since the import graph
       contains no option values. An attribute that the extension
       lacks, which an `evalModules` wrapper may add to its result
       alone, is taken from `evaluation`.
-    - `config`, `options`, and `graph`, read from the evaluation with
-      the check off. `mkModuleConfiguration` reads them.
+    - `config`, `options`, and `graph`, taken from the evaluation with
+      the check off. `mkModuleConfiguration` uses them.
     - `confirm`, a function that returns its argument when the check
       passes and every assertion of the evaluation holds, and fails
       with the error otherwise. The assertions are the entries of the
       option `assertions`, as NixOS, home-manager, nix-darwin, and
       system-manager declare it. `mkModuleConfiguration` passes each
       configuration check's derivation through it, so a check
-      fails where the configuration fails, while its name is read from
+      fails where the configuration fails, while its name is taken from
       the evaluation with the check off.
 
     These are what `evaluate` in `mkModuleConfiguration` returns. For
@@ -450,12 +450,12 @@ in
     flake-parts or structural configuration are such evaluations.
     `following` takes the outer `config` and returns each inner
     evaluation's `config`. With the check off, they are
-    read without their check too, so the check names they declare and
-    the outputs they define are read where one of them defines an
+    evaluated without their check too, so the check names they declare and
+    the outputs they define are evaluated where one of them defines an
     option that does not exist. Each attribute in `value`, and the
-    argument to `confirm`, is read after each of their checks passes
+    argument to `confirm`, is forced after each of their checks passes
     in `evaluation`. A caisson top is evaluated with the check on, and
-    reads them with their check.
+    evaluates them with their check.
 
     # Inputs
 

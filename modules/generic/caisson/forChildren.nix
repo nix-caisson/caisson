@@ -6,7 +6,7 @@
 # a default package set, which a configuration runs on when neither it
 # nor a configuration between selects another; and the systems that
 # configurations evaluated per system are evaluated for. This
-# configuration is not among those they are given to. They are read
+# configuration is not among those they are given to. They are taken
 # from the result of the childless evaluation of this configuration. The
 # child configurations are built against that result.
 { lib, ... }:
@@ -59,7 +59,7 @@
         `caisson.forDirectChildren.extraDefaultModuleImports`, and for
         the keys in the tag options and the `unsafeCrossChildReferences`
         options. When those options refuse the `generic` key, the
-        message asks for the class of configurations that the tags or
+        message says to name the class of configurations that the tags or
         the setting are for.
 
         A configuration that passes no `moduleImports` gets every entry
@@ -79,7 +79,7 @@
         caisson evaluates a configuration that declares child
         configurations twice: once without its children (the childless
         evaluation) and once with them (the full evaluation). The
-        children read this option from the result of the childless
+        children get this option from the result of the childless
         evaluation.
       '';
     };
@@ -233,7 +233,7 @@
       };
       description = ''
         This option lets the configurations nested in this
-        configuration, however deep, read the settings of the other
+        configuration, however deep, use the settings of the other
         configurations nested in it. A loop between their settings is
         then a Nix infinite recursion. See
         [Sibling settings](../concepts/nested-configurations.md#sibling-settings).
@@ -253,12 +253,12 @@
         receives a parent without the full result. So a configuration
         that the function builds does not get the full result, even
         when this option names its class. Their childless manifest,
-        which the configurations nested in them read, and the lib in
+        which the configurations nested in them use, and the lib in
         their childless value hold null as `crossChildLevel`. An
         integration that passes the evaluated value of a configuration
         to other configurations, as colmena's `nodes` and NixOps4's
-        `members` do, passes what that value holds, so a reader of that
-        value can read its `crossChildLevel`. A configuration it applies
+        `members` do, passes what that value holds, so code that gets
+        that value can use its `crossChildLevel`. A configuration it applies
         to can refer to settings in any configuration nested in this
         configuration. A loop between them is a Nix infinite recursion,
         which the childless evaluation otherwise rules out.
