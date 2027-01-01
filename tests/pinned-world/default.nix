@@ -2663,6 +2663,46 @@ let
       ))
     ];
 
+  # The messages of the failed assertions of the system-manager
+  # configuration `box` made with the module `extra`. The system of a
+  # system-manager configuration with a failed assertion fails when it
+  # is read, so a check of `box` carries the messages as its
+  # description, which the check record of the caisson top holds.
+  systemManagerFailedAssertionsWith =
+    extra:
+    let
+      top = hiveLib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.system-manager.box = lib.caisson.system-manager.mkConfiguration {
+              ecosystemSrc = dependencies: dependencies.system-manager;
+              configModule =
+                { config, ... }:
+                {
+                  imports = [ extra ];
+                  system-manager.allowAnyDistro = true;
+                  caisson.checks.failed-assertions = {
+                    derivation = pkgs.hello;
+                    category = "build";
+                    description = builtins.toJSON (
+                      builtins.map (assertion: assertion.message) (
+                        builtins.filter (assertion: !assertion.assertion) config.assertions
+                      )
+                    );
+                  };
+                };
+            };
+          };
+      };
+      record = top.caisson.manifest.checkRecord.x86_64-linux;
+      name = builtins.head (
+        builtins.filter (name: pkgs.lib.hasSuffix "failed-assertions" name) (builtins.attrNames record)
+      );
+    in
+    builtins.fromJSON record.${name}.description;
+
   results = {
 
     # Every configuration gives its modules the class of its integration
@@ -3630,7 +3670,8 @@ let
       builtins.isString top.homeConfigurations."unlisted@probe".activationPackage.drvPath
       && builtins.length refused == 1
       && pkgs.lib.hasInfix "the home-manager configuration `unlisted` is for the user `unlisted`" message
-      && pkgs.lib.hasInfix "caisson.home-manager.activation.usersDeclaredElsewhere" message;
+      && pkgs.lib.hasInfix "caisson.home-manager.activation.usersDeclaredElsewhere" message
+      && pkgs.lib.hasPrefix "caisson's `home-manager-activation` NixOS module: " message;
 
     # A home-manager configuration whose user has no account in
     # `users.users` and that leaves its home directory unset fails the
@@ -4025,6 +4066,7 @@ let
           level = probePath;
           file = "modules/nixos/default/caisson";
           project = "caisson";
+          direct = true;
         };
 
     # `lib.caisson.integrations.selectionAccountOf` gives the record a
@@ -4077,16 +4119,17 @@ let
       &&
         builtins.tail declared.moduleImports.default == [
           {
-            key = "modules.homeManager.caisson/nixos-parent";
-            inherit level;
-            file = "modules/nixos/default/caisson";
-            project = "caisson";
-          }
-          {
             key = "modules.homeManager.gaming";
             inherit level;
             file = "tests/pinned-world/added-defaults/nixos/gaming";
             project = "caisson";
+          }
+          {
+            key = "modules.homeManager.caisson/nixos-parent";
+            inherit level;
+            file = "modules/nixos/default/caisson";
+            project = "caisson";
+            direct = true;
           }
         ];
 
@@ -4213,21 +4256,22 @@ let
       in
       declared.moduleImports.selected == [
         "modules.homeManager.caisson/default"
-        "modules.homeManager.caisson/nixos-parent"
         "registered.modules.homeManager.extra@elsewhere"
+        "modules.homeManager.caisson/nixos-parent"
       ]
       &&
         builtins.map (entry: entry.key) declared.moduleImports.default == [
           "modules.homeManager.caisson/default"
-          "modules.homeManager.caisson/nixos-parent"
           "registered.modules.homeManager.extra@elsewhere"
+          "modules.homeManager.caisson/nixos-parent"
         ]
       &&
-        builtins.elemAt declared.moduleImports.default 1 == {
+        builtins.elemAt declared.moduleImports.default 2 == {
           key = "modules.homeManager.caisson/nixos-parent";
           inherit level;
           file = "modules/nixos/default/caisson";
           project = "caisson";
+          direct = true;
         }
       && home.extra.text == "from elsewhere"
       && !(home ? local-nixos-parent)
@@ -5162,6 +5206,28 @@ let
       && throws (systemsOf (builtins.removeAttrs conventionsLibArgs [ "systems" ]) { })
       && throws (systemsOf (conventionsLibArgs // { systems = [ ]; }) { })
       && throws (systemsOf conventionsLibArgs { caisson.nixpkgs.systems = [ ]; });
+
+    # The lib manifest records the names of the namespaces of the lib,
+    # `lib.caisson` among them since caisson is a listed project, and a
+    # package config and each of its package sets record them for the
+    # lib the package config is declared under.
+    libAndPackageSetManifestsRecordNamespaces =
+      let
+        composed = inputs.caisson.lib.caisson.mkLib (
+          conventionsLibArgs
+          // {
+            pkgSets = lib: { probe = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; }; };
+          }
+        );
+        libManifest = composed.caisson-core.libManifest;
+        packageConfig = libManifest.pkgSets.probe;
+        packageSet = packageConfig.children.nixpkgs.x86_64-linux;
+      in
+      libManifest.namespaces.caisson ? integrations
+      && builtins.elem "mkLib" libManifest.namespaces.caisson-core
+      && packageConfig.namespaces.caisson-core != [ ]
+      && packageSet.namespaces.caisson-core != [ ]
+      && builtins.elem "namespacesOf" packageSet.namespaces.caisson.integrations;
 
     # A definition under `caisson` in a package config that no option
     # declares is refused, though `config.nix` of nixpkgs takes any
@@ -9205,6 +9271,7 @@ let
           item:
           !item.assertion
           && hasInfix "no account in `users.users` for the user of the hjem configuration `guest`, `guest`" item.message
+          && probe.pkgs.lib.hasPrefix "caisson's `hjem-activation` nix-darwin module: " item.message
         );
         unset = guestWith { configModule = probe.hjemUser; };
         set = guestWith {
@@ -9407,6 +9474,8 @@ let
           in
           builtins.length failed == 1
           && hasInfix "no enabled account in `users.users` for the user of the hjem configuration `guest`, `guest`" (builtins.head failed)
+          .message
+          && pkgs.lib.hasPrefix "caisson's `hjem-activation` NixOS module: this NixOS configuration has no enabled account" (builtins.head failed)
           .message;
         withDirectory = {
           imports = [ probe.user ];
@@ -10819,6 +10888,172 @@ let
           useUserPackages: (builtins.tryEval (topWith useUserPackages).systemConfigs.box.drvPath).success;
       in
       evaluates false && !(evaluates true);
+
+    # A system-manager configuration refuses `nixpkgs.hostPlatform` set
+    # to another platform than that of its package set, and
+    # `nixpkgs.overlays`, with assertions that open with the name of the
+    # integration.
+    systemManagerPkgSetAssertionsNameTheNamespace =
+      let
+        openWithTheNamespace =
+          extra:
+          let
+            failed = builtins.filter (pkgs.lib.hasInfix "`nixpkgs.") (systemManagerFailedAssertionsWith extra);
+          in
+          failed != [ ]
+          && builtins.all (pkgs.lib.hasPrefix "caisson.system-manager: the system-manager configuration ") failed;
+      in
+      openWithTheNamespace { nixpkgs.hostPlatform = "aarch64-linux"; }
+      && openWithTheNamespace { nixpkgs.overlays = [ (_: _: { }) ]; };
+
+    # A system-manager configuration refuses a hjem configuration whose
+    # user has no account in its `users.users`, with an assertion that
+    # opens with the name of the hjem activation module of
+    # system-manager.
+    systemManagerRefusesHjemUsersWithoutAnAccount = builtins.any (pkgs.lib.hasPrefix "caisson's `hjem-activation` system-manager module: this system-manager configuration has no enabled account in `users.users` for the user of the hjem configuration `alice`, `alice`") (
+      systemManagerFailedAssertionsWith (
+        { lib, ... }:
+        {
+          caisson.children.hjem.alice = lib.caisson.hjem.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.hjem;
+            configModule.user = "alice";
+          };
+        }
+      )
+    );
+
+    # A home-manager or hjem configuration gets the parent module of the
+    # NixOS or nix-darwin configuration it is declared in, and none from
+    # a configuration further up, so it reads the account of that
+    # configuration:
+    #
+    # - nix-darwin `mac` > NixOS `vm` > `alice` reads `/home/alice`;
+    # - NixOS `host` > nix-darwin `mac` > `alice` reads `/Users/alice`;
+    # - NixOS `outer` > NixOS `inner` > `alice` reads the directory
+    #   that `inner` declares;
+    # - NixOS `host` > structural `group` > `alice` reads the directory
+    #   that `host` declares, since a structural configuration adds no
+    #   level.
+    parentModulesComeFromTheNearestSystemConfiguration =
+      let
+        mixedLib = core.mkLib (
+          hiveLibArgs
+          // {
+            dependencies = hiveLibArgs.dependencies // {
+              inherit (inputs) nix-darwin;
+            };
+          }
+        );
+        nixosWith =
+          lib: home: extra:
+          lib.caisson.nixos.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nixpkgs;
+            configModule = {
+              imports = [
+                minimalNixosBase
+                extra
+              ];
+              users.users.alice = {
+                isNormalUser = true;
+                inherit home;
+              };
+            };
+          };
+        darwinWith =
+          lib: extra:
+          lib.caisson.nix-darwin.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.nix-darwin;
+            configModule = {
+              imports = [ extra ];
+              system.stateVersion = 6;
+              users.users.alice.home = "/Users/alice";
+            };
+          };
+        alice = lib: {
+          caisson.children.hjem.alice = lib.caisson.hjem.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.hjem;
+            configModule = {
+              user = "alice";
+              files.".probe".text = "probe";
+            };
+          };
+          caisson.children.home-manager.alice = lib.caisson.home-manager.mkConfiguration {
+            ecosystemSrc = dependencies: dependencies.home-manager;
+            configModule.home.stateVersion = "25.05";
+          };
+        };
+        # Whether `home.homeDirectory` of the home-manager configuration
+        # is `directory`, and the file of the hjem configuration is
+        # linked under `directory`. Reading either fails where both
+        # parent modules set them.
+        readsFrom =
+          directory: configModule:
+          let
+            top = mixedLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              inherit configModule;
+            };
+            homeManager = builtins.head (builtins.attrValues top.configurations.home-manager);
+            hjem = builtins.head (builtins.attrValues top.configurations.hjem);
+            read = [
+              homeManager.config.home.homeDirectory
+              (builtins.head hjem.manifest.files).target
+            ];
+            tried = builtins.tryEval (builtins.deepSeq read read);
+          in
+          tried.success
+          && tried.value == [
+            directory
+            "${directory}/.probe"
+          ];
+      in
+      readsFrom "/home/alice" (
+        { lib, ... }:
+        {
+          caisson.children.nix-darwin.mac = darwinWith lib (
+            { lib, ... }:
+            {
+              caisson.children.nixos.vm = nixosWith lib "/home/alice" ({ lib, ... }: alice lib);
+            }
+          );
+        }
+      )
+      && readsFrom "/Users/alice" (
+        { lib, ... }:
+        {
+          caisson.children.nixos.host = nixosWith lib "/home/alice" (
+            { lib, ... }:
+            {
+              caisson.children.nix-darwin.mac = darwinWith lib ({ lib, ... }: alice lib);
+            }
+          );
+        }
+      )
+      && readsFrom "/home/inner-alice" (
+        { lib, ... }:
+        {
+          caisson.children.nixos.outer = nixosWith lib "/home/outer-alice" (
+            { lib, ... }:
+            {
+              caisson.children.nixos.inner = nixosWith lib "/home/inner-alice" ({ lib, ... }: alice lib);
+            }
+          );
+        }
+      )
+      && readsFrom "/home/grouped-alice" (
+        { lib, ... }:
+        {
+          caisson.children.nixos.host = nixosWith lib "/home/grouped-alice" (
+            { lib, ... }:
+            {
+              caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
+                moduleImports = _lib: [ ];
+                configModule = { lib, ... }: alice lib;
+              };
+            }
+          );
+        }
+      );
 
     # A configuration that fails when its value is read fails no other
     # output: the names of the outputs evaluate, and so does the NixOS

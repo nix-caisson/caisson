@@ -1087,6 +1087,57 @@ in
       };
     };
 
+    # caisson's `darwin-parent` home-manager module gives no home
+    # directory when the nix-darwin configuration above the home-manager
+    # configuration declares no account for its user, and reading
+    # `home.homeDirectory` fails with a message that opens with the name
+    # of the module. The module is evaluated with the options it sets
+    # and a manifest whose nearest nix-darwin configuration declares no
+    # account.
+    "test: the darwin-parent home-manager module names itself where it gives no home directory" = {
+      expr =
+        let
+          darwin = {
+            type = "nix-darwin";
+            ancestors = [ ];
+            value.config = {
+              users.users = { };
+              nix.enable = false;
+            };
+          };
+          moduleLib = lib // {
+            caisson = lib.caisson // {
+              evalManifest.nearest.nix-darwin = darwin;
+            };
+          };
+          option = type: default: lib.mkOption { inherit type default; };
+          evaluated = lib.evalModules {
+            specialArgs.lib = moduleLib;
+            modules = [
+              (import (inputs.parent.outPath + "/modules/homeManager/darwin-parent") { })
+              {
+                options = {
+                  home.username = option lib.types.str "alice";
+                  home.homeDirectory = lib.mkOption { type = lib.types.str; };
+                  home.uid = option (lib.types.nullOr lib.types.int) null;
+                  home.packages = option (lib.types.listOf lib.types.raw) [ ];
+                  programs.home-manager.enable = option lib.types.bool false;
+                  programs.home-manager.package = option lib.types.raw null;
+                  submoduleSupport.enable = option lib.types.bool false;
+                  nix.enable = option lib.types.bool true;
+                  nix.package = option lib.types.raw null;
+                };
+              }
+            ];
+          };
+        in
+        evaluated.config.home.homeDirectory;
+      expectedError = {
+        type = "ThrownError";
+        msg = "caisson's `darwin-parent` home-manager module: the home-manager configuration of `alice` is nested in a nix-darwin configuration that declares no account";
+      };
+    };
+
     # An entry belongs to the configuration whose exports hold it, as a
     # reader of the configurations of an integration, when no
     # configuration of that integration is between the entry and that
