@@ -15,10 +15,10 @@
 # module gives it the same settings.
 #
 # A NixOS configuration adds this module to the modules that the
-# home-manager configurations nested in that NixOS configuration import
-# by default.
+# home-manager configurations declared in it import by default,
+# directly or through structural configurations.
 # caisson's `default` NixOS module does that, through
-# `caisson.forChildren`. A home-manager configuration that passes
+# `caisson.forDirectChildren`. A home-manager configuration that passes
 # `moduleImports` selects its modules itself, and gets this module only
 # if it lists it. A system-manager configuration does the same with
 # this file.
@@ -71,7 +71,7 @@ in
       switch.
 
       A home-manager configuration declares the option when it imports
-      `caisson/nixos-parent`, which a home-manager configuration nested
+      `caisson/nixos-parent`, which a home-manager configuration declared
       in a NixOS or system-manager configuration imports by default.
 
       When it is false, the home-manager activation installs the

@@ -9,9 +9,9 @@
 #
 # caisson does not use hjem's NixOS module. A NixOS or system-manager
 # configuration adds this module to the modules that the hjem
-# configurations nested in that configuration import by default; caisson's
-# `default` module of either class does that, through
-# `caisson.forChildren`. The module is registered as `nixos-parent`. A
+# configurations declared in it import by default, directly or through
+# structural configurations; caisson's `default` module of either class
+# does that, through `caisson.forDirectChildren`. The module is registered as `nixos-parent`. A
 # hjem configuration that passes `moduleImports` selects its modules
 # itself, and gets this module only if it lists it.
 #

@@ -5,9 +5,10 @@
 { ... }:
 {
   imports = [
-    # `forChildren.nix` sets options under `caisson.forChildren`. The
-    # core module declares those options.
+    # `forDirectChildren.nix` sets options under
+    # `caisson.forDirectChildren`. The core module declares those
+    # options.
     closure-lib.caisson.modules.systemManager.core
-    (import ./forChildren.nix { inherit closure-lib; })
+    (import ./forDirectChildren.nix { inherit closure-lib; })
   ];
 }

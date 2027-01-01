@@ -518,6 +518,9 @@
                 children = { };
                 inherit system;
                 entries = builtins.map (entry: entry.key) appliedPkgOverlays;
+                # The names of the namespaces of the lib the config is
+                # declared under (`namespacesOf`).
+                namespaces = final.caisson.integrations.namespacesOf final;
                 value = pkgs;
                 # The set built with `newArgs` merged over the arguments
                 # of this set, as the `nixpkgsFun` that
@@ -549,6 +552,9 @@
             childless = false;
             inherit systems;
             ecosystemSrc = src;
+            # The names of the namespaces of the lib the config is
+            # declared under (`namespacesOf`).
+            namespaces = final.caisson.integrations.namespacesOf final;
             # Where each part of the stack the sets use came from. The
             # general utilities and the module system come from the
             # library of the composition. The package set comes from
@@ -601,9 +607,13 @@
           - `systems`;
           - `value`, the evaluation result;
           - `config`, the config passed to nixpkgs;
+          - `namespaces`, the names in `lib.caisson` and
+            `lib.caisson-core` of the lib the config is declared under,
+            as [`namespacesOf`](lib-caisson-integrations.md#lib.caisson.integrations.namespacesOf)
+            gives them;
           - a package set for each system under
             `children.nixpkgs.<system>`, whose `value` is the package
-            set.
+            set and which records the same `namespaces`.
 
           A package config takes the names that the nixpkgs `config`
           takes. The nixpkgs `config.nix` declares options such as

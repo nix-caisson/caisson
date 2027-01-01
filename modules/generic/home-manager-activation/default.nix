@@ -213,6 +213,10 @@ let
   # The name of the integration of this configuration, for messages.
   integrationName = if onSystemManager then "system-manager" else "NixOS";
 
+  # The name of this module with that integration, which opens each
+  # refusal.
+  context = "caisson's `home-manager-activation` ${integrationName} module";
+
   # The home-manager configurations whose packages this NixOS
   # configuration installs (`caisson.useUserPackages`).
   installedHere = builtins.filter (
@@ -502,7 +506,7 @@ in
           {
             assertion = withoutAccount == [ ];
             message = ''
-              caisson: this ${integrationName} configuration has a home-manager configuration whose user has no account in `users.users`.
+              ${context}: this ${integrationName} configuration has a home-manager configuration whose user has no account in `users.users`.
               ${lib.concatMapStringsSep "\n" (
                 homeManagerConfiguration:
                 "  the home-manager configuration `${homeManagerConfiguration.name}` is for the user `${homeManagerConfiguration.username}`"
@@ -514,14 +518,14 @@ in
           {
             assertion = inBoth == [ ];
             message = ''
-              caisson: `caisson.home-manager.activation.usersDeclaredElsewhere` lists a user that `users.users` also declares: ${lib.concatStringsSep ", " inBoth}.
+              ${context}: `caisson.home-manager.activation.usersDeclaredElsewhere` lists a user that `users.users` also declares: ${lib.concatStringsSep ", " inBoth}.
               Remove the user from one of the two.
             '';
           }
           {
             assertion = !onSystemManager || !accountsKnown || installedHere == [ ];
             message = ''
-              caisson: this system-manager configuration has a home-manager configuration that sets `caisson.useUserPackages`.
+              ${context}: this system-manager configuration has a home-manager configuration that sets `caisson.useUserPackages`.
               ${lib.concatMapStringsSep "\n" (
                 homeManagerConfiguration:
                 "  the home-manager configuration `${homeManagerConfiguration.name}` for the user `${homeManagerConfiguration.username}`"
@@ -532,7 +536,7 @@ in
           {
             assertion = repeated == [ ];
             message = ''
-              caisson: this ${integrationName} configuration activates more than one home-manager configuration for the same user.
+              ${context}: this ${integrationName} configuration activates more than one home-manager configuration for the same user.
               ${lib.concatMapStringsSep "\n" (
                 username:
                 "  ${username}: ${

@@ -1077,6 +1077,7 @@ in
           ];
           file = "modules/nixos/default/caisson";
           project = "caisson";
+          direct = true;
         }
       ];
       excluded = [ ];
