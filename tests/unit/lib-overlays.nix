@@ -1527,6 +1527,39 @@ in
       };
     };
 
+    # The history of the library ends with the registrations of its
+    # package configs. A package config is declared before them, so it
+    # holds the events of the library that come before them.
+    "test: a package config holds the history of the library it is declared under" = {
+      expr =
+        let
+          libManifest =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                nixpkgs = ./nixpkgs-stub;
+              };
+              systems = [ "x86_64-darwin" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgSets = lib: { default = lib.caisson.nixpkgs.mkConfiguration { }; };
+            }).caisson-core.libManifest;
+          eventsOf = builtins.map (event: "${event.operation} ${event.key}");
+          libEvents = eventsOf libManifest.history;
+          configEvents = eventsOf (libManifest.pkgSets.default.history or [ ]);
+        in
+        {
+          recordsEvents = configEvents != [ ];
+          isLibPrefix = configEvents == lib.take (builtins.length configEvents) libEvents;
+          after = lib.drop (builtins.length configEvents) libEvents;
+        };
+      expected = {
+        recordsEvents = true;
+        isLibPrefix = true;
+        after = [ "registry pkgSets.default" ];
+      };
+    };
+
     "test: a system the nixpkgs source refuses is refused with its error" = {
       expr = (stubSourcePkgSets.children.nixpkgs.aarch64-darwin).value.system;
       expectedError = {

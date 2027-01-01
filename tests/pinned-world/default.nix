@@ -6770,6 +6770,40 @@ let
       && pkgs.lib.hasInfix "$out/bin/apply" (builds probe)
       && !(pkgs.lib.hasInfix "$out/bin/apply" (builds image));
 
+    # The component modules of NixOps4 that a composite and a resource
+    # evaluate are recorded as modules of the NixOps4 source, keyed
+    # `nixops4` with their files in it, as the modules of hjem and
+    # nixvim are.
+    nixops4ComponentModulesAreModulesOfTheNixops4Source =
+      let
+        top = nixops4TopWith {
+          resources.probe.ssh.hostPublicKey = nixops4HostKey;
+        } { probe = minimalNixosBase; };
+        root = nixops4RootManifest top;
+        member = root.children.caisson-nixops4-resource.probe;
+        componentEventsOf =
+          manifest:
+          builtins.sort builtins.lessThan (
+            pkgs.lib.unique (
+              builtins.map
+                (event: "${toString event.key} ${toString event.origin.project}: ${toString event.origin.file}")
+                (
+                  builtins.filter (
+                    event:
+                    event.operation == "declaration"
+                    && pkgs.lib.hasInfix "nix/component/" (toString (event.origin.file or ""))
+                  ) manifest.history
+                )
+            )
+          );
+        expected = [
+          "nixops4 nixops4: nix/component/provider-declarations.nix"
+          "nixops4 nixops4: nix/component/provider-values.nix"
+          "nixops4 nixops4: nix/component/resource.nix"
+        ];
+      in
+      componentEventsOf root == expected && componentEventsOf member == expected;
+
     # The NixOS adapter takes NixOps4's `local` provider from the
     # NixOps4 source the resource selects with `ecosystemSrc`. Here that
     # source has a `local` provider whose executable is `/marked`.
