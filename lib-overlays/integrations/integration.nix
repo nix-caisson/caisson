@@ -492,13 +492,15 @@ in
     - `childrenModule` is the module that lets a configuration declare
       child configurations of this integration. It declares
       `caisson.children.<name>`, `caisson.exported.<name>`, and
-      `caisson.exportNote.<name>`. An integration written outside
-      caisson registers a module that imports it where its
-      configurations may be declared. The caisson integrations have
-      their options declared by the `core` module, through
-      [`childrenModuleOfLib`](lib-caisson-integrations.md#lib.caisson.integrations.childrenModuleOfLib),
-      so importing the `childrenModule` of one of them into a caisson
-      evaluation declares its options a second time.
+      `caisson.exportNote.<name>`. caisson's `core` module declares
+      these options for every integration in the composed library,
+      through
+      [`childrenModuleOfLib`](lib-caisson-integrations.md#lib.caisson.integrations.childrenModuleOfLib).
+      That includes an integration written outside caisson whose
+      library overlay sets `lib.caisson.<name>` to this namespace.
+      Importing `childrenModule` into a caisson evaluation therefore
+      declares its options a second time. It serves an evaluation that
+      does not import caisson's `core` module.
 
     The constructor returns values, not an overlay, because the
     attribute names that an overlay produces must not depend on
