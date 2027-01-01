@@ -4,7 +4,9 @@
 # top-level directory of a git working tree and in a directory below
 # it, clean and dirty; `pins.npins` fetching each pin under the store
 # name npins' generated default.nix gives it, and replacing a pin with
-# the local path in NPINS_OVERRIDE_<name> as that default.nix does; and
+# the local path in NPINS_OVERRIDE_<name> as that default.nix does; the
+# warning of `callConsumerFlake` for an override that names no input of
+# the flake; and
 # `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
 # set for the current system, called by an expression with `system` or
 # `localSystem` and by a command that evaluates a file; and the
@@ -302,6 +304,26 @@ if grep -qF -- "$overrideTrace" "$work/stderr"; then
 else
   printf 'FAIL %s: the trace does not contain\n  %s\n%s\n\n' \
     "npins traces an override as npins' generated default.nix does" "$overrideTrace" "$(cat "$work/stderr")"
+  failures=$((failures + 1))
+fi
+
+# A name in `overrides` that the flake does not declare is ignored with
+# a warning, as Nix warns of an `--override-input` that matches no
+# input. The warning is a trace, which a nix-unit test cannot match.
+strictInputs="$(cd "$(dirname "$0")/../unit/fixtures/strict-inputs" && pwd)"
+holds "callConsumerFlake ignores an override that names no input of the flake" \
+  "(lib.caisson.callConsumerFlake {
+     path = /. + \"$strictInputs\";
+     pool.nixpkgs.text = \"nixpkgs\";
+     overrides.extra = 1;
+   }).value == \"nixpkgs\""
+
+name="callConsumerFlake warns of an override that names no input of the flake"
+if grep -qF -- 'warning: callConsumerFlake: `overrides` of' "$work/stderr" \
+  && grep -qF -- 'has `extra`, which the flake does not declare as an input' "$work/stderr"; then
+  printf 'ok   %s\n' "$name"
+else
+  printf 'FAIL %s: the trace does not name the override\n%s\n\n' "$name" "$(cat "$work/stderr")"
   failures=$((failures + 1))
 fi
 

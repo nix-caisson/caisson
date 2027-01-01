@@ -105,8 +105,9 @@ let
       in
       called.value == "declared formal" && called.inputs.formal.text == "formal";
 
-    # A name in `overrides` that the flake does not declare is ignored,
-    # as Nix ignores an `--override-input` that matches no input.
+    # A name in `overrides` that the flake does not declare is ignored
+    # with a warning, as Nix warns of an `--override-input` that matches
+    # no input.
     callConsumerFlakeIgnoresUndeclaredOverrides =
       let
         called = lib.caisson.callConsumerFlake {
