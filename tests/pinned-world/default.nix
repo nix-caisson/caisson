@@ -5222,12 +5222,14 @@ let
         libManifest = composed.caisson-core.libManifest;
         packageConfig = libManifest.pkgSets.probe;
         packageSet = packageConfig.children.nixpkgs.x86_64-linux;
+        # The namespaces a manifest records, empty where it records none.
+        namespacesOf = manifest: manifest.namespaces or { };
       in
-      libManifest.namespaces.caisson ? integrations
-      && builtins.elem "mkLib" libManifest.namespaces.caisson-core
-      && packageConfig.namespaces.caisson-core != [ ]
-      && packageSet.namespaces.caisson-core != [ ]
-      && builtins.elem "namespacesOf" packageSet.namespaces.caisson.integrations;
+      (namespacesOf libManifest).caisson or { } ? integrations
+      && builtins.elem "mkLib" ((namespacesOf libManifest).caisson-core or [ ])
+      && ((namespacesOf packageConfig).caisson-core or [ ]) != [ ]
+      && ((namespacesOf packageSet).caisson-core or [ ]) != [ ]
+      && builtins.elem "namespacesOf" ((namespacesOf packageSet).caisson.integrations or [ ]);
 
     # A definition under `caisson` in a package config that no option
     # declares is refused, though `config.nix` of nixpkgs takes any
@@ -10910,17 +10912,20 @@ let
     # user has no account in its `users.users`, with an assertion that
     # opens with the name of the hjem activation module of
     # system-manager.
-    systemManagerRefusesHjemUsersWithoutAnAccount = builtins.any (pkgs.lib.hasPrefix "caisson's `hjem-activation` system-manager module: this system-manager configuration has no enabled account in `users.users` for the user of the hjem configuration `alice`, `alice`") (
-      systemManagerFailedAssertionsWith (
-        { lib, ... }:
-        {
-          caisson.children.hjem.alice = lib.caisson.hjem.mkConfiguration {
-            ecosystemSrc = dependencies: dependencies.hjem;
-            configModule.user = "alice";
-          };
-        }
-      )
-    );
+    systemManagerRefusesHjemUsersWithoutAnAccount =
+      builtins.any
+        (pkgs.lib.hasPrefix "caisson's `hjem-activation` system-manager module: this system-manager configuration has no enabled account in `users.users` for the user of the hjem configuration `alice`, `alice`")
+        (
+          systemManagerFailedAssertionsWith (
+            { lib, ... }:
+            {
+              caisson.children.hjem.alice = lib.caisson.hjem.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.hjem;
+                configModule.user = "alice";
+              };
+            }
+          )
+        );
 
     # A home-manager or hjem configuration gets the parent module of the
     # NixOS or nix-darwin configuration it is declared in, and none from
@@ -11002,10 +11007,11 @@ let
             tried = builtins.tryEval (builtins.deepSeq read read);
           in
           tried.success
-          && tried.value == [
-            directory
-            "${directory}/.probe"
-          ];
+          &&
+            tried.value == [
+              directory
+              "${directory}/.probe"
+            ];
       in
       readsFrom "/home/alice" (
         { lib, ... }:

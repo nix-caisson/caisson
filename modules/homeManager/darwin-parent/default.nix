@@ -72,49 +72,51 @@ let
   context = "caisson's `darwin-parent` home-manager module";
 in
 {
-  config = lib.mkIf onDarwin (lib.mkMerge [
-    {
-      # home-manager reads this option to tell that the home-manager
-      # configuration is activated by its parent configuration.
-      # `externalPackageInstall` stays false, so the activation
-      # of the home-manager configuration installs the packages of the
-      # home-manager configuration.
-      submoduleSupport.enable = true;
+  config = lib.mkIf onDarwin (
+    lib.mkMerge [
+      {
+        # home-manager reads this option to tell that the home-manager
+        # configuration is activated by its parent configuration.
+        # `externalPackageInstall` stays false, so the activation
+        # of the home-manager configuration installs the packages of the
+        # home-manager configuration.
+        submoduleSupport.enable = true;
 
-      nix.enable = parentConfig.nix.enable;
-      nix.package = lib.mkIf parentConfig.nix.enable parentConfig.nix.package;
-    }
+        nix.enable = parentConfig.nix.enable;
+        nix.package = lib.mkIf parentConfig.nix.enable parentConfig.nix.package;
+      }
 
-    (lib.mkIf (missing == null) {
-      home.homeDirectory = account.home;
-    })
-    (lib.mkIf (account != null) {
-      home.uid = lib.mkIf (uid.success && uid.value != null) uid.value;
-    })
+      (lib.mkIf (missing == null) {
+        home.homeDirectory = account.home;
+      })
+      (lib.mkIf (account != null) {
+        home.uid = lib.mkIf (uid.success && uid.value != null) uid.value;
+      })
 
-    # When the nix-darwin configuration gives no home directory, reading
-    # the home directory fails with a message that says why.
-    # home-manager reads it while it checks the assertions of the
-    # home-manager configuration, before the activation module of the
-    # nix-darwin configuration can refuse
-    # the home-manager configuration. A home-manager configuration that
-    # sets its home directory itself replaces this default, and the
-    # activation module refuses that home-manager configuration.
-    (lib.mkIf (missing != null) {
-      home.homeDirectory = lib.mkDefault (
-        throw "${context}: the home-manager configuration of `${config.home.username}` is nested in a nix-darwin configuration that ${missing}."
-      );
-    })
+      # When the nix-darwin configuration gives no home directory, reading
+      # the home directory fails with a message that says why.
+      # home-manager reads it while it checks the assertions of the
+      # home-manager configuration, before the activation module of the
+      # nix-darwin configuration can refuse
+      # the home-manager configuration. A home-manager configuration that
+      # sets its home directory itself replaces this default, and the
+      # activation module refuses that home-manager configuration.
+      (lib.mkIf (missing != null) {
+        home.homeDirectory = lib.mkDefault (
+          throw "${context}: the home-manager configuration of `${config.home.username}` is nested in a nix-darwin configuration that ${missing}."
+        );
+      })
 
-    # home-manager leaves its command-line program out of a
-    # home-manager configuration that has `submoduleSupport.enable` set.
-    # The program is how the user activates the home-manager
-    # configuration by hand, with `home-manager switch`, so it is put
-    # back. A home-manager configuration evaluated with home-manager's
-    # minimal module list has the program only where it imports
-    # `programs/home-manager.nix`.
-    (lib.mkIf (options.programs ? home-manager && config.programs.home-manager.enable) {
-      home.packages = [ config.programs.home-manager.package ];
-    })
-  ]);
+      # home-manager leaves its command-line program out of a
+      # home-manager configuration that has `submoduleSupport.enable` set.
+      # The program is how the user activates the home-manager
+      # configuration by hand, with `home-manager switch`, so it is put
+      # back. A home-manager configuration evaluated with home-manager's
+      # minimal module list has the program only where it imports
+      # `programs/home-manager.nix`.
+      (lib.mkIf (options.programs ? home-manager && config.programs.home-manager.enable) {
+        home.packages = [ config.programs.home-manager.package ];
+      })
+    ]
+  );
 }

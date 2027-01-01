@@ -39,12 +39,14 @@ in
   # When the nix-darwin configuration gives no home directory, reading
   # `directory` fails with a message that names the user, in case it is
   # read before the activation module refuses the hjem configuration.
-  config.directory = lib.mkIf onDarwin (lib.mkDefault (
-    if account == null then
-      throw "caisson's `darwin-parent` hjem module finds no account for the hjem user `${config.user}` in `users.users` of the nix-darwin configuration that declares it."
-    else if account.home == null then
-      throw "caisson's `darwin-parent` hjem module finds no home directory for the hjem user `${config.user}`: `users.users.${config.user}.home` of the nix-darwin configuration that declares it is not set."
-    else
-      account.home
-  ));
+  config.directory = lib.mkIf onDarwin (
+    lib.mkDefault (
+      if account == null then
+        throw "caisson's `darwin-parent` hjem module finds no account for the hjem user `${config.user}` in `users.users` of the nix-darwin configuration that declares it."
+      else if account.home == null then
+        throw "caisson's `darwin-parent` hjem module finds no home directory for the hjem user `${config.user}`: `users.users.${config.user}.home` of the nix-darwin configuration that declares it is not set."
+      else
+        account.home
+    )
+  );
 }
