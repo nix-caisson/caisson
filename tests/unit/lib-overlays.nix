@@ -8048,7 +8048,8 @@ in
 
       # A configuration of another integration declared under the name
       # `""` is not the configuration of the empty name it is mistaken
-      # for: it is refused, and not published.
+      # for: it is refused where it is declared, since a configuration
+      # name may not be empty, and not published.
       "test: a selector that returns a configuration of another integration named with the empty name is refused" =
         {
           expr =
@@ -8069,7 +8070,7 @@ in
             )).nixosConfigurations;
           expectedError = {
             type = "ThrownError";
-            msg = "returns `other` as the structural configuration ``, which is not declared in `caisson\\.children\\.nixos`";
+            msg = "configurations\\.structural: the configuration declared as `caisson\\.children\\.structural\\.\"\"`\\s+is named ``, and a configuration name may not be empty";
           };
         };
 
@@ -13573,6 +13574,50 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "named `alice/work`, and a published name may not contain\\s+`/`";
+        };
+      };
+
+      # A configuration name may not be empty, and a child
+      # configuration declared under the name `""` is refused where it
+      # is declared.
+      "test: a child configuration named with the empty string is refused" = {
+        expr =
+          builtins.attrNames
+            ((flakeLibWith [ "x86_64-linux" ]).caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos."" = lib.caisson.nixos.mkConfiguration {
+                    configModule = { };
+                  };
+                };
+            }).configurations;
+        expectedError = {
+          type = "ThrownError";
+          msg = "is named ``, and a configuration name may not be empty";
+        };
+      };
+
+      # The refusal of a child configuration named `""` does not
+      # depend on its being exported.
+      "test: an unexported child named with the empty string is refused" = {
+        expr =
+          builtins.attrNames
+            ((flakeLibWith [ "x86_64-linux" ]).caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos."" = lib.caisson.nixos.mkConfiguration {
+                    configModule = { };
+                  };
+                  caisson.exported.nixos = _: { };
+                };
+            }).checks.x86_64-linux;
+        expectedError = {
+          type = "ThrownError";
+          msg = "is named ``, and a configuration name may not be empty";
         };
       };
     };

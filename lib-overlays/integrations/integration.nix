@@ -726,7 +726,13 @@ in
               }
               child;
         in
-        if manifest == null then
+        if childName == "" then
+          throw ''
+            configurations.${name}: the configuration declared as `caisson.children.${name}.""`
+            is named ``, and a configuration name may not be empty.
+            Give it a name, such as `caisson.children.${name}.laptop`.
+          ''
+        else if manifest == null then
           throw ''
             ${what childName} is declared in a module evaluation that carries no manifest
             (`lib.caisson.evalManifest` is null there). A child configuration is
