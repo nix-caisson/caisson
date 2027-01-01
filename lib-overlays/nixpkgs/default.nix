@@ -545,6 +545,9 @@
             inherit name parent;
             ancestors = (parent.ancestors or [ ]) ++ [ parent ];
             nearest = parent.nearest or { };
+            # The history of the library the config is declared under,
+            # as every manifest holds the history of its parent.
+            history = parent.history or [ ];
             inputs = [ ];
             # A package config has no child configurations:
             # its sets are built from the config. So its childless and
