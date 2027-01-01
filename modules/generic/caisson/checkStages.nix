@@ -14,7 +14,8 @@ in
     example = lib.literalExpression ''
       {
         pull-request = {
-          description = "The checks pass that a pull request builds before it merges.";
+          description =
+            "The checks pass that a pull request builds before it merges.";
           select = entry: entry.category != "vm";
         };
       }
