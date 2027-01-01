@@ -23,10 +23,10 @@
 # The `checks` output holds the checks the flake gathers, as
 # `caisson.exportedChecks` selects them: the checks of the flake under
 # `perSystem`, and the checks of the configurations nested in the
-# flake-parts configuration other than a package config, a deferred
-# configuration, or a configuration nested in a deferred configuration
-# (`checkNodesOf`). Beside them are the checks those configurations publish
-# under `checks` through their `exportsTo`. They replace the entries
+# flake-parts configuration other than a deferred configuration or a
+# configuration nested in a deferred configuration (`checkNodesOf`).
+# Beside them are the checks those configurations publish under
+# `checks` through their `exportsTo`. They replace the entries
 # flake-parts copies from `perSystem`, at a priority below
 # `lib.mkForce`.
 #

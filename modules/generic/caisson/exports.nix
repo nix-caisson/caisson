@@ -112,8 +112,8 @@ in
         system and then name. caisson defines it. A configuration
         exports none of them to its parent: the top configuration gathers the
         checks of the configurations nested in it from their manifests,
-        other than a package config, a deferred configuration, or a
-        configuration nested in a deferred configuration.
+        other than a deferred configuration or a configuration nested in
+        a deferred configuration.
       '';
     };
 

@@ -789,9 +789,8 @@ in
           project exports. A selector or an `export.enabled` set in a
           child configuration has no effect on what the project exports.
           The top configuration gathers checks from the manifest of each
-          configuration nested in it other than a package config, a
-          deferred configuration, or a configuration nested in a
-          deferred configuration.
+          configuration nested in it other than a deferred configuration
+          or a configuration nested in a deferred configuration.
 
           The selected configurations are exported to the parent, each
           with its path. The top configuration publishes them in its
