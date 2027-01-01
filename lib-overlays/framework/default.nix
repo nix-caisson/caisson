@@ -158,7 +158,9 @@ let
 
     `overrides` (AttrSet; default `{ }`)
 
-    : Inputs by name that take precedence over everything else.
+    : Inputs by name that take precedence over everything else. A name
+      that the flake does not declare is ignored, as Nix ignores an
+      `--override-input` that matches no input.
 
     `sourceInfo` (AttrSet; default `{ }`)
 
