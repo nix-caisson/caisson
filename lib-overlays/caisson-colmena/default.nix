@@ -21,7 +21,7 @@
 #
 # A colmena configuration is published as
 # `configurations.<integration>.<name>`, and from there as
-# `colmenaHive`, an output that holds a single value, so a caisson top
+# `colmenaHive`, an output that holds a single value, so a top configuration
 # publishes one colmena configuration. The nodes are published as well, as the NixOS
 # configurations they are, so `nixos-rebuild` and `colmena apply` build
 # the same system.
@@ -499,7 +499,7 @@
             configurations under `caisson.children.nixos`. When null,
             the configuration registered under the configuration's
             name in `configs/caisson-colmena`. A configuration with
-            nothing registered under its name is refused. A caisson top
+            nothing registered under its name is refused. A top configuration
             whose `mkLib` call passes no `name` is not refused when
             nothing is registered for the integration, and has no config
             module. Pass `configModule = { };` for none.
@@ -589,7 +589,7 @@
             # configuration's name
             # (`lib.caisson.configs.caisson-colmena.<name>`). A
             # configuration with nothing registered under its name is
-            # refused. A caisson top whose `mkLib` call passes no `name`
+            # refused. A top configuration whose `mkLib` call passes no `name`
             # is not refused when nothing is registered for the
             # integration, and has no config module. Pass
             # `configModule = { };` for none.
@@ -616,7 +616,7 @@
             # dependencies.colmena`. When absent, resolved from the
             # composition's declarations. The NixOS configurations
             # nested in this configuration use the colmena source of the
-            # caisson top for their `deployment` options.
+            # top configuration for their `deployment` options.
             ecosystemSrc ? null,
             # The selection over the caisson-colmena class of the
             # registry. It replaces the default of the class, which is

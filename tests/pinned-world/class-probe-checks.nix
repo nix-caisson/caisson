@@ -3,7 +3,7 @@
 # The checks each configuration of the class-probe world records
 # without the module `checks-probe` (tests/pinned-world/class-probe),
 # by `<integration>.<name>`, for every configuration whose evaluation
-# result has a system. The caisson top, which does not import the
+# result has a system. The top configuration, which does not import the
 # module, is left out.
 {
   "caisson-disko.registered" = [ "format" ];

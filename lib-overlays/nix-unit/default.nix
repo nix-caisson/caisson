@@ -74,9 +74,9 @@
 #   manifest, `lib.caisson-core.evalManifest`. That manifest holds the
 #   evaluation of the declaring configuration, the configurations above
 #   it, and those nested in it. Evaluating them again in the sandbox
-#   takes the arguments of every configuration from the caisson top
+#   takes the arguments of every configuration from the top configuration
 #   down, which are functions and modules, and the pin reader of the
-#   caisson top, which fetches.
+#   top configuration, which fetches.
 #
 # The check refuses at evaluation, with a message that names what it
 # refuses:
@@ -85,8 +85,8 @@
 #   register it from again; register it from a file, as the directory
 #   readers of caisson-core do;
 # - a file outside the Nix store, which is not in the sandbox; evaluate
-#   the caisson top as a flake, whose files Nix copies to the store, or
-#   move the file into a source the caisson top pins;
+#   the top configuration as a flake, whose files Nix copies to the store, or
+#   move the file into a source the top configuration pins;
 # - a file in the working tree of the root that the root's store copy
 #   does not hold, such as a file git does not track; track it in git;
 # - a source directory that a derivation built, which no copy of a
@@ -94,7 +94,7 @@
 #   `lib.caisson-core.mkSourceDir`;
 # - a `defaultEcosystemSrc` that returns a source that is none of the
 #   dependencies of the library;
-# - a project with no `outPath`, such as the caisson top that
+# - a project with no `outPath`, such as the top configuration that
 #   `import dependencies.<name>` returns; select the project from the
 #   dependencies of a flake pin reader (`pins.flake` or
 #   `pins.flake-compat`), which hands over the flake with its source
@@ -169,7 +169,7 @@
           # A file as the sandbox names it: a string that carries the
           # store path holding the file as its context, so the
           # derivation that writes the string depends on that store path.
-          # A file inside the root of the caisson top is named under the
+          # A file inside the root of the top configuration is named under the
           # store path of the root. A file inside the working tree of the
           # root is named at the same position under the store path of
           # the root, as mkLib states a pin directory inside it, and a
@@ -240,8 +240,8 @@
               throw ''
                 caisson.nix-unit: ${what} runs nix-unit in the build sandbox, which holds only files in
                 the Nix store, and ${entry} is the file `${string}`, outside the store.
-                Evaluate the caisson top as a flake, whose files Nix copies to the store, or
-                move the file into a source the caisson top pins.
+                Evaluate the top configuration as a flake, whose files Nix copies to the store, or
+                move the file into a source the top configuration pins.
               '';
 
           isFlakeSource = source: builtins.isAttrs source && (source._type or null) == "flake";
@@ -671,10 +671,10 @@
               throw ''
                 caisson.nix-unit: ${what} runs nix-unit in the build sandbox over the library composed
                 again from its record. The project `${builtins.head projectsWithoutSource}` is a value with
-                no `outPath`, not a source tree. The caisson top that `import dependencies.<name>`
+                no `outPath`, not a source tree. The top configuration that `import dependencies.<name>`
                 returns is such a value. The sandbox evaluates each project again from its
-                source tree, as a flake or as the tree itself. It cannot evaluate a caisson
-                top that fetches the sources it pins. Select the project from the dependencies
+                source tree, as a flake or as the tree itself. It cannot evaluate a top
+                configuration that fetches the sources it pins. Select the project from the dependencies
                 of a flake pin reader (`pins.flake` or `pins.flake-compat`), which hands over
                 the flake with its source tree.
               ''
@@ -761,7 +761,7 @@
           : The configuration's module. When null, the configuration
             registered under its name in `configs/nix-unit`. A
             configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none.
@@ -834,7 +834,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.nix-unit.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further

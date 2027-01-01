@@ -52,7 +52,7 @@ sandboxed test harnesses, which receive every source tree as an argument)
 inject the same names beside `self`.
 
 The `framework` overlay publishes, under `lib.caisson`, the names a
-caisson top calls: `mkLib`, the directory readers and the registries
+top configuration calls: `mkLib`, the directory readers and the registries
 of caisson-core, the pin readers, the root readers (`roots`), and
 `conventions`. `conventions path` gives the arguments of a `mkLib`
 call that the layout settles for the tree at `path`: the

@@ -5,7 +5,7 @@
 # as `lib.hm`, and evaluates the class over the composed library with
 # home-manager's module list. A home-manager configuration is
 # evaluated per system, once for each system its parent evaluates its
-# children for, on the package set selected there, and a caisson top publishes it
+# children for, on the package set selected there, and a top configuration publishes it
 # under `homeConfigurations`.
 #
 # A NixOS configuration can declare a home-manager configuration. The modules for such a home-manager
@@ -262,7 +262,7 @@
 
           # The user of a home-manager configuration is the name it is
           # declared under, unless a module of the home-manager
-          # configuration names another. A caisson top is
+          # configuration names another. A top configuration is
           # declared under no name: the name it holds is the name of
           # the composition.
           declaredUnderAName = name != null && (manifest.parent.parent.type or "lib") != "lib";
@@ -1045,7 +1045,7 @@
       integration = selection.mkIntegration {
         name = "home-manager";
         class = "homeManager";
-        # A home-manager configuration that is a caisson top, as the
+        # A home-manager configuration that is a top configuration, as the
         # home-manager CLI evaluates it: the evaluated home-manager
         # configuration, with its `activationPackage`. Where the
         # composition declares several systems, it is the evaluated
@@ -1058,7 +1058,7 @@
           home-manager evaluator, the modules under `modules` in its
           home-manager source. A home-manager configuration is declared
           under `caisson.children.home-manager.<name>` in a module in
-          any configuration, or finalized as a caisson top.
+          any configuration, or finalized as a top configuration.
 
           A home-manager configuration is evaluated per system, once for
           each system that its parent evaluates its children for. Nested
@@ -1068,8 +1068,8 @@
           in a configuration evaluated once that states its `system`, it
           is evaluated for that system. Nested in any other configuration
           evaluated once, such as a structural configuration or the
-          caisson top, it is evaluated for the systems in force there.
-          In the caisson top, those are the `systems` given to `mkLib`.
+          top configuration, it is evaluated for the systems in force there.
+          In the top configuration, those are the `systems` given to `mkLib`.
           A configuration above it lists other systems with
           `caisson.forChildren.systems`. The list applies to the
           configurations nested in that configuration, down to the first
@@ -1127,7 +1127,7 @@
           : The home-manager configuration's module. When it is
             null, the configuration registered under its name. A
             configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none. Further
@@ -1235,7 +1235,7 @@
             # absent, the configuration registered under its name
             # (`lib.caisson.configs.home-manager.<name>`). A
             # configuration with nothing registered under its name is
-            # refused. A caisson top whose `mkLib` call passes no `name`
+            # refused. A top configuration whose `mkLib` call passes no `name`
             # is not refused when nothing is registered for the
             # integration, and has no config module. Pass
             # `configModule = { };` for none.

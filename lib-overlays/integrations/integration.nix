@@ -631,7 +631,7 @@ in
   # `lib.caisson.<name>.mkConfiguration` returns and holds the
   # finished manifest, `caisson.exported.<name>`, which selects
   # those that it exports to its parent, and `caisson.exportNote.<name>`,
-  # a sentence the caisson top records in the export record for
+  # a sentence the top configuration records in the export record for
   # them. A configuration gets its name and
   # its parent from where it is declared, so the option finalizes
   # each entry when it is forced, with its attribute name, such as
@@ -766,7 +766,7 @@ in
         description = ''
           This selector chooses which of the configurations declared
           under `caisson.children.${name}` this configuration passes up
-          to its parent, and so which ones the caisson top publishes.
+          to its parent, and so which ones the top configuration publishes.
           Each integration has such a selector,
           `caisson.exported.<integration>`.
 
@@ -776,11 +776,11 @@ in
           that shares a name with a declared configuration but belongs
           to another integration or is nested elsewhere. A child
           configuration exports, in turn, the configurations nested in
-          it that its selectors choose. The caisson top therefore
+          it that its selectors choose. The top configuration therefore
           receives the configurations nested however deep without any
           further declaration. A child configuration has the same
-          registries as the caisson top, and it exports none of their entries to its
-          parent. The registry selectors in the caisson top,
+          registries as the top configuration, and it exports none of their entries to its
+          parent. The registry selectors in the top configuration,
           `caisson.modules.<class>.exported`,
           `caisson.libOverlays.exported`,
           `caisson.pkgOverlays.exported`,
@@ -788,17 +788,17 @@ in
           `caisson.sourceDirs.exported`, decide which entries the
           project exports. A selector or an `export.enabled` set in a
           child configuration has no effect on what the project exports.
-          The caisson top gathers checks from the manifest of each
+          The top configuration gathers checks from the manifest of each
           configuration nested in it other than a package config, a
           deferred configuration, or a configuration nested in a
           deferred configuration.
 
           The selected configurations are exported to the parent, each
-          with its path. The caisson top publishes them in its
+          with its path. The top configuration publishes them in its
           `configurations` output, as `configurations.<integration>.<name>`,
           with names made from the paths. The `configurations` output
           holds configurations by integration and name, as the `modules`
-          output holds modules by class and name. The caisson top then
+          output holds modules by class and name. The top configuration then
           derives a compatibility output from `configurations` for each
           integration that declares one, such as `nixosConfigurations`,
           where `nixos-rebuild` looks for configurations. Each value in a compatibility
@@ -819,14 +819,14 @@ in
           ```
 
           publishes `configurations.nixos.laptop` from a flake-parts or
-          structural caisson top, and `nixosConfigurations.laptop` as the
+          structural top configuration, and `nixosConfigurations.laptop` as the
           same value. The selector decides what both outputs hold. No
-          other selector applies to configurations, since the caisson
-          top's outputs are the only place a configuration is published.
+          other selector applies to configurations, since the outputs of the
+          top configuration are the only place a configuration is published.
           A name that no other configuration of the integration has is
           published as it is. Names that collide gain the
           segments that tell them apart, from the segment nearest the
-          caisson top: `host-1` declared in the structural configurations
+          top configuration: `host-1` declared in the structural configurations
           `a` and `b` is published as `a/host-1` and `b/host-1`, and a
           configuration evaluated for more than one system as
           `x86_64-linux/laptop` and `aarch64-linux/laptop`.
@@ -853,14 +853,14 @@ in
           `caisson.exported.treefmt-nix = cs: { inherit (cs) formatter; };`
           chooses the treefmt-nix configuration that `formatter` holds.
 
-          The caisson top records what it published in the export
+          The top configuration records what it published in the export
           record. The export record is the `exportRecord` attribute in
-          the manifest that the caisson top publishes as
+          the manifest that the top configuration publishes as
           `caisson.manifest`, and it is keyed as the outputs are. The
           entry for a name in `configurations` holds:
 
           - the path to the configuration, as attribute names from the
-            caisson top down;
+            top configuration down;
           - the sentences that say how the name was formed;
           - the positions of the code that made the name, including the
             file that defines this selector when it is not left as its
@@ -888,7 +888,7 @@ in
           does to the configurations it exports.
 
           It is for a selector that does more than export every
-          configuration unchanged. The caisson top adds it to the notes
+          configuration unchanged. The top configuration adds it to the notes
           in the export record entry for each name in `configurations`
           published from those configurations, after the notes from
           their child configurations:

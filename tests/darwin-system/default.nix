@@ -9,7 +9,7 @@
 # The composition is for aarch64-darwin, with a package config whose set
 # there is nixpkgs for aarch64-darwin, and with nixpkgs, nix-darwin,
 # home-manager, hjem and nvf declared as its ecosystems. A structural
-# caisson top declares the nix-darwin configuration `probe` from `baseModule`,
+# top configuration declares the nix-darwin configuration `probe` from `baseModule`,
 # and the nix-darwin configuration `family`. `family` is `baseModule`
 # with a home-manager configuration and a hjem configuration for the
 # user `probe` nested in it. Evaluating them needs no Mac: the package
@@ -94,7 +94,7 @@ let
     packages = [ pkgs.hello ];
   };
 
-  # A hjem configuration that is a caisson top, applied with
+  # A hjem configuration that is a top configuration, applied with
   # `hjem standalone switch`, in a version. The hjem configuration
   # declares the nvf configuration `standalone-editor`. The Neovim of v2 also
   # has `vim`. It is for the user `runner`, the user of the macOS runner
@@ -117,7 +117,7 @@ let
     }).caisson.manifest;
   standaloneHjem = standaloneHjemOf "v1";
 
-  # A caisson top holding a nix-darwin configuration for the runner of the
+  # A top configuration holding a nix-darwin configuration for the runner of the
   # workflow, which activates it there, in a version. The nix-darwin
   # configuration declares the nvf configuration `editor`, a profile of
   # the system, a home-manager configuration for `runner`, the account

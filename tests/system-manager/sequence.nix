@@ -97,7 +97,7 @@ let
         };
     };
 
-  # The caisson top holding the system-manager configuration `box` in a version.
+  # The top configuration holding the system-manager configuration `box` in a version.
   topOf =
     version:
     lib.caisson.structural.mkTopConfiguration {

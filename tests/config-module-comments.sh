@@ -3,11 +3,11 @@
 #
 # Fails when a comment that says what a null or absent `configModule`
 # takes does not say that a configuration with nothing registered
-# under its name is refused, or does not name the caisson top that is
+# under its name is refused, or does not name the top configuration that is
 # not refused. A configuration given no `configModule` takes the
 # configuration registered under its name, and is refused when
 # nothing is registered there, unless it passes `configModule = { };`.
-# A caisson top whose `mkLib` call passes no `name` is not refused
+# A top configuration whose `mkLib` call passes no `name` is not refused
 # when nothing is registered for its integration, and has no config
 # module.
 #
@@ -20,7 +20,7 @@
 # "the configuration registered under" or "the config module is the
 # configuration registered under", is a `configModule` comment. It
 # and the 400 characters after it must contain "nothing registered
-# under its name is refused. A caisson top whose `mkLib` call passes
+# under its name is refused. A top configuration whose `mkLib` call passes
 # no `name` is not refused when nothing is registered for the
 # integration, and has no config module". A file that declares
 # `configModule ? null` must hold one such comment or more. Two files
@@ -50,8 +50,8 @@ for file in lib-overlays/*/default.nix; do
         while (match(rest, pattern)) {
           found++
           window = substr(rest, RSTART, RLENGTH + 400)
-          if (index(window, "nothing registered under its name is refused. A caisson top whose `mkLib` call passes no `name` is not refused when nothing is registered for the integration, and has no config module") == 0) {
-            printf "%s: a `configModule` comment does not say that a configuration with nothing registered is refused, and that a caisson top with no name is not: %s\n", file, substr(window, 1, 160)
+          if (index(window, "nothing registered under its name is refused. A top configuration whose `mkLib` call passes no `name` is not refused when nothing is registered for the integration, and has no config module") == 0) {
+            printf "%s: a `configModule` comment does not say that a configuration with nothing registered is refused, and that a top configuration with no name is not: %s\n", file, substr(window, 1, 160)
           }
           rest = substr(rest, RSTART + RLENGTH)
         }
@@ -68,7 +68,7 @@ for file in lib-overlays/*/default.nix; do
 done
 
 if [ "$failures" -ne 0 ]; then
-  echo "config-module-comments: $failures file(s) have a configModule comment that does not say a configuration with nothing registered is refused, and that a caisson top with no name is not"
+  echo "config-module-comments: $failures file(s) have a configModule comment that does not say a configuration with nothing registered is refused, and that a top configuration with no name is not"
   exit 1
 fi
-echo "config-module-comments: every configModule comment says a configuration with nothing registered is refused, and that a caisson top with no name is not"
+echo "config-module-comments: every configModule comment says a configuration with nothing registered is refused, and that a top configuration with no name is not"

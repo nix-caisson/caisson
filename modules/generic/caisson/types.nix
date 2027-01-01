@@ -157,7 +157,7 @@ in
   # name that the configuration already has: a default check of its
   # integration, or, under `perSystem` in flake-parts, the entry of the
   # same name in `checks`. An entry with a `top` declares the checks of
-  # a test caisson top under `<name>-`.
+  # a test top configuration under `<name>-`.
   check = lib.types.submodule {
     options = {
       derivation = lib.mkOption {
@@ -184,22 +184,22 @@ in
           }
         '';
         description = ''
-          A test caisson top, as a flake that `lib.caisson.callConsumerFlake`
+          A test top configuration, as a flake that `lib.caisson.callConsumerFlake`
           evaluates from source returns it, or any value with a `checks`
           output. Each check in that output for this evaluation result's
           system is a check here, named `<name>-<check>`, where `<name>`
-          is the name of this entry. When the value is a caisson top, its
+          is the name of this entry. When the value is a top configuration, its
           `caisson.manifest.checkRecord` gives each check its category and
           its description, and the check record of the configuration that
           declares this entry keeps that record entry under `top`. Where
           this entry is enabled, the categories that its
           `caisson.manifest.checkCategories` records are declared for
-          every check that the caisson top above gathers, as this
+          every check that the top configuration above gathers, as this
           configuration's categories are. This entry's `category` and
           `description`, where they are given, apply to every check in
-          the test caisson top, and a check that neither names falls in
+          the test top configuration, and a check that neither names falls in
           the category `build`. An entry with a `top` sets no
-          `derivation`. A test caisson top that has no `checks`, whose
+          `derivation`. A test top configuration that has no `checks`, whose
           `checks` are not an attribute set, or whose checks for the
           system throw when they are forced or are not an attribute set,
           gives a single check named `<name>`, which fails with that
@@ -260,7 +260,7 @@ in
           fixed-output derivation, the kind of derivation that Nix lets
           use the network, and its output is a pass marker.
           `lib.caisson.mkVolatileCheck` builds it from the program the
-          check runs. The check record of a caisson top refuses a check
+          check runs. The check record of a top configuration refuses a check
           in a volatile category, when its `volatile` field is forced, if
           the `drvAttrs` of its derivation declare no `outputHash`.
         '';
@@ -282,7 +282,7 @@ in
         description = ''
           The function that says whether the stage selects a check. It
           receives an entry of the check record, `checkRecord` in the
-          caisson top's manifest, and returns true for a check the stage
+          top configuration's manifest, and returns true for a check the stage
           selects.
         '';
       };

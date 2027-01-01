@@ -4,8 +4,8 @@
 # default selector of `caisson.libOverlays.exported` gives, the
 # modules listed below, and none of the eval data directories, which
 # hold the pins that only the checks of caisson use. The flake-parts
-# caisson top and the structural caisson top each import this module,
-# since the registry selectors of the caisson top decide what a project
+# top configuration and the structural top configuration each import this module,
+# since the registry selectors of the top configuration decide what a project
 # exports.
 {
 

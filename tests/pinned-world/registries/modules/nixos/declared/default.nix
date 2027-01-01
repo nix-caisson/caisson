@@ -4,7 +4,7 @@
 # the core module of caisson for the nixos class, which declares the
 # option. A flake that lists caisson in `projects` reads that module
 # from the registry as `caisson/core`. The check `registries` of a
-# caisson top whose NixOS configuration selects this module passes.
+# top configuration whose NixOS configuration selects this module passes.
 { closure-lib, ... }:
 { ... }:
 {

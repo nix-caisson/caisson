@@ -87,7 +87,7 @@ in
       every check of the configuration through it. These are the
       default checks that `checks` returns, the checks in
       `caisson.checks`, the checks under `perSystem`, the `registries`
-      check of a caisson top, the checks of a test caisson top, and
+      check of a top configuration, the checks of a test top configuration, and
       the `evaluation` check. A misspelled option, a failed assertion,
       or a refused argument then fails every check the configuration
       has. The check names are evaluated without the check. An integration
@@ -100,9 +100,9 @@ in
       option then decide. caisson evaluates the options under `caisson` in
       each configuration of that integration with the check on. A
       refusal or a misspelled option in any such configuration fails
-      every output of the caisson top it is nested in, unless the
+      every output of the top configuration it is nested in, unless the
       configuration is a deferred configuration or is nested in a
-      deferred configuration, which the caisson top does not evaluate.
+      deferred configuration, which the top configuration does not evaluate.
     - `modules` is the list of modules that the evaluator received, in
       that order. The builder records a `declaration` event in the
       manifest history for each element (see
@@ -220,7 +220,7 @@ in
     - `root` is the `root` given to `mkLib`, null where the
       composition has none.
 
-    For a caisson top, `name` is the `name` given to `mkLib`, null
+    For a top configuration, `name` is the `name` given to `mkLib`, null
     where `mkLib` is given none. The check names that `checks` returns
     are computed from `system`, `name`, and `root`, or from names that the
     configuration modules declare, such as flake packages. A
@@ -237,7 +237,7 @@ in
     is refused. A configuration with no system declares it for each
     system in force where it is declared.
 
-    A caisson top's default checks are the `registries` check, the
+    A top configuration's default checks are the `registries` check, the
     checks over the root (see
     [`rootChecksOf`](lib-caisson-integrations.md#lib.caisson.integrations.rootChecksOf)),
     and the default checks that its integration's `checks` returns. A
@@ -248,7 +248,7 @@ in
     The record writes two code positions for a default check: the
     position where the integration passes `checks`, and the position
     of the definition in the parent that declares the configuration.
-    A caisson top has no parent configuration, so the record writes
+    A top configuration has no parent configuration, so the record writes
     the first position alone for its default checks. The manifest
     records the configuration's checks in `checks`, by system and then
     name, each with its `derivation`, `category`, `description`, `enable`, `refusal`,
@@ -259,7 +259,7 @@ in
     `exportsTo` says how the configuration is published, and the
     builder records it on the manifest, with `exportsToPosition`, the
     file and line number where the integration wrote it. `value` takes
-    the configuration manifest and returns what a caisson top
+    the configuration manifest and returns what a top configuration
     publishes for it in the `configurations` output, as
     `configurations.<integration>.<name>`.
 
@@ -271,7 +271,7 @@ in
 
     `upstream` is the integration's upstream mapping. It names the
     compatibility output, which is the output where the ecosystem's
-    tools look for the integration's configurations. A caisson top
+    tools look for the integration's configurations. A top configuration
     derives that output from `configurations.<integration>`. The
     mapping is the only place an integration names its compatibility
     output. `attrset` is the output attribute set. The NixOS
@@ -290,12 +290,12 @@ in
     to export.
 
     `rootChecks`, in a mapping with `single`, gives checks over the
-    caisson top's root (`mkLib`'s `root`). Its arguments are the
+    top configuration's root (`mkLib`'s `root`). Its arguments are the
     manifest of the configuration that the output takes, that
     configuration's value, the root, and the system. It returns checks
-    by name, each a check as `checks` returns them. A caisson top that
-    has a root declares these checks beside `registries`. A caisson
-    top with no root, or with no configuration for the output, has
+    by name, each a check as `checks` returns them. A top configuration that
+    has a root declares these checks beside `registries`. A top
+    configuration with no root, or with no configuration for the output, has
     none of them. Where the output refuses its configurations, each of
     these checks fails with that refusal. The check names are computed
     without evaluating the configuration. The treefmt-nix integration
@@ -757,14 +757,16 @@ in
               checks = checksOf given.manifest;
             };
 
-          what = "the ${type} configuration ${
-            if given.manifest ? name then "`${toString given.manifest.name}`" else "at the caisson top"
-          }";
+          what =
+            if given.manifest ? name then
+              "the ${type} configuration `${toString given.manifest.name}`"
+            else
+              "the ${type} top configuration";
 
           # The configuration that declares this configuration: the
           # parent, or, for an evaluation result of a configuration
           # evaluated per system, the parent of its system. Null for
-          # a caisson top, whose parent is the manifest of the lib.
+          # a top configuration, whose parent is the manifest of the lib.
           declaring =
             let
               parent = given.manifest.parent or null;
@@ -826,13 +828,13 @@ in
           # The checks of the configuration for a system, from the
           # declarations of its modules: the default checks of the
           # integration for that system, the check `registries` at a
-          # caisson top, the checks the modules declare, and, where
+          # top configuration, the checks the modules declare, and, where
           # none of those is enabled, the check `evaluation`. caisson
           # calls `checks` with the outputs, the system, the package
           # sets for that system, by the name of the package config,
           # as `pkgSets`, the set the selection of the configuration
           # picks of them as `pkgs`, the name of the configuration as
-          # `name`, and the root of the caisson top as `root`.
+          # `name`, and the root of the top configuration as `root`.
           checksFor =
             system:
             let
@@ -875,7 +877,7 @@ in
             );
 
           # The check `registries` and the checks over the root
-          # (`rootChecksOf`) for a system at a caisson top, each as
+          # (`rootChecksOf`) for a system of a top configuration, each as
           # `{ source; checks; }`, and nothing in a configuration nested
           # in it.
           ofTopFor =
@@ -883,14 +885,14 @@ in
             if declaring == null then
               [
                 {
-                  source = "the check that every caisson top carries";
+                  source = "the check that every top configuration carries";
                   checks = registriesCheckOf {
                     inherit system;
                     inherit (given) manifest;
                   };
                 }
                 {
-                  source = "a check over the root of the caisson top (`rootChecksOf`)";
+                  source = "a check over the root of the top configuration (`rootChecksOf`)";
                   checks = rootChecksOf {
                     entries = outputs.exports.configurations or [ ];
                     inherit system;
@@ -1059,8 +1061,8 @@ in
           };
 
           # The checks of a system on which the configuration
-          # declares no check: the check `registries` at a caisson
-          # top, and the check `evaluation` elsewhere.
+          # declares no check: the check `registries` in a top
+          # configuration, and the check `evaluation` elsewhere.
           undeclaredChecksFor = system: listChecks system (defaultsFor system (ofTopFor system)) { };
 
           # The declarations of `caisson.checks` of an evaluation
@@ -1149,12 +1151,12 @@ in
               };
 
           # The categories the modules declare, by name. In a
-          # configuration nested in the caisson top, an entry whose
+          # configuration nested in the top configuration, an entry whose
           # `description` or `volatile` the module system refuses
           # to evaluate, such as an entry that defines a field that does
           # not exist, has `unreadable` set, and its `description`
           # and `volatile` fail with that error (`categoriesUnion`).
-          # In a caisson top, such an entry fails each check of its
+          # In a top configuration, such an entry fails each check of its
           # category.
           categoriesHere = builtins.mapAttrs (
             name: category:
@@ -1176,10 +1178,10 @@ in
               }
           ) config.caisson.checkCategories;
 
-          # The categories that the test caisson tops of the enabled
+          # The categories that the test top configurations of the enabled
           # entries of `caisson.checks` with a `top` declare, each
           # set of them as its `caisson.manifest.checkCategories`
-          # records it. A test caisson top whose manifest records no
+          # records it. A test top configuration whose manifest records no
           # categories, or whose manifest throws when it is forced,
           # declares none here.
           categoriesOfTops =

@@ -19,15 +19,15 @@ let
 in
 {
   /**
-    Whether a manifest describes a caisson top.
+    Whether a manifest describes a top configuration.
 
-    `isCaissonTop manifest` is true when `manifest` describes a caisson
-    top, or an evaluation result of a caisson top evaluated per system:
+    `isCaissonTop manifest` is true when `manifest` describes a top
+    configuration, or an evaluation result of a top configuration evaluated per system:
     a configuration with no configuration above it. Its parent is null
     or the library manifest, or a system node whose parent is one of
     those. The deferring functions, such as
     [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck),
-    give a caisson top the evaluation with the check on, and the
+    give a top configuration the evaluation with the check on, and the
     structural integration calls it as well.
 
     # Inputs
@@ -90,7 +90,7 @@ in
     `class`, `extendModules`, `type`, and `graph` is forced after
     `evaluation`'s check passes. A package set selection that fails
     then fails each value taken from it, and not the listing. `confirm`
-    is as `deferOptionCheck` returns it. A caisson top gets
+    is as `deferOptionCheck` returns it. A top configuration gets
     `deferOptionCheck manifest evaluation`, which does not evaluate
     `unchecked`.
 
@@ -318,8 +318,8 @@ in
   #
   # This keeps a misspelled option or a failed assertion confined
   # to its configuration. An error in the structure of the
-  # configuration tree fails every output of the caisson top. The
-  # output names of a caisson top include the outputs of the
+  # configuration tree fails every output of the top configuration. The
+  # output names of a top configuration include the outputs of the
   # configurations nested in it, and Nix needs every name of an
   # attribute set before it returns any of them. A missing import or
   # a missing file is such an error. A refused
@@ -364,15 +364,15 @@ in
   # (`mkModuleConfiguration`). So does the `ecosystemSrc` of a
   # home-manager configuration that names a home-manager other than
   # the declared one, which the account of its source carries as its
-  # refusal. A caisson top with no name, with configurations
+  # refusal. A top configuration with no name, with configurations
   # registered for its integration, is refused (`configModuleOf`),
-  # and so fails every output, as every refusal of a caisson top does. A configuration
+  # and so fails every output, as every refusal of a top configuration does. A configuration
   # of one integration declared under another (`configurationTypeOf`)
   # is a structure error, and so is a colmena hive whose nodes cannot
   # be evaluated, and a NixOps4 member that is both a resource and a
   # composite.
   #
-  # A caisson top has nothing beside it to keep from failing, since
+  # A top configuration has nothing beside it to keep from failing, since
   # every output is taken from it, so the evaluation of a top configuration
   # is returned as it is and evaluated once.
 
@@ -410,7 +410,7 @@ in
       the evaluation with the check off.
 
     These are what `evaluate` in `mkModuleConfiguration` returns. For
-    a caisson top, `deferOptionCheck` returns the evaluation with the
+    a top configuration, `deferOptionCheck` returns the evaluation with the
     check on. `deferOptionCheck manifest` is
     `deferOptionCheckFollowing manifest (_: [ ])`.
 
@@ -454,7 +454,7 @@ in
     the outputs they define are evaluated where one of them defines an
     option that does not exist. Each attribute in `value`, and the
     argument to `confirm`, is forced after each of their checks passes
-    in `evaluation`. A caisson top is evaluated with the check on, and
+    in `evaluation`. A top configuration is evaluated with the check on, and
     evaluates them with their check.
 
     # Inputs

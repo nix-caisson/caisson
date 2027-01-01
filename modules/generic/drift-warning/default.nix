@@ -33,7 +33,7 @@
       nemacs configuration declares it when it imports the `default`
       module of its class.
 
-      The standalone activation is the activation a caisson top
+      The standalone activation is the activation a top configuration
       publishes, which `home-manager switch` runs for a home-manager
       configuration. Its check for that difference is the drift check.
       The activation that a configuration above runs when that

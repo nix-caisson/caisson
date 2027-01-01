@@ -228,12 +228,12 @@ in
     With `optional`, a configuration with nothing registered under its
     name has no config module, and the function returns null. The
     structural integration passes `optional` for a nested
-    configuration, and for a caisson top with nothing registered for
+    configuration, and for a top configuration with nothing registered for
     the integration. The nixpkgs package config `default` passes it
     too. A configuration declared with no config module passes
     `configModule = { };`.
 
-    A caisson top whose `mkLib` call passes no `name` has no name.
+    A top configuration whose `mkLib` call passes no `name` has no name.
     With nothing registered for its integration, as in a project that
     only registers modules, it has no config module, and the function
     returns null.
@@ -249,7 +249,7 @@ in
       that declare each other's configurations are refused the same
       way. This refusal applies with `optional` too, and the message
       names the configuration above.
-    - A caisson top with no name, where something is registered for
+    - A top configuration with no name, where something is registered for
       the integration and `optional` is not set. The message lists the
       registered configurations.
     - A configuration with nothing registered under its name, where
@@ -281,7 +281,7 @@ in
 
     `name` (Null | String; _required_)
 
-    : The configuration name, or null for a caisson top whose `mkLib`
+    : The configuration name, or null for a top configuration whose `mkLib`
       call passes no `name`.
 
     `configModule` (Null | Module; default `null`)
@@ -378,12 +378,12 @@ in
         null
       else
         refusalModule ''
-          caisson: the ${integration} configuration at the caisson top has no name, since the mkLib call
+          caisson: the ${integration} top configuration has no name, since the mkLib call
           passes no `name`, and it is given no `configModule`. The configurations
           registered for ${integration} are ${builtins.concatStringsSep ", " names}.
           Set `name` in the mkLib call to the name of the configuration registered
-          as the caisson top, pass the module as `configModule`, or pass
-          `configModule = { };` to declare the caisson top with no config module.
+          as the top configuration, pass the module as `configModule`, or pass
+          `configModule = { };` to declare the top configuration with no config module.
         ''
     else if registered ? ${name} then
       if takenAbove == null then
@@ -393,7 +393,12 @@ in
           caisson: the ${integration} configuration `${name}` at ${showNamePath (final.caisson-core.namePathOf manifest)}
           is given no `configModule`, and the configuration registered under its name,
           at configs/${integration}/${name}, is the file of the ${takenAbove.type} configuration `${name}`
-          it is nested in, at ${showNamePath (final.caisson-core.namePathOf takenAbove)}. The file of a configuration is not
+          it is nested in, ${
+            if final.caisson-core.namePathOf takenAbove == [ ] then
+              "the top configuration"
+            else
+              "at ${showNamePath (final.caisson-core.namePathOf takenAbove)}"
+          }. The file of a configuration is not
           available to the configurations nested inside it, so that a configuration
           does not nest itself without end.
           Declare the nested configuration under another name, or pass its module as `configModule`.
@@ -719,7 +724,7 @@ in
       levelOf =
         entry:
         if (entry.level or [ ]) == [ ] then
-          "the caisson top"
+          "the top configuration"
         else
           "the configuration `${showPath entry.level}`";
       fileOf =
@@ -813,7 +818,7 @@ in
       levelOf =
         entry:
         if (entry.level or [ ]) == [ ] then
-          "the caisson top"
+          "the top configuration"
         else
           "the configuration `${showPath entry.level}`";
       fileOf =
@@ -954,7 +959,7 @@ in
       direct children of the class. Where the parent is a structural
       configuration, the configurations above it add such entries too,
       up to and including the first that is not structural, or up to
-      the caisson top. Their entries come before the parent's entries,
+      the top configuration. Their entries come before the parent's entries,
       with the entries of the configuration furthest up first. Each of
       these entries has the name path, the file, and the project as
       well, and `direct = true`. Only the entries from

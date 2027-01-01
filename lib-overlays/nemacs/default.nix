@@ -24,7 +24,7 @@
 # `activate` of the profile described next on its own, which checks for
 # drift against the configurations above, and `profile` says where that
 # profile is. nemacs defines no flake output, so caisson publishes the
-# configuration under no other output attribute set. A caisson top is
+# configuration under no other output attribute set. A top configuration is
 # the evaluated configuration with the same `activationPackage` and
 # `profile`.
 #
@@ -232,7 +232,7 @@
           The result is a configuration, called with `{ name, parent }`.
           The configuration that declares it under
           `caisson.children.nemacs.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top. The
+          `mkTopConfiguration` finalizes it in a top configuration. The
           integration resolves no ecosystem source.
 
           # Inputs
@@ -244,7 +244,7 @@
           : The configuration's module. When null, the configuration
             registered under its name in `configs/nemacs`. A
             configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none.
@@ -315,7 +315,7 @@
             # registered under the configuration's name
             # (`lib.caisson.configs.nemacs.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further

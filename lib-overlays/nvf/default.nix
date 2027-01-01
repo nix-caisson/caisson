@@ -17,7 +17,7 @@
 # `neovimConfiguration` returns. A configuration is published as
 # `configurations.nvf.<name>`, in the shape `neovimConfiguration`
 # returns, `neovim`, `config` and `options`, with `activationPackage` and
-# `profile` beside them, as a caisson top is. nvf defines no flake
+# `profile` beside them, as a top configuration is. nvf defines no flake
 # output, so caisson publishes the configuration under no other output
 # attribute set.
 #
@@ -266,7 +266,7 @@
           The result is a configuration, called with `{ name, parent }`.
           The configuration that declares it under
           `caisson.children.nvf.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top.
+          `mkTopConfiguration` finalizes it in a top configuration.
 
           # Inputs
 
@@ -276,8 +276,8 @@
 
           : The configuration's module. When null, the configuration
             registered under its name in `configs/nvf`. A configuration
-            with nothing registered under its name is refused. A caisson
-            top whose `mkLib` call passes no `name` is not refused when
+            with nothing registered under its name is refused. A top
+            configuration whose `mkLib` call passes no `name` is not refused when
             nothing is registered for the integration, and has no config
             module. Pass `configModule = { };` for none.
 
@@ -353,7 +353,7 @@
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
             # (`lib.caisson.configs.nvf.<name>`). A configuration with
-            # nothing registered under its name is refused. A caisson top
+            # nothing registered under its name is refused. A top configuration
             # whose `mkLib` call passes no `name` is not refused when
             # nothing is registered for the integration, and has no
             # config module. Pass `configModule = { };` for none.

@@ -8,7 +8,7 @@
 # `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
 # set for the current system, called by an expression with `system` or
 # `localSystem` and by a command that evaluates a file; and the
-# source-info names of the `self` of a flake-parts caisson top against
+# source-info names of the `self` of a flake-parts top configuration against
 # those Nix gives a git flake, clean and dirty, and a path flake; the
 # root of a flake that passes its `self` to `roots.flake`; the refusal
 # of the default.nix of caisson for a lock it cannot resolve; and
@@ -151,7 +151,7 @@ NIX_CONFIG="extra-experimental-features = flakes" holds \
   "roots.flake of the inputs of a dirty git flake is dirty" \
   "($rootOfInputs) (root: root.dirty && root.dirtyRev != null && root.rev == null)"
 
-# A flake-parts caisson top that passes its `self` to `roots.flake` in
+# A flake-parts top configuration that passes its `self` to `roots.flake` in
 # place of its `inputs`, so its outputs come from a `mkLib` call whose
 # root is `roots.flake self ./.`. Its library evaluates, since `mkLib`
 # reads the root's `path` alone while it computes the outputs, and
@@ -324,7 +324,7 @@ holds "roots.git below the top-level directory of a dirty working tree is marked
      && r.revCount == null && r.submodules == false
      && builtins.readFile (r.outPath + \"/file\") == \"two\n\""
 
-# A flakeless caisson top whose root is `roots.git` of its working
+# A flakeless top configuration whose root is `roots.git` of its working
 # tree and whose pins are in that tree, as the default.nix of caisson
 # reads them (`pins.flake-compat ./.`, a flake.lock beside it whose
 # input is a relative path, located and not fetched), and as a project
@@ -363,7 +363,7 @@ NPINS_OVERRIDE_local_repo_v2="$work/local" holds \
      !(pin ? dir) && !pin.workingTreeNamed
      && pin.files == { refs = \"npins/sources.json\"; revisions = \"npins/sources.json\"; }"
 
-# A flakeless caisson top whose root is `roots.git` of its working
+# A flakeless top configuration whose root is `roots.git` of its working
 # tree, with the nix-unit configurations `t` and `u` registered from
 # that tree. The record of `t` names its files at the same positions
 # in the root's store copy. The file of the tests of `u` is not
@@ -567,7 +567,7 @@ else
   failures=$((failures + 1))
 fi
 
-# The `self` of a flake-parts caisson top whose root is `roots.flake`
+# The `self` of a flake-parts top configuration whose root is `roots.flake`
 # of inputs that hold the `self` Nix gives a flake: its source
 # information has the
 # names of the source information Nix gives that flake, for a clean
@@ -602,18 +602,18 @@ selfNamesMatch="flakeRef: let
   in top.names == builtins.attrNames nixSelf.sourceInfo"
 
 NIX_CONFIG="extra-experimental-features = flakes" holds \
-  "the self of a flake-parts caisson top has the source-info names Nix gives a clean git flake" \
+  "the self of a flake-parts top configuration has the source-info names Nix gives a clean git flake" \
   "($selfNamesMatch) \"git+file://$selfFlake\""
 
 NIX_CONFIG="extra-experimental-features = flakes" holds \
-  "the self of a flake-parts caisson top has the source-info names Nix gives a path flake" \
+  "the self of a flake-parts top configuration has the source-info names Nix gives a path flake" \
   "($selfNamesMatch) \"path:$selfFlake\""
 
 printf 'x\n' > "$selfFlake/other"
 git -C "$selfFlake" add other
 
 NIX_CONFIG="extra-experimental-features = flakes" holds \
-  "the self of a flake-parts caisson top has the source-info names Nix gives a dirty git flake" \
+  "the self of a flake-parts top configuration has the source-info names Nix gives a dirty git flake" \
   "($selfNamesMatch) \"git+file://$selfFlake\""
 
 # A copy of the default.nix of caisson beside a lock whose input

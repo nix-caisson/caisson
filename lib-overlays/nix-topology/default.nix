@@ -248,7 +248,7 @@
           The result is a configuration, called with `{ name, parent }`.
           The configuration that declares it under
           `caisson.children.nix-topology.<name>` finalizes it, and
-          `mkTopConfiguration` finalizes it in a caisson top.
+          `mkTopConfiguration` finalizes it in a top configuration.
 
           # Inputs
 
@@ -261,7 +261,7 @@
             `caisson.children.nixos`. When null, the configuration
             registered under its name in `configs/nix-topology`. A
             configuration with nothing registered under its name is
-            refused. A caisson top whose `mkLib` call passes no `name` is
+            refused. A top configuration whose `mkLib` call passes no `name` is
             not refused when nothing is registered for the integration,
             and has no config module. Pass `configModule = { };` for
             none.
@@ -343,7 +343,7 @@
             # configuration registered under the configuration's name
             # (`lib.caisson.configs.nix-topology.<name>`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further

@@ -374,7 +374,7 @@ in
     if type == "lib" then
       if name == null then "the library" else "the library ${name}"
     else
-      "the ${type} configuration ${if name == null then "at the caisson top" else name}${
+      "the ${type} ${if name == null then "top configuration" else "configuration ${name}"}${
         if system == null then "" else " for ${system}"
       }";
 

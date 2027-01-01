@@ -59,7 +59,7 @@ let
         };
     };
 
-  # A caisson top whose root composite `nixops4` has the module `module`.
+  # A top configuration whose root composite `nixops4` has the module `module`.
   topWith =
     module:
     lib.caisson.structural.mkTopConfiguration {
@@ -71,7 +71,7 @@ let
         };
     };
 
-  # A caisson top whose root is an upstream-compatible nixops4 configuration
+  # A top configuration whose root is an upstream-compatible nixops4 configuration
   # made from `modules`.
   upstreamTopWith =
     modules:
@@ -87,7 +87,7 @@ let
         };
     };
 
-  # A caisson top whose root `nixops4`, of the integration
+  # A top configuration whose root `nixops4`, of the integration
   # `integration`, a nixops4 or a native composite root, has the
   # NixOps4 source `src`.
   wrongSourceTop =
@@ -105,7 +105,7 @@ let
     };
 
   # The value of the configuration `inner` of the integration
-  # `integration` whose source is `src`, in a caisson top with no
+  # `integration` whose source is `src`, in a top configuration with no
   # system.
   wrongSourceValue =
     integration: src:
@@ -123,7 +123,7 @@ let
         };
     }).caisson.manifest.children.${integration}.inner.value;
 
-  # The root of a caisson top, finalized with the deploying system alone, as
+  # The root of a top configuration, finalized with the deploying system alone, as
   # `getProviders` finalizes it: every output fails when it is read.
   rootOf =
     top:
@@ -228,7 +228,7 @@ let
   };
 
   # The value of the configuration `box` of the integration
-  # `integration`, in a structural caisson top whose sources of hjem,
+  # `integration`, in a structural top configuration whose sources of hjem,
   # system-manager, and NixOS are the stub sources, with those of
   # `sources` in their place or beside them.
   stubSourceValue =
@@ -241,7 +241,7 @@ let
     )).value;
 
   # The manifest of the configuration `box` that `configuration`
-  # returns from the library of such a caisson top.
+  # returns from the library of such a top configuration.
   stubManifest =
     integration: sources: configuration:
     let
@@ -975,11 +975,11 @@ in
 
   # A check that names a category declared only in a deferred
   # configuration is refused, and the refusal names the deferred
-  # configurations nested in the caisson top, whose categories do not
+  # configurations nested in the top configuration, whose categories do not
   # count. The `message` stands three lines above `value`, so the code
   # that the error shows around `value` leaves the message out.
   undeclaredCategoryNamesDeferredConfigurations = {
-    message = "does not count. The caisson top nests the deferred configuration at children.caisson-nixops4-composite.deploy";
+    message = "does not count. The top configuration nests the deferred configuration at children.caisson-nixops4-composite.deploy";
     # The check `boots` of `inner` names `hardware`, which only the
     # composite `deploy` declares.
     value =
@@ -1038,7 +1038,7 @@ in
   };
 
   # A NixOS configuration with no `nixos` ecosystem source is refused
-  # with a message that names it, in a caisson top whose other NixOS
+  # with a message that names it, in a top configuration whose other NixOS
   # configuration, `good`, selects the stand-in source in
   # tests/unit.
   nixosSourceMissing = {

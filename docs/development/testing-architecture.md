@@ -21,13 +21,13 @@ For commands and test conventions, see [testing.md](./testing.md).
 ## Overview
 
 All checks are declared in the **checks configuration**
-(`configs/flake-parts/checks`), a flake-parts configuration that the caisson top in
+(`configs/flake-parts/checks`), a flake-parts configuration that the top configuration in
 `configs/flake-parts/caisson` declares under
 `caisson.children.flake-parts.checks`. The checks configuration:
 
 1. Adds the development-time dependencies of
    `eval-data-dirs/flake-pins/dev-dependencies` to the dependencies of the
-   caisson top, read by the flake-compat pin reader,
+   top configuration, read by the flake-compat pin reader,
    `lib.caisson.pins.flake-compat`
 2. Evaluates each test and example flake from source with
    `callConsumerFlake`, resolving the flake's declared inputs from a shared
@@ -35,7 +35,7 @@ All checks are declared in the **checks configuration**
 3. Defines the resulting `checks.<system>` attrsets, plus a few inline checks
    and the `eval-weight` check, as its `checks` under `perSystem`
 
-The caisson top gathers the checks of the checks configuration into its
+The top configuration gathers the checks of the checks configuration into its
 `checks` output, so `nix flake check` runs everything the checks configuration
 defines.
 
@@ -51,7 +51,7 @@ heavier dependencies of the checks without adding them to caisson's `flake.nix`.
 
 ### How the extra dependencies load
 
-The caisson top declares the checks configuration with the dependencies of
+The top configuration declares the checks configuration with the dependencies of
 `eval-data-dirs/flake-pins/dev-dependencies`:
 
 ```nix
@@ -72,7 +72,7 @@ evaluation mode, and it stays safe under read-only evaluation
 (`nix flake check --no-build`).
 
 The flake-parts integration adds those dependencies to the dependencies of the
-caisson top, and the `inputs` of the checks configuration hold both. For a name
+top configuration, and the `inputs` of the checks configuration hold both. For a name
 that `flake.lock` pins as well (caisson-core, flake-parts, nixpkgs-lib),
 `inputs` hold the pin of `flake.lock`, and the manifest of the checks
 configuration records the entry of
@@ -82,7 +82,7 @@ That entry still serves the `follows` lines of
 the inputs of that file. So the checks evaluate caisson with the pins every
 flake that uses caisson gets.
 
-The caisson top gathers the checks of the checks configuration whatever its
+The top configuration gathers the checks of the checks configuration whatever its
 `caisson.exported.flake-parts` selector exports. The selector `_: { }` exports
 nothing of the checks configuration, so a flake that lists caisson in
 `projects` uses the exports of caisson without evaluating the checks
@@ -92,8 +92,8 @@ configuration has dependencies that throw when they are forced.
 
 ### Checks configuration module structure
 
-Inside the checks configuration, `inputs` holds the dependencies of the caisson
-top and those of `eval-data-dirs/flake-pins/dev-dependencies`. `self` is the
+Inside the checks configuration, `inputs` holds the dependencies of the top
+configuration and those of `eval-data-dirs/flake-pins/dev-dependencies`. `self` is the
 flake of the checks configuration. The checks refer to caisson's source tree as
 `lib.caisson.root.path`, the `./.` that flake.nix gives the root reader.
 Using it forces nothing of the flake's outputs. Forcing `self` needs the
@@ -111,7 +111,7 @@ to its directory under `tests/`. The checks refer to the other files under
 flake of caisson evaluated from that source tree with `callConsumerFlake` over `inputs`, as a
 flake that lists caisson as an input gets it. The module has a full
 flake-parts evaluation context with its `perSystem`, `imports`, etc. Its
-`containerTests` and `nestedVmTests` outputs are not checks: the caisson top
+`containerTests` and `nestedVmTests` outputs are not checks: the top configuration
 publishes them under the same names, and the workflows build them by name.
 
 ## Evaluating Consumer Flakes with `callConsumerFlake`
@@ -342,7 +342,7 @@ both documentation and regression tests: if the example stops evaluating,
 ## Complete Check Inventory
 
 The checks configuration defines the checks of all test and example flakes in
-its `checks.<system>` attrset, and the caisson top gathers them. `nix flake check` runs:
+its `checks.<system>` attrset, and the top configuration gathers them. `nix flake check` runs:
 
 | Check | Source | What it verifies |
 |---|---|---|
@@ -371,7 +371,7 @@ its `checks.<system>` attrset, and the caisson top gathers them. `nix flake chec
 | `containerTests.x86_64-linux.system-manager-<distribution>`, built by name | `configs/flake-parts/checks` + `tests/system-manager/container.nix` | The same sequences in a container of each distribution of `tests/system-manager/container-distros.nix`; the container needs `auto-allocate-uids`, so the `system-manager-container` job of the check workflow builds each by name |
 | `argument-errors` | `configs/flake-parts/checks` + `tests/argument-errors/` | The argument error of every entry point comes from Nix itself, raised at the call site with no frame of caisson |
 | `deferred-errors` | `configs/flake-parts/checks` + `tests/deferred-errors/` | The errors of deferred configurations and the NixOps4 integrations carry their text: `caisson-deferred: needs <path>` with the member path from the root, and the errors that refuse members or outputs named from outputs, a name declared as composite and resource, a root of the `nixops4` integration that is a resource, and a second root |
-| `impure-evaluation` | `configs/flake-parts/checks` + `tests/impure-evaluation/` | `roots.git` gives the revision or the dirty marks of the git working tree that holds a directory, `pins.npins` fetches each pin under the store name npins gives it and replaces a pin with the local path in `NPINS_OVERRIDE_<name>`, and `lib.caisson.nixpkgs.mkTopPkgSet` gives the set of another system, named by `system` or `localSystem`, where the current system has none, and the `self` of a flake-parts caisson top has the source-info names Nix gives a git flake, clean and dirty, and a path flake |
+| `impure-evaluation` | `configs/flake-parts/checks` + `tests/impure-evaluation/` | `roots.git` gives the revision or the dirty marks of the git working tree that holds a directory, `pins.npins` fetches each pin under the store name npins gives it and replaces a pin with the local path in `NPINS_OVERRIDE_<name>`, and `lib.caisson.nixpkgs.mkTopPkgSet` gives the set of another system, named by `system` or `localSystem`, where the current system has none, and the `self` of a flake-parts top configuration has the source-info names Nix gives a git flake, clean and dirty, and a path flake |
 | `read-only-evaluation` | `configs/flake-parts/checks` + `tests/read-only-evaluation/` | A configuration reads the entries of `evalDataDirs` through their paths, and computes a derivation whose `src` is an entry of `sourceDirs`, in a read-only evaluation with no entry in the store, the conditions of `nix flake check --no-build` |
 | `self-out-path` | `configs/flake-parts/checks` + `tests/self-out-path.sh` | No Nix file refers to the source tree through `self`, as `self.outPath` or `self + "/..."`, except the pin reader and the root reader that flake.nix passes its `inputs` to, and the flake caller's unit test fixtures. The checks refer to the tree as `lib.caisson.root.path` |
 | `source-argument-comments` | `configs/flake-parts/checks` + `tests/source-argument-comments.sh` | The comment beside each source argument that an entry point takes, such as `ecosystemSrc ? null`, calls the argument a function of the dependencies passed to mkLib |

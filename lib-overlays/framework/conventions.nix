@@ -26,7 +26,7 @@
 # the `path` of the root, and each registry argument the call leaves
 # out takes the field of the same name.
 #
-# A caisson top names its projects in the `mkLib` call. Whether a
+# A top configuration names its projects in the `mkLib` call. Whether a
 # dependency is a caisson project is a fact of the dependency, which
 # only evaluating it would show.
 #

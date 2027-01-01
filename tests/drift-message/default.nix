@@ -6,7 +6,7 @@
 #
 # The nvf configuration `editor` inside the hjem configuration `probe`
 # inside the NixOS configuration `probe-nixos`, under a structural
-# caisson top, checks, when it is activated on its own, the marker of the
+# top configuration, checks, when it is activated on its own, the marker of the
 # hjem configuration and then the marker of the NixOS configuration. The
 # check runs `activate` of its standalone activation in the build
 # sandbox, where neither marker exists, and compares what it prints to

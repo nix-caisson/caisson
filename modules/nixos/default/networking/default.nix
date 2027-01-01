@@ -10,7 +10,7 @@
 # `mkDefault` priority, so a definition of `networking.hostName` or
 # `networking.domain` in a module of the NixOS configuration replaces
 # it. A NixOS configuration
-# with no name, a caisson top of a composition that declares none on mkLib,
+# with no name, a top configuration of a composition that declares none on mkLib,
 # keeps NixOS's default. A NixOS configuration evaluated without
 # NixOS's networking module, such as by the minimal NixOS evaluator,
 # has no host name to set.

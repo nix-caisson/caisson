@@ -102,7 +102,7 @@
 #   activation.nix            the activation of home configurations and
 #                             their profiles
 #   checks.nix                the checks of a configuration and of a
-#                             caisson top, and the check record
+#                             top configuration, and the check record
 #   dependency-record.nix     the dependency record of a configuration
 #   display.nix               how messages and the record write files,
 #                             positions, paths, and code
@@ -114,7 +114,7 @@
 #   pkg-sets.nix              the package sets of a configuration and
 #                             the package set placeholder
 #   publication.nix           what a configuration exports and what a
-#                             caisson top publishes
+#                             top configuration publishes
 #   record.nix                the declaration events, additions, and
 #                             namespaces of a configuration
 #   refusals.nix              refusal modules and the deferred option

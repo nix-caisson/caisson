@@ -125,7 +125,7 @@
                 module is the configuration registered under the
                 configuration name, `lib.caisson.configs.nixos-minimal.<name>`.
                 A configuration with nothing registered under its name is
-                refused. A caisson top whose `mkLib` call passes no
+                refused. A top configuration whose `mkLib` call passes no
                 `name` is not refused when nothing is registered for the
                 integration, and has no config module.
 
@@ -299,7 +299,7 @@
                   ecosystemArgs ? null,
                 }@args:
                 configuration args;
-              # A minimal configuration that is a caisson top, as
+              # A minimal configuration that is a top configuration, as
               # `lib.caisson.nixos.mkTopConfiguration` returns it.
               top = final.caisson.integrations.topValue;
             };

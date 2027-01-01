@@ -362,7 +362,7 @@
           : The root component module, a root module as `mkRoot` takes
             them. When null, the configuration registered under its
             name in `configs/nixops4`. A configuration with nothing
-            registered under its name is refused. A caisson top whose
+            registered under its name is refused. A top configuration whose
             `mkLib` call passes no `name` is not refused when nothing is
             registered for the integration, and has no config module.
             Pass `configModule = { };` for none.
@@ -447,7 +447,7 @@
             # configuration registered under the configuration's name
             # (`lib.caisson.configs.nixops4.nixops4`). A configuration
             # with nothing registered under its name is refused. A
-            # caisson top whose `mkLib` call passes no `name` is not
+            # top configuration whose `mkLib` call passes no `name` is not
             # refused when nothing is registered for the integration,
             # and has no config module. Pass `configModule = { };` for
             # none. Further
