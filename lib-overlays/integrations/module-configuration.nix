@@ -130,7 +130,9 @@ in
       the integration resolved, by name. The manifest records them in
       `ecosystems`. When an account's `refusal` is not null, the
       configuration is refused: its value, its outputs, and its checks
-      fail with that refusal. A configuration with no source for the
+      fail with that refusal, and the manifest records it as `refusal`,
+      which is null for a configuration that is not refused. A
+      configuration with no source for the
       ecosystem its evaluator comes from is refused this way, as is a
       configuration whose source lacks what the integration uses.
     - `checkDeclarations` contains the declarations of
@@ -595,6 +597,7 @@ in
         "ecosystems"
         "namespaces"
         "pkgSet"
+        "refusal"
         "registryEntries"
       ]
       ++ (if selection == null then [ ] else [ "moduleImports" ])
@@ -1332,6 +1335,9 @@ in
                   } { manifest = given.lib.caisson-core.libManifest or { }; };
                 }
                 // builtins.mapAttrs (_: account: builtins.removeAttrs account [ "refusal" ]) evaluatedEcosystems;
+                # The refusal of the configuration (`refusals`), null for
+                # a configuration caisson does not refuse.
+                refusal = if refused then refusal else null;
                 # The names of the namespaces of the lib the configuration
                 # runs on (`namespacesOf`).
                 namespaces = namespacesOf given.lib;

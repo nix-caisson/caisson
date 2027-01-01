@@ -124,10 +124,28 @@
               };
           };
 
+          # A module that states a class other than `terranix`. The core
+          # evaluates the modules without a class, so caisson checks the
+          # class that each module it hands the core states, as the
+          # module system checks it for an evaluation with a class.
+          classChecked =
+            module:
+            let
+              stated = selection.classOfModule module;
+            in
+            if stated == null || stated == "terranix" then
+              module
+            else
+              selection.refusalModule ''
+                caisson.terranix: the module `${module._file or "<unknown-file>"}` (class: "${stated}")
+                cannot be imported into a configuration of the class "terranix".
+              '';
+
           moduleList =
             frameworkModules
-            ++ moduleImports registry
-            ++ (if configModule == null then [ ] else [ configModule ])
+            ++ builtins.map classChecked (
+              moduleImports registry ++ (if configModule == null then [ ] else [ configModule ])
+            )
             ++ [ metaModule ];
 
           # The special arguments, and the module that refuses the
@@ -152,7 +170,8 @@
               # terranix names the special arguments `extraArgs`. The
               # core evaluates the modules without a class, so `_class`
               # among them gives the modules the class of the
-              # integration as `_class`.
+              # integration as `_class`, and caisson checks the classes
+              # that the modules state (`classChecked`).
               extraArgs = special.value;
             }
             // selection.ecosystemArgsBeside { attr = "extraArgs"; } args;

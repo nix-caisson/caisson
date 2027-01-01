@@ -4,7 +4,7 @@
 # modules it is given as `mkEnv` does, with the module system of the
 # library it is given, without a class, and with `pkgs` and `lib`
 # beside the special arguments. It returns the evaluated configuration,
-# and no package.
+# and null for each package.
 {
   lib.mkEnv =
     {
