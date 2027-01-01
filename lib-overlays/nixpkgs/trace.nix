@@ -21,7 +21,7 @@
 #
 # The record of the `callPackage` at the bottom also holds `file`, the
 # file of the package function where it is a path, `resolved`, the
-# arguments the function takes that came from the scope of the call,
+# arguments the function takes that came from the call's scope,
 # and `set`, the package set the call was made in. A call in a scope
 # of the set, such as `python3Packages`, took `resolved` from that
 # scope.

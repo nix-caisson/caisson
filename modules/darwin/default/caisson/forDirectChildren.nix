@@ -10,7 +10,7 @@
 # imports by default. It adds the hjem module `darwin-parent` to the
 # default modules of a hjem configuration declared in this nix-darwin
 # configuration. Each sets the options that come from the nix-darwin
-# configuration: the home directory from the account of the user, and
+# configuration: the home directory from the user's account, and
 # for a home-manager configuration the user ID and the Nix of the
 # nix-darwin configuration.
 #

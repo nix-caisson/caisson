@@ -42,9 +42,9 @@
   ];
 
   # The hjem module `nixos-parent` sets the home directory of a hjem
-  # configuration declared in this NixOS configuration from the account
-  # of its user, and refuses a user the NixOS configuration has no
-  # account for.
+  # configuration declared in this NixOS configuration from its user's
+  # account, and refuses a user the NixOS configuration has no account
+  # for.
   caisson.forDirectChildren.extraDefaultModuleImports.hjem = _lib: [
     closure-lib.caisson.modules.hjem.nixos-parent
   ];

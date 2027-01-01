@@ -10910,8 +10910,7 @@ let
 
     # A system-manager configuration refuses a hjem configuration whose
     # user has no account in its `users.users`, with an assertion that
-    # opens with the name of the hjem activation module of
-    # system-manager.
+    # opens with the name of system-manager's hjem activation module.
     systemManagerRefusesHjemUsersWithoutAnAccount =
       builtins.any
         (pkgs.lib.hasPrefix "caisson's `hjem-activation` system-manager module: this system-manager configuration has no enabled account in `users.users` for the user of the hjem configuration `alice`, `alice`")
@@ -10932,11 +10931,11 @@ let
     # a configuration further up, so it reads the account of that
     # configuration:
     #
-    # - nix-darwin `mac` > NixOS `vm` > `alice` reads `/home/alice`;
-    # - NixOS `host` > nix-darwin `mac` > `alice` reads `/Users/alice`;
-    # - NixOS `outer` > NixOS `inner` > `alice` reads the directory
+    # - `alice` in NixOS `vm` in nix-darwin `mac` reads `/home/alice`;
+    # - `alice` in nix-darwin `mac` in NixOS `host` reads `/Users/alice`;
+    # - `alice` in NixOS `inner` in NixOS `outer` reads the directory
     #   that `inner` declares;
-    # - NixOS `host` > structural `group` > `alice` reads the directory
+    # - `alice` in structural `group` in NixOS `host` reads the directory
     #   that `host` declares, since a structural configuration adds no
     #   level.
     parentModulesComeFromTheNearestSystemConfiguration =

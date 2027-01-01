@@ -77,9 +77,8 @@ in
       {
         # home-manager reads this option to tell that the home-manager
         # configuration is activated by its parent configuration.
-        # `externalPackageInstall` stays false, so the activation
-        # of the home-manager configuration installs the packages of the
-        # home-manager configuration.
+        # `externalPackageInstall` stays false, so the home-manager
+        # configuration's activation installs its packages.
         submoduleSupport.enable = true;
 
         nix.enable = parentConfig.nix.enable;
@@ -95,10 +94,10 @@ in
 
       # When the nix-darwin configuration gives no home directory, reading
       # the home directory fails with a message that says why.
-      # home-manager reads it while it checks the assertions of the
-      # home-manager configuration, before the activation module of the
-      # nix-darwin configuration can refuse
-      # the home-manager configuration. A home-manager configuration that
+      # home-manager reads it while it checks the home-manager
+      # configuration's assertions, before the nix-darwin configuration's
+      # activation module can refuse the home-manager configuration. A
+      # home-manager configuration that
       # sets its home directory itself replaces this default, and the
       # activation module refuses that home-manager configuration.
       (lib.mkIf (missing != null) {
