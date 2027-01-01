@@ -26,7 +26,7 @@ let
 
   # The integrations whose configurations a module of this configuration
   # declares. An integration with none declared exports nothing,
-  # whatever its `caisson.exported.<integration>` selects, so it is not read.
+  # whatever its `caisson.exported.<integration>` selects, so it is not forced.
   integrations = lib.caisson.integrations.integrationsDeclaringIn options;
 
   # What each integration's `exported` selected of the configurations

@@ -28,7 +28,7 @@ in
     `pkgSetsForSystem` returns the package configs in the manifest's
     `pkgSets`, each as its package set for `system`. A package config that
     builds no package set for `system` fails only when the
-    configuration selects it or reads it by name. Its error opens with
+    configuration selects it or uses it by name. Its error opens with
     `context` and names the configuration `what`.
     [`pkgSetOf`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetOf)
     selects from these sets.
@@ -74,7 +74,7 @@ in
     With `context = "caisson.nixos"` and
     ``what = "the NixOS configuration `builder-arm` for aarch64-linux"``,
     a package config `cuda` that builds no set for `aarch64-linux`
-    fails with this message when it is read:
+    fails with this message when it is forced:
 
     ```
     caisson.nixos: the package config `cuda` builds no set for
@@ -221,7 +221,7 @@ in
     The account has these attributes:
 
     - `name` names the package config whose package set the selection
-      returns. It is read by applying the selection to the available
+      returns. It is found by applying the selection to the available
       package sets, each tagged with its name. So it is null where the
       selection returns a package set that it builds in another way.
     - `level` is the name path to the configuration that made the
@@ -239,7 +239,7 @@ in
 
     A configuration evaluated once for all systems, such as a
     structural configuration or a flake, runs on no single package
-    set. Its `name` is null, and `pkgSets` is not read. Its `level`
+    set. Its `name` is null, and `pkgSets` is not forced. Its `level`
     says which configuration selected for its nested configurations.
 
     # Inputs
@@ -361,10 +361,10 @@ in
     home-manager and hjem import modules from the path of the package
     set that a configuration runs on, such as nixpkgs'
     `nixos/modules/misc/assertions.nix`. So their module lists need
-    that set before any option can be read. The evaluation with the
+    that set before any option can be evaluated. The evaluation with the
     check off builds those lists over this set instead
     ([`deferOptionCheckBeside`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheckBeside)).
-    caisson reads such a configuration's nested configurations,
+    caisson takes such a configuration's nested configurations,
     exports, and checks from that evaluation, so a package
     set selection that fails fails that configuration alone.
     `pkgSetPlaceholder` is an attribute set, not a function.
@@ -504,7 +504,7 @@ in
     ) (builtins.length placeholder);
 
   /**
-    The module in a file, with its imports read from the module called
+    The module in a file, with its imports taken from the module called
     with
     [`pkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholder)
     as `pkgs`.
@@ -512,9 +512,9 @@ in
     Each import under the placeholder path becomes a module with no
     options and no definitions, as in
     [`modulesOverPkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.modulesOverPkgSetPlaceholder).
-    Everything else in the module reads the arguments it is given.
+    Everything else in the module gets the arguments it is given.
     hjem's user module imports a module from the path of `pkgs`, and
-    the hjem integration reads it this way.
+    the hjem integration imports it this way.
 
     # Inputs
 

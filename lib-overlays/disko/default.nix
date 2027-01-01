@@ -121,7 +121,7 @@
           # What evalModules received: the devices option, the
           # framework module of the class, the modules selected from
           # the registry and the configuration's module. disko's type
-          # library builds the devices option; it reads no module
+          # library builds the devices option; it imports no module
           # list of disko.
           modules = moduleList;
           outputs = native.layoutOf {
@@ -155,7 +155,7 @@
         name = "disko";
         class = "disko";
         /**
-          Builds a standalone disk layout in the form that disko reads:
+          Builds a standalone disk layout in the form that disko evaluates:
           a module of the `disko` class that sets `disko.devices`, as a
           file written for the disko `diskoConfigurations` sets it.
 

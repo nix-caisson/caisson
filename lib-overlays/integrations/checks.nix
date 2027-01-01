@@ -54,8 +54,8 @@ in
     The checks are listed from the entry names, from `enable`, from
     whether `top` is null, and, for an entry with a `top`, from the
     names of its test caisson top's checks for the system.
-    Listing reads no other field. An entry has `unreadable` set when
-    reading `top` or `enable` throws. That happens, for example, when
+    Listing forces no other field. An entry has `unreadable` set when
+    forcing `top` or `enable` throws. That happens, for example, when
     the entry sets a field that does not exist (`enabel`) or a value of
     the wrong type (`enable = "no"`). For such an entry, `derivation`
     and `category` fail with the error, `enable` is true, and `top` and
@@ -66,7 +66,7 @@ in
     entry whose `top` or `enable` fails with another error, such as an
     attribute that is missing, fails the listing for every
     configuration. The `derivation`, `category`, and `description` in
-    each entry are read when any check of the configuration is built,
+    each entry are forced when any check of the configuration is built,
     and an error there fails all of them.
 
     # Inputs
@@ -136,13 +136,13 @@ in
 
   # `value`, after every field of every declaration of
   # `declarations`, a set of declarations by name
-  # (`checkDeclarationsOf`), is read: its `top`, `enable`,
+  # (`checkDeclarationsOf`), is forced: its `top`, `enable`,
   # `category`, `description`, and whether its `derivation` is null.
   # The error of a declaration that is `unreadable` is raised. A
   # declaration that names in `option` the option of another module
   # that defines its `derivation`, such as `checks.<name>` under
   # `perSystem` of a flake-parts configuration, has that derivation
-  # read where the check of that declaration is built.
+  # forced where the check of that declaration is built.
   declarationsConfirm =
     declarations: value:
     builtins.foldl' (
@@ -207,8 +207,8 @@ in
   # check, a declaration without a `derivation` that has no default check to
   # annotate, and a check with no category are refused, each when
   # the `derivation`, the `category`, or the `refusal` of its entry
-  # is read. The `refusal` of an entry is null for an entry that is
-  # not refused. Listing the checks reads the names and the `enable`
+  # is forced. The `refusal` of an entry is null for an entry that is
+  # not refused. Listing the checks forces the names and the `enable`
   # of the declarations and no other field of them, so whether a
   # declaration is refused changes no name, and listing throws no
   # refusal. A declaration that is `unreadable`
@@ -263,7 +263,7 @@ in
           option = "`caisson.checks.${name}` of ${what}, defined at ${showCode declaration.code},";
           # `{ message; }`, the message that refuses the entry, or
           # null for an entry that is not refused. Whether an entry
-          # with `enable = false` is refused is read where the
+          # with `enable = false` is refused is evaluated where the
           # checks are listed, without its message.
           refusal =
             if default == null then
@@ -378,7 +378,7 @@ in
           };
           # A check of the test caisson top under the name of
           # another check of the configuration is listed once under
-          # that name, and refused where it is read. It is enabled
+          # that name, and refused where it is forced. It is enabled
           # where either check is.
           clashed =
             checkName: check:
@@ -424,10 +424,10 @@ in
   # carries a `refusal`, the message of the integration that
   # recorded it, is refused. Each check of its test caisson top is
   # still listed under its name, and is refused when its
-  # `derivation`, its `category`, or its `refusal` is read. A test
+  # `derivation`, its `category`, or its `refusal` is forced. A test
   # caisson top that has no `checks`, whose `checks` are not an
   # attribute set, or whose checks for `system` throw when they are
-  # read or are not an attribute set, gives a single entry, named
+  # forced or are not an attribute set, gives a single entry, named
   # `<name>`, whose `derivation`, `category`, and `refusal` fail
   # with that error, so the other checks of the configuration and
   # the checks of the other configurations are listed and evaluate.
@@ -501,7 +501,7 @@ in
           };
         };
       # Null where the checks of the test caisson top for `system`
-      # are an attribute set, and the error of reading them
+      # are an attribute set, and the error of forcing them
       # otherwise.
       unlisted =
         if builtins.isAttrs published then
@@ -543,7 +543,7 @@ in
   # attribute set. A name that several declarations declare has the same `description` and
   # `volatile` in each declaration, and it carries the positions of
   # all of them; a name declared with different properties is
-  # refused when its entry is read. A declaration with `unreadable`
+  # refused when its entry is forced. A declaration with `unreadable`
   # set, whose `description` and `volatile` fail with the error of
   # the module system, gives way to any other declaration of the
   # name, so the error fails the checks of the configuration that
@@ -722,13 +722,13 @@ in
   # category.
   #
   # The categories are those the configurations declare, together
-  # (`categoriesUnion`). An entry is refused when it is read in
+  # (`categoriesUnion`). An entry is refused when it is forced in
   # three cases: no configuration the caisson top gathers checks
   # from declares its category, its category is declared with
   # different properties, or `staged` holds. The names of the checks
-  # are read without the entries, so the derivation of a refused check
+  # are evaluated without the entries, so the derivation of a refused check
   # fails and the other checks evaluate. Checks that still share a published name for a system
-  # are refused where the names are read.
+  # are refused where the names are evaluated.
   gatheredChecksOf =
     manifest:
     let
@@ -761,7 +761,7 @@ in
             let
               check = recorded.${system}.${checkName};
               # The path of the check with its systems, which a
-              # refusal prints. Its name is read from the path
+              # refusal prints. Its name is taken from the path
               # without them.
               pathWithSystems = node.namePath ++ [
                 {
@@ -865,7 +865,7 @@ in
     are dropped, so the names of the checks that a configuration
     gathers do not depend on where it is nested.
 
-    A check is refused, when its derivation is read, if no
+    A check is refused, when its derivation is forced, if no
     configuration declares its category, its category is declared with
     different properties, or a configuration nested in the
     configuration that `manifest` describes declares stages
@@ -966,8 +966,8 @@ in
   # derivation (`lib.caisson.mkVolatileCheck`), and one whose
   # derivation has `drvAttrs` that declare no `outputHash` is
   # refused. The tools that act on volatility, such as `topside
-  # check build`, read it here, in the check record. The `checks` output
-  # reads the category of a check (`gatheredChecksOf`) and not this
+  # check build`, take it from here, the check record. The `checks` output
+  # uses the category of a check (`gatheredChecksOf`) and not this
   # field, so it does not refuse such a check.
   volatileOf =
     entry:
@@ -1019,7 +1019,7 @@ in
     derivation is not a fixed-output derivation: its `drvAttrs`
     declare no `outputHash`. Build such a check with
     [`mkVolatileCheck`](lib-caisson.md#lib.caisson.mkVolatileCheck).
-    The `checks` output reads the category and not this field, so it
+    The `checks` output uses the category and not this field, so it
     does not refuse such a check. The flake-parts and structural
     caisson tops publish the record in their manifest as
     `checkRecord`.
@@ -1093,8 +1093,8 @@ in
     the checks that the caisson top gathers. Each entry is
     `{ description; volatile; }`, the shape that a manifest's
     `checkCategories` uses. A category declared with different
-    properties is refused when its entry is read, and the other entries
-    can be read. The flake-parts and structural caisson tops publish
+    properties is refused when its entry is forced, and the other entries
+    can be forced. The flake-parts and structural top configurations publish
     the record in their manifest as `checkCategoryRecord`.
 
     # Inputs

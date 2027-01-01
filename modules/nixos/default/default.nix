@@ -38,7 +38,7 @@
 # when it is activated by hand, and warns when it was built for a
 # different version of the NixOS configuration.
 #
-# The parts read options of caisson's core module. The core module
+# The parts use options of caisson's core module. The core module
 # leaves its options out when the library of the configuration is not a
 # caisson composition, so the parts are left out in the same case.
 { closure-lib, mkModule, ... }:

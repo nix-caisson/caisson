@@ -2,7 +2,7 @@
 #
 # The check of an ecosystem source: null when the source a key
 # supplies holds every file and publishes every attribute that the
-# integration reading the key reads from it, and otherwise the message
+# integration taking the key uses from it, and otherwise the message
 # that refuses it. A null source means that no place supplies the key,
 # and the message names the configuration and the key and says where
 # a source the key takes is selected. The message for any other
@@ -10,7 +10,7 @@
 # source, and each file or attribute the source lacks, and says which
 # source the key takes. The source of a key that holds files is refused
 # unless it is a source tree: a path, a string that starts with `/`, or
-# an attribute set whose `outPath` is one of them. The check reads no
+# an attribute set whose `outPath` is one of them. The check uses no
 # other source as a path, so such a source gets the message and raises
 # no evaluation error.
 #
@@ -19,7 +19,7 @@
 # files and attributes the ecosystem of the integration declares. The
 # nixpkgs-lib entry, which supplies the library every other entry runs
 # on, applies it to the `nixpkgs-lib` source. It uses builtins only,
-# so that entry can read it before a library exists.
+# so that entry can import it before a library exists.
 {
   # names the caller, e.g. "caisson.nixos"
   context,
@@ -62,7 +62,7 @@ src:
 let
   path = if builtins.isAttrs src then src.outPath or null else src;
   usable = builtins.isPath path || (builtins.isString path && builtins.substring 0 1 path == "/");
-  # A key whose source holds no files reads only attributes of it, so
+  # A key whose source holds no files uses only attributes of it, so
   # its source need not be a source tree.
   notATree = holds != [ ] && !usable;
   location =

@@ -234,7 +234,7 @@ let
       builtins.genList (i: encode (builtins.substring i 1 string)) (builtins.stringLength string)
     );
 
-  # `string` with every `%` and two hexadecimal digits read as the byte
+  # `string` with every `%` and two hexadecimal digits decoded as the byte
   # they write.
   percentDecode =
     string:

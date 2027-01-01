@@ -23,7 +23,7 @@
 # if it lists it. A system-manager configuration does the same with
 # this file.
 #
-# The module reads the NixOS or system-manager configuration through
+# The module gets the NixOS or system-manager configuration through
 # the manifest of the home-manager configuration, so it can only be
 # imported by a home-manager configuration that has a NixOS or
 # system-manager configuration above it.
@@ -138,7 +138,7 @@ in
 
   config = lib.mkMerge [
     {
-      # home-manager reads this option to tell that the home-manager
+      # home-manager uses this option to tell that the home-manager
       # configuration is activated by its parent configuration.
       submoduleSupport.enable = true;
       # When it is false, the activation of the home-manager

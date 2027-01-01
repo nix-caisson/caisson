@@ -44,9 +44,9 @@ in
     inside a source in the Nix store is written relative to that
     source, the way a project's files are named in the project. The
     registry name in a key is the name that the registry the module
-    was read from gives the entry. An entry of a listed project read
+    was taken from gives the entry. An entry of a listed project taken
     from the flake's registry is `modules.<class>.<project>/<name>`,
-    and the same entry read from that project's library is
+    and the same entry taken from that project's library is
     `modules.<class>.<name>`. Every module that caisson adds is keyed,
     so an `inline/<index>` event is a module that the configuration was
     given as a value.
@@ -208,7 +208,7 @@ in
   # tags that `extraDefaultTags` adds to the default tags or that
   # `excludedDefaultTags` removes from them, as caisson-core takes
   # them: by class, a `{ tags; file; project; }` entry for each
-  # definition of the class, read as `additionsOf` reads a definition.
+  # definition of the class, evaluated as `additionsOf` evaluates a definition.
   tagEntriesOf =
     field: containerOptions: containerConfig:
     builtins.mapAttrs (

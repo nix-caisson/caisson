@@ -7,7 +7,7 @@
 # layout, and is given to the first configurations of its class on each
 # path down. The configurations nested in those first configurations do
 # not get it. This configuration is not among those it is given to.
-# The additions are read from the result of the childless evaluation of
+# The additions are taken from the result of the childless evaluation of
 # this configuration. The child configurations are built against that
 # result.
 { lib, ... }:
@@ -123,7 +123,7 @@
       };
       description = ''
         This option lets the nearest configurations of a class nested in
-        this configuration read the settings of the other configurations
+        this configuration use the settings of the other configurations
         nested in it. A loop between their settings is then a Nix
         infinite recursion.
 
@@ -142,12 +142,12 @@
         receives a parent without the full result. So a configuration
         that the function builds does not get the full result, even
         when this option names its class. Their childless manifest,
-        which the configurations nested in them read, and the lib in
+        which the configurations nested in them use, and the lib in
         their childless value hold null as `crossChildLevel`. An
         integration that passes the evaluated value of a configuration
         to other configurations, as colmena's `nodes` and NixOps4's
-        `members` do, passes what that value holds, so a reader of that
-        value can read its `crossChildLevel`. The setting passes through
+        `members` do, passes what that value holds, so code that gets
+        that value can use its `crossChildLevel`. The setting passes through
         configurations of other classes, as the additions of
         `caisson.forNearestChildren.extraDefaultModuleImports` do. A
         configuration it applies to can refer to settings in any

@@ -20,11 +20,11 @@
 #
 # The check of definitions of options that do not exist
 # (`_module.check`) of `perSystem` follows that of the structural
-# configuration. caisson reads the checks of a structural
+# configuration. caisson takes the checks of a structural
 # configuration nested in a caisson top from an evaluation of the
 # configuration with the check off, so the checks of a configuration
 # whose `perSystem` defines an option that does not exist are listed,
-# and fail where they are read
+# and fail where they are forced
 # (`lib.caisson.integrations.deferOptionCheckFollowing`).
 { lib, config, ... }:
 let

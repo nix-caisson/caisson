@@ -34,7 +34,7 @@ in
       deferred configuration, which the caisson top does not evaluate.
       The derivation for each check in that configuration fails with
       the refusal, and
-      so does its entry in the check record. The check names are read,
+      so does its entry in the check record. The check names are evaluated,
       and the checks in the other configurations evaluate. A nested
       configuration that declares a stage and has no enabled check fails
       nothing. The caisson top records each stage in `checkStages` in

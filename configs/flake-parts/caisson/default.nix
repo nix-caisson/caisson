@@ -27,11 +27,11 @@ in
   # eval-data-dirs/flake-pins/dev-dependencies that only the checks
   # need. The caisson top gathers the checks of this configuration
   # into its `checks` output, whatever `caisson.exported.flake-parts`
-  # selects. This selector exports nothing of the configuration, so a flake that reads the exports of caisson
+  # selects. This selector exports nothing of the configuration, so a flake that uses the exports of caisson
   # evaluates neither the configuration nor its pins: the
   # configuration is evaluated when the `checks` output, the
   # `containerTests` output or the `nestedVmTests` output of caisson
-  # is read.
+  # is forced.
   caisson.children.flake-parts.checks = lib.caisson.flake-parts.mkConfiguration {
     dependencies = lib.caisson.pins.flake-compat lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
   };
@@ -39,7 +39,7 @@ in
 
   # The tests that are not checks, which the workflows build by name,
   # from the outputs of the configuration that holds the checks. They
-  # are read in the full evaluation of this caisson top, which holds
+  # are taken from the full evaluation of this top configuration, which holds
   # that configuration.
   flake = lib.mkIf (!manifest.childless) {
     inherit (config.caisson.children.flake-parts.checks.outputs.flake)
@@ -48,9 +48,9 @@ in
       ;
   };
 
-  # Each module that caisson exports reads the options under `caisson`
+  # Each module that caisson exports uses the options under `caisson`
   # or the library under `lib.caisson`, so it works only inside an
-  # evaluation that caisson makes. `mkLib` reads these modules from
+  # evaluation that caisson makes. `mkLib` takes these modules from
   # the manifest when `projects` holds caisson. None of them is
   # published in the `modules` output.
   caisson.flakeOutputs.modules = _: { };

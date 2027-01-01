@@ -7,10 +7,10 @@
 let
   # Whether `v` is a library overlay: an attribute set whose `overlay`
   # is a function and whose `imports` is a list of library overlays.
-  # The check reads each key once, the first time it reaches the key,
+  # The check visits each key once, the first time the walk comes to the key,
   # so imports that form a cycle of keys end the check as they end the
   # walk of caisson-core, and an import that many entries share is
-  # read once. An import without a key is read where it is imported.
+  # checked once. An import without a key is checked where it is imported.
   # caisson-core checks every entry it composes, including an entry
   # that replaces another under the same key.
   isLibOverlay =
@@ -52,7 +52,7 @@ let
 
   # An attribute set of registered entries, merged as one attribute set.
   # The definitions are joined with `//`, and an entry is checked when
-  # it is read. Every configuration other than a package config defines
+  # it is forced. Every configuration other than a package config defines
   # the exports of its library, so merging each entry as a separate
   # option would cost a merge per entry in each such configuration.
   #
@@ -118,7 +118,7 @@ in
   # a store path. The definitions are joined kind by kind with `//`,
   # as the entries above are, the definition listed last giving an
   # entry two definitions hold, and an entry is checked when it is
-  # read.
+  # forced.
   dataDirs = lib.mkOptionType {
     name = "dataDirs";
     description = "attribute set of kinds of directories (path)";
@@ -201,7 +201,7 @@ in
           the category `build`. An entry with a `top` sets no
           `derivation`. A test caisson top that has no `checks`, whose
           `checks` are not an attribute set, or whose checks for the
-          system throw when they are read or are not an attribute set,
+          system throw when they are forced or are not an attribute set,
           gives a single check named `<name>`, which fails with that
           error.
         '';
@@ -261,7 +261,7 @@ in
           use the network, and its output is a pass marker.
           `lib.caisson.mkVolatileCheck` builds it from the program the
           check runs. The check record of a caisson top refuses a check
-          in a volatile category, when its `volatile` field is read, if
+          in a volatile category, when its `volatile` field is forced, if
           the `drvAttrs` of its derivation declare no `outputHash`.
         '';
       };

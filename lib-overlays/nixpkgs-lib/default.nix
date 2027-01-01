@@ -3,8 +3,8 @@
 # The nixpkgs-lib integration: it brings the library of nixpkgs
 # (`lib.mkOption`, `lib.evalModules`, `lib.types` and the rest) into a
 # composed library. caisson-core composes a library out of entries and
-# knows no ecosystem; this file is where a caisson composition learns
-# which sources carry nixpkgs' library and where it sits in them.
+# has no ecosystem; this file says which sources of a caisson
+# composition carry nixpkgs' library and where it sits in them.
 #
 # What it does: it finds the source that supplies the library and
 # merges that source's `lib` into the composed library, as the source
@@ -20,13 +20,13 @@
 # a part is the `<name>` its `defaultEcosystemSrc` function returns,
 # else the source it pins under that exact name.
 #
-# The source is read from `prev.caisson-core.ecosystemSrc`, which
+# The source is taken from `prev.caisson-core.ecosystemSrc`, which
 # caisson-core publishes in the first layers of a library from the
 # arguments of the mkLib call. So this entry loads the nixpkgs library
 # of the composition it is composed into: composed in a flake that
-# takes caisson as a project, it reads the source that flake declares,
+# takes caisson as a project, it takes the source that flake declares,
 # and the pin of caisson plays no part. It has to be `prev`: the names
-# this entry adds come from the source, so the source cannot be read
+# this entry adds come from the source, so the source cannot be taken
 # out of the fixpoint those names are part of.
 #
 # With no source, or a source that holds no library, the entry fails

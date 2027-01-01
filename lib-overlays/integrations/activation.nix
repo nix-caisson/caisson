@@ -49,13 +49,13 @@ in
     `belongsHere "nixos"` keeps a NixOS configuration nested in a disk
     layout or a structural group, and leaves out a NixOS configuration
     that a node declares, such as an image. The nix-topology
-    integration reads entries the same way.
+    integration selects entries the same way.
 
     # Inputs
 
     `type`
 
-    : The integration whose configurations the reader reads.
+    : The integration whose configurations the function returns.
 
     `entry`
 
@@ -117,7 +117,7 @@ in
     a nested configuration, and which configurations its standalone
     activation checks for drift, as
     [Drift detection](lib.md#drift-detection-caissonactivation-marker-moduleshomemanagercaissonactivation-drift)
-    describes. Caisson's activation and profile modules read
+    describes. Caisson's activation and profile modules use
     them, and so does an integration whose configurations are
     activated.
 
@@ -439,7 +439,7 @@ in
     is published under a name, such as a NixOS or a hjem
     configuration, publishes none of the configurations nested in it.
     The `caisson.exported.<integration>` selectors of the
-    configurations in between are not read, so a configuration that a
+    configurations in between are not applied, so a configuration that a
     selector leaves out counts as published.
 
     # Inputs
@@ -660,7 +660,7 @@ in
     The result's `activate` is a program that runs `check`, then
     `arguments`, then `activate` from `package` with the same
     arguments. The other entries are links to those of `package`,
-    except the entries that `omit` lists, so a tool that reads more
+    except the entries that `omit` lists, so a tool that uses more
     than `activate` finds them. The program is also the `passthru`
     attribute `activate`, whose `text` is the program. When `check` is
     empty, the result is `package`, so a configuration with nothing
@@ -827,7 +827,7 @@ in
       gives with ``optionText = "`caisson.drift.warn`"``. With
       `warn = false`, it has no check. The configuration above runs
       `activationPackage`, which checks nothing.
-    - `profile` is what the configuration above reads from the
+    - `profile` is what the configuration above takes from the
       manifest: `path`, the shell text of the profile path, `kind`,
       `name`, `scope`, and `package`, what the profile points at. The
       configuration above adds the profile's `bin` directory to its

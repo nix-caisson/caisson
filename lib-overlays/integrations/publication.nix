@@ -213,7 +213,7 @@ in
       isEvaluations =
         value:
         builtins.isAttrs value && !(value ? _type) && builtins.all isManifest (builtins.attrValues value);
-      # The name a configuration is declared under, read from what
+      # The name a configuration is declared under, taken from what
       # the option `caisson.children.<integration>` finalized it into, or null for a
       # value that is not a configuration. The evaluation results of
       # a configuration with no system in force are empty and carry
@@ -548,10 +548,10 @@ in
     result. A name that is alone stays bare, and names that collide
     gain the segments that tell them apart, systems included. Entries
     that share a name after that are refused, with their paths. The
-    caisson top reads nothing but the entries.
+    top configuration forces nothing but the entries.
 
     It then derives the compatibility outputs, those named as an
-    integration's upstream tools read them, such as
+    integration's upstream tools look them up, such as
     `nixosConfigurations`, from `configurations`. It groups the entries
     that have an upstream mapping by the mapping's `attrset`, names
     them in the same way, and gives each name the value it has in
@@ -608,7 +608,7 @@ in
     `rootChecks` receives `{ manifest, value, root, system }`, with the
     first such entry's manifest and value. It returns checks by name,
     each `{ derivation; category; description; }`. The check names are
-    read from that call, so they do not depend on whether the output
+    taken from that call, so they do not depend on whether the output
     refuses its entries. Each check's derivation fails with the
     output's refusal when the output takes more than one
     configuration. A check's `code` is the position of `rootChecks` in
@@ -623,7 +623,7 @@ in
     refused. The message names the output attribute set and says to
     give `single = true` or to leave out `rootChecks`. A check name
     that two outputs' `rootChecks` give is refused where the names are
-    read. The message names the check and both outputs, and
+    evaluated. The message names the check and both outputs, and
     says to rename the check in one of them. A check over the root
     named `registries`, or named as a default check of the caisson
     top's integration, is refused too.
@@ -764,7 +764,7 @@ in
     names it from the library manifest: `caisson` for a file of caisson
     that the library lists under that name, and the library's `name`
     for a file under its `root`. `project` is null for a file that is
-    in no source the library knows. Every position that caisson
+    in no source the library records. Every position that caisson
     records in a manifest has this shape: the `code` of an export
     record entry, of a check, of a check category, and of a check
     stage, the positions in `childrenCode`, `exportsToPosition`, the
@@ -775,7 +775,7 @@ in
     the file that contains its definition. The module system records a
     module imported from a directory under the directory, and the
     position names the `default.nix` in that directory, the file Nix
-    reads. The module system records the file that contains each
+    imports. The module system records the file that contains each
     definition of an option and not the attribute set the definition
     is written in. Nix gives the position of an attribute only from the
     attribute set that contains it, through `builtins.unsafeGetAttrPos`,
@@ -1081,7 +1081,7 @@ in
       items;
 
   /**
-    What a tool reads from a caisson top that is a configuration
+    What a tool evaluates of a top configuration that is a configuration
     evaluated per system.
 
     `topValue` takes the evaluation results by system. They are named
@@ -1148,7 +1148,7 @@ in
       );
 
   /**
-    What a tool reads from an nvf, nixvim, or nemacs caisson top.
+    What a tool evaluates of an nvf, nixvim, or nemacs top configuration.
 
     It is
     [`topValue`](lib-caisson-integrations.md#lib.caisson.integrations.topValue)

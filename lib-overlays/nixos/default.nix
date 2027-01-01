@@ -34,7 +34,7 @@
       ecosystem = {
         name = "nixos";
         context = "caisson.nixos";
-        # What the evaluators of the class read: eval-config and NixOS'
+        # What the evaluators of the class use: eval-config and NixOS'
         # module list for nixos and a microvm guest, and the library of
         # NixOS for nixos-minimal.
         holds = [
@@ -243,7 +243,7 @@
             })
           ]
           ++ common.modules;
-          # What `nixos-rebuild` reads from a configuration, each a
+          # What `nixos-rebuild` builds from a configuration, each a
           # reference into `config.system.build`.
           outputs = {
             toplevel = value.config.system.build.toplevel;
@@ -255,7 +255,7 @@
 
       # A NixOS configuration is published as
       # `nixosConfigurations.<name>`, the evaluated configuration,
-      # which is what `nixos-rebuild` reads.
+      # which is what `nixos-rebuild` evaluates.
       exportsTo = {
         value = manifest: manifest.value;
         upstream.attrset = "nixosConfigurations";
@@ -296,9 +296,9 @@
 
       integration = final.caisson.integrations.mkIntegration {
         name = "nixos";
-        # A NixOS configuration that is a caisson top, as a tool reads it: the
+        # A NixOS configuration that is the top configuration, as a tool uses it: the
         # evaluated configuration, which is what `nixos-rebuild --file`
-        # reads and what a test or the REPL evaluates with no
+        # evaluates and what a test or the REPL evaluates with no
         # configuration above it. Where the composition declares several
         # systems, it is the evaluated configurations by
         # system, and where it has none, the empty set: the evaluation
@@ -370,7 +370,7 @@
           [`pkgSetOf`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetOf)).
           caisson defines it as `nixpkgs.pkgs`. A module can also use any
           package set for that system by package config name, from
-          `lib.caisson.nixpkgs.pkgSets`. A module reads its configuration
+          `lib.caisson.nixpkgs.pkgSets`. A module gets its configuration
           name as `lib.caisson.evalManifest.name`, and its system as
           `lib.caisson.evalManifest.system`.
 
@@ -692,7 +692,7 @@
               excludedDefaultTags ? null,
             }@args:
             configuration { explicitBaseModules = true; } args;
-          # What an alt over this class reads: the composition, and
+          # What an alt over this class uses: the composition, and
           # how a configuration of the class is published.
           inherit compose exportsTo;
         };

@@ -444,7 +444,7 @@
           };
           configEval = lib.evalModules {
             class = "nixpkgsConfig";
-            # The composed lib, so a config module reads
+            # The composed lib, so a config module uses
             # `lib.caisson.pkgOverlays` and the rest of the lib the
             # config is declared under.
             specialArgs.lib = lib;
@@ -566,7 +566,7 @@
                 context = "the nixpkgs-lib entry";
               } { };
               # A refused source fails the sets built from it, where
-              # they are read, so the account carries no refusal.
+              # they are forced, so the account carries no refusal.
               nixpkgs =
                 builtins.removeAttrs (ecosystemAccountOf { explicit = args.ecosystemSrc or null; }) [ "refusal" ]
                 // {
@@ -580,7 +580,7 @@
               trace = false;
             });
             # The same sets, traced: each package carries how it was
-            # made (trace.nix). Only an inspection reads it, so an
+            # made (trace.nix). Only an inspection forces it, so an
             # ordinary evaluation builds no traced set.
             traced.children.nixpkgs = final.genAttrs systems (setFor {
               trace = true;
@@ -798,9 +798,9 @@
           pkgSets = final.caisson-core.libManifest.pkgSets or { };
 
           /**
-            Makes a repository that is a package set readable the way a
+            Makes a repository that is a package set usable the way a
             nixpkgs checkout is, such as with `nix-build -A`. It turns a
-            package config into what the tools that read a nixpkgs
+            package config into what the tools that evaluate a nixpkgs
             checkout take. The repository's `default.nix` ends with
             `lib.caisson.nixpkgs.mkTopPkgSet lib.caisson.nixpkgs.pkgSets.default`.
 
@@ -808,7 +808,7 @@
             `__functor`. The functor takes `system`, `localSystem`,
             `crossSystem`, `config`, and `overlays`, the `import nixpkgs`
             arguments that a package set is built from. It returns the
-            package set for the platforms asked for.
+            package set for the platforms those arguments name.
 
             The commands that evaluate a file, such as `nix-build`,
             `nix-instantiate`, `nix repl -f`, and `nix eval -f`, call a
@@ -819,7 +819,7 @@
             current system. `nix-build -A hello --argstr system aarch64-linux`
             builds it from the package set for `aarch64-linux`. An
             expression that imports the file and does not call it, such as
-            `(import ./.).hello`, reads the package set for the current
+            `(import ./.).hello`, gets the package set for the current
             system. `import ./. { system = "aarch64-linux"; }` calls the
             functor.
 
@@ -1073,7 +1073,7 @@
 
             The function takes `callPackage`, or named arguments from
             `{ callPackage, lib }`, and gets the ones it names. `lib` is
-            the composed library, so the function reads the sources that
+            the composed library, so the function gets the sources that
             the composition pins as `lib.caisson.dependencies.<name>`.
 
             # Inputs
@@ -1138,7 +1138,7 @@
             Wraps a nixpkgs overlay, or the path of a file that contains
             one, for registration beside package overlays. The overlay
             can take the named argument `{ lib }`, the composed library,
-            and reads the pinned sources as
+            and gets the pinned sources as
             `lib.caisson.dependencies.<name>`. The name is ignored.
 
             # Inputs

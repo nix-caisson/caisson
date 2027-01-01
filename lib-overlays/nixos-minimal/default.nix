@@ -50,7 +50,7 @@
             # `lib` and defaults it to `import ../../lib`, the
             # library of the source tree it lives in. It is the argument
             # of that file rather than of `evalModules`, so it is
-            # read out of the call here and handed to the import;
+            # taken out of the call here and handed to the import;
             # the `WithEcosystemArgs` variant replaces it like any
             # other evaluator argument.
             lib = common.lib;

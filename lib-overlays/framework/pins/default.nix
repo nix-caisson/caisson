@@ -60,8 +60,8 @@
 #                  narHash in the lock or in `self`
 #
 # This file is the readers themselves, an attribute set, and imports
-# nothing but the two files beside it: the flake of caisson reads its
-# own pins with it before any library exists. Builtins only.
+# nothing but the two files beside it: the flake of caisson uses it to
+# read its pins before any library exists. Builtins only.
 let
 
   flakeLock = builtins.import ./flake-lock.nix;
@@ -98,7 +98,7 @@ let
   # The part of a flake input's `pin` that its lock records: the ref and,
   # for a `follows`, the path it follows (null otherwise). The names are
   # fixed and the values lazy, since `pins.flake` reads the lock from
-  # `self`, which the flake's outputs cannot read while they are being
+  # `self`, which the flake's outputs cannot force while they are being
   # computed. `descriptor` is null for an input the lock does not name,
   # and `declared` is the same part as `flake.nix` declares it
   # (`fromDeclaration`), which stands for such an input; `pins.flake-compat`
@@ -158,8 +158,8 @@ let
               else
                 null
             else if declared ? type then
-              # A declaration with a `type` is read as ref attributes,
-              # its `url` among them, as Nix reads it.
+              # A declaration with a `type` is taken as ref attributes,
+              # its `url` among them, as Nix takes it.
               flakeLock.refToString (
                 builtins.removeAttrs declared [
                   "inputs"
@@ -169,9 +169,9 @@ let
               )
             else if declared ? url then
               # A relative path (`./sub`, `../sub`, `.`) is a `path:`
-              # ref, which is how Nix reads and locks it, written as it
+              # ref, which is how Nix parses and locks it, written as it
               # is declared. Another ref is parsed and rendered by the
-              # evaluator: declarations are read by `pins.flake` alone,
+              # evaluator: declarations are parsed by `pins.flake` alone,
               # which runs with the flakes feature.
               if builtins.substring 0 1 declared.url == "." then
                 "path:" + declared.url
@@ -319,7 +319,7 @@ let
           treeHashOf parentKey
         else
           locked.narHash or null;
-      # The input declarations of the flake's `flake.nix`, read by path
+      # The input declarations of the flake's `flake.nix`, imported by path
       # only where the lock does not name an input. Nix also takes an
       # input from each formal argument of `outputs` other than `self`
       # that `inputs` does not declare, as an input declared with no
@@ -380,7 +380,7 @@ let
       # decorated with `inputs`, `outputs`, `sourceInfo`, `outPath` and
       # `_type`, as Nix hands a flake input over; a `flake = false` node
       # is its source tree. Nodes resolve lazily, so an input's inputs
-      # are fetched and evaluated only when read.
+      # are fetched and evaluated only when forced.
       #
       # A relative `path:` node lies inside the flake that declares it,
       # the node its `parent` path of input names lands on from the root
@@ -396,7 +396,7 @@ let
       # evaluation allows. The root node is the flake in the directory,
       # located there. An input that follows the flake itself,
       # `follows = ""`, lands on it, and its `outputs` are evaluated only
-      # where such an input is read.
+      # where such an input is forced.
       nodes = builtins.mapAttrs (
         key: node:
         let
@@ -527,7 +527,7 @@ in
     the same way. A follows path that steps into an input that does not
     exist throws an error, and so do follows paths that form a cycle.
     Each error names the input and the lock file. The Nix flake evaluator
-    does not see that `flake.nix` and `flake.lock`, so no
+    does not evaluate that `flake.nix` and `flake.lock`, so no
     `--override-input` applies to them. The reader works under read-only
     evaluation, such as `nix flake check --no-build`.
 

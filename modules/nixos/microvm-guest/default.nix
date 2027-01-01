@@ -4,7 +4,7 @@
 # guest is a NixOS configuration nested in the caisson-microvm
 # configuration. The module imports microvm.nix's
 # guest module from the microvm.nix source the caisson-microvm
-# configuration resolved, read through
+# configuration resolved, taken through
 # `lib.caisson-core.evalManifest.nearest.caisson-microvm`. The guest
 # sets its `microvm.*` options in the modules of the guest.
 #

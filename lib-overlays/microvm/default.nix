@@ -121,7 +121,7 @@
               file = "nixos-modules/microvm";
             })
           ];
-          # What `nixos-rebuild` reads from a NixOS configuration, the
+          # What `nixos-rebuild` builds from a NixOS configuration, the
           # runner that microvm.nix builds for the guest, and the
           # guest's microvm.nix source. The NixOS configuration that
           # runs the guest installs the runner, and refuses the guest

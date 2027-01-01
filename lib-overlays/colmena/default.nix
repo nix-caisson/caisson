@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # The colmena integration, the upstream-compatible colmena integration:
-# it takes a hive in the format colmena reads, `meta`, `defaults` and a
+# it takes a hive in the format colmena evaluates, `meta`, `defaults` and a
 # module or list of modules per node, and turns each node into a caisson
 # NixOS configuration nested in the colmena configuration. The native
 # integration, caisson-colmena, takes caisson's form instead.
@@ -58,7 +58,7 @@
       ];
 
       # The keys of `meta` that say how the nodes are evaluated, which
-      # this integration reads itself; the other keys are the options
+      # this integration uses itself; the other keys are the options
       # of the class.
       evaluationMetaKeys = [
         "nixpkgs"
@@ -67,7 +67,7 @@
         "nodeSpecialArgs"
       ];
 
-      # The hive as colmena reads it: an attribute set, or a function
+      # The hive as colmena evaluates it: an attribute set, or a function
       # called with an empty attribute set. `network` is the older name
       # of `meta`.
       hiveOf =
@@ -306,7 +306,7 @@
         class = "colmena";
         /**
           Builds a colmena configuration from a hive in the format
-          that colmena reads. Each node becomes a NixOS configuration
+          that colmena evaluates. Each node becomes a NixOS configuration
           nested in the colmena configuration.
 
           The result is a configuration, called with `{ name, parent }`.
@@ -325,7 +325,7 @@
 
           `hive` (AttrSet | (AttrSet -> AttrSet); _required_)
 
-          : The hive, in the format that colmena reads: `meta` (or
+          : The hive, in the format that colmena evaluates: `meta` (or
             `network`, its older name), `defaults`, and a module or
             list of modules for each node. It is an attribute set, or a
             function that returns one, as colmena accepts. An evaluated
@@ -407,7 +407,7 @@
         */
         mkConfiguration =
           {
-            # The hive, in the format colmena reads: `meta`, `defaults`
+            # The hive, in the format colmena evaluates: `meta`, `defaults`
             # and a module or list of modules per node. An attribute
             # set, or a function returning one.
             hive,

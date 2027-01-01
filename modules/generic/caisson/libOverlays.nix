@@ -19,7 +19,7 @@ in
 
         When enabled, the lib overlays selected by
         [`caisson.libOverlays.exported`](#caissonliboverlaysexported)
-        are exported. They are in the manifest. `mkLib` reads them from
+        are exported. They are in the manifest. `mkLib` takes them from
         there for each entry of `projects`, and registers each as
         `<project>/<name>`. A lib overlay is an entry in the shape
         caisson registers, so there is no `libOverlays` output.
@@ -29,7 +29,7 @@ in
     exported = lib.mkOption {
       type = lib.types.functionTo types.libOverlays;
       # The entries are told apart by name, so an entry that throws
-      # when it is read fails only what reads it.
+      # when it is forced fails only what forces it.
       default = lib.filterAttrs (name: _: (projects.${name} or null) == null);
       defaultText = lib.literalMD "the lib overlays that the composition registers itself";
       example = lib.literalExpression "overlays: { inherit (overlays) default; }";
@@ -40,7 +40,7 @@ in
         The function receives the set of overlays registered through
         `mkLib` and returns the overlays to export, an attribute set of
         lib overlays merged as one attribute set, each entry checked
-        when it is read. A lib overlay that came from an entry of
+        when it is forced. A lib overlay that came from an entry of
         `projects`, registered as `<project>/<name>`, is exported only
         when the function names it. So is an entry that caisson-core
         publishes into every composition.

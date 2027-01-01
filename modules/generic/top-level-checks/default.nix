@@ -63,7 +63,7 @@ in
 
       The evaluators of terranix and nixidy return the configuration and
       not its options, so caisson passes the options through the
-      configuration to read them (see
+      configuration to get them (see
       [`caisson.terranix`](lib.md#caissonterranix-module-class-terranix)
       and [`caisson.nixidy`](lib.md#caissonnixidy-module-class-nixidy)).
       `caisson.checks.json.enable = false;` in a terranix configuration

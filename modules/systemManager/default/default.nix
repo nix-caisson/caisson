@@ -29,7 +29,7 @@
 #   system-manager configuration applied, for the configurations
 #   nested in the system-manager configuration to check for drift.
 #
-# The parts read options of caisson's core module. The core module
+# The parts use options of caisson's core module. The core module
 # leaves its options out when the library of the configuration is not a
 # caisson composition, so the parts are left out in the same case.
 { closure-lib, mkModule, ... }:

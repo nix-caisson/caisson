@@ -224,7 +224,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "kubenix";
         class = "kubenix";
-        # A kubenix configuration that is a caisson top, as a tool reads it: the
+        # A kubenix configuration that is the top configuration, as a tool uses it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
         top = final.caisson.integrations.topValue;

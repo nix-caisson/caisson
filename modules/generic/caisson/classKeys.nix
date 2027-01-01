@@ -30,14 +30,14 @@
 # The refusal names the option, the key, the files that set it, the
 # classes there are, and the class closest to the key. A definition
 # in the inline module of this configuration, and one the module
-# system knows no file of, the refusal names as the inline module of
+# system records no file for, the refusal names as the inline module of
 # this configuration, with its path, as the errors of the module
 # system name a definition in that module. It is raised
 # where the check of definitions of options that do not exist runs
 # (`lib.caisson.integrations.refusalModuleRaising`), so it fails the
-# outputs of this configuration alone. caisson reads the child
+# outputs of this configuration alone. caisson takes the child
 # configurations, the exports, and the checks of this configuration
-# from the evaluation with that check off, which does not read the
+# from the evaluation with that check off, which does not force the
 # refusal.
 { closure-lib }:
 {
@@ -114,7 +114,7 @@ let
   # The keys of `value`, the value of `option`, that name no class of
   # `classes`, each with the files of the definitions that set it. A
   # definition under `mkIf`, `mkMerge`, `mkOverride`, or `mkOrder` is
-  # read through them. A key that no definition read so sets is
+  # looked through. A key that no definition looked through so sets is
   # attributed to every file of the option.
   unknownOf =
     option: value: classes:
@@ -169,7 +169,7 @@ let
   # Where a definition is, by its file (`integrations.showDefinitionFile`),
   # which names the inline module of a configuration with its path
   # (`integrations.inlineModuleFile`). A definition the module system
-  # knows no file of is in the inline module of this configuration.
+  # records no file for is in the inline module of this configuration.
   showFile =
     file:
     if file != "<unknown-file>" then

@@ -11,9 +11,9 @@ in
       if lib.caisson.evalManifest != null then lib.caisson.evalManifest else lib.caisson.libManifest;
     defaultText = lib.literalMD "the composed library's `lib.caisson.evalManifest`, or its `lib.caisson.libManifest` in an evaluation that has none";
     description = ''
-      A module reads this configuration's manifest from
+      A module gets this configuration's manifest from
       `caisson.manifest`. The manifest is the data caisson records about
-      the configuration, and topside reads it.
+      the configuration, and topside evaluates it.
 
       It is an attribute set that describes the configuration and the
       library it was evaluated with:
@@ -30,7 +30,7 @@ in
       Every configuration that an integration evaluates has a manifest.
       In each of them other than a package config, such as a
       structural, flake-parts, NixOS, or home-manager configuration, a
-      module reads the manifest from this option. Reading the option
+      module gets the manifest from this option. Forcing the option
       type-checks the manifest. The `flake.modules` and
       `flake.overlays` outputs are taken from the manifest. The
       flake-parts `systems` option defaults to the `systems` list in

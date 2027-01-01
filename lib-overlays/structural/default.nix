@@ -105,7 +105,7 @@
           modules = moduleList;
           # The checks the configuration declares under `perSystem`, for
           # each system its children are evaluated for, as the core
-          # module of the class reads them
+          # module of the class takes them
           # (modules/structural/core/perSystem.nix).
           checkDeclarations = builtins.mapAttrs (
             _: evaluation: evaluation.caisson.checkDeclarations
@@ -131,7 +131,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "structural";
         class = "structural";
-        # What a tool reads from a caisson top: the registries it
+        # What a tool takes from a top configuration: the registries it
         # exports, the checks it gathers as `caisson.exportedChecks`
         # selects them (`checks.<system>.<name>`, which
         # `nix-build -A checks.<system>` builds), and the configurations
@@ -180,13 +180,13 @@
           The parent that declares it under
           `caisson.children.structural.<name>` finalizes it, and
           `mkTopConfiguration` finalizes it in a caisson top. Nothing is
-          evaluated until the manifest is read.
+          evaluated until the manifest is forced.
 
           caisson evaluates these modules with `evalModules`, over the
           library that the current evaluation runs on:
 
           - the framework module, which is each `core` in the class and
-            the caisson `core`, read through the integration closure;
+            the caisson `core`, taken through the integration closure;
           - the selected structural modules;
           - the config module.
 

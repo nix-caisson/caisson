@@ -58,7 +58,7 @@
 #
 # The library composed in the sandbox differs from the library of a
 # module of the declaring configuration in three places, and a test
-# that reads any of them fails with a message that names it:
+# that uses any of them fails with a message that names it:
 #
 # - The record does not hold the declarations of the package configs of
 #   the library, which are functions, so the library has the names of
@@ -68,7 +68,7 @@
 #   of its pin and no pin. This holds for the dependencies and the projects of
 #   the library and for the dependencies of the nix-unit configuration.
 #   A dependency of the library that `upgrades` names has `pin.follows`
-#   null: the record reads its `upgrade`, which mkLib refuses for an
+#   null: the record forces its `upgrade`, which mkLib refuses for an
 #   input declared as a `follows`.
 # - The record holds no evaluation, so the library has no evaluation
 #   manifest, `lib.caisson-core.evalManifest`. That manifest holds the
@@ -143,7 +143,7 @@
         else
           { };
 
-      # What the sandbox reads, from the lib the configuration is
+      # What the sandbox uses, from the lib the configuration is
       # evaluated with and its manifest.
       sandboxDataOf =
         {
@@ -467,9 +467,9 @@
           ) (libManifest.defaultEcosystemSrcNames or { });
 
           # The names of the `pin` of each source that has one, without
-          # `dir`, which mkLib reads to relativize a pin. The sandbox
+          # `dir`, which mkLib uses to relativize a pin. The sandbox
           # gives each such source a `pin` with these names, each of
-          # which fails when read, since no pin reader runs there.
+          # which fails when forced, since no pin reader runs there.
           pinNamesOf = builtins.mapAttrs (
             _: source:
             if builtins.isAttrs source && source ? pin && builtins.isAttrs source.pin then
@@ -616,7 +616,7 @@
           # argument. The composed library is passed as the special
           # argument `lib`, so the modules of the configuration receive
           # `lib.caisson`, and the `caisson` module of the `generic`
-          # class reads it while the module system resolves `imports`.
+          # class uses it while the module system resolves `imports`.
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
           # The special arguments, and the module that refuses the
@@ -643,7 +643,7 @@
             })
           );
 
-          # The file nix-unit reads: the suite of the tests, called with
+          # The file nix-unit evaluates: the suite of the tests, called with
           # the library composed again in the sandbox.
           expression = pkgs.writeText "${derivationName}.nix" ''
             import ${./sandbox.nix} { data = ${data}; }

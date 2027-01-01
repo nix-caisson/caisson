@@ -16,20 +16,20 @@
 # the flake that holds the tests.
 #
 # Nix runs every builder in a sandbox. Inside the sandbox, the
-# builder can see a path in the Nix store only when the derivation
+# builder can access a path in the Nix store only when the derivation
 # names that path as a dependency. The rest of the store is hidden
 # from the builder. The builder also has no network access.
 #
 # So when nix-unit evaluates the flake and the evaluation needs a
 # flake input, two things go wrong. Nix looks for the input in the
-# store and does not see it, because the derivation did not name it.
+# store and does not find it, because the derivation did not name it.
 # Nix then tries to download the input and cannot, because the
 # builder has no network access. The check fails with the message
 # "unable to download".
 #
 # The lock file of the flake does not change this. The lock file
 # tells Nix which revision of the input to use. It does not put a
-# copy of that revision where the builder can see it.
+# copy of that revision where the builder can access it.
 #
 # How the problem is solved by hand
 #
@@ -38,14 +38,14 @@
 # the input from that store path and not to fetch it. And the store
 # path is now written in the command that the builder runs, so the
 # derivation names the store path as a dependency, and the builder
-# can see it. The flake-parts module of nix-unit writes these flags
+# can access it. The flake-parts module of nix-unit writes these flags
 # from the option `nix-unit.inputs`, which is an attribute set of
 # names and store paths.
 #
 # The inputs of an input need the same flag. Suppose a test composes
 # caisson as a project. To do that, nix-unit has to evaluate the
 # caisson flake. The caisson flake has inputs too, and caisson-core
-# is one of them. Nix looks for caisson-core, does not see it, and
+# is one of them. Nix looks for caisson-core, does not find it, and
 # the check fails in the way described above. The flag for an input
 # of an input names both of them:
 # `--override-input caisson/caisson-core <store path>`.
@@ -87,14 +87,14 @@
 # To return the store path of an input, Nix has to fetch that input.
 # The function therefore fetches every input it is given, and every
 # input of those inputs, to any depth. It fetches an input even when
-# no test reads it. For most test flakes that adds a few small
+# no test uses it. For most test flakes that adds a few small
 # sources.
 #
 # The cost is large when one input exists to gather many others. The
 # unit test flake of caisson has an input of that kind, `deps`, which
 # pins everything any caisson test uses. Given all the inputs of that
 # test flake, the function fetches 24 sources where the unit tests
-# read 6. In that case, give the function only the inputs that the
+# use 6. In that case, give the function only the inputs that the
 # tests evaluate as flakes, and list the other inputs directly:
 #
 #   nix-unit.inputs = inputs // lib.caisson.realizeInputs { inherit (inputs) caisson; };

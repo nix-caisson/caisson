@@ -3,11 +3,11 @@
 # The checks of caisson: a flake-parts configuration nested in
 # the flake-parts caisson top (configs/flake-parts/caisson), whose
 # dependencies are those of the caisson top with the pins of
-# eval-data-dirs/flake-pins/dev-dependencies beside them, which the
-# caisson top reads as the eval data directory
+# eval-data-dirs/flake-pins/dev-dependencies beside them, whose lock
+# `pins.flake-compat` reads from the eval data directory
 # `lib.caisson.evalDataDirs.flake-pins.dev-dependencies`. The caisson
 # top gathers the checks declared here into its `checks` output. A
-# flake that uses caisson reads nothing of this configuration, so it
+# flake that uses caisson evaluates nothing of this configuration, so it
 # locks none of those pins.
 #
 # `inputs` are those dependencies. Where those pins name a
@@ -15,13 +15,13 @@
 # nixpkgs-lib), `inputs` hold the pin of flake.lock. `self` is the
 # flake of this configuration.
 #
-# The checks read caisson's source tree as `root`, the composition's
-# root path. Reading `root` reads nothing of the flake's outputs.
-# Reading `self` needs the flake's output names, which come from the
-# registries, so a read of `self` that a registry depends on recurses.
-# Five fixtures are read as eval data directories of the kind `tests`,
-# links in eval-data-dirs/tests to directories under tests/. The other
-# files under tests/ are read under `root`.
+# The checks refer to caisson's source tree as `root`, the composition's
+# root path. Using `root` forces nothing of the flake's outputs.
+# Forcing `self` needs the flake's output names, which come from the
+# registries, so a use of `self` that a registry depends on recurses.
+# Five fixtures are registered as eval data directories of the kind `tests`,
+# links in eval-data-dirs/tests to directories under tests/. The checks
+# refer to the other files under tests/ through `root`.
 { ... }:
 {
   inputs,
@@ -47,8 +47,8 @@ let
   # The flake of caisson, evaluated from source by
   # `lib.caisson.callConsumerFlake` over the inputs of this
   # configuration: its inputs are those flake.lock pins. The checks
-  # read caisson from it as a flake that lists caisson as an input
-  # reads it. Its out path is `rootSource`, so a derivation that reads
+  # get caisson from it as a flake that lists caisson as an input
+  # gets it. Its out path is `rootSource`, so a derivation that reads
   # it, such as a check that runs nix-unit, has the tree as an input.
   caisson = lib.caisson.callConsumerFlake {
     path = rootSource;
@@ -64,7 +64,7 @@ let
 
   # nixpkgs for each system of the checks, imported as the tests in
   # tests/ import it. Each test takes the set for its system as `pkgs`,
-  # so a package that several tests read is evaluated for all of them
+  # so a package that several tests use is evaluated for all of them
   # together.
   testPkgsOf = {
     x86_64-linux = import inputs.nixpkgs { system = "x86_64-linux"; };
@@ -91,7 +91,7 @@ in
     let
       # Consumer-style flakes, evaluated from source with inputs
       # resolved by name from this pool (see callConsumerFlake). A test
-      # flake that follows `deps/<name>` reads `<name>` of the inputs of
+      # flake that follows `deps/<name>` gets `<name>` of the inputs of
       # `deps`. `deps` is the flake of this configuration, whose inputs
       # are those of this configuration and whose out path is the
       # source tree of caisson. nix-unit takes that out path as the
@@ -177,7 +177,7 @@ in
       };
 
       # A project whose checks configuration adds dependencies that
-      # throw when they are read, and a consumer that lists it in
+      # throw when they are forced, and a consumer that lists it in
       # `projects`.
       checksEvaluationProducerOutputs = callConsumer {
         path = fixtures.integration + "/checks-evaluation/producer";
@@ -204,7 +204,7 @@ in
       testPkgs = testPkgsOf.${system};
 
       # The composition of tests/hjem-system, which the checks
-      # `hjem-system` and `drift-message` read.
+      # `hjem-system` and `drift-message` use.
       hjemProbe = import fixtures.hjem-system {
         inputs = testInputs;
         pkgs = testPkgs;
@@ -241,7 +241,7 @@ in
       # with the eval data directories and the source directories that
       # `defaultDirs` reads under that root. Its nixpkgs-lib is a tree
       # whose `outPath` is a string, as a pin reader hands a dependency
-      # over: the nixpkgs-lib integration reads the library through
+      # over: the nixpkgs-lib integration imports the library through
       # that string, and a path in its place would be copied to the
       # store, which a read-only evaluation does not do.
       readOnlyEvaluationLib = ''
@@ -298,9 +298,9 @@ in
           #
           # The suite is forced through an attribute of the
           # derivation, so instantiating the derivation forces it.
-          # Reading the checks of one system evaluates every check of
+          # Forcing the checks of one system evaluates every check of
           # every system to its attribute set, including this one, and
-          # the suite reads the pin of every integration. A suite
+          # the suite uses the pin of every integration. A suite
           # forced with the attribute set would fetch and evaluate all
           # of those pins for a check such as
           # `checks.aarch64-darwin.darwin-system`.
@@ -406,7 +406,7 @@ in
           # The argument error of every entry point comes from Nix
           # itself, raised at the call site with no frame of caisson
           # above it: the real evaluator runs each wrong call and the
-          # script reads the trace, since nix-unit sees messages
+          # script reads the trace, since nix-unit matches messages
           # alone. The evaluator runs the way nix-unit's does in
           # the sandbox, on a local store beside the real store.
           argument-errors =
@@ -424,7 +424,7 @@ in
                 touch $out
               '';
           # The errors of deferred configurations and the NixOps4
-          # integrations, read as text by the real evaluator, as
+          # integrations, printed as text by the real evaluator, as
           # a tool that finalizes a deferred configuration reads
           # them, and the error context of a package set
           # selection. It runs as the argument-error check does,
@@ -446,7 +446,7 @@ in
               '';
           # What an impure evaluation gets from caisson, and the trees
           # the pin readers fetch from local git repositories that the
-          # script makes, read by the real evaluator, and a lock read by
+          # script makes, evaluated by the real evaluator, and a lock read by
           # `pins.flake-compat` and by call-flake.nix of the Nix source.
           # It runs as the argument-error check does, on the same
           # library.
@@ -488,7 +488,7 @@ in
                   --impure --extra-experimental-features nix-command
                 touch $out
               '';
-          # No Nix file reads the source tree through `self`, as
+          # No Nix file refers to the source tree through `self`, as
           # `self.outPath` or `self + "/..."`, except the readers and the
           # fixtures that tests/self-out-path.sh allows.
           self-out-path =
@@ -555,7 +555,7 @@ in
               # built over the plain nixpkgs lib and is not shared,
               # and the evaluation of the structural configuration
               # that the caisson top of caisson's flake declares, which a
-              # consumer pays for when it reads caisson's outputs.
+              # consumer pays for when it uses caisson's outputs.
               {
                 name = "caisson-overhead";
                 minuend = "minimal-consumer";
@@ -694,9 +694,9 @@ in
         else
           { };
       # The checks of the consumer of tests/integration/checks-evaluation,
-      # published as `checks-evaluation-<name>`. Evaluating them reads
+      # published as `checks-evaluation-<name>`. Evaluating them forces
       # the exports of the producer, whose checks configuration is
-      # declared with dependencies that throw when they are read, as a
+      # declared with dependencies that throw when they are forced, as a
       # `nix flake check` of the consumer does.
       caisson.checks = lib.mkIf (system == "x86_64-linux") {
         checks-evaluation.top = checksEvaluationConsumerOutputs;

@@ -86,14 +86,14 @@ in
           builtins.substring (length + 1) (builtins.stringLength path) path
         else
           null;
-      # The `outPath` of the root of a flake caisson top is read from
+      # The `outPath` of the root of a flake top configuration is taken from
       # `self`, which forces the outputs of its flake, and those
       # publish the configurations declared inside it. The pin is
-      # relativized inside the value of the dependency, so reading
+      # relativized inside the value of the dependency, so forcing
       # the tree of a dependency or its other attributes does not
-      # read the root. A pin directory inside the root's `path` or
+      # force the root. A pin directory inside the root's `path` or
       # its `outPath` is relative to the root, as mkLib records it;
-      # `path` is read first, and `outPath` only for a directory
+      # `path` is tested first, and `outPath` only for a directory
       # outside `path`.
       relativeToRoot =
         dir:

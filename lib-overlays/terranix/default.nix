@@ -21,7 +21,7 @@
 # set, so the modules receive the composed library as the `lib`
 # argument while terranix merges and checks the options with the
 # library of that package set. terranix returns only the configuration
-# Terraform reads and its `_meta`, so caisson reads the values of the
+# Terraform reads and its `_meta`, so caisson takes the values of the
 # `caisson` options through `_meta.caisson` and the options themselves
 # through `_meta.caissonOptions`, each a list that holds them.
 {
@@ -56,7 +56,7 @@
       };
 
       # The tree of a source: its `outPath` for a flake. Only the tree
-      # is read.
+      # is used.
       pathOf = src: if builtins.isAttrs src then src.outPath else src;
 
       # The evaluator's call, on the lib and manifest the configuration is evaluated with:
@@ -101,14 +101,14 @@
           };
 
           # terranix returns the configuration with the keys Terraform
-          # reads alone, and `_meta`, the metadata it passes through
+          # uses alone, and `_meta`, the metadata it passes through
           # without rendering it. The values of caisson's options are
           # passed there as `caisson`, and the options themselves as
           # `caissonOptions`. terranix merges `_meta` as `anything`,
           # which merges an attribute set into its attributes and a
-          # function into a function whose result it merges again. A
-          # read through that merge evaluates every attribute beside
-          # the one read, at each level of the path, so it would
+          # function into a function whose result it merges again.
+          # Forcing a value through that merge evaluates every attribute
+          # beside the one forced, on each level of the path, so it would
           # evaluate the package sets and the child configurations
           # that caisson's options hold. Each value is passed in a list
           # of one element, which `anything` passes on unchanged.
@@ -160,22 +160,22 @@
 
           # The result of the core, `{ config; _meta; }`: the
           # configuration Terraform reads and terranix's metadata. The
-          # core returns what it reads from the `config` of its
-          # evaluation, which checks the definitions of the modules on
-          # every read, and not the evaluation. `core` is what it
+          # core returns what it takes from the `config` of its
+          # evaluation, which checks the definitions of the modules
+          # whenever it is forced, and not the evaluation. `core` is what it
           # returns for the modules of the configuration, and caisson
-          # reads its options from `_meta` of what it returns with the
+          # takes its options from `_meta` of what it returns with the
           # check off (`deferOptionCheckOf`). A misspelled option fails
-          # `value` where it is read.
+          # `value` where it is forced.
           #
           # The core evaluates the modules on the library of the package
           # set it is given (`pkgs.lib`). The call with the check off
           # gives it the library of the composition in a placeholder set
           # (`pkgSetPlaceholderWithLib`), and gives the modules the
-          # package set of the call as `pkgs`, so caisson reads the
+          # package set of the call as `pkgs`, so caisson evaluates the
           # options of the configuration without the package set, and a
           # package set selection that fails fails `value` where it is
-          # read.
+          # forced.
           deferred = selection.deferOptionCheckOf manifest (
             extra:
             import "${src}/core/default.nix" (
@@ -220,11 +220,11 @@
           config.caisson = builtins.head deferred.unchecked._meta.caisson;
           options.caisson = builtins.head deferred.unchecked._meta.caissonOptions;
           # The entry point returns no import graph of the modules, and
-          # reading one from `value` would read the package set.
+          # taking one from `value` would force the package set.
           graph = null;
           # The core checks the definitions of the configuration where
-          # `_meta` of what it returns is read, so the checks of the
-          # configuration read it.
+          # `_meta` of what it returns is forced, so the checks of the
+          # configuration force it.
           confirm = builtins.seq core._meta;
         };
 
@@ -267,7 +267,7 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "terranix";
         class = "terranix";
-        # A terranix configuration that is a caisson top, as a tool reads it:
+        # A terranix configuration that is the top configuration, as a tool uses it:
         # the `config.tf.json` file, or the files by system where
         # the composition declares several systems.
         top = final.caisson.integrations.topValue;

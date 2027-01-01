@@ -4,7 +4,7 @@
 # registered through mkLib's `sourceDirs`, the directories that end up
 # in the store, leaves the project. The selected entries are published
 # by kind and then name, as they are registered, which is what a
-# consumer's `projects` merge reads.
+# consumer's `projects` merge takes.
 { config, lib, ... }:
 let
   # The project each registered entry came from, by kind and then name:
@@ -24,7 +24,7 @@ in
 
         When enabled, the entries selected by
         [`caisson.sourceDirs.exported`](#caissonsourcedirsexported) are
-        exported. They are in the manifest. `mkLib` reads them from
+        exported. They are in the manifest. `mkLib` takes them from
         there for each entry of `projects`, and registers each as
         `<kind>.<project>/<name>`. There is no flake output for them.
       '';
@@ -33,7 +33,7 @@ in
     exported = lib.mkOption {
       type = lib.types.functionTo (lib.types.lazyAttrsOf (lib.types.lazyAttrsOf lib.types.raw));
       # The entries are told apart by name, so an entry that throws
-      # when it is read fails only what reads it.
+      # when it is forced fails only what forces it.
       default = builtins.mapAttrs (
         kind: lib.filterAttrs (name: _: (projects.${kind}.${name} or null) == null)
       );

@@ -4,10 +4,10 @@
 # configuration, which is a NixOS configuration nested in the nix-topology
 # configuration. It imports the NixOS
 # module of nix-topology from the nix-topology source the nix-topology
-# configuration resolved, read through
+# configuration resolved, taken through
 # `lib.caisson-core.evalManifest.nearest.nix-topology`. That module declares
 # the `topology` options of the NixOS configuration, which nix-topology
-# reads.
+# uses.
 #
 # The default module of the topology class adds this module to the
 # nearest NixOS configurations nested in a nix-topology configuration.

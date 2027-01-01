@@ -5,7 +5,7 @@
 # (no lock handling, no fetching). call-flake.nix is self-contained on
 # purpose; see its header. `pins.flake-compat` reads the inputs of a
 # flake.nix and flake.lock pair that Nix's flake evaluator does not
-# see, such as eval-data-dirs/flake-pins/dev-dependencies, which a
+# evaluate, such as eval-data-dirs/flake-pins/dev-dependencies, which a
 # flake-parts configuration nested in a caisson top takes as its
 # `dependencies`. This file is the function itself.
 let
@@ -29,7 +29,7 @@ let
       path,
       pool ? { },
       overrides ? { },
-      # forwarded to the self attrset for subjects that read
+      # forwarded to the self attrset for subjects that use
       # sourceInfo attrs (lastModified, rev, ...)
       sourceInfo ? { },
     }:

@@ -30,7 +30,7 @@
 # reachable from it. They are outputs of the layout alone.
 #
 # A disko configuration is published as `diskoConfigurations.<name>`,
-# in the form disko's command reads: `disko.devices`, the evaluated
+# in the form disko's command evaluates: `disko.devices`, the evaluated
 # device tree with disko's internal attributes left out.
 {
   mkLibOverlay,
@@ -53,14 +53,14 @@
     let
 
       # A configuration's disko ecosystem, whose refusals name its
-      # manifest's integration: caisson-disko, or disko, which reads
+      # manifest's integration: caisson-disko, or disko, which takes
       # disko through this integration.
       ecosystemOf = manifest: ecosystem // { context = "caisson.${manifest.type or "caisson-disko"}"; };
       ecosystem = {
         name = "disko";
         context = "caisson.caisson-disko";
         # A disko flake or a disko source tree holds the type library
-        # at `lib/default.nix`, which reads the types under `lib/types`.
+        # at `lib/default.nix`, which imports the types under `lib/types`.
         holds = [
           "lib/default.nix"
           "lib/types/disk.nix"
@@ -584,7 +584,7 @@
           # What evalModules received: the devices option and the
           # assertions, the framework module of the class, the modules
           # selected from the registry and the configuration's module.
-          # disko's type library builds the devices option; it reads
+          # disko's type library builds the devices option; it imports
           # no module list of disko.
           modules = moduleList;
           outputs = layoutOf {
@@ -887,7 +887,7 @@
           }@args:
           configuration args;
         # What the upstream-compatible disko integration builds on, so
-        # both integrations read disko the same way and make the same
+        # both integrations take disko the same way and make the same
         # layout product.
         extra = {
           inherit ecosystemSrcOf;
