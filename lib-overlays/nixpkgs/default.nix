@@ -42,7 +42,7 @@
       ecosystemAccountOf = selection.ecosystemAccountOf ecosystem;
       ecosystem = {
         name = "nixpkgs";
-        context = "lib.caisson.nixpkgs.mkConfiguration";
+        context = "caisson.nixpkgs";
         # What a package set is built from: the library of the tree,
         # the instantiation of nixpkgs, the stages of the package set,
         # the stdenv bootstrap, and the options of its config.
@@ -329,10 +329,10 @@
             default =
               if (parent.systems or null) == null then
                 throw ''
-                  The nixpkgs package config builds a set for each system of the level it is
-                  declared at, but that level declares none. Declare `systems` in the mkLib call
-                  (e.g. `systems = [ "x86_64-linux" ];`), or set `caisson.nixpkgs.systems`
-                  in the config's module.
+                  caisson.nixpkgs: the nixpkgs package config builds a set for each system of
+                  the level it is declared at, but that level declares none. Declare `systems`
+                  in the mkLib call (e.g. `systems = [ "x86_64-linux" ];`), or set
+                  `caisson.nixpkgs.systems` in the config's module.
                 ''
               else
                 parent.systems;
@@ -417,10 +417,10 @@
             else
               [
                 (selection.refusalModule ''
-                  The exclusions from the default selection of the nixpkgsConfig class hold a
-                  module with no registry key, given in `excludedDefaultModuleImports` of the
-                  package config `${name}`. An exclusion is matched by registry key, so it names
-                  registry entries alone, as `lib.caisson.modules.nixpkgsConfig.<name>`.
+                  caisson.nixpkgs: the exclusions from the default selection of the nixpkgsConfig
+                  class hold a module with no registry key, given in `excludedDefaultModuleImports`
+                  of the package config `${name}`. An exclusion is matched by registry key, so it
+                  names registry entries alone, as `lib.caisson.modules.nixpkgsConfig.<name>`.
                 '')
               ];
           moduleImports =
@@ -465,9 +465,10 @@
           systems =
             if caissonConfig.systems == [ ] then
               throw ''
-                The nixpkgs package config `${name}` builds a set for each of its systems, but it
-                has none. Declare `systems` in the mkLib call (e.g. `systems = [ "x86_64-linux" ];`),
-                or set `caisson.nixpkgs.systems` in the config's module.
+                caisson.nixpkgs: the nixpkgs package config `${name}` builds a set for each of
+                its systems, but it has none. Declare `systems` in the mkLib call
+                (e.g. `systems = [ "x86_64-linux" ];`), or set `caisson.nixpkgs.systems` in
+                the config's module.
               ''
             else
               caissonConfig.systems;
@@ -836,7 +837,7 @@
               result is the functor alone as well when the package config
               builds no package set for the current system. A call for a
               system that it does build gives that package set. The
-              refusals name `lib.caisson.nixpkgs.mkTopPkgSet`.
+              refusals open with `caisson.nixpkgs`.
 
             `localSystem` (Null | String | AttrSet; default `null`)
 
@@ -877,7 +878,7 @@
           mkTopPkgSet =
             packageConfig:
             let
-              context = "lib.caisson.nixpkgs.mkTopPkgSet";
+              context = "caisson.nixpkgs";
               sets = packageConfig.children.nixpkgs;
               setAt =
                 system:
@@ -913,7 +914,8 @@
                         system =
                           builtins.currentSystem or (throw ''
                             ${context}: pure evaluation has no current
-                            system; pass `system` or `localSystem`.
+                            system; pass `system` or `localSystem` to the set
+                            that `mkTopPkgSet` returns.
                           '');
                       };
                   localPlatform = final.systems.elaborate local;
@@ -939,7 +941,7 @@
                 if system != null && localSystem != null then
                   throw ''
                     ${context}: `system` and `localSystem` name the same platform, and the
-                    call passes both. Pass one of them.
+                    call of the set that `mkTopPkgSet` returns passes both. Pass one of them.
                   ''
                 else if config != { } then
                   throw ''

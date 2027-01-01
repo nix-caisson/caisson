@@ -101,9 +101,10 @@
 
         The first argument is an attribute set with these attributes:
 
-        `context` (String; default `"lib.caisson.nixos.mkConfiguration"`)
+        `context` (String; default `"caisson.nixos"`)
 
-        : The entry point that the refusals name.
+        : The integration, as `caisson.<namespace>`, that opens the
+          refusals.
 
         `nixpkgsModule` (Bool; default `true`)
 
@@ -160,7 +161,7 @@
       */
       compose =
         {
-          context ? "lib.caisson.nixos.mkConfiguration",
+          context ? "caisson.nixos",
           nixpkgsModule ? true,
           integration ? "nixos",
         }:

@@ -52,8 +52,8 @@ let
       pkgs =
         let
           messages = {
-            context = "perSystem";
-            what = "the structural configuration for ${system}";
+            context = "caisson.structural";
+            what = "the `perSystem` of the structural configuration for ${system}";
           };
         in
         integrations.pkgSetOf messages manifest (integrations.pkgSetsForSystem messages manifest system);

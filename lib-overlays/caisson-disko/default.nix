@@ -52,10 +52,13 @@
     final: prev:
     let
 
-      resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
+      # A configuration's disko ecosystem, whose refusals name its
+      # manifest's integration: caisson-disko, or disko, which reads
+      # disko through this integration.
+      ecosystemOf = manifest: ecosystem // { context = "caisson.${manifest.type or "caisson-disko"}"; };
       ecosystem = {
         name = "disko";
-        context = "lib.caisson.caisson-disko";
+        context = "caisson.caisson-disko";
         # A disko flake or a disko source tree holds the type library
         # at `lib/default.nix`, which reads the types under `lib/types`.
         holds = [
@@ -97,7 +100,7 @@
       */
       ecosystemSrcOf =
         { explicit, manifest }:
-        resolveEcosystemSrc {
+        final.caisson.integrations.resolveEcosystemSrc (ecosystemOf manifest) {
           inherit explicit manifest;
         };
 
@@ -132,7 +135,9 @@
       */
       ecosystemAccountOf =
         { explicit, manifest }:
-        final.caisson.integrations.ecosystemAccountOf ecosystem { inherit explicit manifest; };
+        final.caisson.integrations.ecosystemAccountOf (ecosystemOf manifest) {
+          inherit explicit manifest;
+        };
 
       /**
         The disko type library, built from a disko source over a
@@ -404,7 +409,7 @@
             else
               "this disko configuration for ${system}";
           messages = system: {
-            context = "lib.caisson.${manifest.type or "caisson-disko"}";
+            context = "caisson.${manifest.type or "caisson-disko"}";
             what = what system;
           };
         in
@@ -552,7 +557,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.caisson-disko.mkConfigurationWithEcosystemArgs";
+            context = "caisson.caisson-disko";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
@@ -583,7 +588,7 @@
           # no module list of disko.
           modules = moduleList;
           outputs = layoutOf {
-            context = "lib.caisson.caisson-disko";
+            context = "caisson.caisson-disko";
             inherit (evaluated.config) assertions;
             inherit rootMountPoint pkgsBySystem;
             devices = evaluated.config.disko.devices;

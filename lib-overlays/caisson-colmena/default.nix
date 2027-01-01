@@ -48,7 +48,7 @@
       # The name of the integration a colmena configuration was built
       # with, from its manifest, for the messages: this integration, or
       # the `colmena` integration, which builds on it.
-      contextOf = manifest: "lib.caisson.${manifest.type or "caisson-colmena"}";
+      contextOf = manifest: "caisson.${manifest.type or "caisson-colmena"}";
       # The colmena source of a configuration and its account, from its
       # manifest, with the messages naming the integration the
       # configuration was built with.
@@ -291,7 +291,7 @@
         `context` (String; _required_)
 
         : The integration that the messages name, such as
-          `"lib.caisson.colmena"`.
+          `"caisson.colmena"`.
 
         `src` (AttrSet; _required_)
 
@@ -331,7 +331,7 @@
           upstreamSchema = (src.lib.makeHive { }).__schema;
         in
         if upstreamSchema != schema then
-          throw "${context} emits hive schema ${schema}, but this colmena expects ${upstreamSchema}."
+          throw "${context}: caisson emits hive schema ${schema}, but this colmena expects ${upstreamSchema}."
         else
           rec {
             __schema = schema;
@@ -396,7 +396,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.caisson-colmena.mkConfigurationWithEcosystemArgs";
+            context = "caisson.caisson-colmena";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {

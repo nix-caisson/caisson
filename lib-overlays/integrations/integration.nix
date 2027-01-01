@@ -137,9 +137,9 @@ in
       args:
       if args ? configModule then
         throw ''
-          lib.caisson.${name}.mkConfigurations gives every configuration the
+          caisson.${name}: `mkConfigurations` gives every configuration the
           module registered under its name; pass `configModule` to
-          lib.caisson.${name}.mkConfiguration for a configuration that takes
+          `lib.caisson.${name}.mkConfiguration` for a configuration that takes
           another.
         ''
       else
@@ -492,13 +492,16 @@ in
     - `childrenModule` is the module that lets a configuration declare
       child configurations of this integration. It declares
       `caisson.children.<name>`, `caisson.exported.<name>`, and
-      `caisson.exportNote.<name>`. An integration written outside
-      caisson registers a module that imports it where its
-      configurations may be declared. The caisson integrations have
-      their options declared by the `core` module, through
-      [`childrenModuleOfLib`](lib-caisson-integrations.md#lib.caisson.integrations.childrenModuleOfLib),
-      so importing the `childrenModule` of one of them into a caisson
-      evaluation declares its options a second time.
+      `caisson.exportNote.<name>`. caisson's `core` module declares
+      these options for every integration in the composed library,
+      through
+      [`childrenModuleOfLib`](lib-caisson-integrations.md#lib.caisson.integrations.childrenModuleOfLib).
+      That includes an integration written outside caisson whose
+      library overlay sets `lib.caisson.<name>` to this namespace.
+      Importing `childrenModule` into an evaluation that imports the
+      `core` module therefore declares its options a second time. An
+      evaluation without the `core` module declares the options by
+      importing `childrenModule`.
 
     The constructor returns values, not an overlay, because the
     attribute names that an overlay produces must not depend on
@@ -726,7 +729,13 @@ in
               }
               child;
         in
-        if manifest == null then
+        if childName == "" then
+          throw ''
+            configurations.${name}: the configuration declared as `caisson.children.${name}.""`
+            is named ``, and a configuration name may not be empty.
+            Declare it under a name that is not empty.
+          ''
+        else if manifest == null then
           throw ''
             ${what childName} is declared in a module evaluation that carries no manifest
             (`lib.caisson.evalManifest` is null there). A child configuration is

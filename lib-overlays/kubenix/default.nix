@@ -39,7 +39,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.kubenix.mkConfiguration";
+      context = "caisson.kubenix";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -132,7 +132,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.kubenix.mkConfigurationWithEcosystemArgs";
+                inherit context;
               }
               {
                 inherit pkgs;
@@ -179,7 +179,7 @@
           modules = moduleList;
           outputs.result =
             value.config.kubernetes.result
-              or (throw "${what} has no `kubernetes.result`; it imports kubenix's `k8s` module from `kubenix.modules.k8s` to have one.");
+              or (throw "${context}: ${what} has no `kubernetes.result`; it imports kubenix's `k8s` module from `kubenix.modules.k8s` to have one.");
         };
 
       # A kubenix configuration is published as

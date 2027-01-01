@@ -122,7 +122,12 @@ in
           leaf
           // {
             name =
-              if hasInfix "/" named.value then
+              if named.value == "" then
+                throw ''
+                  configurations.${leaf.type}: the configuration at ${showPath prefix} is
+                  named ``, and a published name may not be empty.
+                ''
+              else if hasInfix "/" named.value then
                 throw ''
                   configurations.${leaf.type}: the configuration at ${showPath prefix} is
                   named `${named.value}`, and a published name may not contain

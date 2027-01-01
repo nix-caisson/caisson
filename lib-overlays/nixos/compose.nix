@@ -74,7 +74,7 @@ let
   # The special arguments, and the module that refuses the
   # configuration where they name one caisson supplies.
   special = selection.ecosystemSpecialArgsOf {
-    context = "${context}WithEcosystemArgs";
+    inherit context;
   } { inherit lib; } args;
 
   configModule = selection.configModuleOf {

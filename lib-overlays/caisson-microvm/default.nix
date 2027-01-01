@@ -48,7 +48,7 @@
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystem = {
         name = "microvm";
-        context = "lib.caisson.caisson-microvm";
+        context = "caisson.caisson-microvm";
         # A microvm.nix flake or source tree holds the guest module at
         # `nixos-modules/microvm` and the host module at
         # `nixos-modules/host`.
@@ -145,7 +145,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.caisson-microvm.mkConfigurationWithEcosystemArgs";
+            context = "caisson.caisson-microvm";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {

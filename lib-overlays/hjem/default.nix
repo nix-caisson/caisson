@@ -57,7 +57,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.hjem.mkConfiguration";
+      context = "caisson.hjem";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -220,7 +220,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.hjem.mkConfigurationWithEcosystemArgs";
+                context = "caisson.hjem";
               }
               (
                 {

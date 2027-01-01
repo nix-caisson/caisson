@@ -79,15 +79,15 @@
             else if builtins.isAttrs rawHive then
               rawHive
             else
-              throw "lib.caisson.colmena.mkConfiguration: `hive` must be an attribute set, or a function returning one.";
+              throw "caisson.colmena: `hive` must be an attribute set, or a function returning one.";
           meta =
             if hive ? meta && hive ? network then
-              throw "lib.caisson.colmena.mkConfiguration: the hive declares both `meta` and `network`; `network` is the older name of `meta`."
+              throw "caisson.colmena: the hive declares both `meta` and `network`; `network` is the older name of `meta`."
             else
               hive.meta or hive.network or { };
         in
         if hive ? __schema then
-          throw "lib.caisson.colmena.mkConfiguration: `hive` is an evaluated hive; pass the hive declaration, not `colmenaHive`."
+          throw "caisson.colmena: `hive` is an evaluated hive; pass the hive declaration, not `colmenaHive`."
         else
           {
             inherit meta;
@@ -127,7 +127,7 @@
             value = null;
             modules = [
               (final.caisson.integrations.refusalModule ''
-                lib.caisson.colmena.mkConfiguration: `${what}` must be a package set that is
+                caisson.colmena: `${what}` must be a package set that is
                 already built, such as one of caisson's package sets, not a path to nixpkgs,
                 a nixpkgs function or an uninitialized flake input.
               '')
@@ -249,7 +249,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.colmena.mkConfigurationWithEcosystemArgs";
+            context = "caisson.colmena";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
@@ -280,7 +280,7 @@
           # records the modules NixOS received.
           modules = moduleList;
           outputs.hive = native.hiveOf {
-            context = "lib.caisson.colmena";
+            context = "caisson.colmena";
             inherit src;
             inherit (evaluated) config;
             pkgs = hive.meta.nixpkgs or (native.introspectPkgsOf manifest);

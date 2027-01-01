@@ -118,7 +118,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nix-unit.mkConfiguration";
+      context = "caisson.nix-unit";
 
       # The source information of a flake, which the sandbox gives the
       # flake again as Nix gives it to `self` of the flake.
@@ -210,7 +210,7 @@
                 inRootCopy
               else
                 throw ''
-                  caisson: ${what} runs nix-unit in the build sandbox, which holds only files in
+                  caisson.nix-unit: ${what} runs nix-unit in the build sandbox, which holds only files in
                   the Nix store, and ${entry} is the file `${string}`, which is in the working
                   tree of the root, `${workingTreeString}`, but not in the root's store copy,
                   `${rootString}`. Git copies only the files it tracks. Track the file in git
@@ -238,7 +238,7 @@
                 + below
             else
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox, which holds only files in
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox, which holds only files in
                 the Nix store, and ${entry} is the file `${string}`, outside the store.
                 Evaluate the caisson top as a flake, whose files Nix copies to the store, or
                 move the file into a source the caisson top pins.
@@ -347,7 +347,7 @@
               inStore entry value.${attribute}
             else
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox over the library composed
                 again from its record, and ${entry} was registered as a value, with no file to
                 register it from. Register it from a file, as the directory readers of
                 caisson-core do.
@@ -416,7 +416,7 @@
               }
             else
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox over the library composed
                 again from its record, and the source directory ${key} is `${plain}`, a store
                 path that no copy of a directory gives, such as the output of a derivation.
                 The sandbox registers a source directory again by copying it to the store.
@@ -460,7 +460,7 @@
               name
             else
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox over the library composed
                 again from its record, and the `defaultEcosystemSrc` of the library returns a
                 ${ecosystem} source that is none of its dependencies.
               ''
@@ -622,7 +622,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.nix-unit.mkConfigurationWithEcosystemArgs";
+            context = "caisson.nix-unit";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
@@ -669,7 +669,7 @@
           run =
             if projectsWithoutSource != [ ] then
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox over the library composed
                 again from its record. The project `${builtins.head projectsWithoutSource}` is a value with
                 no `outPath`, not a source tree. The caisson top that `import dependencies.<name>`
                 returns is such a value. The sandbox evaluates each project again from its

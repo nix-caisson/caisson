@@ -52,7 +52,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.caisson-facter";
+      context = "caisson.caisson-facter";
 
       # The versions of the report nixos-facter writes that the
       # integration knows. A report of another version is refused, so
@@ -232,7 +232,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.caisson-facter.mkConfigurationWithEcosystemArgs";
+            inherit context;
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {

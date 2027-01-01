@@ -103,7 +103,7 @@ let
             builtins.map (field: {
               name = field;
               value = throw ''
-                caisson: a nix-unit test of ${spec.what} read `pin.${field}` of the source `${name}`.
+                caisson.nix-unit: a nix-unit test of ${spec.what} read `pin.${field}` of the source `${name}`.
                 nix-unit runs the tests in the build sandbox, where no pin reader runs, so pins
                 are not available there: each source is the store path its pin resolved to
                 outside the sandbox. Test what a pin holds outside the nix-unit configuration.
@@ -126,7 +126,7 @@ let
   # holds none of them, so the library here has an evaluation manifest
   # that refuses to be read.
   evalManifest = throw ''
-    caisson: a nix-unit test of ${spec.what} read `lib.caisson.evalManifest`.
+    caisson.nix-unit: a nix-unit test of ${spec.what} read `lib.caisson.evalManifest`.
     nix-unit runs the tests in the build sandbox over the library composed again
     from its record. The evaluation manifest of the library holds the evaluation of
     the configuration that declares the nix-unit configuration, the configurations
@@ -263,7 +263,7 @@ let
               builtins.map (name: {
                 inherit name;
                 value = throw ''
-                  caisson: a nix-unit test read the package config `${name}` of the library.
+                  caisson.nix-unit: a nix-unit test read the package config `${name}` of the library.
                   nix-unit runs the tests in the build sandbox over the library composed again
                   from its record, and the record holds no declaration of a package config.
                 '';

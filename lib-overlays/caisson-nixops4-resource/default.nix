@@ -57,10 +57,16 @@
     final: prev:
     let
       resourceType = "caisson-nixops4-resource";
-      context = "lib.caisson.${resourceType}";
+      context = "caisson.${resourceType}";
 
-      resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
-      ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
+      # A configuration's NixOps4 ecosystem, whose refusals name its
+      # manifest's integration: this integration, or the composite and
+      # nixops4 integrations, which read NixOps4 through it.
+      ecosystemOf = manifest: ecosystem // { context = "caisson.${manifest.type or resourceType}"; };
+      resolveEcosystemSrc =
+        args: final.caisson.integrations.resolveEcosystemSrc (ecosystemOf args.manifest) args;
+      ecosystemAccountOf =
+        args: final.caisson.integrations.ecosystemAccountOf (ecosystemOf args.manifest) args;
       ecosystem = {
         name = "nixops4";
         inherit context;
@@ -479,10 +485,10 @@
         : The integration that the configuration manifest records as
           `type`.
 
-        `context` (String; default `"lib.caisson.caisson-nixops4-resource.mkConfigurationWithEcosystemArgs"`)
+        `context` (String; default `"caisson.caisson-nixops4-resource"`)
 
-        : The entry point that a refusal of the special arguments
-          names.
+        : The integration, as `caisson.<namespace>`, that opens a
+          refusal of the special arguments.
 
         `baseModules` (AttrSet -> [Module]; _required_)
 
@@ -512,7 +518,7 @@
         {
           class,
           type ? resourceType,
-          context ? "lib.caisson.caisson-nixops4-resource.mkConfigurationWithEcosystemArgs",
+          context ? "caisson.caisson-nixops4-resource",
           baseModules,
         }:
         settings:
@@ -596,7 +602,7 @@
               # outputs before it has their values.
               naming = evaluationOf (
                 modulesWith (throw ''
-                  lib.caisson.${resourceType}: the resource at ${showPath path} reads its outputs in its
+                  caisson.${resourceType}: the resource at ${showPath path} reads its outputs in its
                   `outputsSkeleton`, which names its outputs. NixOps4 needs the names of the
                   outputs of a resource before it has their values.
                 '')

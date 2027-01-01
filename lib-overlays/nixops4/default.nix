@@ -67,7 +67,7 @@
     let
       composites = final.caisson.caisson-nixops4-composite;
       resources = final.caisson.caisson-nixops4-resource;
-      context = "lib.caisson.nixops4";
+      context = "caisson.nixops4";
       upstreamClass = "nixops4Component";
       compositeType = "caisson-nixops4-composite";
       resourceType = "caisson-nixops4-resource";
@@ -266,8 +266,7 @@
         }:
         ctx: modules:
         composites.mkCompositeConfiguration {
-          inherit type;
-          context = "${context}.mkConfigurationWithEcosystemArgs";
+          inherit type context;
           class = upstreamClass;
           baseModules =
             {
@@ -297,7 +296,7 @@
       resourceOf =
         ctx: modules:
         resources.mkResourceConfiguration {
-          context = "${context}.mkConfigurationWithEcosystemArgs";
+          inherit context;
           class = upstreamClass;
           baseModules =
             { src, path }:

@@ -32,9 +32,9 @@ in
   # read before the activation module refuses the hjem configuration.
   config.directory = lib.mkDefault (
     if account == null then
-      throw "caisson: the hjem user `${config.user}` has no account in `users.users` of the nix-darwin configuration that declares it."
+      throw "caisson's `darwin-parent` hjem module finds no account for the hjem user `${config.user}` in `users.users` of the nix-darwin configuration that declares it."
     else if account.home == null then
-      throw "caisson: the account of the hjem user `${config.user}` sets no home directory in `users.users.${config.user}.home` of the nix-darwin configuration that declares it."
+      throw "caisson's `darwin-parent` hjem module finds no home directory for the hjem user `${config.user}`: `users.users.${config.user}.home` of the nix-darwin configuration that declares it is not set."
     else
       account.home
   );

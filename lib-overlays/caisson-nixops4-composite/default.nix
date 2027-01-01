@@ -54,7 +54,7 @@
     let
       resources = final.caisson.caisson-nixops4-resource;
       inherit (resources) showPath;
-      context = "lib.caisson.caisson-nixops4-composite";
+      context = "caisson.caisson-nixops4-composite";
       compositeType = "caisson-nixops4-composite";
       resourceType = "caisson-nixops4-resource";
 
@@ -178,10 +178,10 @@
         : The integration that the configuration manifest records as
           `type`.
 
-        `context` (String; default `"lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs"`)
+        `context` (String; default `"caisson.caisson-nixops4-composite"`)
 
-        : The entry point that a refusal of the special arguments
-          names.
+        : The integration, as `caisson.<namespace>`, that opens a
+          refusal of the special arguments.
 
         `baseModules` (AttrSet -> [Module]; _required_)
 
@@ -219,7 +219,7 @@
         {
           class,
           type ? compositeType,
-          context ? "lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs",
+          context ? "caisson.caisson-nixops4-composite",
           baseModules,
           membersArg ? nativeMembersArg,
         }:
@@ -354,7 +354,7 @@
                 finalized = membersUnknown;
               });
               membersUnknown = throw ''
-                lib.caisson.${compositeType}: the composite at ${showPath path} reads its members, or their
+                caisson.${compositeType}: the composite at ${showPath path} reads its members, or their
                 outputs, where it decides which members it has. Which members a composite
                 has, and whether each is a composite or a resource, must not depend on its
                 members or on their outputs.

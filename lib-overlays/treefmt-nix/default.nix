@@ -46,7 +46,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.treefmt-nix.mkConfiguration";
+      context = "caisson.treefmt-nix";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -71,7 +71,7 @@
         if library ? submodule-modules && library ? submoduleWith then
           library
         else
-          throw "${context} requires its treefmt-nix source to be a treefmt-nix flake or source tree (whose default.nix has submodule-modules and submoduleWith).";
+          throw "${context}: the treefmt-nix source is not a treefmt-nix flake or source tree, whose default.nix has `submodule-modules` and `submoduleWith`.";
 
       evaluate =
         args:
@@ -130,7 +130,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.treefmt-nix.mkConfigurationWithEcosystemArgs";
+            context = "caisson.treefmt-nix";
           } (upstreamSpecialArgs // { inherit lib; }) args;
           evaluation = lib.evalModules (
             {

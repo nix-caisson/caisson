@@ -43,7 +43,7 @@ in
   # read before the activation module refuses the hjem configuration.
   config.directory = lib.mkDefault (
     if account == null then
-      throw "caisson: the hjem user `${config.user}` has no account in `users.users` of the ${
+      throw "caisson's `nixos-parent` hjem module finds no account for the hjem user `${config.user}` in `users.users` of the ${
         { nixos = "NixOS"; }.${parent.type} or parent.type
       } configuration that declares it."
     else

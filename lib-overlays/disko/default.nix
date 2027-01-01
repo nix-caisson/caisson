@@ -94,7 +94,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.disko.mkConfigurationWithEcosystemArgs";
+            context = "caisson.disko";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
@@ -125,7 +125,7 @@
           # list of disko.
           modules = moduleList;
           outputs = native.layoutOf {
-            context = "lib.caisson.disko";
+            context = "caisson.disko";
             assertions = [ ];
             inherit rootMountPoint pkgsBySystem;
             devices = evaluated.config.disko.devices;

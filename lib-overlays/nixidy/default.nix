@@ -38,7 +38,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nixidy.mkConfiguration";
+      context = "caisson.nixidy";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -176,7 +176,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
+                context = "caisson.nixidy";
                 attr = "extraSpecialArgs";
               }
               {
