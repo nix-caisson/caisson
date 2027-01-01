@@ -9,10 +9,11 @@
 # under `homeConfigurations`.
 #
 # A NixOS configuration can declare a home-manager configuration. The modules for such a home-manager
-# configuration are registered modules of caisson: the NixOS
-# modules `home-manager-activation` and `home-manager-source-marker`,
-# and the home-manager modules `nixos-parent` and
-# `nixos-source-marker`.
+# configuration are registered modules of caisson. The NixOS module
+# `default` imports the `generic` modules `home-manager-activation` and
+# `activation-marker`, and gives the home-manager configuration the
+# home-manager module `nixos-parent`. The home-manager module `default`
+# imports `activation-drift` and `activation-marker`.
 {
   mkLibOverlay,
   ...
