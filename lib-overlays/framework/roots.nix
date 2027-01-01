@@ -13,23 +13,23 @@
 # and the revision fields are the source-info fields a flake's `self`
 # carries. `outPath` is never null, and each revision field is null
 # where the reader has none. The names are fixed and the values lazy.
-# `path` is the path the reader was given. Reading it through
-# `roots.flake` or `roots.mkRoot` reads nothing else. `roots.git` looks
+# `path` is the path the reader was given. Forcing it through
+# `roots.flake` or `roots.mkRoot` forces nothing else. `roots.git` looks
 # for a git working tree that contains the path, and fetches it where
 # there is one, before it gives any field. Inside a flake's `outputs`,
 # `self` is the outputs with the source information beside them, and
-# Nix attribute sets are strict in their names, so reading any
+# Nix attribute sets are strict in their names, so forcing any
 # attribute of `self` needs the names of the outputs. A caisson top's output names come
-# from its registries, which `mkLib` reads under `root.path`
-# (`conventions`), so the location comes from the path at the call
-# site and not from `self`.
+# from its registries, which `mkLib` fills from the directories under
+# `root.path` (`conventions`), so the location comes from the path given
+# in the call and not from `self`.
 #
-# This file imports nothing: the flake of caisson reads the root of
+# This file imports nothing: the flake of caisson builds the root of
 # caisson with it before any library exists. Builtins only.
 let
 
   # The source-info fields a flake's `self` carries beside `outPath`,
-  # which a root keeps, so whatever read them from `self` reads them
+  # which a root keeps, so whatever took them from `self` takes them
   # from the root.
   rootFields = [
     "rev"
@@ -44,12 +44,12 @@ let
   ];
 
   # A root from `info` at `path`: `outPath` and every field of
-  # `rootFields` read lazily from `info`, null where `info` has none,
+  # `rootFields` taken lazily from `info`, null where `info` has none,
   # `dirty` false where `info` has none, and `path`, refused when it is
   # neither a path value nor null. The refusal of `path` names `reader`,
   # the root reader that was given it. `info` without `outPath` is
-  # refused, and an `outPath` that is null is refused when it is read,
-  # so the root of a flake does not read `self.outPath` while the
+  # refused, and an `outPath` that is null is refused when it is forced,
+  # so the root of a flake does not force `self.outPath` while the
   # flake's outputs are computed.
   rootOf =
     reader: info: path:
@@ -91,26 +91,26 @@ let
       );
 
   # The info is built with fixed names, so building the root does not
-  # ask which attributes `self` has. A flake that passes its `self` in
-  # place of its `inputs` gets the refusal from the fields read through
-  # `self`: asking whether `self` holds `self` needs the names of the
-  # flake's outputs, and `mkLib` reads `path` while it computes them.
+  # force the attribute names of `self`. A flake that passes its `self` in
+  # place of its `inputs` gets the refusal from the fields taken through
+  # `self`: testing whether `self` holds `self` needs the names of the
+  # flake's outputs, and `mkLib` uses `path` while it computes them.
   /**
     The root of a flake, the `root` argument that `mkLib` takes, from
     `outputs` in the `flake.nix` in the directory `path`.
 
     `path` is the path given. `outPath`, `dirty`, and the revision fields
-    are read from `inputs.self` when they are read, so reading `path`
-    reads nothing of `inputs`. When `inputs` is not a set that contains
+    are taken from `inputs.self` when they are forced, so forcing `path`
+    forces nothing of `inputs`. When `inputs` is not a set that contains
     `self`, `roots.flake` refuses it when `outPath`, `dirty`, or a
-    revision field is read. The error names `inputs.self`. The root has
+    revision field is forced. The error names `inputs.self`. The root has
     the fields that [`roots`](lib.md#roots) describes.
 
     The location comes from `path`, not from `self`. In a flake, `self`
     is the outputs with the source information beside them. A Nix
-    attribute set is strict in its names, so reading any attribute of
+    attribute set is strict in its names, so forcing any attribute of
     `self` needs the output names. A caisson top's output names come
-    from its registries, so registries read through `self.outPath` would
+    from its registries, so registries filled through `self.outPath` would
     make the outputs depend on themselves, and the evaluation would fail
     with infinite recursion.
 
@@ -148,7 +148,7 @@ let
         if !(builtins.isAttrs inputs && inputs ? self) then
           builtins.throw ''
             lib.caisson.roots.flake takes the inputs that a flake's `outputs` function
-            receives, and reads the revision from `inputs.self`, but got
+            receives, and takes the revision from `inputs.self`, but got
             ${
               if builtins.isAttrs inputs then
                 "a set without `self`"
@@ -182,7 +182,7 @@ let
     field that `info` lacks is null, except `dirty`, which is false.
     The root leaves out every other attribute of `info`.
     `roots.mkRoot` refuses `info` that contains no `outPath`. It also
-    refuses an `outPath` that is null when it is read, and a `path` that
+    refuses an `outPath` that is null when it is forced, and a `path` that
     is neither a path value nor null.
 
     # Inputs
@@ -256,7 +256,7 @@ let
     `roots.git` gives the directory as both `path` and `outPath`, with no
     revision. `roots.git` refuses a value that is not a path value. It
     also refuses a directory that contains no file git tracks, and that
-    error asks for `git add`.
+    error says to run `git add`.
 
     # Inputs
 

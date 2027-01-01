@@ -198,7 +198,7 @@ NIX_CONFIG="extra-experimental-features = flakes" holds \
 NIX_CONFIG="extra-experimental-features = flakes" refuses \
   "the root of a flake that passes its self to roots.flake refuses its outPath and names inputs.self" \
   "$selfAsInputsLib.caisson.root.outPath" \
-  "reads the revision from \`inputs.self\`, but got"
+  "takes the revision from \`inputs.self\`, but got"
 
 # npins pins of a file, a PyPI package, a tarball and the git
 # repository, as npins writes them.

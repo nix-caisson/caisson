@@ -12365,7 +12365,7 @@ in
         expr = builtins.deepSeq undeclaredLib.hm true;
         expectedError = {
           type = "ThrownError";
-          msg = "[^.]caisson\\.home-manager: `lib\\.hm` is read, and this composition declares no[[:space:]]+home-manager\\. Return a `home-manager` from the `defaultEcosystemSrc` function of the mkLib[[:space:]]+call";
+          msg = "[^.]caisson\\.home-manager: `lib\\.hm` is forced, and this composition declares no[[:space:]]+home-manager\\. Return a `home-manager` from the `defaultEcosystemSrc` function of the mkLib[[:space:]]+call";
         };
       };
 
@@ -14428,7 +14428,7 @@ in
           )).children.structural.reader.value.config.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.children\\.structural\\.quiet` was read in the childless evaluation[\\s\\S]*leaves out the child configurations of the structural\\s+configuration[\\s\\S]*Guard such a definition with `!lib\\.caisson\\.evalManifest\\.childless`";
+          msg = "`caisson\\.children\\.structural\\.quiet` was forced in the childless evaluation[\\s\\S]*leaves out the child configurations of the structural\\s+configuration[\\s\\S]*Guard such a definition with `!lib\\.caisson\\.evalManifest\\.childless`";
         };
       };
 

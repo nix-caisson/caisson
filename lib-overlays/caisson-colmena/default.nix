@@ -4,7 +4,7 @@
 # owns the `caisson-colmena` class, prefixed because caisson defines
 # it, colmena's hive format being no module class. A colmena
 # configuration is a module of that class with
-# `meta`, the metadata colmena's command reads. It declares the NixOS
+# `meta`, the metadata colmena's command uses. It declares the NixOS
 # configurations colmena deploys the way any configuration declares
 # NixOS configurations, under `caisson.children.nixos.<name>`.
 #
@@ -13,9 +13,9 @@
 # published under.
 # The default module of the class adds caisson's `colmena-deployment`
 # NixOS module to those configurations, which declares colmena's
-# `deployment` options; the integration reads `deployment` back from
+# `deployment` options; the integration takes `deployment` back from
 # each node and builds the hive: the small versioned attribute set
-# (the hive schema) that colmena's command reads. Every node is an
+# (the hive schema) that colmena's command evaluates. Every node is an
 # evaluated NixOS configuration, so settings written for colmena's
 # `makeHive`, such as `defaults` and `meta.nixpkgs`, do not apply here.
 #
@@ -104,7 +104,7 @@
       ];
 
       # The options of the class. `meta` declares the keys colmena's
-      # command reads (its metaOptions also declare per-node package
+      # command uses (its metaOptions also declare per-node package
       # sets and special arguments, which have no meaning here: every
       # node is an evaluated configuration already).
       colmenaOptions =
@@ -175,7 +175,7 @@
       # declares, such as an image, belongs to the node and is not a node. A node is
       # refused when it has more than one evaluation result, when colmena could
       # not select it, and when it does not declare the `deployment`
-      # options colmena reads.
+      # options colmena uses.
       nodesOf =
         context: allEntries:
         let
@@ -192,7 +192,7 @@
             else
               throw ''
                 ${context}: the node `${name}` declares no `deployment` options,
-                which colmena reads. A NixOS configuration nested in a colmena
+                which colmena uses. A NixOS configuration nested in a colmena
                 configuration gets them from caisson's `colmena-deployment` module by
                 default; a configuration that passes `moduleImports` lists that module itself.
               '';
@@ -248,7 +248,7 @@
           context = contextOf manifest;
           system =
             manifest.system or builtins.currentSystem or (throw ''
-              ${context}: `colmena eval` reads the package set of the colmena
+              ${context}: `colmena eval` uses the package set of the colmena
               configuration for the system evaluating it, since the colmena configuration
               states no `system`, and pure evaluation has no current system.
               Construct the colmena configuration with `system`, or run `colmena eval --impure`.
@@ -264,7 +264,7 @@
       /**
         The hive of an evaluated colmena configuration: `__schema`,
         `nodes`, `toplevel`, `deploymentConfig`, `evalSelected`, and
-        the other attributes that the colmena CLI reads.
+        the other attributes that the colmena CLI uses.
 
         The nodes are the NixOS configurations that the colmena
         configuration exports, each under the name it is published
@@ -304,7 +304,7 @@
         `pkgs` (AttrSet; _required_)
 
         : The package set that `colmena eval` hands its expression,
-          read only by `introspect`.
+          used only by `introspect`.
 
         # Type
 
@@ -486,7 +486,7 @@
           constructed without `system` takes `builtins.currentSystem`,
           the system that the evaluating machine reports, for
           `colmena eval`. A pure evaluation lacks
-          `builtins.currentSystem`. There, reading `pkgs` fails with a
+          `builtins.currentSystem`. There, forcing `pkgs` fails with a
           message that names `system` and `colmena eval --impure`.
 
           # Inputs
@@ -735,12 +735,12 @@
           }@args:
           configuration args;
         # What the upstream-compatible colmena integration builds on, so
-        # both integrations read colmena the same way and build the same
+        # both integrations take colmena the same way and build the same
         # hive from what a colmena configuration exports.
         extra = {
           /**
             The module that declares the `caisson-colmena` class
-            options: `meta`, with the keys that the colmena CLI reads
+            options: `meta`, with the keys that the colmena CLI uses
             (`name`, `description`, `machinesFile`, and
             `allowApplyAll`).
 

@@ -17,7 +17,7 @@
 # manifest holds the members' manifests as its children.
 #
 # A composite declares providers, as NixOps4's components do, with
-# the `providers` option of NixOps4, and its module reads its members'
+# the `providers` option of NixOps4, and its module uses its members'
 # outputs through the `members` module argument: for each member, its
 # `outputs` and its `absoluteMemberPath`, both from the args and the
 # attribute names of the members (`db` for `members.db`). A member's config is not
@@ -28,7 +28,7 @@
 # What a composite publishes to NixOps4 is its export: its members'
 # exports, by name, as NixOps4's `_export` of a composite holds them.
 # The root composite is published as the `nixops4` output NixOps4's
-# command reads: `_type`, `rootFunction` and `getProviders`, as
+# command evaluates: `_type`, `rootFunction` and `getProviders`, as
 # NixOps4's `mkRoot` returns them.
 {
   mkLibOverlay,
@@ -101,7 +101,7 @@
       # root with the args NixOps4 passes and returns its export.
       # `getProviders` finalizes it with the deploying system alone and
       # builds the providers the root declares, as the `getProviders`
-      # of NixOps4 does; reading an output there fails, as it does
+      # of NixOps4 does; forcing an output there fails, as it does
       # upstream. Providers declared in the members of the root are
       # not collected, as upstream collects none of them either.
       rootOf = entry: {
@@ -257,7 +257,7 @@
               };
               # The members, by name. The names come from `naming`, and
               # each entry comes from the evaluation result, so the
-              # module of the composite may read `members` wherever it
+              # module of the composite may use `members` wherever it
               # does not decide which members there are.
               declared = memberEntriesOf path deferred.config;
               entries = builtins.mapAttrs (member: _: declared.${member}) (memberEntriesOf path naming.config);
@@ -345,7 +345,7 @@
               deferred = final.caisson.integrations.deferOptionCheck manifest (evaluationOf moduleList);
               evaluated = deferred.value;
               # The evaluation result that decides which members there are. The
-              # members and their outputs fail there when they are read,
+              # members and their outputs fail there when they are forced,
               # with an error that names the composite, since the names
               # of the members must be known before any member is
               # finalized.
@@ -354,7 +354,7 @@
                 finalized = membersUnknown;
               });
               membersUnknown = throw ''
-                caisson.${compositeType}: the composite at ${showPath path} reads its members, or their
+                caisson.${compositeType}: the composite at ${showPath path} uses its members, or their
                 outputs, where it decides which members it has. Which members a composite
                 has, and whether each is a composite or a resource, must not depend on its
                 members or on their outputs.
@@ -396,7 +396,7 @@
               };
               outputs = {
                 inherit path stateResources;
-                # What NixOps4 reads of the composite.
+                # What NixOps4 evaluates of the composite.
                 export.members = builtins.mapAttrs (_: member: member.outputs.export) finalized;
                 # The providers it declares, which `getProviders` builds
                 # for the root.

@@ -1178,21 +1178,21 @@ let
       expr = (roots.flake pinsFlakeInputs.self ./fixtures/pins-flake).outPath;
       expectedError = {
         type = "ThrownError";
-        msg = "lib\\.caisson\\.roots\\.flake takes the inputs that a flake's `outputs` function\\s+receives, and reads the revision from `inputs\\.self`, but got\\s+a set without `self`";
+        msg = "lib\\.caisson\\.roots\\.flake takes the inputs that a flake's `outputs` function\\s+receives, and takes the revision from `inputs\\.self`, but got\\s+a set without `self`";
       };
     };
     "test: roots.flake refuses a value that is not a set" = {
       expr = (roots.flake "inputs" ./fixtures/pins-flake).outPath;
       expectedError = {
         type = "ThrownError";
-        msg = "reads the revision from `inputs\\.self`, but got\\s+a string";
+        msg = "takes the revision from `inputs\\.self`, but got\\s+a string";
       };
     };
     "test: roots.flake refuses a revision field of a set without self" = {
       expr = (roots.flake pinsFlakeInputs.self ./fixtures/pins-flake).rev;
       expectedError = {
         type = "ThrownError";
-        msg = "reads the revision from `inputs\\.self`, but got\\s+a set without `self`";
+        msg = "takes the revision from `inputs\\.self`, but got\\s+a set without `self`";
       };
     };
     "test: roots.flake refuses a location that is not a path and names itself" = {

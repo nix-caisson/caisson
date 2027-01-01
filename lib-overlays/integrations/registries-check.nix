@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 #
-# The check `registries`, and the entries of the registries it reads.
+# The check `registries`, and the entries of the registries it forces.
 {
   final,
   closure-lib,
@@ -58,8 +58,8 @@ in
   # as `option`, the files of the entry that define it as `files`,
   # the files that declare it as `declarations`, and `declared`,
   # true when a file of the entry declares it. A
-  # module the graph reaches under several paths is read at its
-  # first occurrence.
+  # module that occurs under several paths of the graph is taken from
+  # its first occurrence.
   registryEntriesOf =
     {
       graph,
@@ -117,7 +117,7 @@ in
         ) (enabled nodes);
       occurrences = occurrencesIn null graph;
       # The key of a module as an attribute name. The key of a
-      # module read from a file is the path of the file, a string
+      # module imported from a file is the path of the file, a string
       # that refers to a store path, and an attribute name may not
       # refer to one.
       keyOf = node: builtins.unsafeDiscardStringContext (toString node.key);
@@ -213,8 +213,8 @@ in
   # The registry entries of the module classes that the library
   # registers itself, each evaluated alone, by key in the registry
   # of the library (`modules.<class>.<name>`). The check
-  # `registries` reads the entries that no evaluation result
-  # gathered at the caisson top evaluated (`registriesCheckOf`).
+  # `registries` checks the entries that no evaluation result
+  # gathered in the top configuration evaluated (`registriesCheckOf`).
   #
   # The evaluation of an entry holds the entry, the modules it
   # imports, and a module that receives every definition no option
@@ -222,8 +222,8 @@ in
   # under `caisson` that the module receives is a definition that
   # no module the entry imports declares. The special arguments of
   # the evaluation are the library as `lib` and each name that a
-  # module of the evaluation asks for (`specialArgsOf`), as a value
-  # that throws when it is read. Without nixpkgs'
+  # module of the evaluation takes (`specialArgsOf`), as a value
+  # that throws when it is forced. Without nixpkgs'
   # library the library evaluates no module, and the result is
   # empty.
   #
@@ -234,11 +234,11 @@ in
   # `option`, the files of the entry that define it as `files`, and
   # as `declarations` the files that declare it in the framework
   # module of the class (`frameworkModules`), empty where that
-  # module declares nothing at the option. A definition is read
+  # module declares nothing for the option. A definition is walked
   # along the options the framework module declares, down to the
   # first option or to the first name the framework module
   # declares nothing under, so the value of an option is never
-  # read. An entry is null where its evaluation throws, such as an
+  # forced. An entry is null where its evaluation throws, such as an
   # entry that imports a module through `modulesPath`, or that
   # needs an ecosystem source the library resolves none for.
   registryEntriesAlone =
@@ -257,11 +257,11 @@ in
         name:
         throw "caisson: the check `registries` evaluates a registry entry alone, with no special argument `${name}`.";
       isCallable = value: builtins.isFunction value || (builtins.isAttrs value && value ? __functor);
-      # A module as the module system reads it: a path or a string
+      # A module as the module system loads it: a path or a string
       # is the file it names, imported.
       loaded =
         module: if builtins.isPath module || builtins.isString module then import module else module;
-      # The names a module asks for, as `builtins.functionArgs`
+      # The arguments a module takes, as `builtins.functionArgs`
       # gives them, beyond those the module system gives.
       askedBy =
         module:
@@ -271,8 +271,8 @@ in
           )
         else
           [ ];
-      # The modules a module imports, read with every name it asks
-      # for and `config` and `options` as values that throw, and
+      # The modules a module imports, found by calling it with every
+      # argument it takes and `config` and `options` as values that throw, and
       # with the library as `lib`.
       importsOf =
         module:
@@ -293,17 +293,17 @@ in
         if builtins.isAttrs applied then applied.imports or [ ] else [ ];
       # The special arguments of an evaluation of `modules`: the
       # library as `lib`, and each name that a module of `modules`
-      # or a module it imports at any depth asks for, beyond those
+      # or a module it imports at any depth takes, beyond those
       # the module system gives, as a value that throws when it is
-      # read. The module system reads a name the special arguments
-      # hold from them, and any other name from `config`, which
+      # forced. The module system takes an argument the special arguments
+      # hold from them, and any other argument from `config`, which
       # recurs while the module system collects the imports. An
       # evaluator passes some names as special arguments, such as
       # `modulesPath` or `osClass`, and a configuration may pass
-      # more through `ecosystemArgs`, so the names are read from the
-      # modules. A module whose imports throw, read this way,
-      # contributes the names it asks for and no import, and its
-      # evaluation throws too. A file is read once, so a cycle of
+      # more through `ecosystemArgs`, so the names are taken from the
+      # modules. A module whose imports throw when it is called this way
+      # contributes the arguments it takes and no import, and its
+      # evaluation throws too. A file is imported once, so a cycle of
       # imports ends.
       specialArgsOf =
         modules:
@@ -371,7 +371,7 @@ in
       isOption = value: builtins.isAttrs value && (value._type or null) == "option";
       # The values a definition holds below the properties
       # `mkIf`, `mkMerge`, `mkOverride`, `mkOrder` and
-      # `mkDefinition`. No condition of `mkIf` is read.
+      # `mkDefinition`. No condition of `mkIf` is forced.
       contentsOf =
         value:
         let
@@ -385,7 +385,7 @@ in
           contentsOf value.value
         else
           [ value ];
-      # The options a definition at `loc` defines, read along
+      # The options a definition of `loc` defines, found along
       # `options`, each `{ loc, declarations }`.
       definedAlong =
         options: loc: value:
@@ -466,26 +466,25 @@ in
   # the default check every caisson top carries.
   #
   # It checks that every entry of the registries of the library can
-  # be read. A directory reader (`mkModules`, `mkLibOverlays`,
+  # be forced. A directory reader (`mkModules`, `mkLibOverlays`,
   # `mkPkgOverlays`, `mkEvalDataDirs`, `mkSourceDirs`) lists every
   # entry of the directory it reads, and an entry that is not what
-  # the directory holds throws when it is read, and so does an entry
+  # the directory holds throws when it is forced, and so does an entry
   # of a group of `configs` that names no integration. Nothing else
-  # reads every entry of `configs`, so without this check a stray
+  # forces every entry of `configs`, so without this check a stray
   # file there, or a group under the wrong name, would vanish from
   # the registry unreported. A module of a class that the library
   # registers itself whose file throws when it is imported cannot be
-  # read either (`loadedModule`).
+  # forced either (`loadedModule`).
   #
   # It checks that every registry entry that defines an option under
-  # `caisson` imports a module that declares that option. It reads
-  # the entries that the evaluation results gathered at the caisson
-  # top evaluated (`registryEntriesOf`, `checkNodesOf`), each
+  # `caisson` imports a module that declares that option. It takes
+  # the entries that the evaluation results gathered in the
+  # top configuration evaluated (`registryEntriesOf`, `checkNodesOf`), each
   # evaluation result that is for `system` or for no system, as
-  # those results evaluated them. It reads each entry of the module
+  # those results evaluated them. It evaluates alone each entry of the module
   # classes that the library registers itself which none of those
-  # results evaluated as the entry evaluates alone
-  # (`registryEntriesAlone`). It skips such an entry when its
+  # results evaluated (`registryEntriesAlone`). It skips such an entry when its
   # evaluation alone throws. Its
   # category is `eval`: the derivation builds nothing, and its
   # build fails, printing the entries and the options, when any
@@ -598,10 +597,10 @@ in
         definitions fails there as a definition of an undeclared option. Import the
         module that declares each option into the entry. Most of these options are
         declared by the core module of caisson for the class, the registry entry
-        `core` of the class, which a flake that lists caisson in `projects` reads as
+        `core` of the class, which a flake that lists caisson in `projects` has as
         `closure-lib.caisson.modules.<class>."caisson/core"`.
       '';
-      # The library's registry entries that throw when they are read.
+      # The library's registry entries that throw when they are forced.
       # Each is a record of `name`, the entry as
       # `<registry>.<class>.<name>` or `<registry>.<name>`, a name
       # quoted where Nix would quote it, and `attribute`, the library
@@ -630,7 +629,7 @@ in
       # The number of modules `module` loads before any of them is
       # given its arguments: the module, and each module that a
       # loaded module that is an attribute set imports. A path or a
-      # string is the file it names, imported. A file is read once,
+      # string is the file it names, imported. A file is imported once,
       # so a cycle of imports ends. A module entry that `mkModule`
       # makes from a file imports that file, so counting the modules
       # of the entry throws when its file throws when it is
@@ -684,7 +683,7 @@ in
             ) (builtins.attrNames registry.${class})
           )
         ) (builtins.attrNames registry);
-      # The registry of configurations is read twice: as the manifest
+      # The registry of configurations is checked twice: as the manifest
       # holds it, where an entry a directory reader refused throws,
       # and as the library holds it, where an entry of a group that
       # names no integration throws. An entry is listed once, under the
@@ -727,7 +726,7 @@ in
           )
         ).entries;
       unreadableMessage = ''
-        caisson: these registry entries throw when they are read or imported. Evaluate
+        caisson: these registry entries throw when they are forced or imported. Evaluate
         each library attribute below to see its error:
 
         ${builtins.concatStringsSep "\n" (builtins.map (entry: "  ${entry.attribute}") unreadable)}
@@ -736,17 +735,17 @@ in
         reads is a directory that holds a default.nix, or a symlink to such a directory.
         Each entry of a directory of a kind that `mkEvalDataDirs` or `mkSourceDirs`
         reads is a directory, or a symlink to a directory. Any other entry of the
-        directory throws when it is read. Each group of `configs` names an integration,
-        and an entry of a group that names none throws when it is read. A lib overlay
-        or pkg overlay whose file throws when it is imported throws when it is read. A
-        module whose file throws when it is imported is listed as well. Reading its
+        directory throws when it is forced. Each group of `configs` names an integration,
+        and an entry of a group that names none throws when it is forced. A lib overlay
+        or pkg overlay whose file throws when it is imported throws when it is forced. A
+        module whose file throws when it is imported is listed as well. Forcing its
         entry does not throw, and evaluating its attribute shows the error in its
         `imports`. The error names the file or the group, or is the error of the file.
         Move each entry where its error says, fix its file, or register the entries by
         hand.
       '';
-      # Finding the undeclared definitions reads the entries, so it
-      # waits until every entry can be read.
+      # Finding the undeclared definitions forces the entries, so it
+      # waits until every entry can be forced.
       passes = unreadable == [ ] && firstOf == { };
       message =
         if unreadable != [ ] then
@@ -769,7 +768,7 @@ in
             message = if passes then "" else message;
           };
           category = "eval";
-          description = "every registry entry can be read, and every registry entry that defines an option under `caisson` imports a module that declares it";
+          description = "every registry entry can be evaluated, and every registry entry that defines an option under `caisson` imports a module that declares it";
           # The position of the attribute `registries` in this file.
           code = if position == null then [ ] else [ position ];
         };

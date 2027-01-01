@@ -139,9 +139,9 @@ in
     class imports.
 
     `frameworkModules class registry` returns the caisson core module
-    for the class, read from the caisson closure, followed by
+    for the class, taken from the caisson closure, followed by
     [`coreModules`](lib-caisson-integrations.md#lib.caisson.integrations.coreModules)
-    applied to the registry. The core module is read from the closure,
+    applied to the registry. The core module is taken from the closure,
     so it is included however the integration was registered. It declares
     `caisson.manifest`, `caisson.children.<integration>`,
     `caisson.exported.<integration>`,
@@ -208,11 +208,11 @@ in
     ++ select "core" registry;
 
   /**
-    A configuration's module, read from the configuration registry
+    A configuration's module, taken from the configuration registry
     when the configuration is given none.
 
     `configModuleOf` gives the module for the `integration`
-    configuration `name`, read from `lib`. It returns a `configModule`
+    configuration `name`, taken from `lib`. It returns a `configModule`
     that is given as it was given, except an inline module: a
     function, or an attribute set with no `_file` and no `key`. An
     inline module gets a `_file` that names it as the configuration's inline module, with
@@ -256,11 +256,11 @@ in
       `optional` is not set. The message lists the registered
       configurations. When a registry group that names no
       integration contains an entry under that name, the refusal is the
-      error that reading the entry raises, which says where the entry
+      error that forcing the entry raises, which says where the entry
       belongs.
 
     A configuration given `configModule` is not checked, and the file
-    stays registered for everything else that reads the registry. Each
+    stays registered for everything else that uses the registry. Each
     registry entry is keyed `configs.<integration>.<name>@<project>`,
     so a registered module's `declaration` event names its entry,
     whether `configModuleOf` took it or the configuration gave it
@@ -277,7 +277,7 @@ in
     `integration` (String; _required_)
 
     : The integration, which names the `lib.caisson.configs` group to
-      read, such as `"nixos"`.
+      take the module from, such as `"nixos"`.
 
     `name` (Null | String; _required_)
 
@@ -529,12 +529,12 @@ in
   # module, null for a module that is not from a registry. `module`
   # is a module of a registry or a node of an import graph. The key
   # it carries, `modules.<class>.<name>@<project>`, names it as the
-  # registry it was read from names it. The key of the module it
+  # registry it was taken from names it. The key of the module it
   # wraps names it as the registry of the project that registered
-  # it names it, whichever registry it was read from
+  # it names it, whichever registry it was taken from
   # (`innerKeyOf`).
   #
-  # A module read from another registry carries the key of that
+  # A module taken from another registry carries the key of that
   # registry: the NixOS module `default` of caisson adds
   # `nixos-parent` from the library of caisson, where it has no
   # prefix. The result is the key of the entry of `lib` that wraps
@@ -725,7 +725,7 @@ in
       fileOf =
         entry:
         if (entry.file or null) == null then
-          "a file caisson does not know"
+          "a file caisson has no record of"
         else
           showDefinitionFile entry.file;
       checked =
@@ -819,7 +819,7 @@ in
       fileOf =
         entry:
         if (entry.file or null) == null then
-          "a file caisson does not know"
+          "a file caisson has no record of"
         else
           showDefinitionFile entry.file;
       checked =
@@ -884,7 +884,7 @@ in
   # each exclusion that is refused; and `excluded`, the pairs of
   # `excludedSelectionOf` that are refused or that match a keyed
   # entry of the default selection, in their order. A refused pair
-  # stays in `excluded`, so it fails where it is read. A module that
+  # stays in `excluded`, so it fails where it is forced. A module that
   # the default selection does not hold excludes nothing, and is not
   # in `excluded`. A refused module of the default selection is kept,
   # so it fails the configuration's outputs.
@@ -915,7 +915,7 @@ in
 
   # The default comes from `keptDefaultSelectionOf`, the selected
   # modules from `selectedModulesOf`, and each key from
-  # `readerKeyOf`, whichever library the module was read from.
+  # `readerKeyOf`, whichever library the module was taken from.
   /**
     The record of how a configuration selected its modules, which
     `topside selection show` prints.
@@ -962,8 +962,8 @@ in
       from `caisson.forDirectChildren` have `direct`. The entries that
       an exclusion removed are not in `default`. An entry for a refused
       module of the default, such as an inline module, keeps its place,
-      and reading its `key` fails with the refusal. An entry for each
-      refused exclusion follows the entries of the default, and reading
+      and forcing its `key` fails with the refusal. An entry for each
+      refused exclusion follows the entries of the default, and forcing
       its `key` fails with that refusal.
     - `excluded` lists the entries that an exclusion removed from the
       default, in the shape of the entries of `default`. Like
@@ -974,12 +974,12 @@ in
       configurations above come first, and those of the configuration
       itself last. An exclusion of the configuration itself has a null
       `level`, `file`, and `project`. An exclusion of a module with no
-      registry key keeps its place in the list, and reading its `key`
-      fails with the refusal. Reading any other entry succeeds.
+      registry key keeps its place in the list, and forcing its `key`
+      fails with the refusal. Forcing any other entry succeeds.
     - `selected` lists the registry keys of the selected modules, and
       null for a module that is not from the registry. A refused
       module, such as a module of another class, keeps its place, and
-      reading its key fails with the refusal. A refused tag argument
+      forcing its key fails with the refusal. A refused tag argument
       selects no module, so it does not fail this list.
 
     The configuration with the record has a library, and a key names
@@ -1094,7 +1094,7 @@ in
     let
       registry = lib.caisson.modules.${class} or { };
       # A refused module (`refusalModule`) has no key; its
-      # entry fails with the refusal where it is read.
+      # entry fails with the refusal where it is forced.
       keyOf = module: if isRefusalModule module then raiseRefusal module else readerKeyOf lib module;
       given = args.moduleImports or null;
       extra = args.extraModuleImports or null;
@@ -1138,7 +1138,7 @@ in
       default = builtins.map entryOf defaults.kept;
       # Each keyed entry once, by the first exclusion that matched it.
       # A refused entry stays in its position and fails where that
-      # entry is read.
+      # entry is forced.
       excluded =
         builtins.map entryOf
           (builtins.foldl'
@@ -1242,7 +1242,7 @@ in
     so an integration can hand them to its evaluator. See
     [Module order](../concepts/configurations-and-modules.md#module-order).
 
-    `moduleImportsOf class given args registry` reads these arguments
+    `moduleImportsOf class given args registry` takes these arguments
     of the configuration from `args`:
 
     - `moduleImports` replaces the class default. When it is not

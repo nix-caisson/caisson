@@ -67,7 +67,7 @@ in
     `crossChildFull` also receives the configuration's full manifest
     where the configuration sets
     `unsafeCrossChildReferences` for some class, and null elsewhere.
-    caisson reads the checks, the check
+    caisson takes the checks, the check
     categories, the check stages, the child configurations, and the
     additions for the child configurations from the options under
     `caisson`. A configuration whose `evaluate` returns no options
@@ -90,14 +90,14 @@ in
       check of a caisson top, the checks of a test caisson top, and
       the `evaluation` check. A misspelled option, a failed assertion,
       or a refused argument then fails every check the configuration
-      has. The check names are read without the check. An integration
-      that reads `config` from an evaluation with the check turned off
+      has. The check names are evaluated without the check. An integration
+      that takes `config` from an evaluation with the check turned off
       returns `confirm`, as
       [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)
       returns it. An integration whose `value` is the result of
-      `lib.evalModules`, read with the check on, can leave `confirm`
+      `lib.evalModules`, evaluated with the check on, can leave `confirm`
       out. The check on `value` and the entries in its `assertions`
-      option then decide. caisson reads the options under `caisson` in
+      option then decide. caisson evaluates the options under `caisson` in
       each configuration of that integration with the check on. A
       refusal or a misspelled option in any such configuration fails
       every output of the caisson top it is nested in, unless the
@@ -132,14 +132,14 @@ in
       configuration is refused: its value, its outputs, and its checks
       fail with that refusal. A configuration with no source for the
       ecosystem its evaluator comes from is refused this way, as is a
-      configuration whose source lacks what the integration reads.
+      configuration whose source lacks what the integration uses.
     - `checkDeclarations` contains the declarations of
       `caisson.checks` by system, for an integration whose checks are
       declared for several systems, as the structural and flake-parts
-      integrations read them from `perSystem`. Without it, caisson
-      reads `caisson.checks` for the evaluation result's system.
+      integrations take them from `perSystem`. Without it, caisson
+      evaluates `caisson.checks` for the evaluation result's system.
     - `graph` is the import graph of the modules, when that is not
-      `value.graph`. caisson reads the registry entries that the
+      `value.graph`. caisson takes the registry entries that the
       configuration evaluated from it. With a null graph, the manifest
       records no registry entries.
     - `events` lists further `declaration` events, recorded after
@@ -176,11 +176,11 @@ in
     `excludedDefaultTags` argument lists. The `tags` argument replaces
     the default tags, and the `extraTags` argument adds to the tags. A `tags`, `extraTags`, or
     `excludedDefaultTags` argument that is not a list of strings is
-    refused, and reading `tags` fails with the refusal.
+    refused, and forcing `tags` fails with the refusal.
     `moduleImports` is the account that
     [`selectionAccountOf`](lib-caisson-integrations.md#lib.caisson.integrations.selectionAccountOf)
     returns, and `ecosystems` and `pkgSet` are the manifest fields of those
-    names. Reading the declaration evaluates none of the
+    names. Forcing the declaration evaluates none of the
     configuration's modules.
 
     The manifest records the declarations of the child configurations
@@ -189,11 +189,11 @@ in
     its declaration by system. A child whose manifest records no
     declaration, such as a deferred child, has null. caisson finalizes
     each child from the definitions of
-    `caisson.children.<integration>` and reads only its declaration,
+    `caisson.children.<integration>` and forces only its declaration,
     so the childless evaluation records `childDeclarations` too, and
-    reading it evaluates no child. The configuration's full evaluation
-    reads it as `lib.caisson.evalManifest.childDeclarations`. A child
-    reads its declaration as `lib.caisson.evalManifest.declaration`,
+    forcing it evaluates no child. The configuration's full evaluation
+    has it as `lib.caisson.evalManifest.childDeclarations`. A child
+    gets its declaration as `lib.caisson.evalManifest.declaration`,
     and the declarations of its siblings from its parent, the
     childless manifest:
     `lib.caisson.evalManifest.parent.childDeclarations`, or
@@ -222,7 +222,7 @@ in
 
     For a caisson top, `name` is the `name` given to `mkLib`, null
     where `mkLib` is given none. The check names that `checks` returns
-    are read from `system`, `name`, and `root`, or from names that the
+    are computed from `system`, `name`, and `root`, or from names that the
     configuration modules declare, such as flake packages. A
     configuration whose package set fails, or whose ecosystem source
     caisson refuses, then fails its check derivations. The `checks`
@@ -242,7 +242,7 @@ in
     [`rootChecksOf`](lib-caisson-integrations.md#lib.caisson.integrations.rootChecksOf)),
     and the default checks that its integration's `checks` returns. A
     name that two of these sources give is refused where the check
-    names are read. The message names the check, both sources, and the
+    names are evaluated. The message names the check, both sources, and the
     positions that declare each. It says to rename one of them.
 
     The record writes two code positions for a default check: the
@@ -277,8 +277,8 @@ in
     output. `attrset` is the output attribute set. The NixOS
     integration maps its configurations to `nixosConfigurations`. Each
     value in the compatibility output is the value in `configurations`
-    that it is derived from. An integration whose ecosystem reads no
-    output gives no mapping, and its configurations are published in
+    that it is derived from. An integration whose ecosystem's tools
+    look for no output gives no mapping, and its configurations are published in
     `configurations` alone.
 
     `single` says that the compatibility output is a single value,
@@ -297,7 +297,7 @@ in
     has a root declares these checks beside `registries`. A caisson
     top with no root, or with no configuration for the output, has
     none of them. Where the output refuses its configurations, each of
-    these checks fails with that refusal. The check names are read
+    these checks fails with that refusal. The check names are computed
     without evaluating the configuration. The treefmt-nix integration
     gives the `treefmt` check this way.
 
@@ -451,9 +451,9 @@ in
       of its `mkConfiguration`, null by default. The other
       integrations leave the argument out. The manifest of a
       configuration given dependencies that are not null records
-      `dependencies` and `shadowedDependencies`. The argument is read
-      when those fields are read, so a configuration whose manifest
-      nothing reads reads no pin file.
+      `dependencies` and `shadowedDependencies`. The argument is forced
+      when those fields are forced, so a configuration whose manifest
+      nothing forces reads no pin file.
 
     `evaluate` ({ lib :: Lib; manifest :: Manifest; crossChildFull? :: Null | Manifest; } -> AttrSet; _required_)
 
@@ -641,22 +641,22 @@ in
         }@given:
         let
           # What the integration evaluates. A source the
-          # configuration reads that caisson refuses
+          # configuration uses that caisson refuses
           # (`ecosystemSrcRefusalOf`), carried as the `refusal` of
           # the account of that source, refuses the configuration
-          # whole: it is read from `standIn`, an evaluation of the
+          # whole: it is taken from `standIn`, an evaluation of the
           # options of caisson alone, so it has no child
           # configurations and no exports, and its value, its
           # outputs and its checks fail with the refusal. The
           # configurations beside it and above it evaluate. An
-          # evaluator read from the source cannot evaluate the
+          # evaluator taken from the source cannot evaluate the
           # options of caisson at all, and the modules of the child
-          # configurations of another may be read from the source,
+          # configurations of another may come from the source,
           # so the configuration is the unit the refusal confines.
           # The stand-in declares `caisson.checks`, which the checks
-          # of every configuration are read from. Where the
+          # of every configuration are taken from. Where the
           # integration returns `checkDeclarations`, the stand-in
-          # returns `checkDeclarations` too, read from its
+          # returns `checkDeclarations` too, taken from its
           # `caisson.checks`, for each system that the integration's
           # `checkDeclarations` names. So the integration's default
           # checks are published under their names and fail with the
@@ -673,7 +673,7 @@ in
             let
               # The refusal of a source that is missing or that the
               # check refuses. A refusal that throws counts as none,
-              # and the error surfaces where the source is read.
+              # and the error surfaces where the source is used.
               read = builtins.tryEval (account.refusal or null);
             in
             if read.success && read.value != null then [ read.value ] else [ ]
@@ -728,15 +728,16 @@ in
           # declares through the framework module of its class. An
           # integration whose evaluator keeps the options to itself
           # returns them as `options`, and one that returns none of
-          # them is refused: caisson reads the checks, categories,
-          # stages, children and additions of the configuration
+          # them is refused: caisson takes the checks, categories,
+          # stages, children, and additions of the configuration
           # from them.
           caissonOptions =
             options.caisson or (throw ''
               caisson: the ${type} integration returns no options under `caisson` from its
-              `evaluate`, so caisson cannot read ${what}: its checks, check
-              categories, check stages, child configurations, and what it adds to
-              them. Return the evaluated options as `options`, with `caisson` among them.
+              `evaluate`, so caisson has no options to take the checks, check categories,
+              check stages, child configurations, and additions for the child
+              configurations of ${what} from. Return the evaluated options as
+              `options`, with `caisson` among them.
             '');
           # The options as the readers of the options under
           # `caisson` take them.
@@ -904,7 +905,7 @@ in
           # name, from `sources`, each `{ source; checks; }`, where
           # `source` says where its checks come from in the messages.
           # A name that two sources give is refused where the names
-          # are read, with the check and both sources.
+          # are evaluated, with the check and both sources.
           defaultsFor =
             system: sources:
             (builtins.foldl'
@@ -958,7 +959,7 @@ in
               # `evaluation` (`evaluationCheckFor`) where no other
               # check of the configuration for the system is
               # enabled, whether the integration or the modules
-              # declare it. Whether one is enabled is read from the
+              # declare it. Whether one is enabled comes from the
               # names and the `enable` of the checks.
               listed =
                 if
@@ -970,7 +971,7 @@ in
                 else
                   listedWith (defaults // evaluationCheckFor system);
               # `value`, after the `refusal` of each check with
-              # `enable = false` is read, so the refusal of an entry
+              # `enable = false` is forced, so the refusal of an entry
               # that is turned off fails every check of the
               # configuration.
               offConfirm =
@@ -986,7 +987,7 @@ in
           # Returns its argument where the configuration passes its
           # check and its assertions (`confirm` of `evaluate`). An
           # integration whose `value` is a module evaluation it
-          # reads with the check on may return no `confirm`: the
+          # runs with the check on may return no `confirm`: the
           # check of that evaluation and its assertions decide.
           confirm =
             if refused then
@@ -1004,13 +1005,13 @@ in
               '';
 
           # `confirm`, after every field of the declarations of checks
-          # is read (`declarationsConfirm`) and the errors of the
+          # is forced (`declarationsConfirm`) and the errors of the
           # categories (`categoriesHere`) that are `unreadable` are
           # raised. The derivation of every check of the
           # configuration passes through it, so an entry of
           # `caisson.checks` or of `caisson.checkCategories` that the
           # module system refuses, or a field of an entry of
-          # `caisson.checks` that fails when it is read, fails every
+          # `caisson.checks` that fails when it is forced, fails every
           # check of the configuration, as a definition of an option
           # that does not exist does.
           confirmChecks =
@@ -1066,7 +1067,7 @@ in
           # result that has no system. An entry with a `derivation`
           # or a `top` is listed under its name, with no `top`, and
           # is refused where its `derivation`, its `category`, or its
-          # `refusal` is read. An entry with neither annotates a
+          # `refusal` is forced. An entry with neither annotates a
           # check, as it does in a configuration that has a system.
           withoutSystemDeclarations = builtins.mapAttrs (
             name: declaration:
@@ -1098,7 +1099,7 @@ in
             if systems == null then [ ] else systems;
 
           # The flake-parts and structural integrations return the
-          # declarations of each system as `checkDeclarations`, read
+          # declarations of each system as `checkDeclarations`, taken
           # from `perSystem` for each system of the children of the
           # configuration. Such a configuration declares the check
           # `evaluation` for each system in force where it is
@@ -1150,7 +1151,7 @@ in
           # The categories the modules declare, by name. In a
           # configuration nested in the caisson top, an entry whose
           # `description` or `volatile` the module system refuses
-          # to read, such as an entry that defines a field that does
+          # to evaluate, such as an entry that defines a field that does
           # not exist, has `unreadable` set, and its `description`
           # and `volatile` fail with that error (`categoriesUnion`).
           # In a caisson top, such an entry fails each check of its
@@ -1179,7 +1180,7 @@ in
           # entries of `caisson.checks` with a `top` declare, each
           # set of them as its `caisson.manifest.checkCategories`
           # records it. A test caisson top whose manifest records no
-          # categories, or whose manifest throws when it is read,
+          # categories, or whose manifest throws when it is forced,
           # declares none here.
           categoriesOfTops =
             let
