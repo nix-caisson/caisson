@@ -131,10 +131,15 @@ in
           kind:
           builtins.mapAttrs (
             entryName: entry:
-            if builtins.isPath entry || builtins.isString entry then
+            if builtins.isPath entry || (builtins.isString entry && builtins.hasContext entry) then
               entry
             else
-              throw "The entry `${kind}.${entryName}` of `${lib.showOption loc}` is not a path."
+              throw "The entry `${kind}.${entryName}` of `${lib.showOption loc}` is not a path or a string that names a store path: it is ${
+                if builtins.isString entry then
+                  "a string without store-path context"
+                else
+                  "${if builtins.isInt entry then "an" else "a"} ${builtins.typeOf entry}"
+              }. Make it with the entry constructor, such as `lib.caisson-core.mkSourceDir ./dir`."
           )
         )
         (

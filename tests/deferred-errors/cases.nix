@@ -920,4 +920,31 @@ in
       )).checks;
     message = "passes `extraSpecialArgs` in `ecosystemArgs`, which system-manager deprecates. Pass special arguments in `ecosystemArgs.specialArgs`.";
   };
+
+  # A NixOS configuration with no `nixos` ecosystem source is refused
+  # with a message that names it, in a caisson top whose other NixOS
+  # configuration, `good`, selects the stand-in source in
+  # tests/unit.
+  nixosSourceMissing = {
+    value =
+      let
+        top = systemLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nixos.good = lib.caisson.nixos.mkConfiguration {
+                ecosystemSrc = _dependencies: ../unit/nixos-stub;
+                configModule = { };
+              };
+              caisson.children.nixos.bad = lib.caisson.nixos.mkConfiguration {
+                ecosystemSrc = _dependencies: null;
+                configModule = { };
+              };
+            };
+        };
+      in
+      top.configurations.nixos.bad.config.system.build.toplevel;
+    message = "caisson.nixos: the nixos configuration `bad` for ${system} has no `nixos` ecosystem source.";
+  };
 }
