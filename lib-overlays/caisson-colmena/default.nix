@@ -615,8 +615,8 @@
             # to mkLib that returns it, `dependencies:
             # dependencies.colmena`. When absent, resolved from the
             # composition's declarations. The NixOS configurations
-            # nested in this configuration use the colmena source of the
-            # top configuration for their `deployment` options.
+            # nested in this configuration take their `deployment`
+            # options from this colmena source.
             ecosystemSrc ? null,
             # The selection over the caisson-colmena class of the
             # registry. It replaces the default of the class, which is

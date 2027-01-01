@@ -2,8 +2,8 @@
 #
 # The checks a top configuration publishes: the checks gathered from the
 # top configuration and from the configurations nested in the top configuration
-# other than a package config, a deferred configuration, or a
-# configuration nested in a deferred configuration (`checkNodesOf`),
+# other than a deferred configuration or a configuration nested in a
+# deferred configuration (`checkNodesOf`),
 # `outputs.checks` of its manifest, as
 # `caisson.exportedChecks` selects them. A structural top configuration returns
 # them as its `checks`, and the flake-parts integration publishes them

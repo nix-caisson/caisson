@@ -311,8 +311,8 @@
 
           The result is a configuration, called with `{ name, parent }`.
           The configuration that declares it under
-          `caisson.children.colmena.<name>` finalizes it. Messages from
-          the hive name `lib.caisson.colmena`. The expression that
+          `caisson.children.colmena.<name>` finalizes it. Messages about
+          the hive open with `caisson.colmena:`. The expression that
           `colmena eval` evaluates receives `meta.nixpkgs` as `pkgs`
           when the hive names it. Otherwise it receives the package set
           that

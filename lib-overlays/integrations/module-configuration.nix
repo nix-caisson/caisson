@@ -186,8 +186,9 @@ in
     The manifest records the declarations of the child configurations
     as `childDeclarations`, by integration and then name, in the shape
     of `children`. A child evaluated per system has
-    its declaration by system. A child whose manifest records no
-    declaration, such as a deferred child, has null. caisson finalizes
+    its declaration by system. A child declared as a deferred
+    configuration, and a child whose manifest records no declaration,
+    has null. caisson finalizes
     each child from the definitions of
     `caisson.children.<integration>` and forces only its declaration,
     so the childless evaluation records `childDeclarations` too, and
