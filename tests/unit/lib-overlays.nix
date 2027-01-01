@@ -3612,11 +3612,10 @@ in
       };
     in
     {
-      # A configuration with no source for the ecosystem of its
-      # evaluator is refused whole, as one whose source the check
-      # refuses is: the configurations beside it and the names of the
-      # caisson top evaluate, and the configuration fails with the
-      # refusal.
+      # A configuration with no source for its evaluator's ecosystem
+      # is refused whole, as one whose source the check refuses is:
+      # the other configurations and the caisson top's attribute names
+      # evaluate, and the configuration fails with the refusal.
       "test: a nixos configuration with no nixos source fails only that configuration" = {
         expr = {
           names = builtins.attrNames missingSourceTop.configurations.nixos;

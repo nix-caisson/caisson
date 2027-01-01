@@ -374,8 +374,8 @@
                 # `nixosConfig.home-manager`, an option that only
                 # home-manager's NixOS module declares, and caisson does not
                 # use that module.
-                # `osClass` is the class of the integration of the system
-                # configuration: `nixos`, `darwin`, or `systemManager`.
+                # `osClass` is the class of the system configuration's
+                # integration: `nixos`, `darwin`, or `systemManager`.
                 # home-manager's modules compare `osClass` with `darwin`, the
                 # class of a nix-darwin configuration.
                 // (

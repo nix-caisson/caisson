@@ -922,8 +922,8 @@ in
   };
 
   # A NixOS configuration with no `nixos` ecosystem source is refused
-  # with a message that names it, in a caisson top where the NixOS
-  # configuration `good` beside it selects the stand-in source of
+  # with a message that names it, in a caisson top whose other NixOS
+  # configuration, `good`, selects the stand-in source in
   # tests/unit.
   nixosSourceMissing = {
     value =

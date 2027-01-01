@@ -241,7 +241,8 @@ in
 
     A selection that is not a function is refused before any source is
     resolved. When `resolveEcosystemSrc` finds no source, the function
-    returns the miss as the refusal. `ecosystemAccountOf` called
+    returns the message for a missing source as the refusal.
+    `ecosystemAccountOf` called
     with `holds` returns the refusal as `refusal` beside the account. A
     configuration whose `evaluate` returns such an account under
     `ecosystems` is refused whole when the refusal is not null. The
@@ -342,8 +343,8 @@ in
         );
       } (resolvedEcosystemSrc ecosystem args);
 
-  # The source the layered resolution finds, unchecked, or null for the
-  # miss, which the check refuses.
+  # The source the layered resolution finds, unchecked, or null when it
+  # finds none, which the check refuses.
   resolvedEcosystemSrc =
     { name, ... }@ecosystem:
     {
