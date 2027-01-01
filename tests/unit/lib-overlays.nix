@@ -2738,6 +2738,46 @@ in
       expected = [ "b" ];
     };
 
+    # An exported data directory is a path or a string that names a
+    # store path, which carries store-path context.
+    "test: an exported data directory that is a string without store-path context is refused" = {
+      expr =
+        (lib.caisson.types.dataDirs.merge
+          [
+            "caisson"
+            "exports"
+            "sourceDirs"
+          ]
+          [
+            {
+              file = "exports";
+              value.k.n = "not/a/store/path";
+            }
+          ]
+        ).k.n;
+      expectedError = {
+        type = "ThrownError";
+        msg = "is not a path or a string that names a store path: it is a string without store-path context";
+      };
+    };
+    "test: an exported data directory that is a store path string is read" = {
+      expr =
+        (lib.caisson.types.dataDirs.merge
+          [
+            "caisson"
+            "exports"
+            "sourceDirs"
+          ]
+          [
+            {
+              file = "exports";
+              value.k.n = "${./fixtures/hello-flake}";
+            }
+          ]
+        ).k.n;
+      expected = "${./fixtures/hello-flake}";
+    };
+
     # `mkIntegration` generates the types of every integration from its
     # name and its class.
     "test: every integration has a module type and a configuration type" = {
