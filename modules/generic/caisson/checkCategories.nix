@@ -17,7 +17,7 @@ in
     example = lib.literalExpression ''
       {
         hardware = {
-          description = "the machine boots on the hardware it is declared for";
+          description = "The machine boots on the hardware it is declared for.";
           volatile = true;
         };
       }

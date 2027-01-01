@@ -9,7 +9,7 @@
 # in a category that it declares volatile:
 #
 #   caisson.checkCategories.online = {
-#     description = "a service answers";
+#     description = "A service answers.";
 #     volatile = true;
 #   };
 #   caisson.checks.mirror-answers = {

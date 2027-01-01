@@ -45,8 +45,8 @@ in
 
     `checkDeclarationsOf` takes the option `caisson.checks` as `option`
     and its value as `value`. Each declaration has the `derivation`
-    (null for an annotation), `category`, `description`, `enable`, and
-    `top` from the entry. `top` is the test top configuration whose checks
+    (null for an annotation), `category` (null where the entry names
+    none), `description`, `enable`, and `top` from the entry. `top` is the test top configuration whose checks
     the entry declares. It also has `code`, the positions where the
     entry is defined
     ([`definitionCodeOf`](lib-caisson-integrations.md#lib.caisson.integrations.definitionCodeOf)).
@@ -94,7 +94,7 @@ in
     ```
     {
       derivation :: Null | Derivation;
-      category :: String;
+      category :: Null | String;
       description :: Null | String;
       enable :: Bool;
       top :: Null | AttrSet;

@@ -3038,7 +3038,90 @@ in
         ).k.n;
       expectedError = {
         type = "ThrownError";
-        msg = "is not a path or a string that names a store path: it is a string without store-path context";
+        msg = "is not a path or a string that names a store path: it is a string without store-path context\\. Make it with the entry constructor, such as `lib\\.caisson\\.mkSourceDir \\./dir`\\.";
+      };
+    };
+
+    # An exported overlay that is not an overlay is refused with the
+    # noun of one entry, what the entry is, and the constructor.
+    "test: an exported lib overlay that is an int is refused with its constructor" = {
+      expr =
+        (lib.caisson.types.libOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "libOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.bad = 1;
+            }
+          ]
+        ).bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `bad` of `caisson\\.exports\\.libOverlays` is not a library overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an int\\. Make it with `lib\\.caisson\\.mkLibOverlay \\./dir`\\.";
+      };
+    };
+    "test: an exported lib overlay that is an empty set is refused with its constructor" = {
+      expr =
+        (lib.caisson.types.libOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "libOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.bad = { };
+            }
+          ]
+        ).bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `bad` of `caisson\\.exports\\.libOverlays` is not a library overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an attribute set without a function `overlay`\\. Make it with `lib\\.caisson\\.mkLibOverlay \\./dir`\\.";
+      };
+    };
+    "test: an exported package overlay that is an int is refused with its constructor" = {
+      expr =
+        (lib.caisson.types.pkgOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "pkgOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.bad = 1;
+            }
+          ]
+        ).bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `bad` of `caisson\\.exports\\.pkgOverlays` is not a package overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an int\\. Make it with `lib\\.caisson\\.mkPkgOverlay \\./dir`\\.";
+      };
+    };
+    "test: an exported package overlay that is an empty set is refused with its constructor" = {
+      expr =
+        (lib.caisson.types.pkgOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "pkgOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.bad = { };
+            }
+          ]
+        ).bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `bad` of `caisson\\.exports\\.pkgOverlays` is not a package overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an attribute set without a function `overlay`\\. Make it with `lib\\.caisson\\.mkPkgOverlay \\./dir`\\.";
       };
     };
     "test: an exported data directory that is a store path string is read" = {
@@ -3447,6 +3530,92 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "caisson\\.nixidy: the module `the inline module of the nixidy top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"nixidy\"\\.";
+        };
+      };
+
+      # A function states its class in the module it returns, which
+      # the evaluation calls it for.
+      "test: a terranix configuration refuses a function module of another class" = {
+        expr =
+          (terranixWith (
+            { pkgs, ... }:
+            {
+              _class = "nixos";
+            }
+          )).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `the inline module of the terranix top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a terranix configuration refuses a path module of another class" = {
+        expr = (terranixWith ./fixtures/nixos-class.nix).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `[^`]*/fixtures/nixos-class\\.nix` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a terranix configuration refuses a path of another class that its module imports" = {
+        expr =
+          (terranixWith {
+            imports = [ ./fixtures/nixos-class.nix ];
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `[^`]*/fixtures/nixos-class\\.nix` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a terranix configuration refuses a function of another class that its module imports" = {
+        expr =
+          (terranixWith {
+            imports = [
+              (
+                { ... }:
+                {
+                  _class = "nixos";
+                }
+              )
+            ];
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `the inline module of the terranix top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a nixidy configuration refuses a function module of another class" = {
+        expr =
+          builtins.attrNames
+            (classLib.caisson.nixidy.mkTopConfiguration {
+              ecosystemSrc = _dependencies: import ./nixidy-stub.nix;
+              configModule =
+                { ... }:
+                {
+                  _class = "nixos";
+                };
+            }).config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.nixidy: the module `the inline module of the nixidy top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"nixidy\"\\.";
+        };
+      };
+
+      # The checked function is called with the arguments of the
+      # evaluation, `pkgs` among them.
+      "test: a terranix configuration takes a function module of its class that takes pkgs" = {
+        expr =
+          (terranixWith (
+            { pkgs, ... }:
+            {
+              _class = "terranix";
+              variable.v.default = builtins.attrNames pkgs.formats;
+            }
+          )).passthru.config.variable.v;
+        expected = {
+          default = [ "json" ];
         };
       };
 
@@ -16693,10 +16862,15 @@ in
             (segment "structural" "rack")
             (segment "nixos" "nas-1")
           ];
+          quoted = integrations.showNamePath [
+            (segment "structural" "web.example")
+            (segment "nixos" "nas-1")
+          ];
         };
         expected = {
           top = "the top configuration";
           nested = "children.structural.rack.children.nixos.nas-1";
+          quoted = "children.structural.\"web.example\".children.nixos.nas-1";
         };
       };
 
