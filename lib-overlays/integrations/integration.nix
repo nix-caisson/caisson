@@ -710,7 +710,7 @@ in
     name:
     let
       manifest = lib.caisson-core.evalManifest;
-      what = childName: "`caisson.children.${name}.${childName}`";
+      what = childName: "The configuration `caisson.children.${name}.${childName}`";
       finalize =
         childName: child:
         let
@@ -1293,7 +1293,7 @@ in
             declarationOf (
               lib.caisson-core.finalizeChild {
                 name = childName;
-                what = "`caisson.children.${name}.${childName}`";
+                what = "The configuration `caisson.children.${name}.${childName}`";
                 inherit parent;
               } child
             )
