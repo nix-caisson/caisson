@@ -1138,6 +1138,32 @@ in
       };
     };
 
+    # The `caisson-disko-layout` NixOS module refuses a layout whose
+    # devices produce NixOS settings under a key it does not copy, with
+    # a message that opens with the name of the module. The module is
+    # called with a manifest whose nearest caisson-disko configuration
+    # produces `networking`.
+    "test: the caisson-disko-layout NixOS module names itself where it refuses a layout" = {
+      expr =
+        let
+          moduleLib = lib // {
+            caisson-core = lib.caisson-core // {
+              evalManifest.nearest.caisson-disko = {
+                name = "probe";
+                outputs.nixosConfig.networking.hostId = "00000000";
+              };
+            };
+          };
+        in
+        ((import (inputs.parent.outPath + "/modules/nixos/caisson-disko-layout") { }) {
+          lib = moduleLib;
+        }).fileSystems;
+      expectedError = {
+        type = "ThrownError";
+        msg = "caisson's `caisson-disko-layout` NixOS module: the disk layout[[:space:]]+`probe` produces NixOS settings under[[:space:]]+networking, which the module does not copy";
+      };
+    };
+
     # An entry belongs to the configuration whose exports hold it, as a
     # reader of the configurations of an integration, when no
     # configuration of that integration is between the entry and that
@@ -4455,6 +4481,23 @@ in
             msg = "is defined with a terranix configuration, and the option takes a[[:space:]]+structural configuration\\. Declare it under `caisson\\.children\\.terranix`";
           };
         };
+
+      # A child declared as a plain function that returns no manifest is
+      # refused with a message that opens with "The configuration" and
+      # the option.
+      "test: a child that returns no manifest is refused with the option it is declared under" = {
+        expr =
+          ((crossingLib { }).caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule = {
+              caisson.children.structural.inner = { name, parent }: 42;
+            };
+          }).caisson.manifest.children;
+        expectedError = {
+          type = "ThrownError";
+          msg = "The configuration `caisson\\.children\\.structural\\.inner` did not return a manifest, or manifests by system\\.";
+        };
+      };
 
       # A plain function that returns a per-system configuration of the
       # integration of the option is accepted with no systems in force,
