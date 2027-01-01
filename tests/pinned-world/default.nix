@@ -1891,6 +1891,36 @@ let
       };
   };
 
+  # A system-manager configuration that declares a home-manager
+  # configuration, whose module writes the `osClass` it is given to a
+  # file.
+  systemManagerWithHomeManagerTop = hiveLib.caisson.structural.mkTopConfiguration {
+    moduleImports = _lib: [ ];
+    configModule =
+      { lib, ... }:
+      {
+        caisson.children.system-manager.box = lib.caisson.system-manager.mkConfiguration {
+          ecosystemSrc = dependencies: dependencies.system-manager;
+          configModule =
+            { lib, ... }:
+            {
+              config.system-manager.allowAnyDistro = true;
+              config.caisson.children.home-manager.alice = lib.caisson.home-manager.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.home-manager;
+                configModule =
+                  { osClass, ... }:
+                  {
+                    home.username = "alice";
+                    home.homeDirectory = "/home/alice";
+                    home.stateVersion = "25.05";
+                    home.file.probe.text = osClass;
+                  };
+              };
+            };
+        };
+      };
+  };
+
   # A structural caisson top with a terranix configuration and a
   # flake-parts configuration, each annotating a check it does not
   # have with `enable = false`: `jsno` beside the default check `json`
@@ -3553,6 +3583,14 @@ let
       && undeclared.config.submoduleSupport.enable
       && hasTheProgram declared
       && hasTheProgram undeclared;
+
+    # A home-manager configuration nested in a system-manager
+    # configuration is given the class of the system-manager
+    # integration as `osClass`, as one nested in a NixOS configuration
+    # is given `nixos`.
+    homeManagerInsideSystemManagerIsGivenItsClass =
+      systemManagerWithHomeManagerTop.homeConfigurations."alice@box".config.home.file.probe.text
+      == "systemManager";
 
     # A home-manager configuration whose user has no account in
     # `users.users` and that sets its home directory itself is refused

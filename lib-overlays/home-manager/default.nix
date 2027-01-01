@@ -373,12 +373,14 @@
                 # `nixosConfig.home-manager`, an option that only
                 # home-manager's NixOS module declares, and caisson does not
                 # use that module.
+                # `osClass` is the class of the integration of the system
+                # configuration: `nixos`, `darwin`, or `systemManager`.
                 # home-manager's modules compare `osClass` with `darwin`, the
                 # class of a nix-darwin configuration.
                 // (
                   if systemConfiguration != null then
                     {
-                      osClass = if systemConfiguration.type == "nix-darwin" then "darwin" else systemConfiguration.type;
+                      osClass = final.caisson.${systemConfiguration.type}.class;
                     }
                   else
                     { }
@@ -1099,7 +1101,7 @@
           integration passes `config` from that result to the
           home-manager configuration as the module argument `osConfig`,
           and that configuration's class as `osClass`. That class is
-          `nixos`, `darwin`, or `system-manager`. These are the arguments
+          `nixos`, `darwin`, or `systemManager`. These are the arguments
           that home-manager's NixOS and nix-darwin modules pass to a
           home-manager configuration they embed. The childless evaluation
           leaves out the child configurations, because the home-manager
