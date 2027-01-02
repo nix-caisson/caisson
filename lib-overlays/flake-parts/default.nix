@@ -245,8 +245,10 @@
             ++ (if configModule == null then [ ] else [ configModule ])
             ++ special.modules;
 
-          # `evalFlakeModule` takes a single module: flake-parts' core
-          # modules followed by the modules of the composition.
+          # `evalFlakeModule` takes a single module and imports the
+          # built-in modules of flake-parts itself. The module holds the
+          # extra modules `flakeModules` and `modules`, followed by the
+          # modules of the composition.
           module = {
             imports = [
               flakeParts.flakeModules.flakeModules
@@ -326,9 +328,10 @@
             inherit explicit manifest;
           };
           # What `evalFlakeModule` received, element by element of the
-          # module it was handed: the modules of flake-parts, its module
-          # list and the two core modules imported here, as the single
-          # event of the flake-parts ecosystem, then each of the modules
+          # module it was handed: the modules of flake-parts, its
+          # built-in modules, and the two extra modules imported here,
+          # as the single event of the flake-parts ecosystem, then each
+          # of the modules
           # of the composition.
           modules = [
             (final.caisson.integrations.ecosystemUnit {

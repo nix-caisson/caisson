@@ -78,7 +78,8 @@ let
 
   # The hjem configurations this configuration activates, each with the
   # profiles nested in that hjem configuration. This configuration exports
-  # those profiles as well.
+  # those profiles as well. A hjem configuration that sets `enable` to
+  # false is not activated, and neither are its profiles.
   hjemConfigurations =
     builtins.map
       (entry: {
@@ -88,7 +89,10 @@ let
       })
       (
         builtins.filter (
-          entry: entry.manifest.type == "hjem" && selection.activatedByOf evalManifest entry
+          entry:
+          entry.manifest.type == "hjem"
+          && entry.manifest.value.config.enable
+          && selection.activatedByOf evalManifest entry
         ) exported
       );
 

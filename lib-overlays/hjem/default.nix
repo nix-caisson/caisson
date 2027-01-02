@@ -192,6 +192,12 @@
             ]
             && systemConfigurationArgs ? utils;
 
+          # The user of a hjem configuration is the name it is declared
+          # under, unless a module of the hjem configuration sets
+          # another. A top configuration is declared under no name: the
+          # name it holds is the name of the composition.
+          declaredUnderAName = name != null && (manifest.parent.parent.type or "lib") != "lib";
+
           # What hjem's OS modules set on a user that caisson sets too:
           # the user's name from the name the configuration is declared
           # under, and hjem's default of not clobbering existing files.
@@ -202,7 +208,7 @@
               { lib, ... }:
               {
                 _file = "caisson-hjem:user";
-                user = lib.mkIf (name != null) (lib.mkDefault name);
+                user = lib.mkIf declaredUnderAName (lib.mkDefault name);
                 clobberFiles = lib.mkDefault false;
               };
           };
@@ -237,9 +243,9 @@
                 }
                 # The name of the user, which hjem's OS modules hand a user
                 # as the name of its entry in `hjem.users`. A configuration
-                # without a name gets the default of hjem's user module,
-                # `_module.args.name`.
-                // lib.optionalAttrs (name != null) { inherit name; }
+                # declared under no name gets the default of hjem's user
+                # module, `_module.args.name`.
+                // lib.optionalAttrs declaredUnderAName { inherit name; }
                 # hjem's OS modules hand a user the evaluated options of the
                 # system configuration as `osConfig` and their declarations
                 # as `osOptions`, and the NixOS module also hands it `utils`.
