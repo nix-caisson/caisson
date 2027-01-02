@@ -23,7 +23,9 @@ in
   # evaluator's call last. When the configuration gave it, the
   # record holds under `ecosystemArgs`:
   #
-  # - `names`: the names of the attributes it gave;
+  # - `names`: the names of the attributes it gave, none for a value
+  #   that is not an attribute set, which `ecosystemSpecialArgsOf`
+  #   refuses;
   # - `position`: where the configuration gave it, the file and
   #   line number.
   #
@@ -46,7 +48,7 @@ in
             {
               name = argument;
               value = {
-                names = builtins.attrNames given;
+                names = if builtins.isAttrs given then builtins.attrNames given else [ ];
                 inherit position;
               };
             }
@@ -74,8 +76,11 @@ in
     names the refused names, and says how else to pass the value.
     The configuration is evaluated as
     it would be without the name. That is enough to find its child
-    configurations, and only its outputs fail. `modules` is empty when
-    nothing is refused.
+    configurations, and only its outputs fail. An `ecosystemArgs`, or an
+    `ecosystemArgs.${attr}`, that is not an attribute set is refused the
+    same way, with a message that opens with `context` and names the
+    argument, and the configuration is evaluated without it. `modules`
+    is empty when nothing is refused.
 
     # Inputs
 
@@ -148,25 +153,40 @@ in
     }:
     supplied: args:
     let
-      ecosystemArgs = if (args.ecosystemArgs or null) == null then { } else args.ecosystemArgs;
-      given = ecosystemArgs.${attr} or { };
+      raw = args.ecosystemArgs or null;
+      argsShape = raw == null || builtins.isAttrs raw;
+      ecosystemArgs = if raw == null || !argsShape then { } else raw;
+      givenRaw = ecosystemArgs.${attr} or { };
+      givenShape = builtins.isAttrs givenRaw;
+      given = if givenShape then givenRaw else { };
       clashes = builtins.filter (name: supplied ? ${name}) (builtins.attrNames given);
+      article = value: if builtins.isInt value then "an" else "a";
+      shapeRefusal =
+        if !argsShape then
+          "${context}: `ecosystemArgs` is an attribute set of arguments to the evaluator, but got ${article raw} ${builtins.typeOf raw}."
+        else if !givenShape then
+          "${context}: `ecosystemArgs.${attr}` is an attribute set of special arguments, but got ${article givenRaw} ${builtins.typeOf givenRaw}."
+        else
+          null;
     in
     {
       value = given // supplied;
       modules =
-        if clashes == [ ] then
-          [ ]
-        else
-          [
-            (refusalModule ''
-              ${context}: `ecosystemArgs.${attr}` names ${
-                builtins.concatStringsSep ", " (builtins.map (name: "`${name}`") clashes)
-              }, which caisson supplies to the modules of the configuration. Pass the value
-              another way: a fact through a lib overlay entry, a module argument through
-              `_module.args` in a module.
-            '')
-          ];
+        (if shapeRefusal == null then [ ] else [ (refusalModule shapeRefusal) ])
+        ++ (
+          if clashes == [ ] then
+            [ ]
+          else
+            [
+              (refusalModule ''
+                ${context}: `ecosystemArgs.${attr}` names ${
+                  builtins.concatStringsSep ", " (builtins.map (name: "`${name}`") clashes)
+                }, which caisson supplies to the modules of the configuration. Pass the value
+                another way: a fact through a lib overlay entry, a module argument through
+                `_module.args` in a module.
+              '')
+            ]
+        );
     };
 
   /**
@@ -175,7 +195,9 @@ in
 
     `ecosystemArgsBeside { attr } args` is `args.ecosystemArgs` without
     `attr`. The integration merges it over the evaluator's call, last.
-    It is `{ }` when the configuration gave no `ecosystemArgs`.
+    It is `{ }` when the configuration gave no `ecosystemArgs`, or one
+    that is not an attribute set, which `ecosystemSpecialArgsOf`
+    refuses.
 
     # Inputs
 
@@ -222,7 +244,7 @@ in
       attr ? "specialArgs",
     }:
     args:
-    if (args.ecosystemArgs or null) == null then
+    if !builtins.isAttrs (args.ecosystemArgs or null) then
       { }
     else
       builtins.removeAttrs args.ecosystemArgs [ attr ];

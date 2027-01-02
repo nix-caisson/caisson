@@ -619,7 +619,7 @@ in
   # The refusal of the source of a package config names the nixpkgs
   # integration, whose constructor made the package config.
   nixpkgsSourceOfTheWrongKind = {
-    message = "caisson.nixpkgs: the `nixpkgs` ecosystem source of the nixpkgs configuration `default`";
+    message = "caisson.nixpkgs: the `nixpkgs` ecosystem source of the package config `default`";
     # The NixOps4 source as the nixpkgs source.
     value =
       (lib.caisson-core.mkLib {
@@ -849,7 +849,7 @@ in
   # `microvmSrc`. Each `message` stands two lines above `value`, so the
   # code that the error shows around `value` leaves the message out.
   microvmSrcNotAFunction = {
-    message = "caisson.microvm: `microvmSrc` is a function of the dependencies passed to mkLib that";
+    message = "caisson.microvm: the `microvmSrc` of the nixos configuration `box`";
     # A `microvmSrc` that is a string.
     value = microvmValue "not-a-function";
   };

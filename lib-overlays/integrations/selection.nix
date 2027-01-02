@@ -13,6 +13,7 @@ let
   inherit (h)
     appliedSelection
     classOfModule
+    configurationTextOf
     defaultSelectionOf
     excludedSelectionOf
     inSource
@@ -325,6 +326,20 @@ in
       # manifest, each with the `configGroup` it took its file from
       # by its name (`mkModuleConfiguration`).
       manifest = lib.caisson-core.evalManifest or null;
+      # The configuration being declared, as the refusal names it. A
+      # configuration declared on the lib, such as a package config, has
+      # no evaluation manifest, and is named from the manifest of the lib
+      # with its integration and name, as its other messages name it.
+      what = configurationTextOf (
+        if manifest == null then
+          (lib.caisson-core.libManifest or { })
+          // {
+            type = integration;
+            inherit name;
+          }
+        else
+          manifest
+      );
       takenAbove =
         if manifest == null then
           null
@@ -415,7 +430,7 @@ in
       refusalModuleRaising configs.${builtins.head misplaced}.${name}
     else
       refusalModule ''
-        caisson: the ${integration} configuration `${name}` is given no `configModule`, and
+        caisson: ${what} is given no `configModule`, and
         no configuration is registered under its name, at configs/${integration}/${name}.
         The configurations registered for ${integration} are ${
           if names == [ ] then "none" else builtins.concatStringsSep ", " names
@@ -924,19 +939,8 @@ in
     args:
     let
       given = args.excludedDefaultModuleImports or null;
-      # The configuration, as the refusals name it. A package config
-      # gives the manifest of the lib with the type `nixpkgs` and the
-      # name of the package config, so it is named as a package config.
-      configurationText =
-        let
-          named = if manifest ? name then " `${toString manifest.name}`" else "";
-        in
-        if manifest.type == "nixpkgs" then
-          "the package config${named}"
-        else
-          "the ${manifest.type} ${
-            if final.caisson.integrations.isCaissonTop manifest then "top " else ""
-          }configuration${named}";
+      # The configuration, as the refusals name it.
+      configurationText = configurationTextOf manifest;
       position = builtins.unsafeGetAttrPos "excludedDefaultModuleImports" args;
       where =
         if position == null then
@@ -1348,19 +1352,8 @@ in
     let
       given = args.moduleImports or null;
       extra = args.extraModuleImports or null;
-      # The configuration, as the refusals name it. A package config
-      # gives the manifest of the lib with the type `nixpkgs` and the
-      # name of the package config, so it is named as a package config.
-      configurationText =
-        let
-          named = if manifest ? name then " `${toString manifest.name}`" else "";
-        in
-        if manifest.type == "nixpkgs" then
-          "the package config${named}"
-        else
-          "the ${manifest.type} ${
-            if final.caisson.integrations.isCaissonTop manifest then "top " else ""
-          }configuration${named}";
+      # The configuration, as the refusals name it.
+      configurationText = configurationTextOf manifest;
       defaults =
         builtins.map (pair: pair.module)
           (keptDefaultSelectionOf class { inherit lib manifest; } args registry).kept;

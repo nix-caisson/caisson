@@ -51,6 +51,40 @@ in
     above == null || (above.type or "lib") == "lib";
 
   /**
+    A configuration as the refusal messages name it.
+
+    `configurationTextOf manifest` names the configuration that
+    `manifest` describes by its integration, as a top configuration
+    when [`isCaissonTop`](lib-caisson-integrations.md#lib.caisson.integrations.isCaissonTop)
+    is true for it, and by its `name` when it has one: "the nixos
+    configuration `laptop`", "the hjem top configuration", or "the
+    structural top configuration `probe`". A package config gives the
+    manifest of the lib with the type `nixpkgs` and the name of the
+    package config, so it is named "the package config `default`".
+
+    # Inputs
+
+    `manifest`
+
+    : A configuration manifest.
+
+    # Type
+
+    ```
+    configurationTextOf :: AttrSet -> String
+    ```
+  */
+  configurationTextOf =
+    manifest:
+    let
+      named = if manifest ? name && manifest.name != null then " `${toString manifest.name}`" else "";
+    in
+    if manifest.type == "nixpkgs" && isCaissonTop manifest then
+      "the package config${named}"
+    else
+      "the ${manifest.type} ${if isCaissonTop manifest then "top " else ""}configuration${named}";
+
+  /**
     The module that turns off the check for definitions of options that
     do not exist (`_module.check`) in the evaluation it is added to.
 
