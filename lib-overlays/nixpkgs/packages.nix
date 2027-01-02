@@ -349,14 +349,14 @@ let
     The flat `packages` output of a package set: the derivations that
     `pkgs.<project>` holds for the projects of package entries, keyed
     by their attribute paths as their directory names write them, as
-    in `"kdePackages.qtTopside"` and `"1password"`. For each scope path of the entries,
-    and for the root, it takes the derivations of the subscope that
-    `packagesOverlay` places there, whatever placed them, so a package
-    that another overlay adds to such a subscope is in the output. It
-    takes the derivations directly in `pkgs.<project>` too, each keyed
-    by its name, and they win over a root package of the same key.
-    The members of nixpkgs scopes and the functions of scopes are left
-    out.
+    in `"kdePackages.qtTopside"` and `"1password"`. For each scope path
+    of the entries, and for the root, it takes the derivations of the
+    subscope that `packagesOverlay` places there, whatever placed them,
+    so a package that another overlay adds to such a subscope is in
+    the output. It takes the derivations directly in `pkgs.<project>`
+    too, each keyed by its name, and they win over a root package of
+    the same key. The members of nixpkgs scopes and the functions of
+    scopes are left out.
 
     The output holds what the set holds. A package set that applies no
     overlay that places the packages gives an empty output.
