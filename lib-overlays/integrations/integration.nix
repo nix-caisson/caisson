@@ -674,6 +674,7 @@ in
     ```
   */
   childrenModuleFor = names: {
+    _file = ./integration.nix;
     key = "caisson-children:${builtins.concatStringsSep "," names}";
     imports = [
       (

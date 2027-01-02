@@ -26,9 +26,11 @@ in
         are exported. They are in the manifest. `mkLib` takes them from
         there for each entry of `projects`, and registers each as
         `<project>/<name>`. A package overlay is an entry in the shape
-        caisson registers, so there is no `pkgOverlays` output. The
-        flake-parts integration publishes the exported package overlays
-        as plain overlays in the flake's `overlays` output.
+        caisson registers, so there is no `pkgOverlays` output. A
+        flake-parts configuration that imports the `flake` module
+        `caisson/nixpkgs`, which the `flake` module `caisson/default`
+        imports, publishes the exported package overlays as plain
+        overlays in the flake's `overlays` output.
       '';
     };
 

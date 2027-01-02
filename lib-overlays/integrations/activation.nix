@@ -167,8 +167,10 @@ in
     nix-darwin, or system-manager configuration. Its identity is the
     store path of the configuration's system, `outputs.toplevel`, and
     null for a configuration that builds none. Its marker is
-    `/etc/caisson/marker.json`, which its class's `activation-marker`
-    module writes. It stands alone. A NixOS configuration nested
+    `/etc/caisson/marker.json`, which the generic module
+    `caisson/activation-marker` writes. The `default` modules of the
+    `nixos`, `darwin`, and `systemManager` classes import it. It
+    stands alone. A NixOS configuration nested
     in another NixOS configuration, such as an image, is applied on a
     different computer, and the marker under `/etc` that it finds
     there is the marker it wrote. So it checks nothing above it. The
@@ -201,8 +203,9 @@ in
 
     The name is `<integration>-<name>.json`. `<name>` is the
     configuration's attribute name, such as `alice` for
-    `caisson.children.home-manager.alice`, or `default` when it has
-    none. Each `/`, `"`, `$`, backtick, and `\` in it is replaced by
+    `caisson.children.home-manager.alice`. For a top configuration it
+    is the `name` given to `mkLib`, or `default` when that call has no
+    `name`. Each `/`, `"`, `$`, backtick, and `\` in it is replaced by
     `_`, since the shell reads those inside double quotes. The
     home-manager and hjem integrations name their markers with it, and
     a NixOS configuration's marker records the profiles of a nested
@@ -741,6 +744,9 @@ in
         }
         ''
           mkdir $out
+          # `dotglob` links the entries whose names start with `.`, and
+          # `nullglob` makes an empty `package` link nothing.
+          shopt -s dotglob nullglob
           for entry in ${package}/*; do
             ln -s "$entry" "$out/$(basename "$entry")"
           done
@@ -808,7 +814,8 @@ in
     `$XDG_STATE_HOME`, since the units of a NixOS configuration run
     without `$XDG_STATE_HOME`, and a shell may set it. `<name>` is
     [`safeName`](lib-caisson-integrations.md#lib.caisson.integrations.safeName)
-    of the configuration's attribute name. The configuration above
+    of the configuration's attribute name, and of the `name` given to
+    `mkLib` for a top configuration. The configuration above
     activates the profile each time it is activated, so activating it
     puts the profile back to what it declares.
 

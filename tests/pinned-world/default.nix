@@ -13817,7 +13817,7 @@ let
       in
       has "`modules.nixos.undeclared`, file tests/pinned-world/registries/modules/nixos/undeclared,"
       && has "evaluated in children.system.x86_64-linux.children.nixos.nas-1"
-      && has "defines `caisson.exportNote.structural` in tests/pinned-world/registries/modules/nixos/undeclared, declared in modules/generic/caisson"
+      && has "defines `caisson.exportNote.structural` in tests/pinned-world/registries/modules/nixos/undeclared, declared in lib-overlays/integrations/integration.nix"
       && builtins.elem "exit 1" (
         builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
       );
@@ -13841,9 +13841,9 @@ let
         has = infix: pkgs.lib.hasInfix infix check.message;
       in
       has "`modules.nixos.undeclared`, file tests/pinned-world/registries/modules/nixos/undeclared, evaluated alone:\n"
-      && has "  defines `caisson.exportNote.structural` in tests/pinned-world/registries/modules/nixos/undeclared, declared in modules/generic/caisson"
+      && has "  defines `caisson.exportNote.structural` in tests/pinned-world/registries/modules/nixos/undeclared, declared in lib-overlays/integrations/integration.nix"
       && has "`modules.nixos.conditional`, file tests/pinned-world/registries/modules/nixos/conditional, evaluated alone:\n"
-      && has "  defines `caisson.exportNote.structural` in tests/pinned-world/registries/modules/nixos/conditional, declared in modules/generic/caisson"
+      && has "  defines `caisson.exportNote.structural` in tests/pinned-world/registries/modules/nixos/conditional, declared in lib-overlays/integrations/integration.nix"
       && builtins.elem "exit 1" (
         builtins.map (arg: pkgs.lib.last (pkgs.lib.splitString "; " arg)) check.args
       );

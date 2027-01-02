@@ -255,7 +255,10 @@ in
     the first position alone for its default checks. The manifest
     records the configuration's checks in `checks`, by system and then
     name, each with its `derivation`, `category`, `description`, `enable`, `refusal`,
-    and `code`.
+    `code`, and `top`. `top` is null, except for a check of a test top
+    configuration that a declaration with a `top` declares, where it
+    holds the declaration's `name`, the `check` in the test top
+    configuration, and that check's `record`.
 
     ## Publication
 
@@ -724,7 +727,9 @@ in
                 { }
             );
           evaluated = if refused then standIn else ofIntegration;
-          config = evaluated.config or evaluated.value.config;
+          # Forcing `config` forces the refusal of an evaluation that
+          # returns no options under `caisson` first.
+          config = builtins.seq caissonOptions (evaluated.config or evaluated.value.config);
           options =
             evaluated.options
               or (if builtins.isAttrs evaluated.value then evaluated.value.options or { } else { });

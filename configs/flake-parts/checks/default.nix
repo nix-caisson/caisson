@@ -290,6 +290,28 @@ in
           debug-disabled =
             assert !(caisson ? debug);
             pkgs.runCommand "debug-disabled" { } "touch $out";
+          # The standalone activation of a package whose entries include
+          # one whose name starts with `.`: that entry is linked like the
+          # others, and the entry that `omit` lists is not.
+          standalone-activation-entries =
+            let
+              package = pkgs.runCommand "standalone-activation-package" { } ''
+                mkdir $out
+                touch $out/activate $out/gen-version $out/.hidden $out/other
+              '';
+              standalone = caisson.lib.caisson.integrations.standaloneActivationOf {
+                inherit pkgs package;
+                check = "true";
+                omit = [ "gen-version" ];
+              };
+            in
+            pkgs.runCommand "standalone-activation-entries" { } ''
+              test -L ${standalone}/.hidden
+              test -L ${standalone}/other
+              test ! -e ${standalone}/gen-version
+              test -x ${standalone}/activate
+              touch $out
+            '';
           # The pinned-world suite, forced at evaluation time: the
           # caisson itself composed with the upstream pins of
           # eval-data-dirs/flake-pins/dev-dependencies, so the check
