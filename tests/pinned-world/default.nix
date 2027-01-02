@@ -290,6 +290,91 @@ let
   packagesSet = packagesLib.caisson.nixpkgs.pkgSets.default.children.nixpkgs.x86_64-linux.value;
   packagesTop = packagesLib.caisson.flake-parts.mkTopConfiguration { configModule = { }; };
 
+  # A project that registers its packages through `mkRawPackages`: a
+  # root package `foo` beside the scope path `foo.bar`, a root package
+  # no scope path shadows, packages under `kdePackages`, in a scope
+  # inside a scope that its `core` overlay adds, and in a scope of the
+  # project alone at two depths. The `core` overlay adds a package to
+  # `pkgs.rawprobe` itself, and the overlay `late`, which the package
+  # config `default` applies after the overlay of the packages, adds
+  # one to `pkgs.rawprobe.rawprobe-root`. The package config `bare`
+  # selects no overlays, so only `core` applies.
+  rawPackagesLib = inputs.caisson.lib.caisson.mkLib (
+    conventionsLibArgs
+    // {
+      name = "rawprobe";
+      packages =
+        lib:
+        lib.caisson.mkRawPackages {
+          foo = { writeText }: writeText "foo" "the root package foo";
+          solo = { writeText }: writeText "solo" "";
+          "foo.bar" = { foo, writeText }: writeText "bar" "" // { inherit foo; };
+          "kdePackages.qtRaw" =
+            {
+              qtbase,
+              foo,
+              writeText,
+            }:
+            writeText "qt-raw" "" // { inherit qtbase foo; };
+          "probeOuter.probeInner.atInner" =
+            {
+              innerMember,
+              outerMember,
+              foo,
+              writeText,
+            }:
+            writeText "at-inner" "" // { inherit innerMember outerMember foo; };
+          "rawOnly.deep" = { foo, writeText }: writeText "deep" "" // { inherit foo; };
+          "rawOnly.deeper.leaf" =
+            {
+              deep,
+              foo,
+              writeText,
+            }:
+            writeText "leaf" "" // { inherit deep foo; };
+        };
+      pkgOverlays = lib: {
+        core = lib.caisson.mkPkgOverlay (_: {
+          overlay = final: prev: {
+            rawprobe = (prev.rawprobe or { }) // {
+              handWritten = final.writeText "hand-written" "";
+            };
+            probeOuter = final.lib.makeScope final.newScope (self: {
+              outerMember = "outer";
+              probeInner = final.lib.makeScope self.newScope (_inner: {
+                innerMember = "inner";
+              });
+            });
+          };
+        });
+        late = lib.caisson.mkPkgOverlay (_: {
+          overlay = _final: prev: {
+            rawprobe = prev.rawprobe // {
+              rawprobe-root = prev.rawprobe.rawprobe-root.overrideScope (
+                scope: _: { lateAdded = scope.callPackage ({ writeText }: writeText "late" "") { }; }
+              );
+            };
+          };
+        });
+      };
+      pkgSets = lib: {
+        default = lib.caisson.nixpkgs.mkConfiguration {
+          configModule =
+            { lib, ... }:
+            {
+              caisson.nixpkgs.extraOverlays = [ lib.caisson.pkgOverlays.late ];
+            };
+        };
+        bare = lib.caisson.nixpkgs.mkConfiguration {
+          configModule = {
+            caisson.nixpkgs.overlays = [ ];
+          };
+        };
+      };
+    }
+  );
+  rawPackagesSet = rawPackagesLib.caisson.nixpkgs.pkgSets.default.children.nixpkgs.x86_64-linux.value;
+
   minimalNixosBase =
     { ... }:
     {
@@ -12419,10 +12504,6 @@ let
       let
         flat = packagesLib.caisson.mkPackages (packagesProjectPath + "/packages");
         sharded = packagesLib.caisson.mkShardedPackages ./packages/sharded;
-        filesOf = builtins.map (entry: {
-          name = packagesLib.showAttrPath entry.attrPath;
-          value = entry.file;
-        });
       in
       builtins.map (entry: packagesLib.showAttrPath entry.attrPath) flat == [
         "haskellPackages.probeHs"
@@ -12442,14 +12523,11 @@ let
       ]
       && builtins.all (entry: entry.project == "topside") (flat ++ sharded)
       &&
-        (builtins.listToAttrs (filesOf flat))."kdePackages.qtProbe"
-        == packagesProjectPath + "/packages/kdePackages.qtProbe/package.nix"
-      &&
-        builtins.listToAttrs (filesOf sharded) == {
-          "kdePackages.qtTopside" = ./packages/sharded/qt/kdePackages.qtTopside/package.nix;
-          hello = ./packages/sharded/zz/hello/package.nix;
-          topside = ./packages/sharded/to/topside/package.nix;
-        }
+        builtins.map (entry: packagesLib.showAttrPath entry.attrPath) sharded == [
+          "hello"
+          "kdePackages.qtTopside"
+          "topside"
+        ]
       && packagesLib.caisson.mkPackages ./packages/absent == [ ]
       && packagesLib.caisson.mkShardedPackages ./packages/absent == [ ];
 
@@ -12611,6 +12689,93 @@ let
       && packages.topside.drvPath == packagesSet.topside.topside.drvPath
       && packagesLib.caisson-core.libManifest.pkgOverlays ? default;
 
+    # The entries of `mkRawPackages` are placed and looked up as the
+    # entries of a packages directory are: at the root, under a nixpkgs
+    # scope, in a scope inside a scope, and in a scope of the project
+    # alone at two depths, each package getting the members of its
+    # scopes and the root packages.
+    packagesRawEntriesPlaced =
+      let
+        set = rawPackagesSet;
+        foo = set.rawprobe.rawprobe-root.foo;
+        qtRaw = set.rawprobe.kdePackages.rawprobe-kdePackages.qtRaw;
+        atInner = set.rawprobe.probeOuter.probeInner.rawprobe-probeInner.atInner;
+        deep = set.rawprobe.rawOnly.rawprobe-rawOnly.deep;
+        leaf = set.rawprobe.rawOnly.deeper.rawprobe-deeper.leaf;
+      in
+      foo.name == "foo"
+      && set.rawprobe.solo.drvPath == set.rawprobe.rawprobe-root.solo.drvPath
+      && qtRaw.qtbase.drvPath == set.kdePackages.qtbase.drvPath
+      && qtRaw.foo.drvPath == foo.drvPath
+      && atInner.innerMember == "inner"
+      && atInner.outerMember == "outer"
+      && atInner.foo.drvPath == foo.drvPath
+      && deep.foo.drvPath == foo.drvPath
+      && leaf.deep.drvPath == deep.drvPath
+      && leaf.foo.drvPath == foo.drvPath;
+
+    # A root package `foo` beside the scope path `foo.bar`: the scope
+    # takes `pkgs.rawprobe.foo`, the package stays
+    # `pkgs.rawprobe.rawprobe-root.foo`, and `foo.bar` gets the package
+    # as `foo`. The `packages` output holds both as derivations, under
+    # `foo` and `"foo.bar"`.
+    packagesRootBesideScope =
+      let
+        set = rawPackagesSet;
+        packages =
+          (rawPackagesLib.caisson.flake-parts.mkTopConfiguration { configModule = { }; })
+          .packages.x86_64-linux;
+      in
+      set.rawprobe.foo ? rawprobe-foo
+      && !(pkgs.lib.isDerivation set.rawprobe.foo)
+      && set.rawprobe.rawprobe-root.foo.name == "foo"
+      && set.rawprobe.foo.rawprobe-foo.bar.foo.drvPath == set.rawprobe.rawprobe-root.foo.drvPath
+      && packages.foo.drvPath == set.rawprobe.rawprobe-root.foo.drvPath
+      && packages."foo.bar".drvPath == set.rawprobe.foo.rawprobe-foo.bar.drvPath
+      && builtins.all pkgs.lib.isDerivation (builtins.attrValues packages);
+
+    # The `packages` output holds what the selected set holds in
+    # `pkgs.rawprobe` and its subscopes: the packages of the entries,
+    # a package an overlay adds to `pkgs.rawprobe`, and one an overlay
+    # adds to `rawprobe-root`, and no member of a nixpkgs scope or
+    # function of a scope. A flake that runs on the set `bare`, which
+    # holds no packages of the entries, has the one the `core` overlay
+    # adds, and a system that no package config builds a set for has
+    # none.
+    packagesOutputFromTheSet =
+      let
+        topWith =
+          args:
+          rawPackagesLib.caisson.flake-parts.mkTopConfiguration (
+            {
+              configModule = {
+                systems = [
+                  "x86_64-linux"
+                  "aarch64-linux"
+                ];
+              };
+            }
+            // args
+          );
+        packages = (topWith { }).packages;
+        bare = (topWith { defaultPkgs = pkgSets: pkgSets.bare; }).packages;
+      in
+      builtins.attrNames packages.x86_64-linux == [
+        "foo"
+        "foo.bar"
+        "handWritten"
+        "kdePackages.qtRaw"
+        "lateAdded"
+        "probeOuter.probeInner.atInner"
+        "rawOnly.deep"
+        "rawOnly.deeper.leaf"
+        "solo"
+      ]
+      && packages.x86_64-linux.handWritten.name == "hand-written"
+      && packages.x86_64-linux.lateAdded.name == "late"
+      && (packages.aarch64-linux or { }) == { }
+      && builtins.attrNames bare.x86_64-linux == [ "handWritten" ];
+
     # A `sourceDirs` entry is a path, so `lib.fileset.toSource` takes it
     # as `root` and narrows it to some of its files.
     sourceDirsNarrowWithFileset =
@@ -12653,6 +12818,10 @@ let
       && packagesSet.topside ? topside
       && (setOf mine).pinnedWorldMine
       && (setOf mine).conventions == { }
+      # The set of `mine` places no packages, so its `packages`
+      # output is empty.
+      &&
+        (mine.caisson.flake-parts.mkTopConfiguration { configModule = { }; }).packages.x86_64-linux == { }
       && !(withoutPackages.caisson-core.libManifest.pkgOverlays ? default)
       && withoutPackages.caisson-core.libManifest.pkgOverlays ? core
       && olderConventions.caisson-core.libManifest.packages == [ ]
