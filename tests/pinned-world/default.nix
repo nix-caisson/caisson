@@ -10771,6 +10771,50 @@ let
           source = "nixpkgs";
         };
 
+    # A NixOS configuration that passes `moduleImports` without
+    # caisson's NixOS module `topology` has no `topology` options, and
+    # the nix-topology configuration leaves it out of the diagram, as
+    # nix-topology's flake module does. The diagram of the rest builds.
+    topologyLeavesOutANixosConfigurationWithoutTheTopologyOptions =
+      let
+        nixosModule = {
+          boot.loader.grub.enable = false;
+          fileSystems."/" = {
+            device = "none";
+            fsType = "tmpfs";
+          };
+          system.stateVersion = "25.05";
+        };
+        top = hiveLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nix-topology.topology = lib.caisson.nix-topology.mkConfiguration {
+                ecosystemSrc = dependencies: dependencies.nix-topology;
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.children.nixos.h1 = lib.caisson.nixos.mkConfiguration {
+                      moduleImports = _lib: [ ];
+                      configModule = nixosModule;
+                    };
+                    caisson.children.nixos.h2 = lib.caisson.nixos.mkConfiguration {
+                      configModule = nixosModule;
+                    };
+                  };
+              };
+            };
+        };
+        topology = top.topology.x86_64-linux;
+      in
+      builtins.attrNames top.nixosConfigurations == [
+        "h1"
+        "h2"
+      ]
+      && builtins.attrNames topology.config.nixosConfigurations == [ "h2" ]
+      && builtins.isString topology.config.output.drvPath;
+
     # A kubenix configuration is published as
     # `configurations.kubenix.<name>`, its evaluation result, which is
     # the result the `evalModules` of kubenix gives the same module on

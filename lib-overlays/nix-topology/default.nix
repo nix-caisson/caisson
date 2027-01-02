@@ -17,8 +17,11 @@
 # evaluated for its system, each keyed by the name the nix-topology
 # configuration publishes it under, relative to the nix-topology
 # configuration: those it exports with no NixOS configuration between them and the
-# nix-topology configuration (`lib.caisson.integrations.belongsHere`). A
-# NixOS configuration nested in a structural group of the nix-topology
+# nix-topology configuration (`lib.caisson.integrations.belongsHere`).
+# Of those, the diagram takes the NixOS configurations that have the
+# `topology` options, as nix-topology's flake module does. A NixOS
+# configuration without caisson's NixOS module `topology` has none, and
+# is not drawn. A NixOS configuration nested in a structural group of the nix-topology
 # configuration is in the diagram. A NixOS configuration nested in
 # another NixOS configuration is not. The default module of the class adds caisson's
 # NixOS module `topology`, which imports the NixOS module of
@@ -109,9 +112,10 @@
           # draws, by the names this configuration publishes them under,
           # relative to this configuration. They are taken
           # from the configurations this configuration exports, so its
-          # `caisson.exported.nixos` selector decides which it draws. They
-          # are taken in the full evaluation; the childless evaluation
-          # takes none.
+          # `caisson.exported.nixos` selector decides which it draws. Of
+          # those, it draws the ones that have the `topology` options, as
+          # nix-topology's flake module does. They are taken in the
+          # full evaluation; the childless evaluation takes none.
           nixosConfigurationsModule = selection.caissonModule {
             key = "caisson.topology.nixosConfigurations";
             file = "caisson-topology:nixosConfigurations";
@@ -123,11 +127,13 @@
                   if lib.caisson-core.evalManifest.childless then
                     { }
                   else
-                    (selection.publish (
-                      builtins.filter (
-                        entry: entry.integration == "nixos" && entry.system == system && selection.belongsHere "nixos" entry
-                      ) config.caisson.exports.configurations
-                    )).configurations.nixos or { };
+                    lib.filterAttrs (_: nixos: nixos.config ? topology) (
+                      (selection.publish (
+                        builtins.filter (
+                          entry: entry.integration == "nixos" && entry.system == system && selection.belongsHere "nixos" entry
+                        ) config.caisson.exports.configurations
+                      )).configurations.nixos or { }
+                    );
               };
           };
 
