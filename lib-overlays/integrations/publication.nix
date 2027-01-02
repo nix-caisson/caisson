@@ -206,11 +206,9 @@ in
     }:
     let
       selector = "`caisson.exported.${integration}`";
-      declaring =
-        if manifest ? name then
-          "the ${manifest.type} configuration `${toString manifest.name}`"
-        else
-          "the ${manifest.type} top configuration";
+      declaring = "the ${manifest.type} ${
+        if final.caisson.integrations.isCaissonTop manifest then "top " else ""
+      }configuration${if manifest ? name then " `${toString manifest.name}`" else ""}";
       declared = "`caisson.children.${integration}`";
       isEvaluations =
         value:
@@ -418,7 +416,7 @@ in
       the path. An evaluation result of a configuration evaluated per
       system has its system above its name. When the integration
       defines `exportsTo.name`, the last segment is the name that it
-      returns. A name that contains `/` is refused.
+      returns. A name that is empty or contains `/` is refused.
     - `namePath`, the same path by the configurations' attribute
       names, before any `caisson.exported.<integration>`
       renamed them;

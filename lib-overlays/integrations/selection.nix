@@ -924,6 +924,19 @@ in
     args:
     let
       given = args.excludedDefaultModuleImports or null;
+      # The configuration, as the refusals name it. A package config
+      # gives the manifest of the lib with the type `nixpkgs` and the
+      # name of the package config, so it is named as a package config.
+      configurationText =
+        let
+          named = if manifest ? name then " `${toString manifest.name}`" else "";
+        in
+        if manifest.type == "nixpkgs" then
+          "the package config${named}"
+        else
+          "the ${manifest.type} ${
+            if final.caisson.integrations.isCaissonTop manifest then "top " else ""
+          }configuration${named}";
       position = builtins.unsafeGetAttrPos "excludedDefaultModuleImports" args;
       where =
         if position == null then
@@ -997,7 +1010,7 @@ in
           )
           (
             shapedSelection {
-              context = "a ${class} configuration${where}";
+              context = "${configurationText}${where}";
               name = "excludedDefaultModuleImports";
               inherit class;
             } lib given
@@ -1335,6 +1348,19 @@ in
     let
       given = args.moduleImports or null;
       extra = args.extraModuleImports or null;
+      # The configuration, as the refusals name it. A package config
+      # gives the manifest of the lib with the type `nixpkgs` and the
+      # name of the package config, so it is named as a package config.
+      configurationText =
+        let
+          named = if manifest ? name then " `${toString manifest.name}`" else "";
+        in
+        if manifest.type == "nixpkgs" then
+          "the package config${named}"
+        else
+          "the ${manifest.type} ${
+            if final.caisson.integrations.isCaissonTop manifest then "top " else ""
+          }configuration${named}";
       defaults =
         builtins.map (pair: pair.module)
           (keptDefaultSelectionOf class { inherit lib manifest; } args registry).kept;
@@ -1346,9 +1372,9 @@ in
         appliedSelection {
           context =
             if position == null then
-              "a ${class} configuration"
+              configurationText
             else
-              "a ${class} configuration, in `${inSource position.file}` at line number ${toString position.line}";
+              "${configurationText}, in `${inSource position.file}` at line number ${toString position.line}";
           inherit name class;
         } lib;
     in

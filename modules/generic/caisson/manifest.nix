@@ -20,10 +20,11 @@ in
 
       - `type`, `name`, `parent`, and `children` place the configuration
         among the other configurations in the project.
-      - `dependencies`, `defaultEcosystemSrc`, `systems`, and `projects`
-        are the values given to `mkLib`.
-      - `libOverlays` and `modules` are the registered library overlays
-        and modules. Entries from `projects` are named
+      - `dependencies` and `systems` are the values given to `mkLib`.
+        `projects` and `defaultEcosystemSrc` are what the `mkLib`
+        functions of those names returned for the dependencies.
+      - `libOverlays`, `modules`, `pkgOverlays`, `evalDataDirs`, and
+        `sourceDirs` are the registries. Entries from `projects` are named
         `<project>/<name>`, and an entry the project registers itself
         wins over an entry from `projects` with the same name.
 

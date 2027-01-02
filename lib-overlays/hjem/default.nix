@@ -28,10 +28,13 @@
 #
 # `standaloneActivationPackage` activates the configuration on its own.
 # Its `activate` checks for drift against the configurations above it
-# (`lib.caisson.integrations.driftCheckOf`), runs
-# `hjem standalone switch` with the manifest and the packages, and then
-# activates the profiles nested in the configuration. It is published as
-# `caisson.activationPackage` beside `manifest` and `packages`.
+# (`lib.caisson.integrations.driftCheckOf`), then runs
+# `hjem standalone switch` with the manifest and the packages. When a
+# configuration above the hjem configuration has an activation, it then
+# activates the profiles nested in the hjem configuration. Otherwise the
+# units that the hjem module `profile-activation` adds activate them. It
+# is published as `caisson.activationPackage` beside `manifest` and
+# `packages`.
 # `hjem standalone switch --flake` run directly checks for no drift:
 # hjem's manifest is a list of files, and the CLI runs no step that the
 # configuration could add.
@@ -407,8 +410,11 @@
       # the standalone activation of the hjem configuration as
       # `caisson.activationPackage`. Its `activate` checks for drift
       # against the configurations above, then runs
-      # `hjem standalone switch` with the same manifest and packages, then
-      # activates the profiles nested in the hjem configuration.
+      # `hjem standalone switch` with the same manifest and packages. When a
+      # configuration above the hjem configuration has an activation, it
+      # then activates the profiles nested in the hjem configuration.
+      # Otherwise the units that the hjem module `profile-activation` adds
+      # activate them.
       # `hjem standalone switch --flake` run directly checks for no
       # drift and activates no profile.
       #

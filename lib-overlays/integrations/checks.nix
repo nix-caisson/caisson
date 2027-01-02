@@ -877,10 +877,11 @@ in
 
     A check is refused, when its derivation is forced, if no
     configuration declares its category, its category is declared with
-    different properties, or a configuration nested in the
-    configuration that `manifest` describes declares stages
-    (`caisson.checkStages`). The other checks evaluate. Checks that
-    still share a name for a system are refused, with their paths.
+    different properties, or the configuration that declares the check
+    is nested in the configuration that `manifest` describes and
+    declares stages (`caisson.checkStages`). The other checks
+    evaluate. Checks that still share a name for a system are refused,
+    with their paths.
 
     # Inputs
 
