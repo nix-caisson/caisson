@@ -10,8 +10,11 @@
 # The attribute paths of a project form a tree. Its leaves are
 # packages, and each inner node is a scope path `L`.
 #
-#   - `pkgs.<project>` is a `makeScope` scope over the set, merged over
-#     what earlier overlays put there. It holds the root packages.
+#   - `pkgs.<project>` is an attribute set, merged over what earlier
+#     overlays put there. It holds `<project>-root`, a `makeScope`
+#     scope over the set that holds the root packages, and each root
+#     package under its name, where no node of the same name shadows
+#     it.
 #   - `pkgs.<project>.L`, where nixpkgs holds a scope at `L` (an
 #     attribute set with `callPackage`), is that scope extended with
 #     one attribute, the subscope `<project>-<last segment of L>`,
@@ -25,7 +28,9 @@
 #     segment of the path alone and adds no lookup layer.
 #   - A node beneath `L` replaces its attribute in the node of `L`
 #     with `//`, after the fixed point of the nixpkgs scope, so no
-#     package of the scope gets it as an argument.
+#     package of the scope gets it as an argument. The node of a first
+#     segment replaces the root package of that name in
+#     `pkgs.<project>`, which stays in `<project>-root`.
 #
 # `callPackage` in a subscope is the `callPackage` of the scope it is
 # in, `newScope` where the scope has it and `callPackage` otherwise,
@@ -169,7 +174,10 @@ let
       // (if hasLeaves then { ${subscopeName} = fresh; } else { })
       // childrenOf plain (if hasLeaves then layers // fresh else layers) machinery;
 
-  # The overlay of the entries of one project.
+  # The overlay of the entries of one project: `pkgs.<project>` holds
+  # the scope of the root packages as `<project>-root`, each root
+  # package under its name, and the node of each first segment, which
+  # shadows a root package of the same name.
   projectOverlay =
     project: entries: final: prev:
     let
@@ -179,7 +187,10 @@ let
     {
       ${project} =
         (prev.${project} or { })
-        // root
+        // builtins.intersectAttrs tree.leaves root
+        // {
+          "${project}-root" = root;
+        }
         // builtins.mapAttrs (
           segment: child:
           nodeAt {
@@ -224,8 +235,10 @@ let
   /**
     The overlay that places package entries in a package set, under
     `pkgs.<project>` for the project of each entry. Root packages are
-    members of the `makeScope` scope `pkgs.<project>`. A package at
-    the attribute path `L.<name>` is a member of the subscope
+    members of the `makeScope` scope `pkgs.<project>.<project>-root`,
+    and each is also `pkgs.<project>.<name>`, unless a scope path that
+    begins with that name takes the attribute. A package at the
+    attribute path `L.<name>` is a member of the subscope
     `<project>-<last segment of L>` in `pkgs.<project>.L`, which is the
     nixpkgs scope at `L` extended with that subscope, or a fresh
     subscope where nixpkgs holds no scope at `L`.
@@ -260,6 +273,10 @@ let
     => {
       topside = {
         topside = «derivation»;
+        topside-root = {
+          topside = «derivation»;
+          # … the members of the scope
+        };
         kdePackages = {
           topside-kdePackages = {
             qtTopside = «derivation»;
@@ -282,31 +299,71 @@ let
       builtins.map (project: projectOverlay project byProject.${project}) (builtins.attrNames byProject)
     );
 
-  # Where an entry is placed in the set, as an attribute path.
-  placementOf =
-    entry:
+  # `value` where it is an attribute set and no derivation, and the
+  # empty set otherwise.
+  setOrEmpty = value: if builtins.isAttrs value && !lib.isDerivation value then value else { };
+
+  # The derivations among the attributes of `value`, each keyed by the
+  # attribute path `path` and its name; none where `value` is not an
+  # attribute set or is a derivation. The functions of a scope, such
+  # as `callPackage`, and the sets in it are left out.
+  derivationsIn =
+    path: value:
     let
-      path = entry.attrPath;
-      scopePath = lib.init path;
+      set = setOrEmpty value;
     in
-    [ entry.project ]
-    ++ (
-      if scopePath == [ ] then
-        path
-      else
-        scopePath
-        ++ [
-          "${entry.project}-${lib.last scopePath}"
-          (lib.last path)
-        ]
+    builtins.listToAttrs (
+      builtins.concatMap (
+        name:
+        if lib.isDerivation set.${name} then
+          [
+            {
+              name = keyOf (path ++ [ name ]);
+              value = set.${name};
+            }
+          ]
+        else
+          [ ]
+      ) (builtins.attrNames set)
     );
 
+  # The packages that `value`, what the set holds at the path `path`
+  # of a project's tree, holds for the node `node` there: the
+  # derivations of the subscope `<project>-<last segment of path>`, or
+  # of `<project>-root` at the root, then those of the nodes beneath
+  # it. Nothing else of `value` is walked, so the members of a nixpkgs
+  # scope that the node extends are left out.
+  packagesAt =
+    project: path: value: node:
+    let
+      set = setOrEmpty value;
+      subscopeName = "${project}-${if path == [ ] then "root" else lib.last path}";
+    in
+    builtins.foldl' (
+      packages: segment:
+      packages
+      // packagesAt project (path ++ [ segment ]) (set.${segment} or null) node.children.${segment}
+    ) (derivationsIn path (set.${subscopeName} or null)) (builtins.attrNames node.children);
+
   /**
-    The flat `packages` output of package entries: each package taken
-    from a package set that `packagesOverlay` of the entries was
-    applied to, keyed by its attribute path as its directory name
-    writes it, as in `"kdePackages.qtTopside"` and `"1password"`. The derivations are the ones that
-    consumers of the package set get.
+    The flat `packages` output of a package set: the derivations that
+    `pkgs.<project>` holds for the projects of package entries, keyed
+    by their attribute paths as their directory names write them, as
+    in `"kdePackages.qtTopside"` and `"1password"`. For each scope path
+    of the entries, and for the root, it takes the derivations of the
+    subscope that `packagesOverlay` places there, whatever placed them,
+    so a package that another overlay adds to such a subscope is in
+    the output. It takes the derivations directly in `pkgs.<project>`
+    too, each keyed by its name, and they win over a root package of
+    the same key. The members of nixpkgs scopes and the functions of
+    scopes are left out.
+
+    The output holds what the set holds. A package set that applies no
+    overlay that places the packages gives an empty output.
+
+    A root package `foo` beside a scope path `foo.bar` is in the
+    output under the key `foo`, from `pkgs.<project>.<project>-root`,
+    and the package at `foo.bar` under the key `"foo.bar"`.
 
     # Inputs
 
@@ -316,7 +373,7 @@ let
 
     `pkgs`
 
-    : A package set that holds the packages of `entries`.
+    : A package set.
 
     # Type
 
@@ -337,14 +394,16 @@ let
   */
   packagesOutput =
     entries: pkgs:
-    builtins.listToAttrs (
-      builtins.map (entry: {
-        name = keyOf entry.attrPath;
-        value = lib.getAttrFromPath (placementOf (
-          entry // { project = projectOf "packagesOutput" entry; }
-        )) pkgs;
-      }) entries
-    );
+    let
+      byProject = builtins.groupBy (projectOf "packagesOutput") entries;
+    in
+    builtins.foldl' (
+      packages: project:
+      let
+        held = pkgs.${project} or null;
+      in
+      packages // packagesAt project [ ] held (treeOf byProject.${project}) // derivationsIn [ ] held
+    ) { } (builtins.attrNames byProject);
 
 in
 {

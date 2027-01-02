@@ -663,7 +663,10 @@ let
         `lib.caisson.mkShardedPackages` lists a directory sharded as
         nixpkgs' `pkgs/by-name` is. A package file takes the closure
         `{ closure-lib, mkPackage, ... }` and returns the function that
-        `callPackage` calls.
+        `callPackage` calls. Packages outside such a directory are
+        registered through `lib.caisson.mkRawPackages`, which takes
+        the functions that `callPackage` calls, keyed by attribute
+        path.
 
         Where the entries are not empty, `lib.caisson.mkLib` registers
         the overlay that
@@ -672,8 +675,8 @@ let
         `default` that `pkgOverlays` returns wins over it. The overlay
         places each package under `pkgs.<name>`, where `<name>` is the
         `name` given to `mkLib`. The flake-parts integration publishes
-        the packages as the flat `packages` output, keyed by attribute
-        path.
+        the derivations that `pkgs.<name>` holds in the set the flake
+        runs on as the flat `packages` output, keyed by attribute path.
 
       `pkgSets` (Null | (Lib -> AttrsOf Configuration); default the package config `default` where no `conventions` applies, given or default, else `null`)
 
