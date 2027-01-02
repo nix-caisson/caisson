@@ -3500,6 +3500,78 @@ in
           myLib.caisson-core.libManifest.defaultEcosystemSrc.terranix;
         expected = terranixStub "declared";
       };
+
+      # The flake-parts integration imports the lib.nix of the
+      # flake-parts source with the modules of its `modules` and
+      # `extras` directories. The library it copies into the composed
+      # library has the names of the library that the flake of the same
+      # source publishes.
+      "test: the flake-parts library has the names the flake-parts flake publishes" = {
+        expr = builtins.attrNames (mkTestLib { }).flake-parts;
+        expected = builtins.attrNames mockDependencies.flake-parts.lib;
+      };
+
+      # A flake-parts configuration imports every module of the
+      # flake-parts source that an evaluation by the flake of the same
+      # source imports, so no built-in module of flake-parts is left out.
+      "test: a flake-parts configuration imports every built-in module of flake-parts" = {
+        expr =
+          let
+            prefix = "${toString mockDependencies.flake-parts.outPath}/";
+            keysOf =
+              graph:
+              builtins.concatMap (
+                node: (if lib.hasPrefix prefix node.key then [ node.key ] else [ ]) ++ keysOf node.imports
+              ) graph;
+            upstreamEvaluation = mockDependencies.flake-parts.lib.evalFlakeModule {
+              inputs.self.inputs = { };
+            } { };
+            top = (mkTestLib { }).caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.flake-parts.probe = lib.caisson.flake-parts.mkConfiguration {
+                    moduleImports = _lib: [ ];
+                    configModule = { };
+                  };
+                };
+            };
+            upstream = keysOf upstreamEvaluation.graph;
+            composed = keysOf top.caisson.manifest.children.flake-parts.probe.value.graph;
+          in
+          {
+            imported = upstream != [ ];
+            missing = builtins.filter (key: !builtins.elem key composed) upstream;
+          };
+        expected = {
+          imported = true;
+          missing = [ ];
+        };
+      };
+
+      # A flake-parts source without the module directories that the
+      # integration lists the modules of is refused with the files it
+      # lacks.
+      "test: a flake-parts source without its module directories is refused" = {
+        expr =
+          ((mkTestLib { }).caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.flake-parts.probe = lib.caisson.flake-parts.mkConfiguration {
+                  ecosystemSrc = _dependencies: ./flake-parts-stub;
+                  moduleImports = _lib: [ ];
+                  configModule = { };
+                };
+              };
+          }).caisson.manifest.children.flake-parts.probe.outputs.flake;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `probe` does not hold `modules/flake\\.nix`, `modules/perSystem\\.nix`, `extras/flakeModules\\.nix`, and `extras/modules\\.nix`\\.";
+        };
+      };
     };
 
   # terranix's core and nixidy's `mkEnv` evaluate their modules without
@@ -14799,7 +14871,7 @@ in
             evaluates =
               settings:
               (builtins.tryEval (
-                builtins.deepSeq (builtins.attrNames
+                builtins.deepSeq (builtins.mapAttrs (_: builtins.attrNames)
                   (registeringLib.caisson-core.finalizeTop (
                     registeringLib.caisson.structural.mkConfiguration {
                       configModule = {
@@ -14848,6 +14920,21 @@ in
           type = "ThrownError";
           msg = "The option `caisson\\.modules\\.flake\\.exportd' does not exist";
         };
+      };
+
+      # The exports of one class force the export settings of no other
+      # class: the settings of `structural` throw when forced, and the
+      # `flake` modules are exported without them.
+      "test: the exports of a class force no export settings of another class" = {
+        expr = exportedNames [
+          {
+            caisson.modules.structural.export.enabled = throw "the export settings of structural were forced";
+          }
+        ];
+        expected = [
+          "other"
+          "thing"
+        ];
       };
 
       # A priority on either setting takes effect, and equal definitions
