@@ -332,8 +332,7 @@ in
               "system"
             ];
             declared = options.nixpkgs or { };
-            isAccepted =
-              file: builtins.any (source: final.hasPrefix "${toString source}/" file) sources;
+            isAccepted = file: builtins.any (source: final.hasPrefix "${toString source}/" file) sources;
             showFile =
               file:
               if file != "<unknown-file>" then

@@ -112,7 +112,8 @@ let
 
   # The line of the refusal for the option `option` of a top
   # configuration of the type `type`.
-  refusalOf = type: option: "- `nixpkgs.${option}`, in the inline module of the ${type} top configuration";
+  refusalOf =
+    type: option: "- `nixpkgs.${option}`, in the inline module of the ${type} top configuration";
 in
 {
   nixosHostPlatform = {

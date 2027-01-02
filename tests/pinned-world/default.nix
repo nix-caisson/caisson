@@ -11369,8 +11369,7 @@ let
         refused = extra: !(builtins.tryEval (systemWith extra).drvPath).success;
       in
       builtins.isString (systemWith { }).drvPath
-      &&
-      builtins.filter (pkgs.lib.hasInfix "`nixpkgs.") (systemManagerFailedAssertionsWith { }) == [ ]
+      && builtins.filter (pkgs.lib.hasInfix "`nixpkgs.") (systemManagerFailedAssertionsWith { }) == [ ]
       && refused { nixpkgs.hostPlatform = "x86_64-linux"; }
       && refused { nixpkgs.hostPlatform = "aarch64-linux"; }
       && refused { nixpkgs.overlays = [ (_: _: { }) ]; };
@@ -12398,9 +12397,9 @@ let
         keysOf =
           lib: system: configuration:
           builtins.map (event: event.key) (
-            builtins.filter (event: event.operation == "declaration") (
-              lib.caisson-core.finalizeTop configuration
-            ).${system}.history
+            builtins.filter (
+              event: event.operation == "declaration"
+            ) (lib.caisson-core.finalizeTop configuration).${system}.history
           );
         replacementOf = lib: class: [
           lib.caisson.modules.${class}."caisson/core"

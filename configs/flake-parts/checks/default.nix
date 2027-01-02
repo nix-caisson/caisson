@@ -470,14 +470,12 @@ in
                 unset NIX_STORE
                 export NIX_STORE_DIR=${builtins.storeDir}
                 export NIX_REMOTE="$HOME/storedata"
-                bash ${rootSource}/tests/deferred-errors/check.sh ${
-                  lib.escapeShellArg ''
-                    import ${rootSource}/tests/deferred-errors/cases.nix {
-                      lib = ${argumentErrorsLib};
-                      nixops4 = "${inputs.nixops4.outPath}";
-                    }
-                  ''
-                } \
+                bash ${rootSource}/tests/deferred-errors/check.sh ${lib.escapeShellArg ''
+                  import ${rootSource}/tests/deferred-errors/cases.nix {
+                    lib = ${argumentErrorsLib};
+                    nixops4 = "${inputs.nixops4.outPath}";
+                  }
+                ''} \
                   --impure --extra-experimental-features nix-command
                 touch $out
               '';
@@ -497,21 +495,19 @@ in
                 unset NIX_STORE
                 export NIX_STORE_DIR=${builtins.storeDir}
                 export NIX_REMOTE="$HOME/storedata"
-                bash ${rootSource}/tests/deferred-errors/check.sh ${
-                  lib.escapeShellArg ''
-                    import ${rootSource}/tests/nixpkgs-options/cases.nix {
-                      lib = ${argumentErrorsLib};
-                      sources = {
-                        nixpkgs = "${inputs.nixpkgs.outPath}";
-                        nix-darwin = "${inputs.nix-darwin.outPath}";
-                        system-manager = "${inputs.system-manager.outPath}";
-                        userborn = "${inputs.system-manager.inputs.userborn.outPath}";
-                        home-manager = "${inputs.home-manager.outPath}";
-                        nixvim = "${inputs.nixvim.outPath}";
-                      };
-                    }
-                  ''
-                } \
+                bash ${rootSource}/tests/deferred-errors/check.sh ${lib.escapeShellArg ''
+                  import ${rootSource}/tests/nixpkgs-options/cases.nix {
+                    lib = ${argumentErrorsLib};
+                    sources = {
+                      nixpkgs = "${inputs.nixpkgs.outPath}";
+                      nix-darwin = "${inputs.nix-darwin.outPath}";
+                      system-manager = "${inputs.system-manager.outPath}";
+                      userborn = "${inputs.system-manager.inputs.userborn.outPath}";
+                      home-manager = "${inputs.home-manager.outPath}";
+                      nixvim = "${inputs.nixvim.outPath}";
+                    };
+                  }
+                ''} \
                   --impure --extra-experimental-features nix-command
                 touch $out
               '';
