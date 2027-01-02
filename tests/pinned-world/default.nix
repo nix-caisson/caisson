@@ -12425,6 +12425,7 @@ let
         });
       in
       builtins.map (entry: packagesLib.showAttrPath entry.attrPath) flat == [
+        ''"1password"''
         "haskellPackages.probeHs"
         "hello"
         "kdePackages.kate"
@@ -12582,14 +12583,16 @@ let
       && !(pkgs ? topside);
 
     # The flake's `packages` output is flat, keyed by the attribute path
-    # written in Nix syntax, and holds the derivations of the package
-    # set; the packages join the registry as the package overlay
-    # `default`.
+    # as its directory name writes it, and holds the derivations of the
+    # package set; the packages join the registry as the package
+    # overlay `default`. A root package whose name is no Nix identifier
+    # keeps its name unquoted, in the output and in its check.
     packagesFlatOutput =
       let
         packages = packagesTop.packages.x86_64-linux;
       in
       builtins.attrNames packages == [
+        "1password"
         "haskellPackages.probeHs"
         "hello"
         "kdePackages.kate"
@@ -12609,6 +12612,8 @@ let
         packages."kdePackages.qtProbe".drvPath
         == packagesSet.topside.kdePackages.topside-kdePackages.qtProbe.drvPath
       && packages.topside.drvPath == packagesSet.topside.topside.drvPath
+      && packages."1password".drvPath == packagesSet.topside."1password".drvPath
+      && packagesTop.checks.x86_64-linux ? "1password-package"
       && packagesLib.caisson-core.libManifest.pkgOverlays ? default;
 
     # A `sourceDirs` entry is a path, so `lib.fileset.toSource` takes it
