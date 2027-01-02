@@ -424,8 +424,9 @@
           # framework module of the class, the modules selected from
           # the registry and the configuration's module. Each node is a
           # separate NixOS configuration, and the history of the node
-          # records the modules NixOS received.
-          modules = moduleList;
+          # records the modules NixOS received. `ecosystemArgs` can give
+          # other modules in place of the list.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           # The hive, and the colmena source that the nodes'
           # `colmena-deployment` NixOS module imports colmena's modules
           # from.

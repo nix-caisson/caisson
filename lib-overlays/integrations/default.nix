@@ -209,6 +209,7 @@
             uncheckedModule
             refusalModule
             refusalModuleRaising
+            nixpkgsOptionsRefusalModule
             isRefusalModule
             raiseRefusal
             definitionCodeOf
@@ -256,6 +257,7 @@
             mkEvaluation
             ecosystemSpecialArgsOf
             ecosystemArgsBeside
+            evaluatedModulesOf
             publish
             publicationOf
             namedByPath

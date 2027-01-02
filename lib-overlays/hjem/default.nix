@@ -390,12 +390,13 @@
           # that sets the user's name, hjem's systemd module where the
           # system configuration has `utils`, the framework module of the class, the
           # modules selected from the registry and the configuration's
-          # module. The modules of hjem are recorded as modules of the
+          # module, or the modules that `ecosystemArgs` gives in their
+          # place. The modules of hjem are recorded as modules of the
           # hjem source.
           modules = final.caisson.integrations.inEcosystem {
             name = "hjem";
             inherit src;
-          } moduleList;
+          } (selection.evaluatedModulesOf { } args moduleList);
           outputs = {
             manifest = manifestValue;
             inherit

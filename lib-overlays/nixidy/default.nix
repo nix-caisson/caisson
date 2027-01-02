@@ -224,10 +224,11 @@
             explicit = args.ecosystemSrc or null;
             inherit manifest;
           };
-          # What `mkEnv` received: the modules of the composition,
-          # then nixidy's module list. `mkEnv` appends nixidy's module
-          # list after the modules it is given.
-          modules = moduleList ++ [
+          # What `mkEnv` received: the modules of the composition, or
+          # the modules that `ecosystemArgs` gives in their place, then
+          # nixidy's module list. `mkEnv` appends nixidy's module list
+          # after the modules it is given.
+          modules = selection.evaluatedModulesOf { } args moduleList ++ [
             (final.caisson.integrations.ecosystemUnit {
               key = "nixidy";
               project = "nixidy";

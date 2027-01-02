@@ -388,11 +388,12 @@
                 inherit manifest;
               };
               # NixOps4's component modules are recorded as modules of
-              # the NixOps4 source.
+              # the NixOps4 source. Where `ecosystemArgs` holds
+              # `modules`, evalModules received that list.
               modules = final.caisson.integrations.inEcosystem {
                 name = "nixops4";
                 inherit src;
-              } moduleList;
+              } (final.caisson.integrations.evaluatedModulesOf { } settings moduleList);
               # The finalized members, by integration and then name, so
               # the manifest holds their manifests.
               children = final.filterAttrs (_: members: members != { }) {

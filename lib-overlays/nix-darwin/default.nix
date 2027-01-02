@@ -116,12 +116,12 @@
           # and the revision of nix-darwin is in the version where
           # nix-darwin is a flake. Any other source leaves those
           # options to their defaults, as nix-darwin's `eval-config.nix`
-          # does. The platform is the
-          # system the evaluation result is for, defined at the normal
-          # priority. nix-darwin builds nothing from
-          # `nixpkgs.hostPlatform` when `nixpkgs.pkgs` is set, so a
-          # module that sets another platform is a conflict, which the
-          # module system reports with both definitions.
+          # does. The package set, and the platform, which is the system
+          # the evaluation result is for, are at the priority of
+          # `mkDefault`. nix-darwin builds
+          # nothing from `nixpkgs.hostPlatform` when `nixpkgs.pkgs` is
+          # set, and `nixpkgsRefusalModule` refuses a module of the
+          # configuration that defines either.
           darwinSystemModule = selection.caissonModule {
             key = "caisson.darwin.pkgSet";
             file = "caisson-darwin:darwinSystem";
@@ -131,8 +131,8 @@
                 _file = "caisson-darwin:darwinSystem";
                 config = lib.mkMerge [
                   {
-                    nixpkgs.pkgs = pkgs;
-                    nixpkgs.hostPlatform = system;
+                    nixpkgs.pkgs = lib.mkDefault pkgs;
+                    nixpkgs.hostPlatform = lib.mkDefault system;
                     nixpkgs.source = lib.mkDefault nixpkgsSrc;
                     system.checks.verifyNixPath = lib.mkDefault false;
                   }
@@ -151,11 +151,26 @@
               };
           };
 
+          # The refusal of the `nixpkgs` options that configure a
+          # package set, other than those `darwinSystemModule` defines.
+          nixpkgsRefusalModule = selection.nixpkgsOptionsRefusalModule {
+            inherit context what manifest;
+            class = "darwin";
+            defined = [
+              "pkgs"
+              "hostPlatform"
+            ];
+            sources = [ src ];
+          };
+
           darwinModules =
             frameworkModules
             ++ moduleImports registry
             ++ (if configModule == null then [ ] else [ configModule ])
-            ++ [ darwinSystemModule ];
+            ++ [
+              darwinSystemModule
+              nixpkgsRefusalModule
+            ];
 
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
@@ -194,8 +209,9 @@
             nixpkgs = nixpkgsAccountOf { inherit manifest; };
           };
           # What eval-config received: the modules of the
-          # composition, then nix-darwin's module list.
-          modules = darwinModules ++ [
+          # composition, or the modules that `ecosystemArgs` gives in
+          # their place, then nix-darwin's module list.
+          modules = selection.evaluatedModulesOf { } args darwinModules ++ [
             (final.caisson.integrations.ecosystemUnit {
               key = "nix-darwin";
               project = "nix-darwin";
@@ -276,7 +292,15 @@
           its children for. It runs on the package set selected for it,
           which is `defaultPkgs`, else the selection of the nearest
           configuration above, else the package set named `default`.
-          caisson passes that package set to `nixpkgs.pkgs`.
+          caisson passes that package set to `nixpkgs.pkgs`, and
+          defaults `nixpkgs.hostPlatform` to the system of the
+          evaluation result. A configuration whose modules define
+          `nixpkgs.pkgs`, `nixpkgs.config`, `nixpkgs.overlays`,
+          `nixpkgs.hostPlatform`, `nixpkgs.buildPlatform`, or
+          `nixpkgs.system` is refused, under `mkForce` too, with a
+          message that names each option and the file that defines it
+          ([`nixpkgsOptionsRefusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.nixpkgsOptionsRefusalModule)).
+          The package config configures the package set.
 
           # Inputs
 

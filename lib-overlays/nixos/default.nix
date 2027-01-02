@@ -109,9 +109,19 @@
         `nixpkgsModule` (Bool; default `true`)
 
         : Whether the evaluation includes NixOS's nixpkgs module. With
-          it, the package set is defined as `nixpkgs.pkgs`.
+          it, the package set is defined as `nixpkgs.pkgs`, and a
+          configuration whose modules define the `nixpkgs` options
+          that configure a package set is refused
+          ([`nixpkgsOptionsRefusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.nixpkgsOptionsRefusalModule)).
           With `false`, the package set is the `pkgs` module argument,
           for an evaluation without that module.
+
+        `ecosystemSources` ([Path | String]; default `[ ]`)
+
+        : The source trees of modules that the evaluator receives
+          beside those of NixOS, such as microvm.nix for a microvm
+          guest. Their definitions of the `nixpkgs` options are not
+          refused, as those of the NixOS source tree are not.
 
         `integration` (String; default `"nixos"`)
 
@@ -145,6 +155,7 @@
             context? :: String;
             nixpkgsModule? :: Bool;
             integration? :: String;
+            ecosystemSources? :: [Path | String];
           }
           -> { lib :: Lib; manifest :: AttrSet; }
           -> AttrSet
@@ -164,6 +175,7 @@
           context ? "caisson.nixos",
           nixpkgsModule ? true,
           integration ? "nixos",
+          ecosystemSources ? [ ],
         }:
         given: args:
         let
@@ -178,9 +190,41 @@
           inherit src;
           # An evaluation with NixOS' module list gets what
           # `nixosSystem` adds when the module collection comes from a
-          # flake. Without that list, the options it sets are not
-          # declared.
-          modules = composed.modules ++ (if nixpkgsModule then [ (flakeSourceModule src) ] else [ ]);
+          # flake, and the refusal of the `nixpkgs` options that
+          # configure a package set. The package set module defines
+          # `nixpkgs.pkgs`, and `eval-config.nix` defines
+          # `nixpkgs.system` from the system it is called with. Without
+          # that list, the options are not declared.
+          modules =
+            composed.modules
+            ++ (
+              if nixpkgsModule then
+                [
+                  (flakeSourceModule src)
+                  (final.caisson.integrations.nixpkgsOptionsRefusalModule {
+                    inherit context;
+                    class = "nixos";
+                    inherit (composed) what;
+                    inherit (given) manifest;
+                    defined = [ "pkgs" ];
+                    # caisson's `microvm-guest` module imports the guest
+                    # module of microvm.nix from the source of the
+                    # nearest caisson-microvm configuration.
+                    sources = [
+                      src
+                    ]
+                    ++ ecosystemSources
+                    ++ (
+                      if given.manifest ? nearest.caisson-microvm then
+                        [ given.manifest.nearest.caisson-microvm.outputs.ecosystemSrc ]
+                      else
+                        [ ]
+                    );
+                  })
+                ]
+              else
+                [ ]
+            );
           # Where the module collection came from, as `src` was
           # resolved, which the manifest records as `ecosystems.nixos`.
           srcAccount = ecosystemAccountOf {
@@ -234,7 +278,8 @@
           # Where the module collection came from, as `src` was resolved.
           ecosystems.nixos = common.srcAccount;
           # What eval-config received: NixOS' module list, then the
-          # modules of the composition.
+          # modules of the composition, or the modules that
+          # `ecosystemArgs` gives in their place.
           modules = [
             (final.caisson.integrations.ecosystemUnit {
               key = "nixos";
@@ -242,7 +287,7 @@
               file = "nixos/modules/module-list.nix";
             })
           ]
-          ++ common.modules;
+          ++ final.caisson.integrations.evaluatedModulesOf { } args common.modules;
           # What `nixos-rebuild` builds from a configuration, each a
           # reference into `config.system.build`.
           outputs = {
@@ -368,7 +413,16 @@
           `defaultPkgs` selects from the package sets available for its
           system (see
           [`pkgSetOf`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetOf)).
-          caisson defines it as `nixpkgs.pkgs`. A module can also use the
+          caisson defines it as `nixpkgs.pkgs`. A configuration whose
+          modules define `nixpkgs.pkgs`, `nixpkgs.config`,
+          `nixpkgs.overlays`, `nixpkgs.hostPlatform`,
+          `nixpkgs.buildPlatform`, `nixpkgs.localSystem`,
+          `nixpkgs.crossSystem`, or `nixpkgs.system` is refused, under
+          `mkForce` too, with a message that names each option and the
+          file that defines it
+          ([`nixpkgsOptionsRefusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.nixpkgsOptionsRefusalModule)).
+          The modules of the nixpkgs source tree are not refused. The
+          package config configures the package set. A module can also use the
           package set of any package config for that system, as
           `lib.caisson.nixpkgs.pkgSets.<name>.children.nixpkgs.<system>.value`.
           A module gets its configuration

@@ -631,8 +631,9 @@
           # assertions, the framework module of the class, the modules
           # selected from the registry and the configuration's module.
           # disko's type library builds the devices option; it imports
-          # no module list of disko.
-          modules = moduleList;
+          # no module list of disko. Where `ecosystemArgs` holds
+          # `modules`, evalModules received that list.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           outputs = layoutOf {
             context = "caisson.caisson-disko";
             inherit (evaluated.config) assertions;

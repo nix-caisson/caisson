@@ -47,8 +47,9 @@ let
   pkgs = selection.pkgSetOf { inherit context what; } manifest pkgSets;
 
   # eval-config evaluations carry the nixpkgs module, so the set lands
-  # on `nixpkgs.pkgs`; a configuration evaluated without that module takes it as
-  # the `pkgs` module argument instead.
+  # on `nixpkgs.pkgs`, at the priority of `mkDefault`; a configuration
+  # evaluated without that module takes it as the `pkgs` module argument
+  # instead.
   # It is keyed, so the history of the evaluation names it.
   pkgSetModule = selection.caissonModule {
     key = "caisson.nixos.pkgSet";
@@ -58,7 +59,10 @@ let
       {
         _file = "caisson-nixos:pkgSet";
         config =
-          if nixpkgsModule then { nixpkgs.pkgs = pkgs; } else { _module.args.pkgs = lib.mkDefault pkgs; };
+          if nixpkgsModule then
+            { nixpkgs.pkgs = lib.mkDefault pkgs; }
+          else
+            { _module.args.pkgs = lib.mkDefault pkgs; };
       };
   };
 
@@ -83,7 +87,7 @@ let
   };
 in
 {
-  inherit system pkgSets;
+  inherit system pkgSets what;
   # The composed library is what a NixOS evaluation of this class runs
   # on, whichever evaluator of the class performs it.
   inherit lib;

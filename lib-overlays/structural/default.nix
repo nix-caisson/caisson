@@ -101,8 +101,9 @@
             ;
           # What evalModules received: the framework module of the
           # class, the modules selected from the registry and the
-          # configuration's module.
-          modules = moduleList;
+          # configuration's module, or the modules that `ecosystemArgs`
+          # gives in their place.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           # The checks the configuration declares under `perSystem`, for
           # each system its children are evaluated for, as the core
           # module of the class takes them

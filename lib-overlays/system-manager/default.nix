@@ -28,11 +28,11 @@
 # argument before `_module.args`, so the selected set is the `pkgs` of
 # every module and `nixpkgs.pkgs`. `userborn`, which `makeSystemConfig` takes from the
 # userborn flake system-manager pins, is built from that same source on
-# the selected set. The options `nixpkgs.overlays` and `nixpkgs.config`
-# would then change nothing, so a configuration that sets them is
-# refused, as one whose `nixpkgs.hostPlatform` differs from the system
-# of the selected set is; package configs and package overlays are
-# declared on `mkLib`.
+# the selected set. The options `nixpkgs.overlays`, `nixpkgs.config`,
+# `nixpkgs.hostPlatform`, and `nixpkgs.buildPlatform` would then change
+# nothing, so a configuration whose modules define them is refused
+# (`nixpkgsOptionsRefusalModule`). Package configs and package overlays
+# are declared on `mkLib`.
 {
   mkLibOverlay,
   ...
@@ -638,40 +638,38 @@
             configModule = args.configModule or null;
           };
 
-          # The platform of the selected set, and the refusals of what
-          # the selected set makes ineffective.
+          # The platform of the selected set.
           systemModule = selection.caissonModule {
             key = "caisson.systemManager.pkgSet";
             file = "caisson-system-manager:system";
             module =
-              { config, lib, ... }:
+              { lib, ... }:
               {
                 _file = "caisson-system-manager:system";
                 nixpkgs.hostPlatform = lib.mkDefault pkgs.stdenv.hostPlatform.system;
-                assertions = [
-                  {
-                    assertion = config.nixpkgs.overlays == [ ] && config.nixpkgs.config == { };
-                    message = "${context}: ${what} sets `nixpkgs.overlays` or `nixpkgs.config`, which have no effect: it runs on the package set caisson selects. Declare package configs and package overlays on `mkLib`, and select a set with `defaultPkgs`.";
-                  }
-                  {
-                    assertion =
-                      (
-                        if builtins.isString config.nixpkgs.hostPlatform then
-                          config.nixpkgs.hostPlatform
-                        else
-                          config.nixpkgs.hostPlatform.system or null
-                      ) == pkgs.stdenv.hostPlatform.system;
-                    message = "${context}: ${what} sets `nixpkgs.hostPlatform` to a platform other than that of the package set it runs on, ${pkgs.stdenv.hostPlatform.system}.";
-                  }
-                ];
               };
+          };
+
+          # The refusal of the `nixpkgs` options that configure a
+          # package set, other than the platform `systemModule` defines.
+          nixpkgsRefusalModule = selection.nixpkgsOptionsRefusalModule {
+            inherit context what manifest;
+            class = "systemManager";
+            defined = [ "hostPlatform" ];
+            sources = [
+              src
+              nixpkgsSrc
+            ];
           };
 
           moduleList =
             frameworkModules
             ++ moduleImports registry
             ++ (if configModule == null then [ ] else [ configModule ])
-            ++ [ systemModule ]
+            ++ [
+              systemModule
+              nixpkgsRefusalModule
+            ]
             ++ compatModulesFor { inherit src nixpkgsSrc; };
 
           # The special arguments, and the module that refuses the
@@ -758,7 +756,8 @@
             };
           };
           # What `systemConfigOf` received: system-manager's module
-          # list, then the modules of the composition.
+          # list, then the modules of the composition, or the modules
+          # that `ecosystemArgs` gives in their place.
           modules = [
             (final.caisson.integrations.ecosystemUnit {
               key = "system-manager";
@@ -766,7 +765,7 @@
               file = "nix/modules";
             })
           ]
-          ++ moduleList;
+          ++ selection.evaluatedModulesOf { } args moduleList;
           # What `system-manager switch` activates: the system itself.
           outputs.toplevel = value;
         };
@@ -827,6 +826,16 @@
           The configuration that declares it under
           `caisson.children.system-manager.<name>` finalizes it, and
           `mkTopConfiguration` finalizes it in a top configuration.
+
+          The configuration runs on the package set that `defaultPkgs`
+          selects, as its `pkgs`, and caisson defaults
+          `nixpkgs.hostPlatform` to the system of that set. A
+          configuration whose modules define `nixpkgs.pkgs`,
+          `nixpkgs.config`, `nixpkgs.overlays`, `nixpkgs.hostPlatform`,
+          or `nixpkgs.buildPlatform` is refused, under `mkForce` too, with a
+          message that names each option and the file that defines it
+          ([`nixpkgsOptionsRefusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.nixpkgsOptionsRefusalModule)).
+          The package config configures the package set.
 
           # Inputs
 

@@ -124,10 +124,18 @@
               (selection.caissonModule {
                 key = "caisson.nixvim.pkgSet";
                 file = "caisson-nixvim:evalNixvim";
-                module = {
-                  _file = "caisson-nixvim:evalNixvim";
-                  nixpkgs.pkgs = pkgs;
-                };
+                module =
+                  { lib, ... }:
+                  {
+                    _file = "caisson-nixvim:evalNixvim";
+                    nixpkgs.pkgs = lib.mkDefault pkgs;
+                  };
+              })
+              (selection.nixpkgsOptionsRefusalModule {
+                inherit context what manifest;
+                class = "nixvim";
+                defined = [ "pkgs" ];
+                sources = [ src ];
               })
             ];
 
@@ -176,12 +184,14 @@
           # What evalModules received: the framework module of the
           # class, the modules selected from the registry, the
           # configuration's module, the top-level module tree of nixvim,
-          # recorded as a module of the nixvim source, and the module
-          # that sets `nixpkgs.pkgs`.
+          # recorded as a module of the nixvim source, the module
+          # that sets `nixpkgs.pkgs`, and the refusal of the other
+          # `nixpkgs` options, or the modules that `ecosystemArgs`
+          # gives in their place.
           modules = final.caisson.integrations.inEcosystem {
             name = "nixvim";
             inherit src;
-          } moduleList;
+          } (selection.evaluatedModulesOf { } args moduleList);
           outputs = {
             inherit package;
             inherit (kept) activationPackage standaloneActivationPackage profile;
@@ -256,6 +266,15 @@
           The configuration that declares it under
           `caisson.children.nixvim.<name>` finalizes it, and
           `mkTopConfiguration` finalizes it in a top configuration.
+
+          caisson defines `nixpkgs.pkgs` as the package set that
+          `defaultPkgs` selects. A configuration whose modules define
+          `nixpkgs.pkgs`, `nixpkgs.config`, `nixpkgs.overlays`,
+          `nixpkgs.hostPlatform`, or `nixpkgs.buildPlatform` is refused,
+          under `mkForce` too, with a message that names each option and
+          the file that defines it
+          ([`nixpkgsOptionsRefusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.nixpkgsOptionsRefusalModule)).
+          The package config configures the package set.
 
           # Inputs
 

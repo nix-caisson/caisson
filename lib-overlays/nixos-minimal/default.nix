@@ -74,8 +74,9 @@
           # Where the module collection came from, as `src` was resolved.
           ecosystems.nixos = common.srcAccount;
           # What evalModules received: the modules of the composition,
-          # with no NixOS base modules.
-          modules = common.modules;
+          # with no NixOS base modules, or the modules that
+          # `ecosystemArgs` gives in their place.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args common.modules;
         };
 
       configuration =

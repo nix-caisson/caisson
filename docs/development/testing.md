@@ -95,9 +95,27 @@ plumbing works.
 - **Execution against the flake's library, from a checkout:**
   ```bash
   tests/deferred-errors/check.sh \
-    'let f = builtins.getFlake "path:'"$PWD"'"; in f.lib' \
-    <path of the NixOps4 source> --impure
+    'import '"$PWD"'/tests/deferred-errors/cases.nix {
+      lib = (builtins.getFlake "path:'"$PWD"'").lib;
+      nixops4 = "<path of the NixOps4 source>";
+    }' --impure
   ```
+
+## Refused `nixpkgs` Options (Message Text)
+
+- **Scope:** The refusal of a configuration whose modules define a
+  `nixpkgs` option that configures a package set, in each integration
+  that hands its evaluator the package set caisson selects: NixOS,
+  nix-darwin, system-manager, home-manager, and nixvim, on the pinned
+  upstreams, with `nixpkgs.hostPlatform` (`nixpkgs.config` for
+  home-manager) defined plainly and under `mkForce`, and
+  `nixpkgs.overlays`.
+- **Location:** the cases in `tests/nixpkgs-options/cases.nix`, which
+  `tests/deferred-errors/check.sh` runs.
+- **Mechanism:** as for the deferred configuration errors. The
+  `nixpkgs-options` check runs the script in the sandbox over the
+  library of the `argument-errors` check and the store paths of the
+  pinned upstreams.
 
 ## Impure Evaluation (Local Repositories)
 

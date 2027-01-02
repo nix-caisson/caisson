@@ -221,6 +221,177 @@ in
   refusalModule = message: refusalModuleRaising (throw message);
 
   /**
+    A module that refuses a configuration whose modules define the
+    `nixpkgs` options that configure a package set, for an integration
+    that hands its evaluator the package set caisson selects.
+
+    The options are `nixpkgs.pkgs`, `nixpkgs.config`,
+    `nixpkgs.overlays`, `nixpkgs.hostPlatform`,
+    `nixpkgs.buildPlatform`, `nixpkgs.localSystem`,
+    `nixpkgs.crossSystem`, and `nixpkgs.system`, those of them that the
+    evaluation declares. A configuration runs on the package set of a
+    package config, so its package set is configured there: a
+    definition of one of these options is ignored, conflicts with that
+    set, or makes the evaluator build another set.
+
+    The integration defines the options in `defined` at the priority
+    of `mkDefault`. The module refuses each definition of one of them
+    at a higher priority, such as a plain definition or one under
+    `mkForce`, and each definition of another of the options above the
+    priority of its default, such as one under `mkDefault`. A
+    definition in a file under one of `sources` is not refused. The
+    refusal names each option and the files that define it. The module
+    evaluates no definition at the priority of the integration or of
+    a default, so the package set caisson selects is evaluated only
+    where a configuration defines one of the options. An evaluation
+    that declares no `nixpkgs` option is not refused.
+
+    The module defines `_module.check`, as a
+    [`refusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModule)
+    does, so the refusal fails the outputs of the configuration alone.
+    The NixOS, nix-darwin, system-manager, home-manager, and nixvim
+    integrations add it to their module lists.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `context` (String; _required_)
+
+    : The prefix of the refusal, such as `"caisson.nixos"`.
+
+    `class` (String; _required_)
+
+    : The module class of the configuration. The module has the key
+      `caisson.<class>.nixpkgsOptions`, which names it in the manifest
+      history.
+
+    `what` (String; _required_)
+
+    : The configuration, as the refusal names it, such as
+      ``"the NixOS configuration `laptop` for x86_64-linux"``.
+
+    `manifest` (AttrSet; _required_)
+
+    : The configuration's manifest, which names the inline module of
+      the configuration
+      ([`inlineModuleFile`](lib-caisson-integrations.md#lib.caisson.integrations.inlineModuleFile))
+      for a definition without a file.
+
+    `defined` ([String]; default `[ ]`)
+
+    : The options among these that the integration defines at the
+      priority of `mkDefault`, by their names under `nixpkgs`, such as
+      `"pkgs"`.
+
+    `sources` ([Path | String]; default `[ ]`)
+
+    : The source trees of the ecosystem, whose modules and entry
+      points define these options themselves, such as the `nixpkgs.system`
+      that NixOS' `eval-config.nix` defines.
+
+    # Type
+
+    ```
+    nixpkgsOptionsRefusalModule ::
+      {
+        context :: String;
+        class :: String;
+        what :: String;
+        manifest :: AttrSet;
+        defined? :: [String];
+        sources? :: [Path | String];
+      }
+      -> Module
+    ```
+  */
+  nixpkgsOptionsRefusalModule =
+    {
+      context,
+      class,
+      what,
+      manifest,
+      defined ? [ ],
+      sources ? [ ],
+    }:
+    {
+      key = "caisson.${class}.nixpkgsOptions";
+      _file = "caisson:nixpkgsOptions";
+      imports = [
+        (
+          { options, ... }:
+          let
+            names = [
+              "pkgs"
+              "config"
+              "overlays"
+              "hostPlatform"
+              "buildPlatform"
+              "localSystem"
+              "crossSystem"
+              "system"
+            ];
+            declared = options.nixpkgs or { };
+            isAccepted = file: builtins.any (source: final.hasPrefix "${toString source}/" file) sources;
+            showFile =
+              file:
+              if file != "<unknown-file>" then
+                final.caisson.integrations.showDefinitionFile file
+              else
+                final.caisson.integrations.inlineModuleFile manifest;
+            # The priority above which a definition of the option `name`
+            # is refused: that of `mkDefault` for an option the
+            # integration defines, and that of a default for the others.
+            # `highestPrio` needs no value of a definition. The
+            # definitions themselves are taken only above this priority,
+            # since taking them evaluates the value of each definition
+            # at the highest priority: the package set caisson selects,
+            # or a default that needs another option with no value,
+            # such as the `nixpkgs.buildPlatform` of NixOS, whose
+            # default is `nixpkgs.hostPlatform`.
+            priorityOf =
+              name:
+              if builtins.elem name defined then
+                (final.mkDefault null).priority
+              else
+                (final.mkOptionDefault null).priority;
+            refusedOf =
+              name:
+              let
+                option = declared.${name} or null;
+                refused =
+                  if final.isOption option && option.highestPrio < priorityOf name then
+                    final.unique (
+                      builtins.filter (file: !isAccepted file) (
+                        builtins.map (definition: toString definition.file) option.definitionsWithLocations
+                      )
+                    )
+                  else
+                    [ ];
+              in
+              if refused == [ ] then
+                [ ]
+              else
+                [ "- `nixpkgs.${name}`, in ${final.concatMapStringsSep ", " showFile refused}" ];
+            refused = builtins.concatMap refusedOf names;
+          in
+          {
+            config._module.check =
+              final.mkIf (refused != [ ])
+                (refusalModuleRaising (throw ''
+                  ${context}: ${what} defines options of `nixpkgs` that configure its package set:
+                  ${builtins.concatStringsSep "\n" refused}
+                  The configuration runs on the package set of a package config, which caisson
+                  selects, so caisson refuses these definitions. Change the package config
+                  instead: its overlays, its `config`, and its systems. Select another package
+                  config with `defaultPkgs`.
+                ''))._module.check;
+          }
+        )
+      ];
+    };
+
+  /**
     [`refusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.refusalModule)
     for an error that is raised when a value is evaluated.
 

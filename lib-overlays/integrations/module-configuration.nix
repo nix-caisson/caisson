@@ -113,7 +113,10 @@ in
       in place of those modules, so the module list is a single event.
       [`inEcosystem`](lib-caisson-integrations.md#lib.caisson.integrations.inEcosystem)
       makes those units for an integration whose list names ecosystem
-      modules by their files.
+      modules by their files. Where `ecosystemArgs` replaces the
+      module list of the evaluator, `modules` holds the list that
+      `ecosystemArgs` gives
+      ([`evaluatedModulesOf`](lib-caisson-integrations.md#lib.caisson.integrations.evaluatedModulesOf)).
     - `children` contains the children of an integration whose
       evaluation finalizes them itself, by integration and then name.
       They are then the children of the configuration, in place of the

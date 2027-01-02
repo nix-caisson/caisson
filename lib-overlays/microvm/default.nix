@@ -73,6 +73,7 @@
           common = nixos.compose {
             context = "caisson.microvm";
             integration = "microvm";
+            ecosystemSources = [ microvmSrc ];
           } given args;
           microvmSrc = final.caisson.integrations.resolveEcosystemSrc microvmEcosystem {
             explicit = args.microvmSrc or null;
@@ -105,7 +106,8 @@
             };
           };
           # What eval-config received: NixOS' module list, the modules
-          # of the composition, then microvm.nix's guest module.
+          # of the composition, then microvm.nix's guest module, or the
+          # modules that `ecosystemArgs` gives in place of the last two.
           modules = [
             (final.caisson.integrations.ecosystemUnit {
               key = "nixos";
@@ -113,14 +115,16 @@
               file = "nixos/modules/module-list.nix";
             })
           ]
-          ++ common.modules
-          ++ [
-            (final.caisson.integrations.ecosystemUnit {
-              key = "microvm";
-              project = "microvm";
-              file = "nixos-modules/microvm";
-            })
-          ];
+          ++ final.caisson.integrations.evaluatedModulesOf { } args (
+            common.modules
+            ++ [
+              (final.caisson.integrations.ecosystemUnit {
+                key = "microvm";
+                project = "microvm";
+                file = "nixos-modules/microvm";
+              })
+            ]
+          );
           # What `nixos-rebuild` builds from a NixOS configuration, the
           # runner that microvm.nix builds for the guest, and the
           # guest's microvm.nix source. The NixOS configuration that

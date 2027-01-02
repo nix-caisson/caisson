@@ -210,7 +210,8 @@
             inherit manifest;
           };
           # What terranix's core received: terranix's module list, then
-          # the modules of the composition.
+          # the modules of the composition, or the modules that
+          # `ecosystemArgs` gives in their place.
           modules = [
             (final.caisson.integrations.ecosystemUnit {
               key = "terranix";
@@ -218,7 +219,7 @@
               file = "core/default.nix";
             })
           ]
-          ++ moduleList;
+          ++ selection.evaluatedModulesOf { } args moduleList;
           # What Terraform reads: the `config.tf.json` file.
           outputs.json = value;
           # caisson's options and their values, from `_meta`. terranix

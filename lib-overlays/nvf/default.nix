@@ -190,15 +190,18 @@
             inherit manifest;
           };
           # What evalModules received: nvf's module list, then the
-          # modules of the composition.
-          modules = [
-            (final.caisson.integrations.ecosystemUnit {
-              key = "nvf";
-              project = "nvf";
-              file = "modules/modules.nix";
-            })
-          ]
-          ++ moduleList;
+          # modules of the composition, or the modules that
+          # `ecosystemArgs` gives in place of both.
+          modules = selection.evaluatedModulesOf { } args (
+            [
+              (final.caisson.integrations.ecosystemUnit {
+                key = "nvf";
+                project = "nvf";
+                file = "modules/modules.nix";
+              })
+            ]
+            ++ moduleList
+          );
           outputs = {
             inherit neovim;
             inherit (kept) activationPackage standaloneActivationPackage profile;
