@@ -62,22 +62,22 @@ in
     flake.overlays = lib.mkIf (exportedRegistryOverlays != { }) exportedRegistryOverlays;
     perSystem =
       { pkgs, system, ... }:
+      let
+        pkgSets = pkgSetsForSystem system;
+      in
       {
-        _module.args =
-          let
-            pkgSets = pkgSetsForSystem system;
-          in
-          {
-            # Every package config's set for this system, by config
-            # name, the only place a bare `pkgSets` module argument is
-            # set.
-            inherit pkgSets;
-          };
+        _module.args = {
+          # Every package config's set for this system, by config
+          # name, the only place a bare `pkgSets` module argument is
+          # set.
+          inherit pkgSets;
+        };
         legacyPackages = lib.mkIf config.caisson.nixpkgs.pkgs.export.enabled pkgs;
-        # The `packages` output: each package of the `packages`
-        # registry, taken from this system's set and keyed by its
-        # attribute path (`"kdePackages.qtTopside"`).
-        packages = lib.mkIf (packageEntries != [ ]) (
+        # The `packages` output: the derivations that this system's
+        # set holds in the project's scopes, keyed by attribute path
+        # (`"kdePackages.qtTopside"`). A system that no package config
+        # builds a set for has none.
+        packages = lib.mkIf (packageEntries != [ ] && pkgSets != { }) (
           lib.caisson.nixpkgs.packagesOutput packageEntries pkgs
         );
       };
