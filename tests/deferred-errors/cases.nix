@@ -927,6 +927,34 @@ in
     message = "caisson.system-manager: the system-manager configuration `box` for ${system} passes `overlays` in `ecosystemArgs`";
   };
 
+  # A system-manager configuration on a nixpkgs release that its
+  # system-manager does not support is refused with a message that
+  # names the configuration and the entry point that admits
+  # `allowUnsupportedNixpkgs`. The stub system-manager supports the
+  # release 0.0 alone.
+  systemManagerUnsupportedReleaseRefusal = {
+    value = stubSourceValue "system-manager" { };
+    message = "caisson.system-manager: the system-manager configuration `box` for ${system} runs on nixpkgs ${lib.trivial.release}, and this system-manager supports nixpkgs 0.0. Declare it with `mkConfigurationWithEcosystemArgs` and pass `ecosystemArgs.allowUnsupportedNixpkgs = true;` to evaluate it anyway.";
+  };
+
+  # The refusal of a home-manager source other than the one the
+  # composition declares opens with the entry point that declares the
+  # configuration, and names the configuration: a home-manager-minimal
+  # configuration whose `ecosystemSrc` selects
+  # tests/pinned-world/second-home-manager, where the composition
+  # declares the home-manager stub of tests/unit.
+  homeManagerMinimalSecondSourceRefusal = {
+    value =
+      (stubManifest "home-manager" { home-manager = ../unit/home-manager-stub; } (
+        lib:
+        lib.caisson.home-manager-minimal.mkConfiguration {
+          ecosystemSrc = _dependencies: ../pinned-world/second-home-manager;
+          configModule = { };
+        }
+      )).value;
+    message = "caisson.home-manager-minimal: the home-manager configuration `box` for ${system} names";
+  };
+
   # A nixops4 root that names `lib` in `ecosystemArgs.specialArgs` is
   # refused with the name of the nixops4 entry point, for the root and
   # for its member `m`, which gets the same special arguments. A native

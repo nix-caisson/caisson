@@ -3129,6 +3129,86 @@ in
         msg = "The entry `bad` of `caisson\\.exports\\.libOverlays` is not a library overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an attribute set without a function `overlay`\\. Make it with `lib\\.caisson\\.mkLibOverlay \\./dir`\\.";
       };
     };
+    # An exported lib overlay whose import is misshapen is refused with
+    # the import, not the entry.
+    "test: an exported lib overlay whose import has no overlay is refused with the import" = {
+      expr =
+        (lib.caisson.types.libOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "libOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.a = {
+                key = "a";
+                imports = [ { key = "b"; } ];
+                overlay = _: _: { };
+              };
+            }
+          ]
+        ).a;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `a` of `caisson\\.exports\\.libOverlays` imports `b`, which is not a library overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an attribute set without a function `overlay`\\. Make it with `lib\\.caisson\\.mkLibOverlay \\./dir`\\.";
+      };
+    };
+    "test: an exported lib overlay whose imports is not a list is refused with what it is" = {
+      expr =
+        (lib.caisson.types.libOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "libOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.a = {
+                key = "a";
+                imports = "b";
+                overlay = _: _: { };
+              };
+            }
+          ]
+        ).a;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `a` of `caisson\\.exports\\.libOverlays` is not a library overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an attribute set whose `imports` is a string, not a list\\. Make it with `lib\\.caisson\\.mkLibOverlay \\./dir`\\.";
+      };
+    };
+    "test: an exported lib overlay whose nested import is misshapen is refused with its position" = {
+      expr =
+        (lib.caisson.types.libOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "libOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.a = {
+                key = "a";
+                imports = [
+                  {
+                    key = "b";
+                    overlay = _: _: { };
+                    imports = [ 3 ];
+                  }
+                ];
+                overlay = _: _: { };
+              };
+            }
+          ]
+        ).a;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `a` of `caisson\\.exports\\.libOverlays` imports the import 0 of `b`, which is not a library overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an int\\. Make it with `lib\\.caisson\\.mkLibOverlay \\./dir`\\.";
+      };
+    };
     "test: an exported package overlay that is an int is refused with its constructor" = {
       expr =
         (lib.caisson.types.pkgOverlays.merge
@@ -4570,6 +4650,25 @@ in
         expected = {
           plain = { };
           withEcosystemArgs = { };
+        };
+      };
+
+      # An `ecosystemArgs.modules` replaces the module list that caisson
+      # composed, and a list without the framework module of the class
+      # leaves the configuration without options under `caisson`. The
+      # refusal names the configuration and the argument.
+      "test: an ecosystemArgs that replaces the module list is refused with the module it leaves out" = {
+        expr =
+          builtins.attrNames
+            (myLib.caisson-core.finalizeTop (
+              myLib.caisson.nixos.mkConfigurationWithEcosystemArgs {
+                configModule = probeModule;
+                ecosystemArgs.modules = [ probeModule ];
+              }
+            )).x86_64-linux.checks.x86_64-linux;
+        expectedError = {
+          type = "ThrownError";
+          msg = "the nixos evaluator, such as `modules`, or `configuration` for";
         };
       };
 
@@ -17068,7 +17167,7 @@ in
       top = bareLib.caisson.bare.mkTopConfiguration { };
       refusal = {
         type = "ThrownError";
-        msg = "the bare integration returns no options under `caisson` from its";
+        msg = "has no options under `caisson`, so caisson has no options to";
       };
     in
     {
@@ -17113,7 +17212,7 @@ in
             ).checks.x86_64-linux;
         expectedError = {
           type = "ThrownError";
-          msg = "configurations of the bare top configuration `probe` from";
+          msg = "caisson: the bare top configuration `probe` has no options under `caisson`";
         };
       };
     };

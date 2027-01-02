@@ -743,10 +743,13 @@ in
           # from them.
           caissonOptions =
             options.caisson or (throw ''
-              caisson: the ${type} integration returns no options under `caisson` from its
-              `evaluate`, so caisson has no options to take the checks, check categories,
-              check stages, child configurations, and additions for the child
-              configurations of ${what} from. Return the evaluated options as
+              caisson: ${what} has no options under `caisson`, so caisson has no options to
+              take the checks, check categories, check stages, child configurations, and
+              additions for the child configurations from. The framework module of the
+              class declares them. An `ecosystemArgs` that replaces the module list of
+              the ${type} evaluator, such as `modules`, or `configuration` for
+              home-manager, leaves that module out unless the list holds it. An
+              integration whose `evaluate` keeps the options to itself returns them as
               `options`, with `caisson` among them.
             '');
           # The options as the readers of the options under

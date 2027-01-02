@@ -39,7 +39,10 @@ let
       })
       (
         builtins.filter (
-          entry: entry.manifest.type == "hjem" && selection.activatedByOf evalManifest entry
+          entry:
+          entry.manifest.type == "hjem"
+          && entry.manifest.value.config.enable
+          && selection.activatedByOf evalManifest entry
         ) exported
       );
 

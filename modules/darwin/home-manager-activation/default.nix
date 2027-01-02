@@ -78,16 +78,22 @@ let
     inherit (entry.manifest.outputs) activationPackage;
   }) (builtins.filter isActivatedHere config.caisson.exports.configurations);
 
+  # The accounts in the result of the childless evaluation of this
+  # nix-darwin configuration. The accounts of the full evaluation include
+  # the entries the hjem-activation module adds to `users.users`, so they
+  # cannot say which accounts the nix-darwin configuration declares.
+  declaredAccounts = evalManifest.childlessManifest.value.config.users.users or { };
+
   withoutAccount = builtins.filter (
-    homeManagerConfiguration: !(config.users.users ? ${homeManagerConfiguration.username})
+    homeManagerConfiguration: !(declaredAccounts ? ${homeManagerConfiguration.username})
   ) homeManagerConfigurations;
 
   # nix-darwin leaves the home directory of an account at `null` until
   # the nix-darwin configuration sets it, and a home-manager configuration needs a home directory.
   withoutHomeDirectory = builtins.filter (
     homeManagerConfiguration:
-    config.users.users ? ${homeManagerConfiguration.username}
-    && config.users.users.${homeManagerConfiguration.username}.home == null
+    declaredAccounts ? ${homeManagerConfiguration.username}
+    && declaredAccounts.${homeManagerConfiguration.username}.home == null
   ) homeManagerConfigurations;
 
   usernames = builtins.map (
@@ -143,7 +149,22 @@ in
       }
       {
         assertion = repeated == [ ];
-        message = "${context}: this nix-darwin configuration activates more than one home-manager configuration for ${lib.concatStringsSep ", " repeated}.";
+        message = ''
+          ${context}: this nix-darwin configuration activates more than one home-manager configuration for the same user.
+          ${lib.concatMapStringsSep "\n" (
+            username:
+            "  ${username}: ${
+                lib.concatStringsSep ", " (
+                  builtins.map (homeManagerConfiguration: homeManagerConfiguration.name) (
+                    builtins.filter (
+                      homeManagerConfiguration: homeManagerConfiguration.username == username
+                    ) homeManagerConfigurations
+                  )
+                )
+              }"
+          ) repeated}
+          Set a different `home.username` in one of them, or leave one out with `caisson.exported.home-manager`.
+        '';
       }
     ];
 
