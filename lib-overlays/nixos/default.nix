@@ -368,9 +368,10 @@
           `defaultPkgs` selects from the package sets available for its
           system (see
           [`pkgSetOf`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetOf)).
-          caisson defines it as `nixpkgs.pkgs`. A module can also use any
-          package set for that system by package config name, from
-          `lib.caisson.nixpkgs.pkgSets`. A module gets its configuration
+          caisson defines it as `nixpkgs.pkgs`. A module can also use the
+          package set of any package config for that system, as
+          `lib.caisson.nixpkgs.pkgSets.<name>.children.nixpkgs.<system>.value`.
+          A module gets its configuration
           name as `lib.caisson.evalManifest.name`, and its system as
           `lib.caisson.evalManifest.system`.
 
