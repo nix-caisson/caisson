@@ -400,7 +400,7 @@ let
         named `caisson`, as the `projects` input describes.
       - Where the composition registers packages, the package overlay
         registry holds the overlay that
-        [`lib.caisson.nixpkgs.packagesOverlay`](lib-caisson-nixpkgs.md#lib.caisson.nixpkgs.packagesOverlay)
+        [`lib.caisson.nixpkgs.packagesOverlay`](lib.md#lib.caisson.nixpkgs.packagesOverlay)
         assembles from them, as `default`, as the `packages` input
         describes.
 
@@ -667,7 +667,7 @@ let
 
         Where the entries are not empty, `lib.caisson.mkLib` registers
         the overlay that
-        [`lib.caisson.nixpkgs.packagesOverlay`](lib-caisson-nixpkgs.md#lib.caisson.nixpkgs.packagesOverlay)
+        [`lib.caisson.nixpkgs.packagesOverlay`](lib.md#lib.caisson.nixpkgs.packagesOverlay)
         assembles from them as the package overlay `default`. An entry
         `default` that `pkgOverlays` returns wins over it. The overlay
         places each package under `pkgs.<name>`, where `<name>` is the
