@@ -4658,14 +4658,14 @@ in
       # leaves the configuration without options under `caisson`. The
       # refusal names the configuration and the argument.
       "test: an ecosystemArgs that replaces the module list is refused with the module it leaves out" = {
-        expr = builtins.attrNames (
-          myLib.caisson-core.finalizeTop (
-            myLib.caisson.nixos.mkConfigurationWithEcosystemArgs {
-              configModule = probeModule;
-              ecosystemArgs.modules = [ probeModule ];
-            }
-          )
-        ).x86_64-linux.checks.x86_64-linux;
+        expr =
+          builtins.attrNames
+            (myLib.caisson-core.finalizeTop (
+              myLib.caisson.nixos.mkConfigurationWithEcosystemArgs {
+                configModule = probeModule;
+                ecosystemArgs.modules = [ probeModule ];
+              }
+            )).x86_64-linux.checks.x86_64-linux;
         expectedError = {
           type = "ThrownError";
           msg = "the nixos evaluator, such as `modules`, or `configuration` for";

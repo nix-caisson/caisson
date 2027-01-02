@@ -9562,31 +9562,32 @@ let
         topWith =
           enable:
           probe.lib.caisson.structural.mkTopConfiguration {
-          moduleImports = _lib: [ ];
-          configModule =
-            { lib, ... }:
-            {
-              caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
-                configModule =
-                  { lib, ... }:
-                  {
-                    imports = [ probe.baseModule ];
-                    caisson.children.nvf.editor = nvfConfiguration lib { vim.viAlias = true; };
-                    caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
-                      configModule =
-                        { lib, ... }:
-                        {
-                          imports = [ probe.hjemUser ];
-                          inherit enable;
-                          caisson.children.nvf.hjem-editor = nvfConfiguration lib { vim.vimAlias = true; };
-                        };
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
+                  configModule =
+                    { lib, ... }:
+                    {
+                      imports = [ probe.baseModule ];
+                      caisson.children.nvf.editor = nvfConfiguration lib { vim.viAlias = true; };
+                      caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
+                        configModule =
+                          { lib, ... }:
+                          {
+                            imports = [ probe.hjemUser ];
+                            inherit enable;
+                            caisson.children.nvf.hjem-editor = nvfConfiguration lib { vim.vimAlias = true; };
+                          };
+                      };
                     };
-                  };
+                };
               };
-            };
           };
         config = top.darwinConfigurations.family.config;
-        disabledPostActivation = disabled.darwinConfigurations.family.config.system.activationScripts.postActivation.text;
+        disabledPostActivation =
+          disabled.darwinConfigurations.family.config.system.activationScripts.postActivation.text;
         inside =
           top.caisson.manifest.children.system.${probe.system}.children.nix-darwin.family.children.system.${probe.system}.children;
         ofSystem = inside.nvf.editor.outputs;
