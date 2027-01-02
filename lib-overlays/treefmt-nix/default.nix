@@ -22,8 +22,9 @@
 # wrapper in `configurations.treefmt-nix.<name>`, and from there in
 # `formatter.<system>`, which `nix fmt` evaluates. That output takes the
 # one exported configuration and refuses a second. A top configuration
-# with a root (`mkLib`'s `root`) has the check `treefmt`, of the
-# category `format`: the `check` of that configuration over the root,
+# with a root (`mkLib`'s `root`) that exports a treefmt-nix configuration
+# has the check `treefmt`, of the category `format`: the `check` of that
+# configuration over the root,
 # which fails with the refusal where `formatter` refuses. The top
 # configuration gathers that check into its `checks`, which `nix flake check`
 # builds.
