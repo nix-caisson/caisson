@@ -7,23 +7,20 @@
 # the configuration that runs on it in the error context, which
 # nix-unit does not see. `builtins.tryEval` hides the text of an
 # error, so this runs the real evaluator on each case of cases.nix and
-# looks for the line the case names in what it prints.
+# looks for the line the case names in what it prints. The check of
+# tests/nixpkgs-options runs its cases with it too.
 #
-#   check.sh LIB_EXPR NIXOPS4_SRC [nix eval flag...]
+#   check.sh CASES_EXPR [nix eval flag...]
 #
-# LIB_EXPR is a Nix expression for the composed library and NIXOPS4_SRC
-# the path of the NixOps4 source; the flags follow `nix eval`. The
-# flake check composes the library from store paths, as the check of
-# tests/argument-errors does.
+# CASES_EXPR is a Nix expression for the cases, such as cases.nix
+# called with the composed library and the path of the NixOps4 source;
+# the flags follow `nix eval`. The flake check composes the library
+# from store paths, as the check of tests/argument-errors does.
 set -euo pipefail
 
-lib_expr="$1"
-nixops4="$2"
-shift 2
+cases="($1)"
+shift
 flags=("$@")
-
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cases="(import $here/cases.nix { lib = $lib_expr; nixops4 = \"$nixops4\"; })"
 
 names="$(nix eval "${flags[@]}" --raw --expr "builtins.concatStringsSep \"\n\" (builtins.attrNames $cases)")"
 

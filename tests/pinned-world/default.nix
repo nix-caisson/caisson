@@ -3826,8 +3826,9 @@ let
     # list as a single event, the framework module of caisson, the
     # modules selected from the registry by their registry keys, the
     # module of the configuration, the module that hands it the
-    # package set, and the module that adds what `nixosSystem` adds
-    # from the nixpkgs flake. The history of a home-manager configuration nested
+    # package set, the module that adds what `nixosSystem` adds from the
+    # nixpkgs flake, and the module that refuses the `nixpkgs` options
+    # that configure a package set. The history of a home-manager configuration nested
     # in it begins with the history of the manifest of the result of the
     # childless evaluation of the NixOS configuration.
     aNixosConfigurationRecordsWhatItsEvaluatorReceived =
@@ -3864,9 +3865,10 @@ let
         "inline/4"
         "caisson.nixos.pkgSet"
         "caisson.nixos.flakeSource"
+        "caisson.nixos.nixpkgsOptions"
       ]
       && builtins.all (event: event.operation == "declaration" && event.type == "nixos") ofProbe
-      && builtins.map (event: event.index) ofProbe == pkgs.lib.range 0 6
+      && builtins.map (event: event.index) ofProbe == pkgs.lib.range 0 7
       &&
         (builtins.head ofProbe).origin == {
           project = "nixpkgs";
@@ -9226,9 +9228,10 @@ let
       insideStructural.system.drvPath == alone.system.drvPath;
 
     # The nix-darwin integration defines `nixpkgs.hostPlatform` from the
-    # system the evaluation result is for. A module that sets the same
-    # platform evaluates, and a module that sets another platform is a
-    # conflict of definitions.
+    # system the evaluation result is for. A module that sets a
+    # platform is refused, whether it is the same platform or another,
+    # and under `mkForce` too (`nixpkgsOptionsRefusalModule`, whose
+    # message the `nixpkgs-options` check reads).
     darwinDefinesThePlatformFromTheSystem =
       let
         probe = import ../darwin-system {
@@ -9236,16 +9239,21 @@ let
           pkgs = darwinPkgs;
         };
         platformWith =
-          platform:
+          module:
           (probe.lib.caisson.nix-darwin.mkTopConfiguration {
             configModule = {
-              imports = [ probe.baseModule ];
-              nixpkgs.hostPlatform = platform;
+              imports = [
+                probe.baseModule
+                module
+              ];
             };
           }).config.nixpkgs.hostPlatform.system;
+        refused = module: !(builtins.tryEval (platformWith module)).success;
       in
-      platformWith probe.system == probe.system
-      && !(builtins.tryEval (platformWith "x86_64-darwin")).success;
+      platformWith { } == probe.system
+      && refused { nixpkgs.hostPlatform = probe.system; }
+      && refused { nixpkgs.hostPlatform = "x86_64-darwin"; }
+      && refused { nixpkgs.hostPlatform = pkgs.lib.mkForce "x86_64-darwin"; };
 
     # A home-manager configuration and a hjem configuration nested in a
     # nix-darwin configuration take the home directory and the user ID
@@ -11257,22 +11265,30 @@ let
       in
       evaluates false && !(evaluates true);
 
-    # A system-manager configuration refuses `nixpkgs.hostPlatform` set
-    # to another platform than that of its package set, and
-    # `nixpkgs.overlays`, with assertions that open with the name of the
-    # integration.
-    systemManagerPkgSetAssertionsNameTheNamespace =
+    # A system-manager configuration whose module defines
+    # `nixpkgs.hostPlatform`, to the platform of its package set or to
+    # another, or `nixpkgs.overlays`, is refused, and its assertions hold
+    # none of the `nixpkgs` options (`nixpkgsOptionsRefusalModule`,
+    # whose message the `nixpkgs-options` check reads).
+    systemManagerRefusesItsNixpkgsOptions =
       let
-        openWithTheNamespace =
+        systemWith =
           extra:
-          let
-            failed = builtins.filter (pkgs.lib.hasInfix "`nixpkgs.") (systemManagerFailedAssertionsWith extra);
-          in
-          failed != [ ]
-          && builtins.all (pkgs.lib.hasPrefix "caisson.system-manager: the system-manager configuration ") failed;
+          hiveLib.caisson.system-manager.mkTopConfiguration {
+            ecosystemSrc = dependencies: dependencies.system-manager;
+            configModule = {
+              imports = [ extra ];
+              system-manager.allowAnyDistro = true;
+            };
+          };
+        refused = extra: !(builtins.tryEval (systemWith extra).drvPath).success;
       in
-      openWithTheNamespace { nixpkgs.hostPlatform = "aarch64-linux"; }
-      && openWithTheNamespace { nixpkgs.overlays = [ (_: _: { }) ]; };
+      builtins.isString (systemWith { }).drvPath
+      &&
+      builtins.filter (pkgs.lib.hasInfix "`nixpkgs.") (systemManagerFailedAssertionsWith { }) == [ ]
+      && refused { nixpkgs.hostPlatform = "x86_64-linux"; }
+      && refused { nixpkgs.hostPlatform = "aarch64-linux"; }
+      && refused { nixpkgs.overlays = [ (_: _: { }) ]; };
 
     # A system-manager configuration refuses a hjem configuration whose
     # user has no account in its `users.users`, with an assertion that
@@ -12284,6 +12300,99 @@ let
             "extraSpecialArgs"
           ];
         };
+
+    # An `ecosystemArgs` that replaces the module list of the evaluator
+    # replaces the modules of the composition in the history of the
+    # evaluation result: its `declaration` events are those of the
+    # modules the evaluator received. Each list holds the framework
+    # module of the class, which declares the options under `caisson`,
+    # and an inline module. An evaluator that adds the module list of
+    # its ecosystem records that list as the event of the ecosystem.
+    ecosystemArgsModulesAreRecordedAsGiven =
+      let
+        keysOf =
+          lib: system: configuration:
+          builtins.map (event: event.key) (
+            builtins.filter (event: event.operation == "declaration") (
+              lib.caisson-core.finalizeTop configuration
+            ).${system}.history
+          );
+        replacementOf = lib: class: [
+          lib.caisson.modules.${class}."caisson/core"
+          { }
+        ];
+        darwin = import ../darwin-system {
+          inherit inputs;
+          pkgs = darwinPkgs;
+        };
+      in
+      keysOf hiveLib "x86_64-linux" (
+        hiveLib.caisson.nixos.mkConfigurationWithEcosystemArgs {
+          ecosystemSrc = dependencies: dependencies.nixpkgs;
+          configModule = { };
+          ecosystemArgs.modules = replacementOf hiveLib "nixos";
+        }
+      ) == [
+        "nixos"
+        "modules.nixos.caisson/core"
+        "inline/2"
+      ]
+      &&
+        keysOf darwin.lib darwin.system (
+          darwin.lib.caisson.nix-darwin.mkConfigurationWithEcosystemArgs {
+            configModule = { };
+            ecosystemArgs.modules = replacementOf darwin.lib "darwin";
+          }
+        ) == [
+          "modules.darwin.caisson/core"
+          "inline/1"
+          "nix-darwin"
+        ]
+      &&
+        keysOf hiveLib "x86_64-linux" (
+          hiveLib.caisson.system-manager.mkConfigurationWithEcosystemArgs {
+            ecosystemSrc = dependencies: dependencies.system-manager;
+            configModule = { };
+            ecosystemArgs.modules = replacementOf hiveLib "systemManager";
+          }
+        ) == [
+          "system-manager"
+          "modules.systemManager.caisson/core"
+          "inline/2"
+        ]
+      &&
+        keysOf hiveLib "x86_64-linux" (
+          hiveLib.caisson.hjem.mkConfigurationWithEcosystemArgs {
+            ecosystemSrc = dependencies: dependencies.hjem;
+            configModule = { };
+            ecosystemArgs.modules = replacementOf hiveLib "hjem";
+          }
+        ) == [
+          "modules.hjem.caisson/core"
+          "inline/1"
+        ]
+      &&
+        keysOf hiveLib "x86_64-linux" (
+          hiveLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+            ecosystemSrc = dependencies: dependencies.home-manager;
+            configModule = { };
+            ecosystemArgs.configuration.imports = replacementOf hiveLib "homeManager";
+          }
+        ) == [
+          "inline/0"
+          "home-manager"
+        ]
+      &&
+        keysOf hiveLib "x86_64-linux" (
+          hiveLib.caisson.nixvim.mkConfigurationWithEcosystemArgs {
+            ecosystemSrc = dependencies: dependencies.nixvim;
+            configModule = { };
+            ecosystemArgs.modules = replacementOf hiveLib "nixvim";
+          }
+        ) == [
+          "modules.nixvim.caisson/core"
+          "inline/1"
+        ];
 
     registeredModulesReachAdapters =
       let
