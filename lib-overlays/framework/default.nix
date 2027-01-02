@@ -435,11 +435,12 @@ let
         receive it.
       - The **bootstrap lib** adds the selected overlays, and with them
         the `nixpkgs-lib` entry and the integration attribute sets.
-        `modules`, `configs`, `pkgOverlays`, `evalDataDirs`, and
-        `sourceDirs` receive it. Its manifest has no `modules`,
-        `moduleProjects`, `configs`, `pkgOverlays`, `pkgOverlayProjects`,
-        `evalDataDirs`, `evalDataDirProjects`, `sourceDirs`,
-        `sourceDirProjects`, or `pkgSets`.
+        `modules`, `configs`, `pkgOverlays`, `evalDataDirs`,
+        `sourceDirs`, and `packages` receive it. Its manifest has no
+        `modules`, `moduleProjects`, `configs`, `pkgOverlays`,
+        `pkgOverlayProjects`, `evalDataDirs`, `evalDataDirProjects`,
+        `sourceDirs`, `sourceDirProjects`, or `pkgSets`. The manifest of
+        every stage holds `packages`.
       - The **registered lib** is the bootstrap lib with the module
         registrations, the configurations, the package overlay registry,
         and the `evalDataDirs` and `sourceDirs` registries added.
@@ -503,8 +504,9 @@ let
         caisson-core's `mkLib` has no default for `conventions`, and
         `lib.caisson.mkLib` has the default described above. Each of
         `modules`, `configs`, `libOverlays`, `pkgOverlays`,
-        `evalDataDirs`, `sourceDirs`, and `pkgSets` that the call leaves
-        out or passes as null takes the field of the same name from
+        `evalDataDirs`, `sourceDirs`, `pkgSets`, and `packages` that the
+        call leaves out or passes as null takes the field of the same
+        name from
         `conventions root.path`. An argument that the call gives wins. A
         field that the result does not give registers nothing. A field
         that names no registry argument is ignored, so a `conventions`
@@ -651,6 +653,27 @@ let
         `lib.caisson.mkSourceDir`.
         `lib: lib.caisson.mkSourceDirs ./source-dirs` registers the
         directories of the layout.
+
+      `packages` (Null | (Lib -> [Package]); default `null`)
+
+      : Receives the bootstrap lib and returns the project's package
+        entries. `lib: lib.caisson.mkPackages ./packages` registers the
+        packages of the layout, one directory per package, named after
+        its attribute path, that holds its `package.nix`.
+        `lib.caisson.mkShardedPackages` lists a directory sharded as
+        nixpkgs' `pkgs/by-name` is. A package file takes the closure
+        `{ closure-lib, mkPackage, ... }` and returns the function that
+        `callPackage` calls.
+
+        Where the entries are not empty, `lib.caisson.mkLib` registers
+        the overlay that
+        [`lib.caisson.nixpkgs.packagesOverlay`](lib-caisson-nixpkgs.md#lib.caisson.nixpkgs.packagesOverlay)
+        assembles from them as the package overlay `default`. An entry
+        `default` that `pkgOverlays` returns wins over it. The overlay
+        places each package under `pkgs.<name>`, where `<name>` is the
+        `name` given to `mkLib`. The flake-parts integration publishes
+        the packages as the flat `packages` output, keyed by attribute
+        path.
 
       `pkgSets` (Null | (Lib -> AttrsOf Configuration); default the package config `default` where no `conventions` applies, given or default, else `null`)
 
@@ -844,7 +867,10 @@ let
       registry, so a `libOverlays` return value of another shape fails
       any use of the library. A class, an integration, or an entry of
       another shape is refused when it is forced, with an error that names
-      the registry, the key, and what was found.
+      the registry, the key, and what was found. A `packages` that is not
+      a function, a return value that is not a list, and an item that is
+      not a package entry are refused when the entries are forced, and
+      each error names the argument.
 
       # Type
 
@@ -864,6 +890,7 @@ let
           evalDataDirs? :: Null | (Lib -> AttrsOf (AttrsOf Path));
           sourceDirs? :: Null | (Lib -> AttrsOf (AttrsOf (Path | String)));
           pkgSets? :: Null | (Lib -> AttrsOf Configuration);
+          packages? :: Null | (Lib -> [Package]);
           defaultEcosystemSrc? :: Null | (AttrSet -> AttrSet);
           upgrades? ::
             Null
@@ -915,6 +942,7 @@ let
       | `pkgOverlays` | `lib: lib.caisson.mkPkgOverlays (path + "/pkg-overlays")` |
       | `evalDataDirs` | `lib: lib.caisson.mkEvalDataDirs (path + "/eval-data-dirs")` |
       | `sourceDirs` | `lib: lib.caisson.mkSourceDirs (path + "/source-dirs")` |
+      | `packages` | `lib: lib.caisson.mkPackages (path + "/packages")` |
       | `pkgSets` | `lib: lib.caisson.nixpkgs.mkConfigurations { }`, or `default` |
 
       `pkgSets` declares a package config for each configuration
@@ -926,6 +954,11 @@ let
       the `mkLib` call declares `systems`. Otherwise it returns the empty
       set. It gives the same package configs through `lib.caisson.mkLib`
       and through caisson-core's `mkLib`.
+
+      `packages` lists `packages/`, one directory per package, named
+      after its attribute path, that holds its `package.nix`. A project
+      that shards the directory replaces the field with
+      `lib: lib.caisson.mkShardedPackages (path + "/packages")`.
 
       `mkLib` applies `conventions` to `root.path`, so a call that passes
       `conventions` also passes a `root`. `lib.caisson.conventions` is
@@ -980,6 +1013,7 @@ let
           pkgOverlays :: Lib -> AttrsOf PkgOverlay;
           evalDataDirs :: Lib -> AttrsOf (AttrsOf Path);
           sourceDirs :: Lib -> AttrsOf (AttrsOf (Path | String));
+          packages :: Lib -> [Package];
           pkgSets :: Lib -> AttrsOf Configuration;
         }
       ```
