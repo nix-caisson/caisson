@@ -1,4 +1,4 @@
-# What a package reads through `closure-lib`, and what it receives as
+# What a package gets through `closure-lib`, and what it receives as
 # `lib` from the package set.
 { closure-lib, ... }:
 {

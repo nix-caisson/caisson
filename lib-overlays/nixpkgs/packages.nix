@@ -2,8 +2,8 @@
 #
 # The assembly of package entries into a package set: the overlay that
 # places each entry under `pkgs.<project>`, and the flat `packages`
-# output read back from a finished set. An entry is what
-# `lib.caisson.mkPackages` reads: an attribute path as a list, the
+# output taken from a finished set. An entry is what
+# `lib.caisson.mkPackages` returns: an attribute path as a list, the
 # function `callPackage` calls, which `lib.caisson.mkPackage` made of a
 # package file, and a project.
 #
@@ -25,7 +25,7 @@
 #     segment of the path alone and adds no lookup layer.
 #   - A node beneath `L` replaces its attribute in the node of `L`
 #     with `//`, after the fixed point of the nixpkgs scope, so no
-#     package of the scope sees it.
+#     package of the scope gets it as an argument.
 #
 # `callPackage` in a subscope is the `callPackage` of the scope it is
 # in, `newScope` where the scope has it and `callPackage` otherwise,
@@ -153,7 +153,9 @@ let
         else
           throw ''
             lib.caisson.nixpkgs.packagesOverlay: the project `${project}` places packages under
-            `${shown}`, which the package set holds as a ${builtins.typeOf held}, not an attribute
+            `${shown}`, which the package set holds as ${
+              if builtins.isInt held then "an" else "a"
+            } ${builtins.typeOf held}, not an attribute
             set, so caisson cannot add to it.
           '';
       fresh = lib.makeScope (extra: machinery (layers // extra)) (self: callLeaves self node.leaves);
@@ -214,7 +216,8 @@ let
     `callPackage` in a subscope looks a name up in the packages of the
     subscope, then in the nixpkgs scope at `L`, then the same way for
     the parent of `L`, then in the project's root packages, and last
-    in the set. No nixpkgs package sees the project's packages.
+    in the set. No nixpkgs package gets a package of the project as
+    an argument, so the derivations of nixpkgs packages stay the same.
 
     # Inputs
 
@@ -280,10 +283,11 @@ let
     );
 
   /**
-    The flat `packages` output of package entries: each package read
-    back from a package set that `packagesOverlay` of the entries was
+    The flat `packages` output of package entries: each package taken
+    from a package set that `packagesOverlay` of the entries was
     applied to, keyed by its attribute path written in Nix syntax, as
-    in `"kdePackages.qtTopside"`.
+    in `"kdePackages.qtTopside"`. The derivations are the ones that
+    consumers of the package set get.
 
     # Inputs
 

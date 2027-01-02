@@ -271,7 +271,7 @@ let
       pkgSets = builtins.attrNames manifest.pkgSets;
     };
 
-  # A project laid out with packages/, read by `conventions`: its root
+  # A project whose packages/ `conventions` lists: its root
   # packages, packages under `kdePackages`, `haskellPackages`, a
   # segment the package set lacks, and the scopes its core package
   # overlay adds (packages/project). Its package set and its flake.
@@ -12409,9 +12409,9 @@ let
         };
 
     # `lib.caisson.mkPackages` lists the directories of a packages
-    # directory and reads each as an attribute path, a quoted segment
+    # directory and parses each name as an attribute path, a quoted segment
     # included, and leaves out a file beside them.
-    # `lib.caisson.mkShardedPackages` reads the directories one level
+    # `lib.caisson.mkShardedPackages` lists the directories one level
     # down, a package under the wrong shard included under its name.
     # Each entry records the name of the project of the library. A
     # directory that does not exist holds no packages.
@@ -12557,7 +12557,7 @@ let
         "lens"
       ];
 
-    # A package file reads the library of its project through
+    # A package file uses the library of its project through
     # `closure-lib`, at the root and in a subscope, in the project's
     # package set and under the exported overlay applied to a plain
     # nixpkgs. `closure-lib` is no argument of `.override`, and `lib`
