@@ -11,6 +11,7 @@
 let
   inherit (h)
     checkEcosystemSrc
+    configurationTextOf
     ecosystemAccountOf
     ecosystemSourceOf
     ecosystemSrcRefusalOf
@@ -47,8 +48,8 @@ in
 
     : The ecosystem, as
       [`resolveEcosystemSrc`](lib-caisson-integrations.md#lib.caisson.integrations.resolveEcosystemSrc)
-      takes it. The refusal message names its `context` and its
-      `argument`.
+      takes it. The refusal message names its `context`, its
+      `argument`, and the configuration of `manifest`.
 
     `manifest` (AttrSet)
 
@@ -90,12 +91,13 @@ in
     else if builtins.isFunction explicit then
       explicit (manifest.dependencies or { })
     else
-      throw (notAFunctionRefusalOf ecosystem explicit);
+      throw (notAFunctionRefusalOf ecosystem manifest explicit);
 
   # The message that refuses a selection for `ecosystem` that is not a
-  # function, or null where the selection is a function or is absent.
+  # function, naming the configuration of `manifest`, or null where the
+  # selection is a function or is absent.
   notAFunctionRefusalOf =
-    ecosystem: explicit:
+    ecosystem: manifest: explicit:
     let
       argument = argumentOf ecosystem;
     in
@@ -103,7 +105,7 @@ in
       null
     else
       ''
-        ${ecosystem.context}: `${argument}` is a function of the dependencies passed to mkLib that
+        ${ecosystem.context}: the `${argument}` of ${ecosystemUserOf manifest} is a function of the dependencies passed to mkLib that
         returns the source to use, `${argument} = dependencies: dependencies.<name>;`,
         but got ${if builtins.isInt explicit then "an" else "a"} ${builtins.typeOf explicit}.
       '';
@@ -324,7 +326,7 @@ in
       manifest ? final.caisson-core.libManifest or { },
     }@args:
     let
-      notAFunction = notAFunctionRefusalOf ecosystem explicit;
+      notAFunction = notAFunctionRefusalOf ecosystem manifest explicit;
     in
     if notAFunction != null then
       notAFunction
@@ -374,9 +376,7 @@ in
     if type == "lib" then
       if name == null then "the library" else "the library ${name}"
     else
-      "the ${type} ${if name == null then "top configuration" else "configuration ${name}"}${
-        if system == null then "" else " for ${system}"
-      }";
+      "${configurationTextOf manifest}${if system == null then "" else " for ${system}"}";
 
   # How a configuration came by an ecosystem source, from its
   # account (`ecosystemAccountOf`), for the messages.

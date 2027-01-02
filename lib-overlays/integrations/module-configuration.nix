@@ -17,6 +17,7 @@ let
     checksOfConfiguration
     childDeclarationsOf
     childrenCodeOf
+    configurationTextOf
     declarationEventsOf
     declarationsConfirm
     definitionCodeOf
@@ -766,11 +767,7 @@ in
               checks = checksOf given.manifest;
             };
 
-          what =
-            if given.manifest ? name then
-              "the ${type} configuration `${toString given.manifest.name}`"
-            else
-              "the ${type} top configuration";
+          what = configurationTextOf given.manifest;
 
           # The configuration that declares this configuration: the
           # parent, or, for an evaluation result of a configuration
@@ -1366,8 +1363,8 @@ in
                     given.manifest
                     (
                       pkgSetsForSystem {
-                        context = "the pkgSet record";
-                        what = "the configuration";
+                        context = "caisson.${type}";
+                        inherit what;
                       } given.manifest given.manifest.system
                     );
               }

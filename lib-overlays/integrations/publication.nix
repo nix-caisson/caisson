@@ -11,6 +11,7 @@
 }:
 let
   inherit (h)
+    configurationTextOf
     definitionFileOf
     displayName
     entryOf
@@ -206,9 +207,7 @@ in
     }:
     let
       selector = "`caisson.exported.${integration}`";
-      declaring = "the ${manifest.type} ${
-        if final.caisson.integrations.isCaissonTop manifest then "top " else ""
-      }configuration${if manifest ? name then " `${toString manifest.name}`" else ""}";
+      declaring = configurationTextOf manifest;
       declared = "`caisson.children.${integration}`";
       isEvaluations =
         value:

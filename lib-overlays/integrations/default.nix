@@ -205,6 +205,7 @@
             modulesOverPkgSetPlaceholder
             moduleOverPkgSetPlaceholder
             isCaissonTop
+            configurationTextOf
             uncheckedModule
             refusalModule
             refusalModuleRaising
