@@ -538,8 +538,9 @@ in
   # A source of another ecosystem is refused with the configuration,
   # the key, and the file it lacks: here the NixOps4 source as the
   # flake-parts source of a flake-parts configuration. It holds a
-  # `flake.nix`, and not the `lib.nix` of flake-parts. The value of the
-  # configuration fails with the refusal.
+  # `flake.nix`, and not the `lib.nix` of flake-parts, which the
+  # refusal names first. The value of the configuration fails with the
+  # refusal.
   ecosystemSrcOfTheWrongKind = {
     value =
       (lib.caisson.structural.mkTopConfiguration {
@@ -553,7 +554,7 @@ in
             };
           };
       }).caisson.manifest.children.flake-parts.inner.value;
-    message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`.";
+    message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`";
   };
 
   # The refusal of a source of another ecosystem opens with

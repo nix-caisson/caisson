@@ -13,11 +13,10 @@
 # ecosystem (the explicit `ecosystemSrc`, the `flake-parts` that the
 # `defaultEcosystemSrc` function of the mkLib call returns, the pinned
 # source named `flake-parts` in the
-# `dependencies` passed to mkLib), and is taken as a source: its flake.nix is
-# called with the
-# composed library standing in for its `nixpkgs-lib` input, so the
-# module evaluation runs on the same library everything else in the
-# composition does, and on no library flake-parts assembled for itself.
+# `dependencies` passed to mkLib), and is taken as a source: its lib.nix is
+# imported with the composed library, so the module evaluation runs on
+# the same library everything else in the composition does, and on no
+# library flake-parts assembled for itself.
 {
   mkLibOverlay,
   ...
@@ -44,27 +43,64 @@
       ecosystem = {
         name = "flake-parts";
         context = "caisson.flake-parts";
-        # The flake of flake-parts, which `flakePartsOf` calls, and the
-        # library its outputs are built from.
+        # The library of flake-parts, which `flakePartsOf` imports; the
+        # extra modules `flakeModules` and `modules`, which the
+        # integration imports; and the built-in modules `flake` and
+        # `perSystem`, which every flake-parts configuration is written
+        # against. A source without one of them is refused with a
+        # message that names each file it lacks.
         holds = [
-          "flake.nix"
           "lib.nix"
+          "modules/flake.nix"
+          "modules/perSystem.nix"
+          "extras/flakeModules.nix"
+          "extras/modules.nix"
         ];
       };
       resolveOutPath = value: if builtins.isAttrs value && value ? outPath then value.outPath else value;
 
+      # The modules of the directory `dir` of the flake-parts source
+      # `root`, by name: each file `<name>.nix` in it, as the flake of
+      # flake-parts lists them.
+      modulesIn =
+        root: dir:
+        let
+          path = root + "/${dir}";
+          names = builtins.attrNames (
+            final.filterAttrs (file: type: type == "regular" && final.hasSuffix ".nix" file) (
+              builtins.readDir path
+            )
+          );
+        in
+        builtins.listToAttrs (
+          builtins.map (file: {
+            name = final.removeSuffix ".nix" file;
+            value = path + "/${file}";
+          }) names
+        );
+
       # flake-parts instantiated over this composition from the
-      # flake-parts source `src`: its flake.nix applied to the composed
-      # library as `nixpkgs-lib`. What comes out (`lib.evalFlakeModule`,
-      # `flakeModules`) is flake-parts' machinery on caisson's library,
-      # with no second nixpkgs lib inside it.
+      # flake-parts source `src`: its lib.nix applied to the composed
+      # library, with the modules of its `modules` directory as the
+      # built-in modules and those of its `extras` directory as the
+      # extra modules, as the flake of flake-parts applies it. What
+      # comes out (`lib.evalFlakeModule`, `flakeModules`) is
+      # flake-parts' machinery on caisson's library, with no second
+      # nixpkgs lib inside it. The flake of flake-parts is not called,
+      # so none of the module evaluations that build its outputs run.
       flakePartsOf =
         src:
-        final.caisson.callFlake {
-          src = resolveOutPath src;
-          inputs.nixpkgs-lib = {
+        let
+          root = resolveOutPath src;
+          builtinModules = modulesIn root "modules";
+          extraModules = modulesIn root "extras";
+        in
+        {
+          lib = import (root + "/lib.nix") {
             lib = final;
+            inherit builtinModules extraModules;
           };
+          flakeModules = builtinModules // extraModules;
         };
       # The manifest the declared flake-parts is resolved from: the
       # lib manifest of this composed library.
