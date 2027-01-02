@@ -57,7 +57,7 @@
         overlays contribute your extensions (here, `lib.literate-flake`).
 
         - `dependencies` are the pinned source trees the composition is built
-          from. A module or overlay reads them through `closure-lib`, as
+          from. A module or overlay gets them through `closure-lib`, as
           `closure-lib.caisson.dependencies.<name>`, without threading
           them through every call site.
         - `projects` registers whole upstream contributions: a consumed
@@ -65,7 +65,10 @@
           `<project>/<name>`, and the usual selections pick from them per
           item. Registering caisson this way brings in its integrations
           (`lib.caisson`, the flake-parts integration included) and its
-          exported modules.
+          exported modules. `caisson.mkLib` lists caisson, the input
+          named `caisson`, where the call leaves `projects` out, as this
+          call does. A `projects` that a call gives replaces that
+          default, so such a call lists caisson in it too.
         - `modules` receives the bootstrap library, which holds the
           selected overlays and the integrations, and returns the
           class-keyed registration. `mkModules` derives it from the
@@ -76,7 +79,7 @@
           mkModule, ... }) as its first argument. A file that does not
           need it takes `{ ... }:`.
         - `configs` is the same registration for `configs/<integration>/<name>`,
-          the configurations a caisson top evaluates, keyed by the
+          the configurations a top configuration evaluates, keyed by the
           integration that evaluates them rather than by class.
         - `libOverlays` receives the core library, which holds
           caisson-core, with the names under `lib.caisson` that
@@ -110,10 +113,6 @@
         # declaration, and the package scope would land at
         # `pkgs.literate-flake`.
         name = "literate-flake";
-
-        projects = dependencies: {
-          inherit (dependencies) caisson;
-        };
       };
     in
     /*

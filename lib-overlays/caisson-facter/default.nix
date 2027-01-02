@@ -16,7 +16,7 @@
 # configuration's module, on the composed library. A project extends
 # the class with further options about the hardware, beside the
 # report. The outputs are the report, checked against the report
-# versions the integration knows, the report as the file nixos-facter
+# versions the integration supports, the report as the file nixos-facter
 # writes, the configuration as data and its hash. Every output fails
 # with the messages of the assertions that do not hold.
 #
@@ -31,7 +31,7 @@
 # `facter.report`.
 #
 # A facter configuration is published under no output attribute set:
-# no tool reads a facter configuration from a flake. Its outputs are on
+# no tool takes a facter configuration from a flake. Its outputs are on
 # its manifest.
 {
   mkLibOverlay,
@@ -52,10 +52,10 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.caisson-facter";
+      context = "caisson.caisson-facter";
 
       # The versions of the report nixos-facter writes that the
-      # integration knows. A report of another version is refused, so
+      # integration supports. A report of another version is refused, so
       # an unknown report is not handed to nixpkgs' `hardware.facter`.
       supportedReportVersions = [ 1 ];
 
@@ -162,7 +162,7 @@
                 [
                   "the facter report has version ${
                     builtins.toJSON (report.version or null)
-                  }, and the versions caisson knows are ${builtins.toJSON supportedReportVersions}"
+                  }, and the versions caisson supports are ${builtins.toJSON supportedReportVersions}"
                 ]
             );
           checked =
@@ -232,7 +232,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.caisson-facter.mkConfigurationWithEcosystemArgs";
+            inherit context;
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
@@ -274,18 +274,98 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "caisson-facter";
         class = "caisson-facter";
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.children.caisson-facter.<name>` finalizes it.
+        /**
+          Builds a caisson-facter configuration: a hardware report
+          with the NixOS configurations that run on that hardware
+          nested under `caisson.children.nixos`.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.caisson-facter.<name>` finalizes it. The
+          integration resolves no ecosystem source.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The facter configuration's module: `facter.report` or
+            `facter.reportPath`, and the NixOS configurations that run
+            on the hardware under `caisson.children.nixos`. When null,
+            the configuration registered under its name in
+            `configs/caisson-facter`. A configuration with nothing
+            registered under its name is refused. Pass
+            `configModule = { };` for none.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the configurations nested in
+            it: a function that receives the package sets available to
+            each, by package config name, and returns the set to run
+            on.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `caisson-facter` class of
+            `lib.caisson.modules`, as a function of the library that
+            the configuration is evaluated with. It replaces the
+            default selection, which is every entry named `default`
+            followed by what the configurations above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.caisson-facter.<name> ]`. A
+            module that the default does not hold is not an error. It
+            removes no module beside `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The tags of the configuration, in place of its default
+            tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes no tag
+            beside `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
             # The facter configuration's module: `facter.report` or
             # `facter.reportPath`, and the NixOS configurations that run
             # on the hardware under `caisson.children.nixos`. When
             # absent, the configuration registered under the
-            # configuration's name (`lib.caisson.configs.caisson-facter.<name>`),
-            # if any. Further modules of the class are selected with
+            # configuration's name (`lib.caisson.configs.caisson-facter.<name>`).
+            # A configuration with nothing registered under its name is
+            # refused. Pass `configModule = { };` for none. Further
+            # modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
             # The package set the child configurations of this
@@ -300,18 +380,99 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the caisson-facter class, matched by registry key: a
+            # function of the configuration's lib,
+            # `lib: [ lib.caisson.modules.caisson-facter.<name> ]`.
+            # Naming a module the default does not hold is not an
+            # error. It does not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special argument caisson supplies,
-        # `lib`, which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.caisson-facter.mkConfiguration)
+          with `ecosystemArgs`, which is merged over the `evalModules`
+          call last. Its `specialArgs` join the special argument that
+          caisson supplies, `lib`, which it may not name.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the `evalModules` call, merged over the
+            call that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
@@ -324,7 +485,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-facter = ((prev.caisson or { }).caisson-facter or { }) // integration.namespace;
+        caisson-facter =
+          let
+            prevNs = (prev.caisson or { }).caisson-facter or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

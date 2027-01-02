@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 #
-# The nix-unit integration over a flake-parts caisson top evaluated for
+# The nix-unit integration over a flake-parts top configuration evaluated for
 # x86_64-linux and aarch64-linux (configs/flake-parts/nix-unit). `inputs` is
 # the dependency pool of the checks configuration of caisson, with
 # `caisson` set to the flake of caisson.
 #
-# The caisson top declares the nix-unit configurations `passing` and
+# The top configuration declares the nix-unit configurations `passing` and
 # `failing`. The check record holds the check `unit` of each, of the
 # category `unit`, for both systems, under `passing/unit` and
 # `failing/unit`, since the checks share their name. The check of
@@ -15,12 +15,12 @@
 # and its log reports the failing case as failed and the passing case
 # as passed.
 #
-# A second caisson top (input-cycle) depends on the flake `a`, whose
+# A second top configuration (input-cycle) depends on the flake `a`, whose
 # input `b` has `a` as its input. Its nix-unit configuration
 # `input-cycle` builds: the sandbox evaluates the cycle again and its
 # cases read around it.
 #
-# A third caisson top (sandbox-records) has dependencies that
+# A third top configuration (sandbox-records) has dependencies that
 # `pins.flake` read, a root that `roots.flake` gives, a default updater
 # that `upgrades` declares, an eval data directory, and a source
 # directory. Its nix-unit configuration `sandbox-records` builds: in the
@@ -31,7 +31,7 @@
 # latter at the store path it has outside. The assertion below checks
 # the same values outside the sandbox.
 #
-# A fourth caisson top (sandbox-paths) has no root, an eval data
+# A fourth top configuration (sandbox-paths) has no root, an eval data
 # directory registered as a path and one registered as a string, source
 # directories below the copy of a directory and below the store path of
 # a dependency, and two dependencies that are no flake. Its nix-unit
@@ -59,7 +59,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./configs;
+    configs = lib: lib.caisson.mkModules ./configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -81,7 +81,7 @@ let
 
   failing = pkgs.testers.testBuildFailure top.checks.${system}."failing/unit";
 
-  # The caisson top that `import dependencies.<name>` returns is a value
+  # The top configuration that `import dependencies.<name>` returns is a value
   # with no source tree. Evaluating the check of a nix-unit
   # configuration refuses such a project. The sandbox evaluates each
   # project again from its source tree.
@@ -98,7 +98,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./configs;
+    configs = lib: lib.caisson.mkModules ./configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -128,7 +128,7 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./input-cycle/configs;
+    configs = lib: lib.caisson.mkModules ./input-cycle/configs;
     pkgSets = lib: {
       default = lib.caisson.nixpkgs.mkConfiguration { };
     };
@@ -236,16 +236,16 @@ let
     defaultEcosystemSrc = dependencies: {
       nixpkgs-lib = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./sandbox-paths/configs;
+    configs = lib: lib.caisson.mkModules ./sandbox-paths/configs;
     evalDataDirs =
       lib:
-      lib.caisson-core.mkEvalDataDirs ./sandbox-paths/eval-data-dirs
+      lib.caisson.mkEvalDataDirs ./sandbox-paths/eval-data-dirs
       // {
         strings.below-a-dependency = "${lib.caisson.dependencies.flake-parts}/lib";
       };
     sourceDirs = lib: {
       below = {
-        copy = "${lib.caisson-core.mkSourceDir ./sandbox-paths/crates}/app";
+        copy = "${lib.caisson.mkSourceDir ./sandbox-paths/crates}/app";
         dependency = "${lib.caisson.dependencies.flake-parts}/modules";
       };
     };

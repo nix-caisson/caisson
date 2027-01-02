@@ -4,7 +4,7 @@
 # flake outputs. It owns the `flake` class and evaluates it with
 # flake-parts' `evalFlakeModule`, as `mkFlake` does. Beside the entry
 # points it carries the export machinery (the core flake-parts
-# module reads the manifest of the configuration, writes the `lib` and
+# module takes the manifest of the configuration, writes the `lib` and
 # `modules` flake outputs from it, and defaults flake-parts' `systems`
 # from the `systems` the composition declared), and the `flake-parts`
 # library, copied into the composed library.
@@ -100,8 +100,8 @@
           # dependencies that manifest records. A configuration that
           # selects none runs on the declared flake-parts, and the
           # manifest resolves to the same source whenever the
-          # composition declares one, since a dependency of the caisson
-          # top wins over one a configuration adds.
+          # composition declares one, since a dependency of the top
+          # configuration wins over one a configuration adds.
           explicit = args.ecosystemSrc or null;
           flakeParts =
             if explicit == null && declaresFlakeParts then
@@ -123,7 +123,7 @@
           moduleImports = selection.moduleImportsOf "flake" { inherit lib manifest; } args;
 
           # The name this configuration holds: the attribute its parent
-          # declares it under, or, at a caisson top, the name the composition
+          # declares it under, or, for a top configuration, the name the composition
           # declares on mkLib.
           name = manifest.name or null;
 
@@ -147,8 +147,8 @@
           # module evaluation because moduleLocation is consumed before
           # that evaluation exists.
           # flake-parts' `inputs` are the dependencies the manifest of
-          # the configuration records: the dependencies of the caisson
-          # top, with those that this configuration or a configuration
+          # the configuration records: the dependencies of the top
+          # configuration, with those that this configuration or a configuration
           # it is nested in adds (`dependencies`), and `self`,
           # added below.
           callArgs =
@@ -162,7 +162,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.flake-parts.mkConfigurationWithEcosystemArgs";
+            context = "caisson.flake-parts";
           } { inherit lib; } args;
 
           # The package set `perSystem` runs on, its `pkgs`: the package
@@ -181,7 +181,7 @@
                 { system, lib, ... }:
                 let
                   messages = {
-                    context = "lib.caisson.flake-parts.mkConfiguration";
+                    context = "caisson.flake-parts";
                     what = "the flake for ${system}";
                   };
                   anyBuilt = builtins.any (packageConfig: packageConfig.children.nixpkgs ? ${system}) (
@@ -219,7 +219,7 @@
             ++ compositionModules;
           };
 
-          # flake-parts reads the flake's `self` from `inputs.self`, and
+          # flake-parts takes the flake's `self` from `inputs.self`, and
           # its modules take `self` and `self'` as arguments. The
           # integration ties that knot the way Nix does for a flake:
           # `self` is the outputs of the evaluation result with the root's source
@@ -232,8 +232,8 @@
           given = callArgs.inputs or { };
           root = manifest.root or null;
           # The root's source-info fields that name something: a flake's
-          # `self` carries only the fields its source tree has, so a reader of
-          # `self.rev or …` sees a dirty source tree as Nix hands it over.
+          # `self` carries only the fields its source tree has, so an expression
+          # `self.rev or …` gets a dirty source tree as Nix hands it over.
           # The source information is the fields of the root, less
           # `path`, the location of the tree, and `dirty`, which a
           # flake's `self` does not carry: a dirty flake's `self` has
@@ -259,7 +259,7 @@
               outPath =
                 if root == null then
                   throw ''
-                    caisson.flake-parts.mkConfiguration: `self.outPath` was read, but the
+                    caisson.flake-parts: `self.outPath` was forced, but the
                     composition names no root. Pass `root` to mkLib
                     (`root = caisson.lib.caisson.roots.flake inputs ./.;` in a flake).
                   ''
@@ -305,7 +305,7 @@
           outputs = {
             flake = outputs;
             # The names of the packages of the `packages` output, by
-            # system, read from the evaluation that does not check the
+            # system, taken from the evaluation that does not check the
             # definitions (`deferOptionCheck`), which name the default
             # checks of the configuration.
             packageNames = builtins.mapAttrs (_: builtins.attrNames) (
@@ -313,7 +313,7 @@
             );
           };
           # The checks the flake declares for each system of its
-          # `systems`, as the core module of the flake class reads them
+          # `systems`, as the core module of the flake class takes them
           # under `perSystem` (modules/flake/core/perSystem.nix).
           checkDeclarations = lib.genAttrs deferred.config.systems (
             system: deferred.config.allSystems.${system}.caisson.checkDeclarations
@@ -322,60 +322,242 @@
 
       configuration =
         args:
-        final.caisson.integrations.mkModuleConfiguration (
-          {
-            selection = {
-              class = "flake";
-              inherit args;
-            };
-            type = "flake-parts";
-            defaultPkgs = args.defaultPkgs or null;
-            # A flake-parts configuration checks that each package of its
-            # `packages` output builds, for each system: the check of the
-            # package `foo` is `foo-package`. `nix flake check` evaluates
-            # the packages of a flake and builds none of them, so a
-            # package that is published and never built is checked here.
-            checks =
-              { outputs, system, ... }:
-              builtins.listToAttrs (
-                builtins.map (name: {
-                  name = "${name}-package";
-                  value = {
-                    derivation = outputs.flake.packages.${system}.${name};
-                    category = "build";
-                    description = "the package `${name}` of the flake builds";
-                  };
-                }) (outputs.packageNames.${system} or [ ])
-              );
-            evaluate = evaluate args;
-          }
-          # Passed only where the configuration is given them, since the
-          # argument being present decides the fields of the manifest.
-          // (if args ? dependencies then { inherit (args) dependencies; } else { })
-        );
+        final.caisson.integrations.mkModuleConfiguration {
+          selection = {
+            class = "flake";
+            inherit args;
+          };
+          type = "flake-parts";
+          defaultPkgs = args.defaultPkgs or null;
+          # A flake-parts configuration checks that each package of its
+          # `packages` output builds, for each system: the check of the
+          # package `foo` is `foo-package`. `nix flake check` evaluates
+          # the packages of a flake and builds none of them, so a
+          # package that is published and never built is checked here.
+          checks =
+            { outputs, system, ... }:
+            builtins.listToAttrs (
+              builtins.map (name: {
+                name = "${name}-package";
+                value = {
+                  derivation = outputs.flake.packages.${system}.${name};
+                  category = "build";
+                  description = "the package `${name}` of the flake builds";
+                };
+              }) (outputs.packageNames.${system} or [ ])
+            );
+          evaluate = evaluate args;
+          dependencies = args.dependencies or null;
+        };
 
       integration = final.caisson.integrations.mkIntegration {
         name = "flake-parts";
         class = "flake";
         # What a flake returns from `outputs`, and what a flakeless
-        # caisson top that keeps flake-parts returns from `default.nix`:
-        # the flake outputs of the configuration, finalized as a caisson
-        # top is, under the
+        # top configuration that keeps flake-parts returns from `default.nix`:
+        # the flake outputs of the configuration, finalized as a top
+        # configuration is, under the
         # name the composition declares on mkLib.
         top = manifest: manifest.outputs.flake;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.children.flake-parts.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top. What the
-        # evaluator takes beyond these arguments comes from the
-        # manifest: the flake's `inputs` (`self` among them) and its
-        # `moduleLocation`, the name of the configuration.
+        /**
+          Builds a flake-parts configuration, which evaluates flake-parts
+          modules into flake outputs. A flake's top configuration is usually a
+          flake-parts configuration.
+
+          `mkConfiguration` returns a configuration, called with
+          `{ name, parent }`, built with
+          [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration).
+          A parent that declares it under
+          `caisson.children.flake-parts.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a top configuration. The
+          evaluator call is `evalFlakeModule` from flake-parts, over the
+          library that the current evaluation runs on.
+
+          The configuration manifest contains:
+
+          - `value`, the evaluation result (`config`, `options`);
+          - `outputs.flake`, what `mkFlake` from flake-parts returns
+            from it;
+          - `outputs.exports`, which is `caisson.exports`;
+          - `children`, the child configurations.
+
+          When `configModule` is null, the config module is the
+          configuration registered under the configuration name,
+          `lib.caisson.configs.flake-parts.<name>`. A configuration with
+          nothing registered under its name is refused. A top configuration
+          whose `mkLib` call passes no `name` is not refused when nothing
+          is registered for the integration, and has no config module.
+
+          The flake-parts `inputs` are the pinned `dependencies` from the
+          manifest. The integration builds `self` as Nix does for a
+          flake. `self` is the evaluation outputs, with the root's source
+          info beside them, and with the dependencies as `self.inputs`.
+          The source info is the root's fields less `path`, `dirty`, and
+          every field that is null. So `self` and `self.sourceInfo`
+          contain the source-info names that Nix gives the same flake's
+          `self`. A composition with no root has no source tree, so its
+          `self` has no source info. Reading that `self.outPath` is
+          refused. The flake-parts `inputs` contain `self`, and
+          `self.inputs` does not. So flake-parts modules receive `self`,
+          `self'`, and `inputs` as they would under Nix flake evaluation.
+          The configuration name sets `moduleLocation`, so the module
+          system deduplicates an exported module across revisions.
+
+          `moduleImports` selects from the `flake` class in
+          `lib.caisson.modules`, the registry that each integration
+          selects from. So a module can be selected whether it was
+          registered locally, added by an overlay, or came from a listed
+          project. flake-parts itself resolves as each ecosystem does:
+          from `ecosystemSrc`, from the source that
+          `defaultEcosystemSrc dependencies` returns for `flake-parts`,
+          or from the pinned source named `flake-parts`. It is
+          instantiated over the composed library.
+
+          A flake-parts configuration declares its checks for each system
+          in its `systems`, under `perSystem`. Each entry in `checks`
+          there is a check in the `build` category, such as
+          `checks.treefmt` from treefmt-nix. `caisson.checks` declares
+          more checks and annotates the others, as in any configuration.
+          The integration adds a default check for each package in the
+          `packages` output. The check for the package `hello` is
+          `hello-package`, in the `build` category, and it builds the
+          package. `nix flake check` evaluates the flake packages and
+          builds none of them. This check builds them. An entry in
+          `checks` under such a check name is refused, and so is a
+          `caisson.checks` entry with a `derivation`. The refusal comes
+          when the checks are forced. The error names the entry and where
+          it is defined. It also names the package whose check has that
+          name. Give the entry another name.
+          `caisson.checks.hello-package` without a `derivation` annotates
+          the check for the package `hello`, and
+          `caisson.checks.hello-package.enable = false` turns it off.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's top-level module. When it is null,
+            the configuration registered under the configuration name.
+            A configuration with nothing registered under its name is
+            refused. A top configuration whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none. Further
+            modules of the class come from `moduleImports`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : The package set that `perSystem` runs on, its `pkgs`: a
+            function that receives the package sets available for each
+            system, by package config name, and returns the set to run
+            on. A configuration nested in the flake runs on it unless it
+            or a configuration between them selects another. When it is
+            null, the selection of the nearest configuration above
+            applies, and the package set named `default` where none
+            above selects.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : The flake-parts flake or source tree: a function of the
+            dependencies passed to `mkLib` that returns it, such as
+            `dependencies: dependencies.flake-parts`. When it is null,
+            the source resolves from the composition, as
+            [Ecosystem sources](../concepts/ecosystem-sources.md)
+            describes.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `flake` class in
+            `lib.caisson.modules`, a function of the library that the
+            configuration is evaluated with. It replaces the class's
+            default selection, which is every entry named `default`
+            followed by what the configurations above added.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : A selection added to that selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the class's default
+            selection, matched by registry key, such as
+            `lib: [ lib.caisson.modules.flake.<name> ]`. A module that
+            the default does not contain is not an error. It removes
+            nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing from
+            `tags`.
+
+          `dependencies` (Null | AttrSet; default `null`)
+
+          : Pins added to the parent's pins, as a pin reader returns
+            them, such as
+            `lib.caisson.pins.flake-compat lib.caisson.evalDataDirs.flake-pins.dev-dependencies`.
+            The flake-parts `inputs` contain both. So do the dependencies
+            that the configurations nested in it resolve their ecosystem
+            sources from. A name that the parent already pins keeps the
+            parent's pin, and the manifest records the added pin under
+            `shadowedDependencies.<name>`. A configuration that contains a
+            flake's checks declares here the pins that only its checks
+            need, so the top configuration's pins do not include them. The
+            top configuration refuses a `dependencies` that is not null,
+            because its pins are those passed to `mkLib` (see
+            [Nested configurations](../concepts/nested-configurations.md)).
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              dependencies? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+
+          # Examples
+
+          ```nix
+          {
+            caisson.children.flake-parts.checks =
+              lib.caisson.flake-parts.mkConfiguration {
+                dependencies =
+                  lib.caisson.pins.flake-compat
+                    lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
+              };
+          }
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.flake-parts.<name>`), if any. Further
+            # (`lib.caisson.configs.flake-parts.<name>`). A configuration
+            # with nothing registered under its name is refused. A
+            # top configuration whose `mkLib` call passes no `name` is not
+            # refused when nothing is registered for the integration,
+            # and has no config module. Pass `configModule = { };` for
+            # none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
@@ -388,8 +570,10 @@
             # the nearest configuration above, and the set named
             # `default` where none above selects.
             defaultPkgs ? null,
-            # The flake-parts source; resolved from the composition's
-            # declarations when absent.
+            # The flake-parts flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.flake-parts`. When absent,
+            # resolved from the composition's declarations.
             ecosystemSrc ? null,
             # The selection over the flake class of the registry. It
             # replaces the default of the class, which is every entry
@@ -398,15 +582,27 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the flake class, matched by registry key: a function of
+            # the configuration's lib,
+            # `lib: [ lib.caisson.modules.flake.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
             # Pinned dependencies added to those of the parent
             # configuration, as a pin reader returns them:
             #
-            #   inherit
-            #     (lib.caisson.pins.flake-compat
-            #       lib.caisson.evalDataDirs.flake-pins.dev-dependencies
-            #     )
-            #     dependencies
-            #     ;
+            #   dependencies =
+            #     lib.caisson.pins.flake-compat
+            #       lib.caisson.evalDataDirs.flake-pins.dev-dependencies;
             #
             # The flake's `inputs` are then both, for this configuration
             # and the configurations nested in it, and every integration
@@ -416,16 +612,89 @@
             # manifest records the added dependency of that name as
             # shadowed. A configuration that holds the checks of a flake
             # declares the pins only its checks need here, so the pin
-            # file of the caisson top, which every flake that uses the
-            # caisson top locks, does not hold them. Refused at the
-            # caisson top, whose dependencies are passed to mkLib.
+            # file of the top configuration, which every flake that uses the
+            # top configuration locks, does not hold them. A top configuration
+            # refuses it unless it is null, since mkLib takes the
+            # dependencies of a top configuration.
             dependencies ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special argument caisson supplies,
-        # `lib`, which it may not name.
+        /**
+          The variant of
+          [`mkConfiguration`](lib.md#lib.caisson.flake-parts.mkConfiguration)
+          that also takes `ecosystemArgs`, the arguments of the
+          `evalFlakeModule` call merged over the composed call last. Its
+          `specialArgs` are merged with the special argument that caisson
+          supplies, `lib`. A special argument named `lib` is refused.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `dependencies` (Null | AttrSet; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : Merged over the composed `evalFlakeModule` call, last.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              dependencies? :: Null | AttrSet;
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -433,6 +702,10 @@
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             dependencies ? null,
             ecosystemArgs ? null,
           }@args:
@@ -443,12 +716,20 @@
     {
 
       caisson = (prev.caisson or { }) // {
-        flake-parts = ((prev.caisson or { }).flake-parts or { }) // integration.namespace;
+        flake-parts =
+          let
+            prevNs = (prev.caisson or { }).flake-parts or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
 
       # The flake-parts library copied into the composed library,
       # from the composition's declared flake-parts; forced only when
-      # read.
+      # used.
       flake-parts = (prev.flake-parts or { }) // flakePartsDefault.lib;
 
     };

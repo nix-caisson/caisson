@@ -12,7 +12,7 @@
 # other NixOS configurations by their output `runner`. A guest belongs
 # to the host when no other NixOS configuration is between the guest and
 # the host (`lib.caisson.integrations.belongsHere`), so a guest nested in
-# another guest belongs to that other guest. Each guest is read from
+# another guest belongs to that other guest. Each guest is taken from
 # the configurations the host exports, so the host's
 # `caisson.exported.<integration>` selectors decide which guests it
 # runs. A guest is named in `microvm.vms` after its attribute name in
@@ -30,7 +30,7 @@
 # into the units `microvm@<guest>.service` and the working directories
 # of the guests under `microvm.stateDir`.
 #
-# The module reads the guests in the full evaluation of the host. The
+# The module takes the guests from the full evaluation of the host. The
 # guests get the result of the childless evaluation of the host, and
 # there the host has no guests.
 #
@@ -40,8 +40,8 @@
 # caisson-microvm configuration, or the `microvmSrc` of a guest of the
 # microvm integration. The host refuses a guest whose source differs
 # from the host module's source, so a guest's guest module and the host
-# module come from the same microvm.nix. The host's imports cannot read
-# the guests, because the guests are read from the evaluation that those
+# module come from the same microvm.nix. The host's imports cannot use
+# the guests, because the guests are taken from the evaluation that those
 # imports are part of.
 { ... }:
 {
@@ -181,8 +181,8 @@ in
       builtins.map (name: {
         assertion = config.microvm.vms.${name}.config == null && config.microvm.vms.${name}.flake == null;
         message = ''
-          The guest `${name}` of this host is a configuration nested in this host, and
-          caisson's `microvm-host` NixOS module gives microvm.nix its evaluation result as
+          ${context}: the guest `${name}` of this host is a configuration nested in
+          this host, and the module gives microvm.nix its evaluation result as
           `microvm.vms.${name}.evaluatedConfig`. Leave `microvm.vms.${name}.config`
           and `microvm.vms.${name}.flake` unset.
         '';
@@ -190,8 +190,8 @@ in
       ++ builtins.map (name: {
         assertion = toString guests.${name}.src == toString src;
         message = ''
-          The guest `${name}` of this host runs on the microvm.nix source
-          `${toString guests.${name}.src}`, and ${context} imports microvm.nix's
+          ${context}: the guest `${name}` of this host runs on the microvm.nix source
+          `${toString guests.${name}.src}`, and the module imports microvm.nix's
           host module from `${toString src}`, the source the composition declares or
           pins under the name `microvm`. Give the guest that source, or return the
           guest's source as `microvm` from the `defaultEcosystemSrc` function of the

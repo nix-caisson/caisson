@@ -39,7 +39,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.kubenix.mkConfiguration";
+      context = "caisson.kubenix";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -132,7 +132,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.kubenix.mkConfigurationWithEcosystemArgs";
+                inherit context;
               }
               {
                 inherit pkgs;
@@ -179,7 +179,7 @@
           modules = moduleList;
           outputs.result =
             value.config.kubernetes.result
-              or (throw "${what} has no `kubernetes.result`; it imports kubenix's `k8s` module from `kubenix.modules.k8s` to have one.");
+              or (throw "${context}: ${what} has no `kubernetes.result`; it imports kubenix's `k8s` module from `kubenix.modules.k8s` to have one.");
         };
 
       # A kubenix configuration is published as
@@ -224,25 +224,118 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "kubenix";
         class = "kubenix";
-        # A kubenix configuration that is a caisson top, as a tool reads it: the
+        # A kubenix configuration that is the top configuration, as a tool uses it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
         top = final.caisson.integrations.topValue;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.kubenix.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top.
+        /**
+          Builds a kubenix configuration, Kubernetes resources written
+          as modules of the `kubenix` class.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.kubenix.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a top configuration.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's module. When null, the configuration
+            registered under its name in `configs/kubenix`. A
+            configuration with nothing registered under its name is
+            refused. A top configuration whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The kubenix flake or source tree, as a function of the
+            dependencies passed to `mkLib`, such as
+            `dependencies: dependencies.kubenix`. When null, it is
+            resolved from the composition under the name `kubenix`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the configuration: a function
+            that receives the package sets available where it is
+            declared, by package config name, each for the system the
+            configuration is evaluated for, and returns the set to run
+            on. When null, the selection of the nearest configuration
+            above applies, and the package set named `default` where
+            none above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from `lib.caisson.modules.kubenix`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.kubenix.<name> ]`. A module
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.kubenix.<name>`), if any. Further
+            # (`lib.caisson.configs.kubenix.<name>`). A configuration
+            # with nothing registered under its name is refused. A
+            # top configuration whose `mkLib` call passes no `name` is not
+            # refused when nothing is registered for the integration,
+            # and has no config module. Pass `configModule = { };` for
+            # none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # The kubenix flake or source tree; resolved from the
-            # composition's declarations when absent.
+            # The kubenix flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.kubenix`. When absent,
+            # resolved from the composition's declarations.
             ecosystemSrc ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is
@@ -258,12 +351,94 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the kubenix class, matched by registry key: a function of
+            # the configuration's lib,
+            # `lib: [ lib.caisson.modules.kubenix.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special arguments caisson supplies,
-        # which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.kubenix.mkConfiguration)
+          with `ecosystemArgs`, which is merged over the evaluator call
+          last. Its `specialArgs` join the special arguments that
+          caisson supplies and may not reuse their names.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the evaluator call, merged over the call
+            that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -271,6 +446,10 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
@@ -278,7 +457,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        kubenix = ((prev.caisson or { }).kubenix or { }) // integration.namespace;
+        kubenix =
+          let
+            prevNs = (prev.caisson or { }).kubenix or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

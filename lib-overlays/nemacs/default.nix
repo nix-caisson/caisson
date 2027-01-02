@@ -24,7 +24,7 @@
 # `activate` of the profile described next on its own, which checks for
 # drift against the configurations above, and `profile` says where that
 # profile is. nemacs defines no flake output, so caisson publishes the
-# configuration under no other output attribute set. A caisson top is
+# configuration under no other output attribute set. A top configuration is
 # the evaluated configuration with the same `activationPackage` and
 # `profile`.
 #
@@ -57,7 +57,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nemacs.mkConfiguration";
+      context = "caisson.nemacs";
 
       evaluate =
         args:
@@ -139,7 +139,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.nemacs.mkConfigurationWithEcosystemArgs";
+            context = "caisson.nemacs";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
@@ -221,20 +221,104 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nemacs";
         class = "nemacs";
-        # A nemacs configuration that is a caisson top, as a tool reads
+        # A nemacs configuration that is the top configuration, as a tool uses
         # it: the evaluation result, or the evaluation results by system
         # where the composition declares several systems.
         top = final.caisson.integrations.profileTopValue;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.nemacs.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top.
+        /**
+          Builds a nemacs configuration, an Emacs written as modules of
+          the `nemacs` class.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.nemacs.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a top configuration. The
+          integration resolves no ecosystem source.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's module. When null, the configuration
+            registered under its name in `configs/nemacs`. A
+            configuration with nothing registered under its name is
+            refused. A top configuration whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the configuration: a function
+            that receives the package sets available where it is
+            declared, by package config name, each for the system the
+            configuration is evaluated for, and returns the set to run
+            on. When null, the selection of the nearest configuration
+            above applies, and the package set named `default` where
+            none above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from `lib.caisson.modules.nemacs`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.nemacs.<name> ]`. A module
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.nemacs.<name>`), if any. Further
+            # (`lib.caisson.configs.nemacs.<name>`). A configuration
+            # with nothing registered under its name is refused. A
+            # top configuration whose `mkLib` call passes no `name` is not
+            # refused when nothing is registered for the integration,
+            # and has no config module. Pass `configModule = { };` for
+            # none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
@@ -252,18 +336,100 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the nemacs class, matched by registry key: a function of
+            # the configuration's lib,
+            # `lib: [ lib.caisson.modules.nemacs.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments, and `ecosystemArgs`: arguments for the
-        # evaluator, merged over the composed call last. Its
-        # `specialArgs` join the special argument caisson supplies,
-        # `lib`, which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.nemacs.mkConfiguration)
+          with `ecosystemArgs`, the arguments of the evaluator call,
+          which is merged over the composed call last. Its
+          `specialArgs` join the special argument that caisson
+          supplies, `lib`, and may not use the name `lib`.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the evaluator call, merged over the call
+            that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
@@ -271,7 +437,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nemacs = ((prev.caisson or { }).nemacs or { }) // integration.namespace;
+        nemacs =
+          let
+            prevNs = (prev.caisson or { }).nemacs or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

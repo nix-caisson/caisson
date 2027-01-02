@@ -36,7 +36,7 @@
 # profile. home-manager's nix-darwin module passes `--driver-version 1`,
 # which leaves the profile alone.
 #
-# The module reads the home-manager configurations from the result of
+# The module takes the home-manager configurations from the result of
 # the full evaluation of the nix-darwin configuration, so in the
 # childless evaluation it defines nothing.
 { closure-lib, ... }:
@@ -48,6 +48,8 @@
 }:
 let
   inherit (lib.caisson) evalManifest;
+
+  context = "caisson's `home-manager-activation` nix-darwin module";
 
   # True for an entry this nix-darwin configuration activates. `entry.path` is the path
   # from this nix-darwin configuration to the configuration of the entry, a
@@ -111,7 +113,7 @@ let
   '';
 in
 {
-  # The module reads `config.caisson.exports.configurations`. The core
+  # The module uses `config.caisson.exports.configurations`. The core
   # module declares that option.
   imports = [ closure-lib.caisson.modules.darwin.core ];
 
@@ -120,7 +122,7 @@ in
       {
         assertion = withoutAccount == [ ];
         message = ''
-          caisson: this nix-darwin configuration has a home-manager configuration whose user has no account in `users.users`.
+          ${context}: this nix-darwin configuration has a home-manager configuration whose user has no account in `users.users`.
           ${lib.concatMapStringsSep "\n" (
             homeManagerConfiguration:
             "  the home-manager configuration `${homeManagerConfiguration.name}` is for the user `${homeManagerConfiguration.username}`"
@@ -131,7 +133,7 @@ in
       {
         assertion = withoutHomeDirectory == [ ];
         message = ''
-          caisson: this nix-darwin configuration has a home-manager configuration whose user's account sets no home directory.
+          ${context}: this nix-darwin configuration has a home-manager configuration whose user's account sets no home directory.
           ${lib.concatMapStringsSep "\n" (
             homeManagerConfiguration:
             "  the home-manager configuration `${homeManagerConfiguration.name}` is for the user `${homeManagerConfiguration.username}`"
@@ -141,7 +143,7 @@ in
       }
       {
         assertion = repeated == [ ];
-        message = "caisson: this nix-darwin configuration activates more than one home-manager configuration for ${lib.concatStringsSep ", " repeated}.";
+        message = "${context}: this nix-darwin configuration activates more than one home-manager configuration for ${lib.concatStringsSep ", " repeated}.";
       }
     ];
 

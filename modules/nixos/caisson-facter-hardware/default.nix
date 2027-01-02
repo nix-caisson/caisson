@@ -17,7 +17,7 @@
 # configuration. A NixOS configuration that passes `moduleImports`
 # selects its modules itself, and then it lists this module itself. A
 # module of the NixOS configuration that needs more of its hardware
-# reads it through `lib.caisson-core.evalManifest.nearest.caisson-facter`.
+# gets it through `lib.caisson-core.evalManifest.nearest.caisson-facter`.
 { ... }:
 { lib, ... }:
 let

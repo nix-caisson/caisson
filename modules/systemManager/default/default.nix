@@ -10,9 +10,10 @@
 # caisson's `default` NixOS
 # module does for a NixOS configuration:
 #
-# - `./caisson/forChildren.nix` gives each home-manager configuration
-#   the home-manager module `nixos-parent` and each hjem
-#   configuration the hjem module `nixos-parent`, which set
+# - `./caisson/forDirectChildren.nix` gives each home-manager
+#   configuration declared in it the home-manager module
+#   `nixos-parent` and each hjem configuration declared in it the hjem
+#   module `nixos-parent`, which set
 #   the options that come from the account of the user that the
 #   system-manager configuration declares.
 # - The registered modules `home-manager-activation` and
@@ -28,7 +29,7 @@
 #   system-manager configuration applied, for the configurations
 #   nested in the system-manager configuration to check for drift.
 #
-# The parts read options of caisson's core module. The core module
+# The parts use options of caisson's core module. The core module
 # leaves its options out when the library of the configuration is not a
 # caisson composition, so the parts are left out in the same case.
 { closure-lib, mkModule, ... }:

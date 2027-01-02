@@ -12,7 +12,7 @@
 # the configurations the resource deploys.
 #
 # The nixops4-nixos source is the source the composition declares or pins
-# under the name `nixops4-nixos`, read from the library of the
+# under the name `nixops4-nixos`, taken from the library of the
 # evaluation.
 { ... }:
 { lib, ... }:

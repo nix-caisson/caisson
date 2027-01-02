@@ -10,26 +10,31 @@
 # own `evalModules` over hjem's user module, `modules/common/user.nix`,
 # with the arguments hjem's OS modules give it: hjem's library as
 # `hjem-lib`, the user's name as `name`, the package set as `pkgs`, and
-# the evaluated options of the NixOS, nix-darwin or system-manager
-# configuration above it, if any, as `osConfig`. The user's name is the
+# the `config` of the NixOS, nix-darwin, or system-manager
+# configuration above it, if any, as `osConfig`, with its `options` as
+# `osOptions`. The user's name is the
 # attribute name of the configuration (`alice` for
 # `caisson.children.hjem.alice`), unless a module of the
 # configuration sets `user`.
 #
-# The outputs are what hjem's tools read: `manifest`, the version 3
+# The outputs are what hjem's tools use: `manifest`, the version 3
 # manifest of the user's files as hjem's OS modules write it,
 # `manifestFile`, that manifest as a JSON file checked against hjem's
 # schema, and `packages`. The configuration is published as
 # `hjemConfigurations.<name>` with `manifest` and `packages`, which
-# `hjem standalone switch --flake` reads. A failed assertion of the
-# user fails every output.
+# `hjem standalone switch --flake` evaluates. A failed assertion of the
+# user fails `manifest`, `manifestFile`, `packages`, and the
+# activations built from them.
 #
 # `standaloneActivationPackage` activates the configuration on its own.
 # Its `activate` checks for drift against the configurations above it
-# (`lib.caisson.integrations.driftCheckOf`), runs
-# `hjem standalone switch` with the manifest and the packages, and then
-# activates the profiles nested in the configuration. It is published as
-# `caisson.activationPackage` beside `manifest` and `packages`.
+# (`lib.caisson.integrations.driftCheckOf`), then runs
+# `hjem standalone switch` with the manifest and the packages. When a
+# configuration above the hjem configuration has an activation, it then
+# activates the profiles nested in the hjem configuration. Otherwise the
+# units that the hjem module `profile-activation` adds activate them. It
+# is published as `caisson.activationPackage` beside `manifest` and
+# `packages`.
 # `hjem standalone switch --flake` run directly checks for no drift:
 # hjem's manifest is a list of files, and the CLI runs no step that the
 # configuration could add.
@@ -57,7 +62,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.hjem.mkConfiguration";
+      context = "caisson.hjem";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -76,9 +81,28 @@
         ];
       };
 
-      # The manifest of an evaluated user, as hjem's OS modules write
-      # it: version 3, with an entry for every enabled file of the
-      # user's file sets.
+      /**
+        An evaluated hjem user's manifest, as hjem's OS modules write
+        it: version 3, with an entry for every enabled file in the
+        user's file sets (`files` and the `xdg` cache, config, data, and
+        state files).
+
+        # Inputs
+
+        `hjemLib`
+
+        : The hjem library, which provides `fileToJson`.
+
+        `config`
+
+        : The user module's evaluated `config`.
+
+        # Type
+
+        ```
+        manifestOf :: AttrSet -> AttrSet -> { version :: Int; files :: [AttrSet]; }
+        ```
+      */
       manifestOf =
         hjemLib: config:
         let
@@ -201,7 +225,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.hjem.mkConfigurationWithEcosystemArgs";
+                context = "caisson.hjem";
               }
               (
                 {
@@ -241,7 +265,7 @@
               // selection.ecosystemArgsBeside { } args
             );
           evaluation = evaluationOf moduleList;
-          # The evaluation caisson reads the nested configurations, the
+          # The evaluation caisson takes the nested configurations, the
           # exports and the checks from, whose module list needs no
           # package set (`deferOptionCheckBeside`).
           unchecked = evaluationOf (
@@ -251,8 +275,9 @@
           );
           inherit (value) config;
 
-          # Every output fails with the messages of the user's failed
-          # assertions, and carries its warnings.
+          # `manifest` and `packages`, and every output built from them,
+          # fail with the messages of the user's failed assertions, and
+          # carry its warnings.
           failed = builtins.map (assertion: assertion.message) (
             builtins.filter (assertion: !assertion.assertion) config.assertions
           );
@@ -381,19 +406,22 @@
 
       # A hjem configuration is published as
       # `hjemConfigurations.<name>`, with `manifest` and `packages`,
-      # which is what `hjem standalone switch --flake` reads, and with
+      # which is what `hjem standalone switch --flake` evaluates, and with
       # the standalone activation of the hjem configuration as
       # `caisson.activationPackage`. Its `activate` checks for drift
       # against the configurations above, then runs
-      # `hjem standalone switch` with the same manifest and packages, then
-      # activates the profiles nested in the hjem configuration.
+      # `hjem standalone switch` with the same manifest and packages. When a
+      # configuration above the hjem configuration has an activation, it
+      # then activates the profiles nested in the hjem configuration.
+      # Otherwise the units that the hjem module `profile-activation` adds
+      # activate them.
       # `hjem standalone switch --flake` run directly checks for no
       # drift and activates no profile.
       #
       # hjem's CLI serializes the whole value with `nix eval --json`, and
       # builds what the result refers to. An attribute set with `outPath`
       # is serialized as that string, so the activation stays out of
-      # what the CLI reads and builds.
+      # what the CLI evaluates and builds.
       exportsTo = {
         upstream.attrset = "hjemConfigurations";
         value = manifest: {
@@ -406,10 +434,10 @@
       };
 
       # What a reader of a file gets from a hjem configuration that is
-      # a caisson top: `manifest` and `packages`, which `hjem standalone switch
+      # a top configuration: `manifest` and `packages`, which `hjem standalone switch
       # --config` reads, and under `caisson` the manifest of the
       # configuration and its standalone activation, out of what the CLI
-      # reads, as for `exportsTo`.
+      # evaluates, as for `exportsTo`.
       topOf = manifest: {
         inherit (manifest.outputs) manifest packages;
         caisson = {
@@ -419,7 +447,7 @@
         };
       };
 
-      # A caisson top evaluated for a single system returns `topOf` that
+      # A top configuration evaluated for a single system returns `topOf` that
       # evaluation result; for several, `topOf` each evaluation result,
       # by system.
       top =
@@ -483,21 +511,136 @@
         name = "hjem";
         class = "hjem";
         inherit top;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.hjem.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top.
+        /**
+          Builds a hjem configuration, which describes the files and
+          packages for a single user, written with the hjem user module's
+          options.
+
+          `mkConfiguration` returns a configuration, called with
+          `{ name, parent }`. A parent that declares it under
+          `caisson.children.hjem.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a top configuration. When
+          `configModule` is null, the config module is the configuration
+          registered under the configuration name,
+          `lib.caisson.configs.hjem.<name>`. A configuration with nothing
+          registered under its name is refused. A top configuration whose
+          `mkLib` call passes no `name` is not refused when nothing is
+          registered for the integration, and has no config module.
+
+          A hjem configuration is evaluated per system, once for each
+          system that its parent evaluates its children for. It runs on
+          the package set selected for it: `defaultPkgs`, else what the
+          nearest configuration above selected, else the package set
+          named `default`. `user` defaults to its attribute name.
+          `clobberFiles` defaults to false, as in the hjem NixOS module.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's top-level module. When it is null,
+            the configuration registered under the configuration name.
+            A configuration with nothing registered under its name is
+            refused. A top configuration whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none. Further
+            modules of the class come from `moduleImports`.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : The hjem flake or source tree: a function of the dependencies
+            passed to `mkLib` that returns it, such as
+            `dependencies: dependencies.hjem`. When it is null, the
+            source resolves from the composition under the name `hjem`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : The package set that the configuration runs on: a function
+            that receives the package sets available for its system, by
+            package config name, and returns the set to run on. When it
+            is null, the selection that the nearest configuration above
+            makes applies, and the package set named `default` where none
+            above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `hjem` class in
+            `lib.caisson.modules`, a function of the library that the
+            configuration is evaluated with. It replaces the class's
+            default selection, which is every entry named `default`
+            followed by what the configurations above added.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : A selection added to that selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the class's default
+            selection, matched by registry key, such as
+            `lib: [ lib.caisson.modules.hjem.<name> ]`. A module that the
+            default does not contain is not an error. It removes nothing
+            from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing from
+            `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+
+          # Examples
+
+          ```nix
+          {
+            caisson.children.hjem.alice = lib.caisson.hjem.mkConfiguration { };
+          }
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.hjem.<name>`), if any. Further
+            # (`lib.caisson.configs.hjem.<name>`). A configuration
+            # with nothing registered under its name is refused. A
+            # top configuration whose `mkLib` call passes no `name` is not
+            # refused when nothing is registered for the integration,
+            # and has no config module. Pass `configModule = { };` for
+            # none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # The hjem flake or source tree; resolved from the
-            # composition's declarations when absent.
+            # The hjem flake or source tree: a function of the
+            # dependencies passed to mkLib that returns it,
+            # `dependencies: dependencies.hjem`. When absent, resolved
+            # from the composition's declarations.
             ecosystemSrc ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is
@@ -513,12 +656,98 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the hjem class, matched by registry key: a function of the
+            # configuration's lib,
+            # `lib: [ lib.caisson.modules.hjem.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special arguments caisson supplies,
-        # which it may not name.
+        /**
+          The variant of
+          [`mkConfiguration`](lib.md#lib.caisson.hjem.mkConfiguration)
+          that also takes `ecosystemArgs`, the `evalModules` call's
+          arguments, merged over the composed call last (`modules`). Its
+          `specialArgs` join the special arguments that caisson supplies.
+          Those are `lib`, `pkgs`, and `hjem-lib`; the user `name` when
+          there is one; `osConfig` and `osOptions` inside a system
+          configuration; and `utils` inside a NixOS or system-manager
+          configuration whose module arguments include it. A special
+          argument with one of those names is refused.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> Source); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : Merged over the composed `evalModules` call, last.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> Source);
+              defaultPkgs? :: Null | (AttrSet -> Pkgs);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -526,19 +755,29 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
         extra = {
-          # The manifest of an evaluated user, from hjem's library and
-          # the user's `config`.
           inherit manifestOf;
         };
       };
     in
     {
       caisson = (prev.caisson or { }) // {
-        hjem = ((prev.caisson or { }).hjem or { }) // integration.namespace;
+        hjem =
+          let
+            prevNs = (prev.caisson or { }).hjem or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

@@ -182,7 +182,7 @@ let
   # nothing replaces it. npins' generated default.nix reads a local path
   # from the environment variable NPINS_OVERRIDE_<name>, each byte of
   # the name that is not an ASCII letter or digit written as `_`, and
-  # traces the replacement when `outPath` is read. An absolute value is
+  # traces the replacement when `outPath` is forced. An absolute value is
   # that path; any other value is relative to the directory in PWD.
   # `outPath` is a path, not copied to the store, and the pin is not
   # fetched. `builtins.getEnv` gives "" in a pure evaluation, so a pure

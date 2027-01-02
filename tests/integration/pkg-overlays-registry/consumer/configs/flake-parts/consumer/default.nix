@@ -46,7 +46,7 @@ in
         # Exports: what the consumer registers itself, and the project
         # entries a selector names; no other producer entry.
         assert
-          builtins.attrNames self.lib.caisson-core.evalManifest.outputs.exports.pkgOverlays == [
+          builtins.attrNames self.lib.caisson.evalManifest.outputs.exports.pkgOverlays == [
             "default"
             "producer/extra"
           ];
@@ -56,7 +56,7 @@ in
             "producer/extra"
           ];
         assert builtins.attrNames self.modules.generic == [ "producer/named" ];
-        assert self.lib.caisson-core.evalManifest.outputs.exports.libOverlays == { };
+        assert self.lib.caisson.evalManifest.outputs.exports.libOverlays == { };
         pkgs.runCommand "pkg-overlays-registry-consumer" { } "touch $out";
     };
 }

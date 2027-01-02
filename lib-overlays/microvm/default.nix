@@ -58,7 +58,7 @@
       # The native integration's microvm.nix ecosystem, which a
       # configuration's `microvmSrc` selects.
       microvmEcosystem = native.ecosystem // {
-        context = "lib.caisson.microvm.mkConfiguration";
+        context = "caisson.microvm";
         argument = "microvmSrc";
       };
 
@@ -71,7 +71,7 @@
         args: given:
         let
           common = nixos.compose {
-            context = "lib.caisson.microvm.mkConfiguration";
+            context = "caisson.microvm";
             integration = "microvm";
           } given args;
           microvmSrc = final.caisson.integrations.resolveEcosystemSrc microvmEcosystem {
@@ -121,7 +121,7 @@
               file = "nixos-modules/microvm";
             })
           ];
-          # What `nixos-rebuild` reads from a NixOS configuration, the
+          # What `nixos-rebuild` builds from a NixOS configuration, the
           # runner that microvm.nix builds for the guest, and the
           # guest's microvm.nix source. The NixOS configuration that
           # runs the guest installs the runner, and refuses the guest
@@ -178,62 +178,265 @@
     {
       caisson = (prev.caisson or { }) // {
         microvm =
-          ((prev.caisson or { }).microvm or { })
-          // final.caisson.integrations.mkAltIntegration {
-            name = "microvm";
-            over = nixos;
-            # What these return is a configuration, an attribute set that
-            # holds the integration as `type` and is called as a function of
-            # `{ name, parent }` through `__functor`: the configuration that declares it under
-            # `caisson.children.nixos.<name>` finalizes it.
-            mkConfiguration =
-              {
-                # The guest's module, a module of the nixos class that sets
-                # the `microvm.*` options as microvm.nix's guest module
-                # declares them. When absent, the configuration registered
-                # under the configuration's name for this integration
-                # (`lib.caisson.configs.microvm.<name>`), if any. Further
-                # modules of the class are selected with `moduleImports`,
-                # from the registry.
-                configModule ? null,
-                # The nixpkgs source tree; resolved from the composition's
-                # declarations when absent.
-                ecosystemSrc ? null,
-                # The microvm.nix flake or source tree, as a function of the
-                # dependencies passed to mkLib (`microvmSrc = dependencies: dependencies.<name>;`);
-                # resolved from the composition's declarations under the
-                # name `microvm` when absent.
-                microvmSrc ? null,
-                # The package set the guest runs on: a function that
-                # receives the package sets available where it is
-                # declared, by package config name, and returns the set to
-                # run on. When absent, the selection of the nearest
-                # configuration above.
-                defaultPkgs ? null,
-                # The selection over the nixos class of the registry. It
-                # replaces the default of the class, which is every entry
-                # named `default` followed by what the configurations
-                # above added.
-                moduleImports ? null,
-                # A selection added to that selection, whichever it is.
-                extraModuleImports ? null,
-              }@args:
-              configuration args;
-            # The same arguments and `ecosystemArgs`, the evaluator's
-            # arguments merged over the composed call last. Its
-            # `specialArgs` join the special argument caisson supplies,
-            # `lib`, which it may not name.
-            mkConfigurationWithEcosystemArgs =
-              {
-                configModule ? null,
-                ecosystemSrc ? null,
-                microvmSrc ? null,
-                defaultPkgs ? null,
-                moduleImports ? null,
-                extraModuleImports ? null,
-                ecosystemArgs ? null,
-              }@args:
-              configuration args;
+          let
+            prevNs = (prev.caisson or { }).microvm or { };
+            integration = final.caisson.integrations.mkAltIntegration {
+              name = "microvm";
+              over = nixos;
+              /**
+                Builds a microvm.nix guest written as microvm.nix
+                users write guests: a NixOS configuration whose modules
+                set the microvm.nix guest module's `microvm.*` options.
+
+                The result is a configuration of the `nixos`
+                integration, called with `{ name, parent }`. The
+                configuration that declares it under
+                `caisson.children.nixos.<name>` finalizes it. It is
+                evaluated with `lib.caisson.nixos.compose`'s module
+                list, followed by the microvm.nix guest module.
+
+                # Inputs
+
+                Takes an attribute set with these attributes:
+
+                `configModule` (Null | Module; default `null`)
+
+                : The guest's module, a module of the `nixos` class
+                  that sets the `microvm.*` options. When null, the
+                  configuration registered under its name in
+                  `configs/microvm`. A configuration with nothing
+                  registered under its name is refused. Pass
+                  `configModule = { };` for none.
+
+                `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+                : The nixpkgs source for the guest, as a function of
+                  the dependencies passed to `mkLib`, such as
+                  `dependencies: dependencies.nixpkgs`. When null, it
+                  is resolved from the composition, as for any NixOS
+                  configuration.
+
+                `microvmSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+                : The microvm.nix flake or source tree, as a function
+                  of the dependencies passed to `mkLib`, such as
+                  `dependencies: dependencies.microvm`. When null, it
+                  is resolved from the composition under the name
+                  `microvm`. If that source is refused, the error names
+                  `microvmSrc` and `lib.caisson.microvm.mkConfiguration`.
+
+                `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+                : The package set selection for the guest: a function
+                  that receives the package sets available where it is
+                  declared, by package config name, and returns the set
+                  to run on. When null, the selection of the nearest
+                  configuration above applies.
+
+                `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : The selection from `lib.caisson.modules.nixos`, as a
+                  function of the library that the configuration is
+                  evaluated with. It replaces the default selection,
+                  which is every entry named `default` followed by what
+                  the configurations above add.
+
+                `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : Modules added to the selection, whichever it is.
+
+                `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : Registered modules removed from the default
+                  selection, matched by registry key, such as
+                  `lib: [ lib.caisson.modules.nixos.<name> ]`. A module
+                  missing from the default selection is not an error.
+                  It removes nothing from `moduleImports`.
+
+                `tags` (Null | [String]; default `null`)
+
+                : The configuration's tags, in place of its default
+                  tags.
+
+                `extraTags` (Null | [String]; default `null`)
+
+                : Tags added to the tags, whichever apply.
+
+                `excludedDefaultTags` (Null | [String]; default `null`)
+
+                : Tags removed from the default tags. It removes
+                  nothing from `tags`.
+
+                # Type
+
+                ```
+                mkConfiguration ::
+                  {
+                    configModule? :: Null | Module;
+                    ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+                    microvmSrc? :: Null | (AttrSet -> AttrSet);
+                    defaultPkgs? :: Null | (AttrSet -> AttrSet);
+                    moduleImports? :: Null | (Lib -> [Module]);
+                    extraModuleImports? :: Null | (Lib -> [Module]);
+                    excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+                    tags? :: Null | [String];
+                    extraTags? :: Null | [String];
+                    excludedDefaultTags? :: Null | [String];
+                  }
+                  -> Configuration
+                ```
+              */
+              mkConfiguration =
+                {
+                  # The guest's module, a module of the nixos class that sets
+                  # the `microvm.*` options as microvm.nix's guest module
+                  # declares them. When absent, the configuration registered
+                  # under the configuration's name for this integration
+                  # (`lib.caisson.configs.microvm.<name>`). A configuration
+                  # with nothing registered under its name is refused.
+                  # Pass `configModule = { };` for none. Further
+                  # modules of the class are selected with `moduleImports`,
+                  # from the registry.
+                  configModule ? null,
+                  # The nixpkgs source tree: a function of the dependencies
+                  # passed to mkLib that returns it, `dependencies:
+                  # dependencies.nixpkgs`. When absent, resolved from the
+                  # composition's declarations.
+                  ecosystemSrc ? null,
+                  # The microvm.nix flake or source tree: a function of the
+                  # dependencies passed to mkLib that returns it,
+                  # `dependencies: dependencies.microvm`. When absent,
+                  # resolved from the composition's declarations under the
+                  # name `microvm`.
+                  microvmSrc ? null,
+                  # The package set the guest runs on: a function that
+                  # receives the package sets available where it is
+                  # declared, by package config name, and returns the set to
+                  # run on. When absent, the selection of the nearest
+                  # configuration above.
+                  defaultPkgs ? null,
+                  # The selection over the nixos class of the registry. It
+                  # replaces the default of the class, which is every entry
+                  # named `default` followed by what the configurations
+                  # above added.
+                  moduleImports ? null,
+                  # A selection added to that selection, whichever it is.
+                  extraModuleImports ? null,
+                  # Registered modules removed from the default
+                  # selection of the nixos class, matched by registry
+                  # key: a function of the configuration's lib,
+                  # `lib: [ lib.caisson.modules.nixos.<name> ]`. Naming
+                  # a module the default does not hold is not an
+                  # error. It does not remove a module beside `moduleImports`.
+                  excludedDefaultModuleImports ? null,
+                  # The tags of the configuration, a list of strings,
+                  # in place of its default tags.
+                  tags ? null,
+                  # Tags added to the tags, whichever apply.
+                  extraTags ? null,
+                  # Tags removed from the default tags. It does not remove a tag
+                  # beside `tags`.
+                  excludedDefaultTags ? null,
+                }@args:
+                configuration args;
+              /**
+                [`mkConfiguration`](lib.md#lib.caisson.microvm.mkConfiguration)
+                with `ecosystemArgs`, which is merged over the NixOS
+                `eval-config.nix` call last. Its `specialArgs` join the
+                special argument that caisson supplies, `lib`, and may
+                not use the name `lib`.
+
+                # Inputs
+
+                Takes an attribute set with the attributes of
+                `mkConfiguration`, and `ecosystemArgs`:
+
+                `configModule` (Null | Module; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `microvmSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+                : As for `mkConfiguration`.
+
+                `tags` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `extraTags` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `excludedDefaultTags` (Null | [String]; default `null`)
+
+                : As for `mkConfiguration`.
+
+                `ecosystemArgs` (Null | AttrSet; default `null`)
+
+                : The arguments of the `eval-config.nix` call, merged
+                  over the call that caisson composes.
+
+                # Type
+
+                ```
+                mkConfigurationWithEcosystemArgs ::
+                  {
+                    configModule? :: Null | Module;
+                    ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+                    microvmSrc? :: Null | (AttrSet -> AttrSet);
+                    defaultPkgs? :: Null | (AttrSet -> AttrSet);
+                    moduleImports? :: Null | (Lib -> [Module]);
+                    extraModuleImports? :: Null | (Lib -> [Module]);
+                    excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+                    tags? :: Null | [String];
+                    extraTags? :: Null | [String];
+                    excludedDefaultTags? :: Null | [String];
+                    ecosystemArgs? :: Null | AttrSet;
+                  }
+                  -> Configuration
+                ```
+              */
+              mkConfigurationWithEcosystemArgs =
+                {
+                  configModule ? null,
+                  ecosystemSrc ? null,
+                  microvmSrc ? null,
+                  defaultPkgs ? null,
+                  moduleImports ? null,
+                  extraModuleImports ? null,
+                  excludedDefaultModuleImports ? null,
+                  tags ? null,
+                  extraTags ? null,
+                  excludedDefaultTags ? null,
+                  ecosystemArgs ? null,
+                }@args:
+                configuration args;
+            };
+          in
+          prevNs
+          // integration
+          // {
+            types = (prevNs.types or { }) // integration.types;
           };
       };
     };

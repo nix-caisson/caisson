@@ -1,17 +1,17 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://nix-caisson.github.io/assets/brand/wordmark-dark.svg">
-    <img alt="caisson" src="https://nix-caisson.github.io/assets/brand/wordmark.svg" width="480">
+    <source media="(prefers-color-scheme: dark)" srcset="https://nix-caisson.org/assets/brand/wordmark-dark.svg">
+    <img alt="caisson" src="https://nix-caisson.org/assets/brand/wordmark.svg" width="480">
   </picture>
 </p>
 
 <p align="center"><em>The foundation framework for composable Nix.</em></p>
 
 <p align="center">
-  <strong><a href="https://nix-caisson.github.io/">Website</a></strong> ·
-  <strong><a href="https://nix-caisson.github.io/docs/">Documentation</a></strong> ·
-  <a href="https://nix-caisson.github.io/docs/getting-started.html">Getting started</a> ·
-  <a href="https://nix-caisson.github.io/docs/reference/lib.html">Reference</a>
+  <strong><a href="https://nix-caisson.org/">Website</a></strong> ·
+  <strong><a href="https://nix-caisson.org/docs/">Documentation</a></strong> ·
+  <a href="https://nix-caisson.org/docs/getting-started.html">Getting started</a> ·
+  <a href="https://nix-caisson.org/docs/reference/lib.html">Reference</a>
 </p>
 
 <p align="center">
@@ -23,8 +23,11 @@
 ---
 
 caisson is a Nix library for declaring configurations nested inside one
-another and publishing them as outputs. A project's outermost
-configuration is its caisson top. The caisson top can declare NixOS,
+another and publishing them as outputs. A project's top configuration
+is the configuration that its `mkTopConfiguration` call evaluates.
+Every configuration other than a package config is nested in the top
+configuration. A package config is declared in `mkLib`'s `pkgSets`,
+and its parent is the library. The top configuration can declare NixOS,
 nix-darwin, home-manager, system-manager, hjem, colmena, disko,
 microvm.nix, terranix, nvf, nixvim, and other configurations. Each of
 those can declare more configurations. A colmena configuration holds
@@ -32,14 +35,22 @@ the NixOS configurations it deploys, and a NixOS configuration can
 hold the home-manager configurations for its users. A nested
 configuration is evaluated with what its parent gives it: the library
 and pins, the systems, the package set, and modules added to its
-defaults.
+defaults. A home-manager configuration can use the settings of the
+NixOS configuration it is nested in, such as its user's account, and
+the NixOS configuration can use settings from it. caisson evaluates a
+configuration once without its children and gives that result to the
+children, so no child can depend on itself through its parent.
+Sibling configurations use each other's settings only where
+their parent allows it, as the NixOS configurations in a colmena hive
+do.
 
 caisson keeps library functions, modules, and configurations in
-separate files and finds each file by its path. By convention,
-library functions live in `lib` under the project name. Modules are
-registered under their class, the module system they belong to. A
+separate files and registers each file under the name its path gives.
+By convention, library functions live in `lib` under the project name.
+Modules are registered under their class, the name of the module
+system that evaluates them, such as `nixos` or `homeManager`. A
 NixOS module therefore stays out of a home-manager configuration.
-Each file registered with a constructor such as `mkModule` reads the
+Each file registered with a constructor such as `mkModule` gets the
 dependencies pinned by the project that defines it, its closed-over
 dependencies. A project that imports a module from
 another project does not declare that module's dependencies.
@@ -48,7 +59,7 @@ A project can be a flake, or a `default.nix` whose dependencies are
 pinned with npins or read from a `flake.lock` with flake-compat.
 [topside](https://github.com/nix-caisson/topside) is the command-line
 tool for a caisson project. For the project in the
-[NixOS, home-manager, and colmena](https://nix-caisson.github.io/docs/guides/nixos-home-manager-colmena.html)
+[NixOS, home-manager, and colmena](https://nix-caisson.org/docs/guides/nixos-home-manager-colmena.html)
 guide, `topside configuration tree` prints the configurations and the
 outputs each is published under:
 
@@ -63,11 +74,11 @@ homelab (flake-parts)   ...
 
 ## Quick start
 
-[Getting started](https://nix-caisson.github.io/docs/getting-started.html)
+[Getting started](https://nix-caisson.org/docs/getting-started.html)
 builds this example, a flake with a library function, a package built
 from it, and a check. Getting started explains each file and adds a
 development shell. Its section
-[Without flakes](https://nix-caisson.github.io/docs/getting-started.html#without-flakes)
+[Without flakes](https://nix-caisson.org/docs/getting-started.html#without-flakes)
 calls the same `mkLib` with dependencies pinned with npins.
 
 ```
@@ -97,11 +108,11 @@ packages/greet/package.nix
     inputs@{ caisson, ... }:
     let
       lib = caisson.lib.caisson.mkLib {
-        # The pinned dependencies of the project, read from the inputs
+        # The pinned dependencies of the project, taken from the inputs
         # of the flake.
         dependencies = caisson.lib.caisson.pins.flake inputs;
         # The identity of the project: this directory, with its revision
-        # from `inputs.self`. mkLib reads the registrations from the
+        # from `inputs.self`. mkLib fills the registries from the
         # directories under it.
         root = caisson.lib.caisson.roots.flake inputs ./.;
 
@@ -113,17 +124,17 @@ packages/greet/package.nix
         # The systems the configurations are evaluated for.
         systems = [ "x86_64-linux" ];
 
-        # The integrations of caisson join the library under
+        # With no `projects`, mkLib lists caisson, the input named
+        # `caisson`: its integrations join the library under
         # `lib.caisson`, and its modules join the module registry under
         # `caisson/<name>`.
-        projects = dependencies: { inherit (dependencies) caisson; };
       };
     in
     lib.caisson.flake-parts.mkTopConfiguration { };
 }
 ```
 
-`configs/flake-parts/my-project/default.nix`, the caisson top:
+`configs/flake-parts/my-project/default.nix`, the top configuration:
 
 ```nix
 { ... }:
@@ -174,11 +185,12 @@ A package file takes the closure, as a module file does, and
 
 ## Integrations
 
-An integration evaluates the configurations written for a tool. Each
-integration is a library overlay in caisson, under
-`lib.caisson.<integration>`. The ecosystem keys are the names it looks
-up the tool's sources by.
-[Choosing an integration](https://nix-caisson.github.io/docs/guides/integrations.html)
+An integration is the attribute set under `lib.caisson`, such as
+`lib.caisson.nixos`, whose `mkConfiguration` declares and evaluates
+one tool's configurations. Its ecosystem keys are the
+dependency names it takes the tool's sources from (see Ecosystem
+sources).
+[Choosing an integration](https://nix-caisson.org/docs/guides/integrations.html)
 lists the module class, output, and checks for each integration.
 
 | Integration | Ecosystem keys | Evaluates |
@@ -198,10 +210,10 @@ lists the module class, output, and checks for each integration.
 | `caisson-colmena` | `colmena` | a colmena hive whose nodes are the NixOS configurations nested in it |
 | `colmena` | `colmena` | a hive written for colmena, taken as it is |
 | `caisson-disko` | `disko` | a disk layout, with the NixOS configurations installed onto it nested in it |
-| `disko` | `disko` | a standalone disk layout, written as disko reads it |
+| `disko` | `disko` | a standalone disk layout, in disko's upstream form |
 | `caisson-facter` | | the hardware in a machine, as a nixos-facter report, with its NixOS configurations and disk layouts nested in it |
 | `caisson-microvm` | `microvm` | microvm.nix guests nested in the NixOS configuration that runs them |
-| `microvm` | `microvm`, `nixos` | a microvm.nix guest written as microvm.nix reads it |
+| `microvm` | `microvm`, `nixos` | a microvm.nix guest in microvm.nix's upstream form |
 | `caisson-nixops4-composite` | `nixops4`, `nixops4-nixos` | a composite in a NixOps4 root, a component that holds members |
 | `caisson-nixops4-resource` | `nixops4`, `nixops4-nixos` | a resource in a NixOps4 root, a component that a provider manages |
 | `nixops4` | `nixops4`, `nixops4-nixos` | the root modules for NixOps4, as NixOps4's `mkRoot` takes them |
@@ -219,16 +231,16 @@ Where a tool has an integration named `caisson-<tool>` and one named
 configurations in caisson's tree. The `<tool>` integration takes
 configurations written in the tool's upstream form, for porting.
 
-A configuration nested in the caisson top behaves the same way whether
+A configuration nested in the top configuration behaves the same way whether
 an integration in the table evaluates it or an integration written by
 following
-[Writing an integration](https://nix-caisson.github.io/docs/guides/writing-an-integration.html)
+[Writing an integration](https://nix-caisson.org/docs/guides/writing-an-integration.html)
 does. It takes its module from `configs/<integration>/<name>` when it
 is given none, and selects modules from `modules/<class>/<name>`. When
 it passes no `moduleImports`, it also gets the modules that
 `caisson.forChildren`, `caisson.forNearestChildren`, and
 `caisson.forDirectChildren` add to what it selects by default. It
-declares checks that the caisson top gathers under `checks.<system>`,
+declares checks that the top configuration gathers under `checks.<system>`,
 and a misspelled option in it fails only the outputs built from it.
 
 ## Ecosystem sources
@@ -248,7 +260,7 @@ configuration above already pins keeps that pin. The nixpkgs library
 comes from the `nixpkgs-lib` key, by the second and third steps.
 
 An integration refuses a source that lacks a file or an attribute it
-reads. The message names the configuration, the key, the source, and
+uses. The message names the configuration, the key, the source, and
 what the source lacks. The refusal fails that configuration, its
 outputs, and its checks, and the configurations beside it and above it
 keep working. A refused `nixpkgs-lib` source fails every output, and a
@@ -259,43 +271,54 @@ caisson pins none of these ecosystems. caisson's flake inputs are
 caisson-core, nixpkgs-lib, and flake-parts, and they are used when
 caisson itself is evaluated. caisson's `default.nix` reads the same
 pins from `flake.lock`.
-[Ecosystem sources](https://nix-caisson.github.io/docs/concepts/ecosystem-sources.html)
+[Ecosystem sources](https://nix-caisson.org/docs/concepts/ecosystem-sources.html)
 describes the keys.
 
-## Aspects
+## Modules across classes
 
-The `denish` lib overlay gives `lib.caisson.denish.mkAspect`, which
-writes an aspect in the manner of [den](https://github.com/denful/den).
-An aspect is a `generic` module whose parts are modules registered in
-their classes. A NixOS, nix-darwin, or system-manager configuration
-that selects it imports its part for that class. Its home-manager and
-hjem parts join the defaults for the home-manager and hjem
-configurations nested in that configuration. caisson's `default`
-entry does not import `denish`, so a `mkLib` call names it:
+The registry groups each class's modules by name. A feature that
+configures more than one class is a module of the same name in each
+class, such as `modules/nixos/gaming` and `modules/homeManager/gaming`.
+A module passes its counterpart in another class to the configurations
+nested in its configuration through `caisson.forDirectChildren`,
+`caisson.forNearestChildren`, or `caisson.forChildren`.
+`modules/nixos/gaming` adds the home-manager module to the default
+selection in each home-manager configuration that its NixOS
+configuration declares:
 
 ```nix
-extraLibOverlayImports = lib: [ lib.caisson-core.libManifest.libOverlays."caisson/denish" ];
+caisson.forDirectChildren.extraDefaultModuleImports.homeManager = _lib: [
+  closure-lib.caisson.modules.homeManager.gaming
+];
 ```
 
-The [Aspects](https://nix-caisson.github.io/docs/guides/aspects.html)
-guide writes an aspect, and
-[`docs/development/denish.md`](docs/development/denish.md) maps den's
-features onto caisson.
+The module names its counterpart through `closure-lib`, the library
+of the project that registers the module. A project that lists the
+registering project has the counterpart under a prefixed name, such
+as `"acme/gaming"`, so the home-manager configuration's library does
+not have it as `gaming`.
+
+`caisson.forNearestChildren` also passes through configurations of
+other classes in between, such as a structural group or a NixOS
+configuration nested in it, and gives the module to the nearest
+home-manager configurations on each path down.
+[Nested configurations](https://nix-caisson.org/docs/concepts/nested-configurations.html#modules-for-nested-configurations)
+compares the options.
 
 ## Documentation
 
-- [Getting started](https://nix-caisson.github.io/docs/getting-started.html):
+- [Getting started](https://nix-caisson.org/docs/getting-started.html):
   a first project, with a flake and without one.
-- [Concepts](https://nix-caisson.github.io/docs/concepts/configurations-and-modules.html):
+- [Concepts](https://nix-caisson.org/docs/concepts/configurations-and-modules.html):
   configurations and modules, nested configurations, closed-over
   dependencies, module classes, library overlays, and ecosystem
   sources.
-- [Guides](https://nix-caisson.github.io/docs/guides/nixos-home-manager-colmena.html):
+- [Guides](https://nix-caisson.org/docs/guides/nixos-home-manager-colmena.html):
   worked examples, whose example projects are evaluated in CI against
   caisson's main branch.
-- [Reference](https://nix-caisson.github.io/docs/reference/lib.html):
+- [Reference](https://nix-caisson.org/docs/reference/lib.html):
   the `lib.caisson` functions and the module options.
-- [Deep dives](https://nix-caisson.github.io/docs/deep-dives/how-lib-is-composed.html):
+- [Deep dives](https://nix-caisson.org/docs/deep-dives/how-lib-is-composed.html):
   how `lib` is composed and how dependencies are closed over.
 - [`examples/literate-flake/`](examples/literate-flake/): an annotated
   flake with modules, configurations, and lib overlays.

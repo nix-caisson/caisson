@@ -57,6 +57,8 @@
         pname = "hello-traced";
       });
       chain = lib.caisson.nixpkgs.traceChainOf renamed;
+      # A package function given as a functor, as `callPackage` takes.
+      fromFunctor = traced.callPackage (lib.setFunctionArgs (args: args.hello) { hello = false; }) { };
     in
     {
       checks.nixpkgs-pkg-sets =
@@ -160,6 +162,7 @@
             pname = "hello-traced";
           })).drvPath;
         assert lib.caisson.nixpkgs.traceChainOf pkgs.hello == null;
+        assert fromFunctor.caissonTrace.resolved == [ "hello" ];
         pkgs.runCommand "nixpkgs-pkg-sets" { } "touch $out";
     };
 }

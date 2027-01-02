@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 #
-# A flake of the registered world. The caisson top of that world,
+# A flake of the registered world. The top configuration of that world,
 # `configs/structural/pinned-world`, declares it.
 { ... }:
 { ... }:

@@ -8,7 +8,7 @@
 let
   # The package entries mkLib recorded from its `packages` registry,
   # each with the project's name: the packages the `packages` output
-  # publishes, read back from the package set of each system.
+  # publishes, taken from the package set of each system.
   packageEntries = lib.caisson-core.libManifest.packages or [ ];
 
   # The package overlay registry mkLib holds, and the function that
@@ -39,7 +39,19 @@ in
   options.caisson.nixpkgs = {
 
     pkgs = {
-      export.enabled = lib.mkEnableOption "legacyPackages export";
+      export.enabled = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        example = true;
+        description = ''
+          This option says whether a flake-parts configuration publishes
+          the package set that it selects for each system, `pkgs`, as
+          its `legacyPackages` output. The option exists in a
+          flake-parts configuration that imports the `flake` module
+          `caisson/nixpkgs`, which the `flake` module `caisson/default`
+          imports.
+        '';
+      };
     };
 
   };
@@ -63,7 +75,7 @@ in
           };
         legacyPackages = lib.mkIf config.caisson.nixpkgs.pkgs.export.enabled pkgs;
         # The `packages` output: each package of the `packages`
-        # registry, read back from this system's set and keyed by its
+        # registry, taken from this system's set and keyed by its
         # attribute path (`"kdePackages.qtTopside"`).
         packages = lib.mkIf (packageEntries != [ ]) (
           lib.caisson.nixpkgs.packagesOutput packageEntries pkgs

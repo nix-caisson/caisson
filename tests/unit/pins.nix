@@ -105,6 +105,19 @@ let
       in
       called.value == "declared formal" && called.inputs.formal.text == "formal";
 
+    # A name in `overrides` that the flake does not declare is ignored
+    # with a warning, as Nix warns of an `--override-input` that matches
+    # no input.
+    callConsumerFlakeIgnoresUndeclaredOverrides =
+      let
+        called = lib.caisson.callConsumerFlake {
+          path = ./fixtures/strict-inputs;
+          pool.nixpkgs.text = "nixpkgs";
+          overrides.extra = 1;
+        };
+      in
+      called.value == "nixpkgs" && builtins.attrNames called.inputs == [ "nixpkgs" ];
+
     # `follows = ""` is the flake itself, as Nix and flake-compat
     # resolve it, and a follows path through it steps into the inputs
     # of the flake. An input of an input may follow the flake itself
@@ -303,6 +316,7 @@ let
           (lib.caisson.mkLib {
             dependencies = pins.flake pinsFlakeInputs;
             root = roots.flake pinsFlakeInputs ./fixtures/pins-flake;
+            projects = _dependencies: { };
             upgrades.nixpkgs = {
               updater = "tag";
               args.pattern = "^[0-9]{2}\\.[0-9]{2}$";
@@ -337,6 +351,7 @@ let
               nixpkgs = pinsFlakeInputs.nixpkgs;
             };
             root = roots.flake { self = throw "self forced"; } ./fixtures/pins-flake;
+            projects = _dependencies: { };
             upgrades.nixpkgs.updater = "release";
           }).caisson-core.libManifest;
       in
@@ -357,6 +372,7 @@ let
           (lib.caisson.mkLib {
             dependencies = pins.flake pinsFlakeInputs;
             root = roots.flake pinsFlakeInputs ./fixtures/pins-flake;
+            projects = _dependencies: { };
             upgrades = {
               nixpkgs.updater = "release";
               follower.updater = "tag";
@@ -1175,21 +1191,21 @@ let
       expr = (roots.flake pinsFlakeInputs.self ./fixtures/pins-flake).outPath;
       expectedError = {
         type = "ThrownError";
-        msg = "lib\\.caisson\\.roots\\.flake takes the inputs that a flake's `outputs` function\\s+receives, and reads the revision from `inputs\\.self`, but got\\s+a set without `self`";
+        msg = "lib\\.caisson\\.roots\\.flake takes the inputs that a flake's `outputs` function\\s+receives, and takes the revision from `inputs\\.self`, but got\\s+a set without `self`";
       };
     };
     "test: roots.flake refuses a value that is not a set" = {
       expr = (roots.flake "inputs" ./fixtures/pins-flake).outPath;
       expectedError = {
         type = "ThrownError";
-        msg = "reads the revision from `inputs\\.self`, but got\\s+a string";
+        msg = "takes the revision from `inputs\\.self`, but got\\s+a string";
       };
     };
     "test: roots.flake refuses a revision field of a set without self" = {
       expr = (roots.flake pinsFlakeInputs.self ./fixtures/pins-flake).rev;
       expectedError = {
         type = "ThrownError";
-        msg = "reads the revision from `inputs\\.self`, but got\\s+a set without `self`";
+        msg = "takes the revision from `inputs\\.self`, but got\\s+a set without `self`";
       };
     };
     "test: roots.flake refuses a location that is not a path and names itself" = {
@@ -1211,6 +1227,13 @@ let
       expectedError = {
         type = "ThrownError";
         msg = "lib\\.caisson\\.roots\\.git takes the location of the tree as a path value, such\\s+as `\\./\\.`, but got a string";
+      };
+    };
+    "test: roots.git calls an integer location an int" = {
+      expr = (roots.git 3).path;
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.roots\\.git takes the location of the tree as a path value, such\\s+as `\\./\\.`, but got an int\\.";
       };
     };
     "test: pins.flake refuses a value that is not a set" = {
@@ -1246,6 +1269,13 @@ let
       expectedError = {
         type = "ThrownError";
         msg = "lib\\.caisson\\.pins\\.flake-compat takes the directory that holds flake\\.nix and flake\\.lock as a path value,\\s+such as `\\./\\.`, or as an absolute path in a string, but got a bool";
+      };
+    };
+    "test: pins.flake-compat calls an integer an int" = {
+      expr = builtins.attrNames (pins.flake-compat 3);
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.pins\\.flake-compat takes the directory that holds flake\\.nix and flake\\.lock as a path value,\\s+such as `\\./\\.`, or as an absolute path in a string, but got an int";
       };
     };
     "test: a follows path into an input that does not exist is refused with the input" = {

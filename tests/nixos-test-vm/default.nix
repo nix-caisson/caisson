@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
 # A NixOS test declared through the nixos-test integration, run in a
-# VM: the check `test` that a structural caisson top
+# VM: the check `test` that a structural top configuration
 # gathers. `inputs` is the dependency pool of the checks partition with
 # `caisson` set to the source of this repository. `pkgs` is nixpkgs for
 # x86_64-linux, which the checks configuration imports for all of its
@@ -30,7 +30,7 @@ let
       nixpkgs-lib = dependencies.nixpkgs;
       nixos = dependencies.nixpkgs;
     };
-    configs = lib: lib.caisson-core.mkModules ./configs;
+    configs = lib: lib.caisson.mkModules ./configs;
     pkgSets = _lib: {
       default =
         { name, parent }:

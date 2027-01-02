@@ -5,8 +5,8 @@
 # (no lock handling, no fetching). call-flake.nix is self-contained on
 # purpose; see its header. `pins.flake-compat` reads the inputs of a
 # flake.nix and flake.lock pair that Nix's flake evaluator does not
-# see, such as eval-data-dirs/flake-pins/dev-dependencies, which a
-# flake-parts configuration nested in a caisson top takes as its
+# evaluate, such as eval-data-dirs/flake-pins/dev-dependencies, which a
+# flake-parts configuration nested in a top configuration takes as its
 # `dependencies`. This file is the function itself.
 let
 
@@ -16,8 +16,10 @@ let
   # supplied inputs. The flake's inputs, those `inputs` declares and
   # each formal argument of `outputs` other than `self`, resolve by name:
   # `overrides` first, then `follows` chains through the other
-  # resolved inputs, then `pool`; anything else throws, naming the
-  # input. The empty follows path, `follows = ""`, is the flake
+  # resolved inputs, then `pool`; a name in `overrides` that the flake
+  # does not declare is ignored with a warning, as Nix warns of an
+  # `--override-input` that matches no input; anything else throws,
+  # naming the input. The empty follows path, `follows = ""`, is the flake
   # itself, as in Nix. The self fixpoint and decoration (`inputs`, `outputs`,
   # `outPath`, `_type`) are handled by callFlake. Nothing is fetched:
   # URL-declared inputs must be supplied (test-only pins
@@ -29,7 +31,7 @@ let
       path,
       pool ? { },
       overrides ? { },
-      # forwarded to the self attrset for subjects that read
+      # forwarded to the self attrset for subjects that use
       # sourceInfo attrs (lastModified, rev, ...)
       sourceInfo ? { },
     }:
@@ -88,7 +90,9 @@ let
         if !builtins.isString followsPath then
           builtins.throw ''
             callConsumerFlake: input `${name}` of ${builtins.toString path} is declared
-            with a follows path that is a ${builtins.typeOf followsPath}, not a string.
+            with a follows path that is ${
+              if builtins.isInt followsPath then "an" else "a"
+            } ${builtins.typeOf followsPath}, not a string.
           ''
         else if segs == [ ] then
           result
@@ -110,11 +114,21 @@ let
 
       result = callFlake {
         src = path;
-        inputs = resolvedDeclared // overrides;
+        inputs = resolvedDeclared;
         inherit sourceInfo;
       };
+
+      # The names in `overrides` that the flake does not declare. Each
+      # is ignored with a warning, as Nix warns of an `--override-input`
+      # that matches no input.
+      undeclaredOverrides = builtins.filter (name: !(builtins.hasAttr name declared)) (
+        builtins.attrNames overrides
+      );
+      warnUndeclared =
+        name:
+        builtins.trace "warning: callConsumerFlake: `overrides` of ${builtins.toString path} has `${name}`, which the flake does not declare as an input, so it is ignored.";
     in
-    result;
+    builtins.foldl' (acc: name: warnUndeclared name acc) result undeclaredOverrides;
 
 in
 callConsumerFlake

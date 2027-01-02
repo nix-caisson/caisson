@@ -59,7 +59,7 @@
 #
 # The library composed in the sandbox differs from the library of a
 # module of the declaring configuration in three places, and a test
-# that reads any of them fails with a message that names it:
+# that uses any of them fails with a message that names it:
 #
 # - The record does not hold the declarations of the package configs of
 #   the library, which are functions, so the library has the names of
@@ -69,15 +69,15 @@
 #   of its pin and no pin. This holds for the dependencies and the projects of
 #   the library and for the dependencies of the nix-unit configuration.
 #   A dependency of the library that `upgrades` names has `pin.follows`
-#   null: the record reads its `upgrade`, which mkLib refuses for an
+#   null: the record forces its `upgrade`, which mkLib refuses for an
 #   input declared as a `follows`.
 # - The record holds no evaluation, so the library has no evaluation
 #   manifest, `lib.caisson-core.evalManifest`. That manifest holds the
 #   evaluation of the declaring configuration, the configurations above
 #   it, and those nested in it. Evaluating them again in the sandbox
-#   takes the arguments of every configuration from the caisson top
+#   takes the arguments of every configuration from the top configuration
 #   down, which are functions and modules, and the pin reader of the
-#   caisson top, which fetches.
+#   top configuration, which fetches.
 #
 # The check refuses at evaluation, with a message that names what it
 # refuses:
@@ -86,8 +86,8 @@
 #   register it from again; register it from a file, as the directory
 #   readers of caisson-core do;
 # - a file outside the Nix store, which is not in the sandbox; evaluate
-#   the caisson top as a flake, whose files Nix copies to the store, or
-#   move the file into a source the caisson top pins;
+#   the top configuration as a flake, whose files Nix copies to the store, or
+#   move the file into a source the top configuration pins;
 # - a file in the working tree of the root that the root's store copy
 #   does not hold, such as a file git does not track; track it in git;
 # - a source directory that a derivation built, which no copy of a
@@ -95,7 +95,7 @@
 #   `lib.caisson-core.mkSourceDir`;
 # - a `defaultEcosystemSrc` that returns a source that is none of the
 #   dependencies of the library;
-# - a project with no `outPath`, such as the caisson top that
+# - a project with no `outPath`, such as the top configuration that
 #   `import dependencies.<name>` returns; select the project from the
 #   dependencies of a flake pin reader (`pins.flake` or
 #   `pins.flake-compat`), which hands over the flake with its source
@@ -119,7 +119,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nix-unit.mkConfiguration";
+      context = "caisson.nix-unit";
 
       # The source information of a flake, which the sandbox gives the
       # flake again as Nix gives it to `self` of the flake.
@@ -144,7 +144,7 @@
         else
           { };
 
-      # What the sandbox reads, from the lib the configuration is
+      # What the sandbox uses, from the lib the configuration is
       # evaluated with and its manifest.
       sandboxDataOf =
         {
@@ -170,7 +170,7 @@
           # A file as the sandbox names it: a string that carries the
           # store path holding the file as its context, so the
           # derivation that writes the string depends on that store path.
-          # A file inside the root of the caisson top is named under the
+          # A file inside the root of the top configuration is named under the
           # store path of the root. A file inside the working tree of the
           # root is named at the same position under the store path of
           # the root, as mkLib states a pin directory inside it, and a
@@ -211,7 +211,7 @@
                 inRootCopy
               else
                 throw ''
-                  caisson: ${what} runs nix-unit in the build sandbox, which holds only files in
+                  caisson.nix-unit: ${what} runs nix-unit in the build sandbox, which holds only files in
                   the Nix store, and ${entry} is the file `${string}`, which is in the working
                   tree of the root, `${workingTreeString}`, but not in the root's store copy,
                   `${rootString}`. Git copies only the files it tracks. Track the file in git
@@ -239,10 +239,10 @@
                 + below
             else
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox, which holds only files in
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox, which holds only files in
                 the Nix store, and ${entry} is the file `${string}`, outside the store.
-                Evaluate the caisson top as a flake, whose files Nix copies to the store, or
-                move the file into a source the caisson top pins.
+                Evaluate the top configuration as a flake, whose files Nix copies to the store, or
+                move the file into a source the top configuration pins.
               '';
 
           isFlakeSource = source: builtins.isAttrs source && (source._type or null) == "flake";
@@ -348,7 +348,7 @@
               inStore entry value.${attribute}
             else
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox over the library composed
                 again from its record, and ${entry} was registered as a value, with no file to
                 register it from. Register it from a file, as the directory readers of
                 caisson-core do.
@@ -417,11 +417,11 @@
               }
             else
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox over the library composed
                 again from its record, and the source directory ${key} is `${plain}`, a store
                 path that no copy of a directory gives, such as the output of a derivation.
                 The sandbox registers a source directory again by copying it to the store.
-                Register a directory with `lib.caisson-core.mkSourceDir`, as the directory
+                Register a directory with `lib.caisson.mkSourceDir`, as the directory
                 readers of caisson-core do.
               '';
 
@@ -461,16 +461,16 @@
               name
             else
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox over the library composed
                 again from its record, and the `defaultEcosystemSrc` of the library returns a
                 ${ecosystem} source that is none of its dependencies.
               ''
           ) (libManifest.defaultEcosystemSrcNames or { });
 
           # The names of the `pin` of each source that has one, without
-          # `dir`, which mkLib reads to relativize a pin. The sandbox
+          # `dir`, which mkLib uses to relativize a pin. The sandbox
           # gives each such source a `pin` with these names, each of
-          # which fails when read, since no pin reader runs there.
+          # which fails when forced, since no pin reader runs there.
           pinNamesOf = builtins.mapAttrs (
             _: source:
             if builtins.isAttrs source && source ? pin && builtins.isAttrs source.pin then
@@ -617,13 +617,13 @@
           # argument. The composed library is passed as the special
           # argument `lib`, so the modules of the configuration receive
           # `lib.caisson`, and the `caisson` module of the `generic`
-          # class reads it while the module system resolves `imports`.
+          # class uses it while the module system resolves `imports`.
           deferred = final.caisson.integrations.deferOptionCheck manifest evaluation;
           inherit (deferred) value;
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.nix-unit.mkConfigurationWithEcosystemArgs";
+            context = "caisson.nix-unit";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
@@ -644,7 +644,7 @@
             })
           );
 
-          # The file nix-unit reads: the suite of the tests, called with
+          # The file nix-unit evaluates: the suite of the tests, called with
           # the library composed again in the sandbox.
           expression = pkgs.writeText "${derivationName}.nix" ''
             import ${./sandbox.nix} { data = ${data}; }
@@ -670,12 +670,12 @@
           run =
             if projectsWithoutSource != [ ] then
               throw ''
-                caisson: ${what} runs nix-unit in the build sandbox over the library composed
+                caisson.nix-unit: ${what} runs nix-unit in the build sandbox over the library composed
                 again from its record. The project `${builtins.head projectsWithoutSource}` is a value with
-                no `outPath`, not a source tree. The caisson top that `import dependencies.<name>`
+                no `outPath`, not a source tree. The top configuration that `import dependencies.<name>`
                 returns is such a value. The sandbox evaluates each project again from its
-                source tree, as a flake or as the tree itself. It cannot evaluate a caisson
-                top that fetches the sources it pins. Select the project from the dependencies
+                source tree, as a flake or as the tree itself. It cannot evaluate a top
+                configuration that fetches the sources it pins. Select the project from the dependencies
                 of a flake pin reader (`pins.flake` or `pins.flake-compat`), which hands over
                 the flake with its source tree.
               ''
@@ -740,18 +740,99 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nix-unit";
         class = "nixUnit";
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.nix-unit.<name>` finalizes it. A
-        # nix-unit configuration is always the child of another
+        # A nix-unit configuration is always the child of another
         # configuration, whose library its tests receive, so it has no
         # `mkTopConfiguration`.
+        /**
+          Builds a nix-unit configuration, a configuration of the
+          `nixUnit` class whose tests receive the library that the
+          parent configuration receives.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.nix-unit.<name>` finalizes it. The
+          integration resolves no ecosystem source.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's module. When null, the configuration
+            registered under its name in `configs/nix-unit`. A
+            configuration with nothing registered under its name is
+            refused. Pass `configModule = { };` for none.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the configuration: a function
+            that receives the package sets available where the
+            configuration is declared, by package config name, each for
+            the system the configuration is evaluated for, and returns
+            the set. Its `nix-unit` is the default of the `package`
+            option, the program that runs the tests, and its
+            `runCommand` builds the check. When null, the selection of
+            the nearest configuration above applies, and the package
+            set named `default` where none above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from `lib.caisson.modules.nixUnit`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.nixUnit.<name> ]`. A module
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.nix-unit.<name>`), if any. Further
+            # (`lib.caisson.configs.nix-unit.<name>`). A configuration
+            # with nothing registered under its name is refused. Pass
+            # `configModule = { };` for none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
@@ -771,16 +852,100 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the nixUnit class, matched by registry key: a function of
+            # the configuration's lib,
+            # `lib: [ lib.caisson.modules.nixUnit.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the arguments merged
-        # over the `evalModules` call last.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.nix-unit.mkConfiguration)
+          with `ecosystemArgs`, the arguments merged over the
+          `evalModules` call last. Its `specialArgs` join the special
+          argument that caisson supplies, `lib`, and may not use the
+          name `lib`.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the `evalModules` call, merged over the
+            call that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
@@ -788,7 +953,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nix-unit = ((prev.caisson or { }).nix-unit or { }) // integration.namespace;
+        nix-unit =
+          let
+            prevNs = (prev.caisson or { }).nix-unit or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

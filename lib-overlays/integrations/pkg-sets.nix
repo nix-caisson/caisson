@@ -21,11 +21,68 @@ let
     ;
 in
 {
-  # The package sets available to a configuration, by package config
-  # name: the package configs its manifest holds, each projected to
-  # its set for `system`. `context` names the entry point and `what`
-  # the configuration, for the message of a config that builds no
-  # set for that system.
+  /**
+    The package sets available to an evaluation, by package config
+    name.
+
+    `pkgSetsForSystem` returns the package configs in the manifest's
+    `pkgSets`, each as its package set for `system`. A package config that
+    builds no package set for `system` fails only when the
+    configuration selects it or uses it by name. Its error opens with
+    `context` and names the configuration `what`.
+    [`pkgSetOf`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetOf)
+    selects from these sets.
+
+    # Inputs
+
+    The first argument is an attribute set with these attributes:
+
+    `context` (String; _required_)
+
+    : The integration, as `caisson.<namespace>`, which opens the error.
+
+    `what` (String; _required_)
+
+    : The configuration being evaluated, which the error names.
+
+    The second and third arguments:
+
+    `manifest`
+
+    : The configuration manifest, whose `pkgSets` contains the package
+      configs.
+
+    `system`
+
+    : The system that the configuration is evaluated for.
+
+    # Type
+
+    ```
+    pkgSetsForSystem ::
+      {
+        context :: String;
+        what :: String;
+      }
+      -> AttrSet
+      -> String
+      -> AttrSet
+    ```
+
+    # Examples
+
+    With `context = "caisson.nixos"` and
+    ``what = "the NixOS configuration `builder-arm` for aarch64-linux"``,
+    a package config `cuda` that builds no set for `aarch64-linux`
+    fails with this message when it is forced:
+
+    ```
+    caisson.nixos: the package config `cuda` builds no set for
+    aarch64-linux, which the NixOS configuration `builder-arm` for
+    aarch64-linux needs. Add the system to `caisson.nixpkgs.systems` in the
+    config's module.
+    ```
+  */
   pkgSetsForSystem =
     { context, what }:
     manifest: system:
@@ -39,21 +96,96 @@ in
       ).value
     ) (manifest.pkgSets or { });
 
-  # The package set a configuration runs on: the package set
-  # selection that applies to its manifest, applied to the package
-  # sets available to it. A selection is a function that receives
-  # those sets, as an attribute set by package config name, and
-  # returns the set to run on. The `defaultPkgs` argument of a
-  # constructor makes a selection for that configuration. The
-  # configurations nested in it run on the selected
-  # set unless they or a configuration between them select another
-  # (`mkModuleConfiguration` records it). A configuration that
-  # passes none runs on what the nearest configuration above it
-  # selected. Where no configuration from the caisson top down to this
-  # configuration selected, it runs on the set named `default`. Every integration
-  # whose configurations run on a package set selects it here. An
-  # error from the selection, or from the set it gives, names the
-  # configuration and the package sets available to it.
+  /**
+    The package set that a configuration runs on. It is the same for
+    each integration whose configurations run on a package set.
+
+    A configuration selects its package set when it is constructed,
+    with the `defaultPkgs` argument. The argument is a function of the
+    package sets available where the configuration is declared. The
+    function receives them by package config name, each for the
+    evaluation system, and returns the set to run on.
+
+    A selection applies to the configuration that makes it. It also
+    applies to each configuration nested in that configuration that
+    selects no package set, through configurations of any integration.
+    A configuration that selects no package set runs on what the
+    nearest configuration above it selected. A module in a
+    configuration can select for the nested configurations, and not
+    for the configuration itself, with the
+    `caisson.forChildren.defaultPkgs` option. When no configuration
+    from the top configuration down selects, a configuration runs on the
+    package set named `default`. A composition that declares no
+    `default` and selects nothing gets an error that says so, and
+    lists the package sets available. An error from the selection, or
+    from the set it gives, names the configuration and the package
+    sets available to it.
+
+    Modules in a configuration can also use any available package set
+    by name, from `lib.caisson.nixpkgs.pkgSets.<name>`, the package
+    config manifest. Its package set for a system is
+    `.children.nixpkgs.<system>.value`.
+
+    `pkgSetOf` applies the package set selection that the manifest
+    records to the package sets that
+    [`pkgSetsForSystem`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetsForSystem)
+    gives. That selection is `defaultPkgs`, which
+    `mkModuleConfiguration` records from the argument. caisson passes
+    it to the nested configurations, unless they select another. Each
+    integration whose configurations run on a package set takes
+    `defaultPkgs`, as the integration sections of the
+    [Library Reference](lib.md#integration-namespaces) list. In a
+    flake, it selects `pkgs` in `perSystem`. A structural
+    configuration runs on no package set, and its `defaultPkgs`
+    selects for its nested configurations.
+
+    # Inputs
+
+    The first argument is an attribute set with these attributes:
+
+    `context` (String; _required_)
+
+    : The integration, as `caisson.<namespace>`, which opens the errors.
+
+    `what` (String; _required_)
+
+    : The configuration being evaluated, which the errors name.
+
+    The second and third arguments:
+
+    `manifest`
+
+    : The configuration manifest, whose `defaultPkgs` is the selection
+      that applies.
+
+    `pkgSets`
+
+    : The available package sets by package config name.
+
+    # Type
+
+    ```
+    pkgSetOf ::
+      {
+        context :: String;
+        what :: String;
+      }
+      -> AttrSet
+      -> AttrSet
+      -> AttrSet
+    ```
+
+    # Examples
+
+    The NixOS configuration registered as `configs/nixos/laptop` runs
+    on the set that the package config `stable` builds:
+
+    ```nix
+    caisson.children.nixos.laptop = lib.caisson.nixos.mkConfiguration {
+      defaultPkgs = pkgSets: pkgSets.stable;
+    };
+    ```
+  */
   pkgSetOf =
     { context, what }:
     manifest: pkgSets:
@@ -63,7 +195,7 @@ in
       else
         pkgSets.default or (throw ''
           ${context}: ${what} runs on the package set named `default`,
-          since no configuration from the caisson top down to it selects one, and the
+          since no configuration from the top configuration down to it selects one, and the
           package sets available here are ${
             if pkgSets == { } then "none" else builtins.concatStringsSep ", " (builtins.attrNames pkgSets)
           }. Declare a package config named `default` with `pkgSets` on mkLib,
@@ -81,23 +213,96 @@ in
       if pkgSets == { } then "(none)" else builtins.concatStringsSep ", " (builtins.attrNames pkgSets)
     }";
 
-  # Which package config a configuration runs on, as its manifest
-  # records it under `pkgSet`. `name` is the name of the package
-  # config whose set the selection that applies to `manifest` returns.
-  # It is read from the selection applied to `pkgSets` tagged with
-  # their names, so it is null where the selection returns a set it
-  # builds in another way. `level` is the name path of the
-  # configuration that made the selection: the configuration itself
-  # when `own` says it was constructed with `defaultPkgs`, else the
-  # nearest configuration above that selected for its child
-  # configurations. Where no configuration selects,
-  # `name` is `default` and `level` is null, as `pkgSetOf` runs the
-  # configuration on the set named `default`. `perSystem` says
-  # whether the configuration is evaluated per system. A
-  # configuration evaluated once for every system runs on no single
-  # set, so its `name` is null, and `pkgSets` is not read. `what`
-  # names the configuration in the error context of the selection,
-  # as it does for `pkgSetOf`.
+  /**
+    Which package config a configuration runs on, and which
+    configuration selected it. Each configuration manifest records it
+    as `pkgSet`.
+
+    The account has these attributes:
+
+    - `name` names the package config whose package set the selection
+      returns. It is found by applying the selection to the available
+      package sets, each tagged with its name. So it is null where the
+      selection returns a package set that it builds in another way.
+    - `level` is the name path to the configuration that made the
+      selection. That is the configuration itself, when `own` says it
+      was constructed with `defaultPkgs`. Otherwise it is the nearest
+      configuration above that selected for its nested configurations,
+      with the `defaultPkgs` it was constructed with or with
+      `caisson.forChildren.defaultPkgs`. A system between a
+      configuration and its parent is passed over.
+
+    The top configuration has the empty name path, `[ ]`. When no
+    configuration selects, `level` is null, and `name` is `default`,
+    as [`pkgSetOf`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetOf)
+    runs the configuration on the set named `default`.
+
+    A configuration evaluated once for all systems, such as a
+    structural configuration or a flake, runs on no single package
+    set. Its `name` is null, and `pkgSets` is not forced. Its `level`
+    says which configuration selected for its nested configurations.
+
+    # Inputs
+
+    The first argument is an attribute set with these attributes:
+
+    `own` (Bool; _required_)
+
+    : Whether the configuration was constructed with `defaultPkgs`.
+
+    `perSystem` (Bool; _required_)
+
+    : Whether the configuration is evaluated per system.
+
+    `what` (String; _required_)
+
+    : The configuration, which the selection's error context names, as
+      it does for `pkgSetOf`.
+
+    The second and third arguments:
+
+    `manifest`
+
+    : The configuration manifest.
+
+    `pkgSets`
+
+    : The available package sets by package config name.
+
+    # Type
+
+    ```
+    pkgSetAccountOf ::
+      {
+        own :: Bool;
+        perSystem :: Bool;
+        what :: String;
+      }
+      -> AttrSet
+      -> AttrSet
+      -> {
+        name :: Null | String;
+        level :: Null | [AttrSet];
+      }
+    ```
+
+    # Examples
+
+    A NixOS configuration nested in a structural configuration `group`
+    that selects `pkgSets: pkgSets.other` records:
+
+    ```nix
+    {
+      name = "other";
+      level = [
+        {
+          type = "structural";
+          name = "group";
+        }
+      ];
+    }
+    ```
+  */
   pkgSetAccountOf =
     {
       own,
@@ -149,30 +354,86 @@ in
     else
       selectionLevelAbove parent;
 
-  # A package set that holds `path` alone, a path that no file is
-  # under. home-manager and hjem import modules from the path of the
-  # package set a configuration runs on (nixpkgs'
-  # `nixos/modules/misc/assertions.nix`), so their module lists need
-  # that set before any option can be read. The evaluation that
-  # caisson reads the nested configurations, the exports and the
-  # checks of such a configuration from builds those lists over this
-  # set instead (`deferOptionCheckBeside`), so a package set selection
-  # that fails fails that configuration alone.
+  /**
+    A package set whose only attribute is `path`,
+    `/caisson-pkg-set-placeholder`, a path that no file is under.
+
+    home-manager and hjem import modules from the path of the package
+    set that a configuration runs on, such as nixpkgs'
+    `nixos/modules/misc/assertions.nix`. So their module lists need
+    that set before any option can be evaluated. The evaluation with the
+    check off builds those lists over this set instead
+    ([`deferOptionCheckBeside`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheckBeside)).
+    caisson takes such a configuration's nested configurations,
+    exports, and checks from that evaluation, so a package
+    set selection that fails fails that configuration alone.
+    `pkgSetPlaceholder` is an attribute set, not a function.
+
+    # Type
+
+    ```
+    pkgSetPlaceholder :: { path :: String; }
+    ```
+  */
   pkgSetPlaceholder = {
     path = "/caisson-pkg-set-placeholder";
   };
 
-  # `pkgSetPlaceholder` with `lib`, the library of the composition,
-  # for an evaluator that builds the evaluation of its modules from
-  # the library of the package set it is given (terranix and
-  # nixidy). The evaluation with the check off gets this set, and
-  # `pkgsArgumentModule` gives its modules the package set of the
-  # configuration.
+  /**
+    [`pkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholder)
+    with `lib`, the composed library.
+
+    It is for an evaluator that builds its module evaluation from the
+    library of the package set it is given, as terranix and nixidy do.
+    The evaluation with the check off gets this set. The configuration's
+    package set comes to the modules through
+    [`pkgsArgumentModule`](lib-caisson-integrations.md#lib.caisson.integrations.pkgsArgumentModule)
+    in terranix, and through the special argument `pkgs` in nixidy.
+
+    # Inputs
+
+    `lib`
+
+    : The composed library.
+
+    # Type
+
+    ```
+    pkgSetPlaceholderWithLib ::
+      Lib
+      -> {
+        path :: String;
+        lib :: Lib;
+      }
+    ```
+  */
   pkgSetPlaceholderWithLib = lib: pkgSetPlaceholder // { inherit lib; };
 
-  # The module that gives the modules of an evaluation `pkgs` as the
-  # module argument `pkgs`, over the set an evaluator gives them,
-  # `pkgSetPlaceholderWithLib` in the evaluation with the check off.
+  /**
+    The module that gives an evaluation's modules a package set as the
+    module argument `pkgs`.
+
+    `pkgsArgumentModule pkgs` defines `_module.args.pkgs` as `pkgs`,
+    with `mkForce`, over the set that the evaluator gives them, which
+    is
+    [`pkgSetPlaceholderWithLib`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholderWithLib)
+    in the evaluation with the check off. The terranix integration
+    adds it so that its modules get the configuration's package set.
+    The nixidy integration gives its modules that set as the special
+    argument `pkgs`.
+
+    # Inputs
+
+    `pkgs`
+
+    : The configuration's package set.
+
+    # Type
+
+    ```
+    pkgsArgumentModule :: AttrSet -> Module
+    ```
+  */
   pkgsArgumentModule = pkgs: {
     _file = "caisson:pkgSetPlaceholder";
     _module.args.pkgs = final.mkForce pkgs;
@@ -194,11 +455,41 @@ in
     key = "caisson:pkgSetPlaceholder:${toString file}";
   };
 
-  # A module list for the evaluation with the check off: `placeholder`,
-  # the list built over `pkgSetPlaceholder`, with each file under the
-  # path of that set as `pkgSetPlaceholderModule`, and every other
-  # module taken from `real`, the list built over the package set of
-  # the configuration, at the same position.
+  /**
+    The module list for the evaluation with the check off, built over
+    [`pkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholder).
+
+    Each file in `placeholder` under the placeholder path becomes a
+    module with no options and no definitions. Every other module is
+    taken from `real`, from the same position. The evaluation has the
+    check off, so it drops the definitions of the options that such a
+    file declares. The home-manager integration builds its list this
+    way.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `real` ([Module]; _required_)
+
+    : The list built over the configuration's package set.
+
+    `placeholder` ([Module]; _required_)
+
+    : The list built over `pkgSetPlaceholder`, with the modules in the
+      same order as `real`.
+
+    # Type
+
+    ```
+    modulesOverPkgSetPlaceholder ::
+      {
+        real :: [Module];
+        placeholder :: [Module];
+      }
+      -> [Module]
+    ```
+  */
   modulesOverPkgSetPlaceholder =
     { real, placeholder }:
     builtins.genList (
@@ -212,11 +503,31 @@ in
         builtins.elemAt real index
     ) (builtins.length placeholder);
 
-  # The module in the file `file`, with its imports read from the
-  # module given the module argument `pkgs` as `pkgSetPlaceholder`
-  # (`modulesOverPkgSetPlaceholder`). Everything else of the module
-  # reads the arguments it is given. hjem's user module imports a
-  # module from the path of `pkgs`.
+  /**
+    The module in a file, with its imports taken from the module called
+    with
+    [`pkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetPlaceholder)
+    as `pkgs`.
+
+    Each import under the placeholder path becomes a module with no
+    options and no definitions, as in
+    [`modulesOverPkgSetPlaceholder`](lib-caisson-integrations.md#lib.caisson.integrations.modulesOverPkgSetPlaceholder).
+    Everything else in the module gets the arguments it is given.
+    hjem's user module imports a module from the path of `pkgs`, and
+    the hjem integration imports it this way.
+
+    # Inputs
+
+    `file`
+
+    : The file of the module.
+
+    # Type
+
+    ```
+    moduleOverPkgSetPlaceholder :: Path -> Module
+    ```
+  */
   moduleOverPkgSetPlaceholder =
     file:
     let

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
 #
-# The options of caisson: the part of every framework module that is
-# the same for every class. It declares the composition's manifest, the
+# The options of caisson: the part of the framework module that is the
+# same for every class other than `nixpkgsConfig`, the class of a
+# package config. It declares the composition's manifest, the
 # registry selectors (`caisson.libOverlays`, `caisson.pkgOverlays`,
 # `caisson.modules.<class>`, `caisson.evalDataDirs`,
 # `caisson.sourceDirs`),
-# `caisson.exports`, what the selectors chose, which a caisson top returns and
+# `caisson.exports`, what the selectors chose, which a top configuration returns and
 # any other configuration exports to its parent, and, through
 # `childrenModuleOfLib` of the composed library, the child
 # configurations a configuration declares
@@ -16,8 +17,8 @@
 # the integrations of caisson. Registered under the
 # class-free `generic` class
 # (flake-parts' name for a module any class may import). The `core`
-# module of every class imports this entry; those of `structural` and
-# `flake` also add `perSystem`. What the modules declared here need
+# module of every class that has one imports this entry; those of
+# `structural` and `flake` also add `perSystem`. What the modules declared here need
 # comes through `lib`, the composed library in specialArgs.
 #
 # In a module evaluation whose library is not a caisson composition the

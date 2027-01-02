@@ -113,6 +113,28 @@ let
   missingArgument = fn: argumentError fn "without required";
   unexpectedArgument = fn: argumentError fn "with unexpected";
 
+  # `allowUnfree` of the package config `probe`, constructed with
+  # `args` in a library whose nixpkgsConfig registry holds `default`,
+  # which sets it, and whose structural registry holds `site`.
+  packageConfigUnfree =
+    args:
+    (mkTestLib {
+      dependencies = mockDependencies // {
+        inherit (inputs) nixpkgs;
+      };
+      systems = [ "x86_64-linux" ];
+      libOverlays = _lib: {
+        nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+      };
+      modules = lib: {
+        nixpkgsConfig.default = lib.caisson.nixpkgs.mkModule ({ ... }: { allowUnfree = true; });
+        structural.site = lib.caisson.structural.mkModule ({ ... }: { });
+      };
+      pkgSets = lib: {
+        probe = lib.caisson.nixpkgs.mkConfiguration ({ configModule = { }; } // args);
+      };
+    }).caisson-core.libManifest.pkgSets.probe.config.allowUnfree;
+
   # Package configs for a composition whose package sets are stand-in
   # values: `pkgSets` on mkLib, declaring a config per name whose set
   # for each system is the value given under that system.
@@ -826,7 +848,7 @@ in
     # A group of the registry of configurations that names the class of
     # an integration rather than the integration is refused, with the
     # directory it should move to, whether the configurations are read
-    # from the registry or found by name by a caisson top.
+    # from the registry or found by name by a top configuration.
     "test: configurations registered under a class name are refused with the integration directory" = {
       expr =
         (mkTestLib {
@@ -841,7 +863,7 @@ in
       };
     };
 
-    "test: a caisson top refuses configurations registered under a class name" = {
+    "test: a top configuration refuses configurations registered under a class name" = {
       expr =
         (mkTestLib {
           name = "class-keyed";
@@ -1084,6 +1106,83 @@ in
         nearerFirst = "inner";
         one = "outer";
         other = null;
+      };
+    };
+
+    # caisson's `darwin-parent` home-manager module gives no home
+    # directory when the nix-darwin configuration above the home-manager
+    # configuration declares no account for its user, and reading
+    # `home.homeDirectory` fails with a message that opens with the name
+    # of the module. The module is evaluated with the options it sets
+    # and a manifest whose nearest nix-darwin configuration declares no
+    # account.
+    "test: the darwin-parent home-manager module names itself where it gives no home directory" = {
+      expr =
+        let
+          darwin = {
+            type = "nix-darwin";
+            ancestors = [ ];
+            value.config = {
+              users.users = { };
+              nix.enable = false;
+            };
+          };
+          moduleLib = lib // {
+            caisson = lib.caisson // {
+              evalManifest.nearest.nix-darwin = darwin;
+            };
+          };
+          option = type: default: lib.mkOption { inherit type default; };
+          evaluated = lib.evalModules {
+            specialArgs.lib = moduleLib;
+            modules = [
+              (import (inputs.parent.outPath + "/modules/homeManager/darwin-parent") { })
+              {
+                options = {
+                  home.username = option lib.types.str "alice";
+                  home.homeDirectory = lib.mkOption { type = lib.types.str; };
+                  home.uid = option (lib.types.nullOr lib.types.int) null;
+                  home.packages = option (lib.types.listOf lib.types.raw) [ ];
+                  programs.home-manager.enable = option lib.types.bool false;
+                  programs.home-manager.package = option lib.types.raw null;
+                  submoduleSupport.enable = option lib.types.bool false;
+                  nix.enable = option lib.types.bool true;
+                  nix.package = option lib.types.raw null;
+                };
+              }
+            ];
+          };
+        in
+        evaluated.config.home.homeDirectory;
+      expectedError = {
+        type = "ThrownError";
+        msg = "caisson's `darwin-parent` home-manager module: the home-manager configuration of `alice` is nested in a nix-darwin configuration that declares no account";
+      };
+    };
+
+    # The `caisson-disko-layout` NixOS module refuses a layout whose
+    # devices produce NixOS settings under a key it does not copy, with
+    # a message that opens with the name of the module. The module is
+    # called with a manifest whose nearest caisson-disko configuration
+    # produces `networking`.
+    "test: the caisson-disko-layout NixOS module names itself where it refuses a layout" = {
+      expr =
+        let
+          moduleLib = lib // {
+            caisson-core = lib.caisson-core // {
+              evalManifest.nearest.caisson-disko = {
+                name = "probe";
+                outputs.nixosConfig.networking.hostId = "00000000";
+              };
+            };
+          };
+        in
+        ((import (inputs.parent.outPath + "/modules/nixos/caisson-disko-layout") { }) {
+          lib = moduleLib;
+        }).fileSystems;
+      expectedError = {
+        type = "ThrownError";
+        msg = "caisson's `caisson-disko-layout` NixOS module: the disk layout[[:space:]]+`probe` produces NixOS settings under[[:space:]]+networking, which the module does not copy";
       };
     };
 
@@ -1450,12 +1549,183 @@ in
       };
     };
 
+    # The history of the library ends with the registrations of its
+    # package configs. A package config is declared before them, so it
+    # holds the events of the library that come before them.
+    "test: a package config holds the history of the library it is declared under" = {
+      expr =
+        let
+          libManifest =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                nixpkgs = ./nixpkgs-stub;
+              };
+              systems = [ "x86_64-darwin" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgSets = lib: { default = lib.caisson.nixpkgs.mkConfiguration { }; };
+            }).caisson-core.libManifest;
+          eventsOf = builtins.map (event: "${event.operation} ${event.key}");
+          libEvents = eventsOf libManifest.history;
+          configEvents = eventsOf (libManifest.pkgSets.default.history or [ ]);
+        in
+        {
+          recordsEvents = configEvents != [ ];
+          isLibPrefix = configEvents == lib.take (builtins.length configEvents) libEvents;
+          after = lib.drop (builtins.length configEvents) libEvents;
+        };
+      expected = {
+        recordsEvents = true;
+        isLibPrefix = true;
+        after = [ "registry pkgSets.default" ];
+      };
+    };
+
     "test: a system the nixpkgs source refuses is refused with its error" = {
       expr = (stubSourcePkgSets.children.nixpkgs.aarch64-darwin).value.system;
       expectedError = {
         type = "ThrownError";
         msg = "The stub nixpkgs does not support aarch64-darwin\\.";
       };
+    };
+
+    # A package config builds its default selection itself, and
+    # `excludedDefaultModuleImports` removes registered modules from it,
+    # matched by registry key. Excluding a module the default does not
+    # hold is no error.
+    "test: a package config leaves an excluded module out of its default selection" = {
+      expr =
+        let
+          pkgSets =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                inherit (inputs) nixpkgs;
+              };
+              systems = [ "x86_64-linux" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              modules = lib: {
+                nixpkgsConfig = {
+                  default = lib.caisson.nixpkgs.mkModule ({ ... }: { allowUnfree = true; });
+                  spare = lib.caisson.nixpkgs.mkModule ({ ... }: { allowBroken = true; });
+                };
+              };
+              pkgSets = lib: {
+                kept = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; };
+                excluded = lib.caisson.nixpkgs.mkConfiguration {
+                  configModule = { };
+                  excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.default ];
+                };
+                absent = lib.caisson.nixpkgs.mkConfiguration {
+                  configModule = { };
+                  excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.spare ];
+                };
+              };
+            }).caisson-core.libManifest.pkgSets;
+          unfree = name: pkgSets.${name}.config.allowUnfree;
+        in
+        {
+          kept = unfree "kept";
+          excluded = unfree "excluded";
+          absent = unfree "absent";
+        };
+      expected = {
+        kept = true;
+        excluded = false;
+        absent = true;
+      };
+    };
+
+    # A package config makes its selection as every integration does
+    # (`moduleImportsOf`), with the same refusals. An exclusion with no
+    # registry key is refused whether `moduleImports` is given or not.
+    "test: a package config refuses an inline module among its exclusions" = {
+      expr = packageConfigUnfree { excludedDefaultModuleImports = _lib: [ { } ]; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "The exclusions from the default selection of the nixpkgsConfig class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`, in `[^`]*` at line number [0-9]+\\.";
+      };
+    };
+
+    "test: a package config refuses an inline module among its exclusions beside moduleImports" = {
+      expr = packageConfigUnfree {
+        moduleImports = lib: [ lib.caisson.modules.nixpkgsConfig.default ];
+        excludedDefaultModuleImports = _lib: [ { } ];
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "The exclusions from the default selection of the nixpkgsConfig class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`, in `[^`]*` at line number [0-9]+\\.";
+      };
+    };
+
+    "test: a package config refuses a registered module of another class in moduleImports" = {
+      expr = packageConfigUnfree { moduleImports = lib: [ lib.caisson.modules.structural.site ]; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "the package config `probe`, in `[^`]*` at line number [0-9]+: `moduleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixpkgsConfig`\\.";
+      };
+    };
+
+    "test: a package config refuses a registered module of another class in extraModuleImports" = {
+      expr = packageConfigUnfree { extraModuleImports = lib: [ lib.caisson.modules.structural.site ]; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "the package config `probe`, in `[^`]*` at line number [0-9]+: `extraModuleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixpkgsConfig`\\.";
+      };
+    };
+
+    "test: a package config refuses a moduleImports that returns no list" = {
+      expr = packageConfigUnfree { moduleImports = _lib: 3; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "the package config `probe`, in `[^`]*` at line number [0-9]+: `moduleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `moduleImports = lib: \\[ lib\\.caisson\\.modules\\.nixpkgsConfig\\.<name> \\];`,\\s+but it returned an int\\.";
+      };
+    };
+
+    "test: a package config refuses a moduleImports given as a list" = {
+      expr = packageConfigUnfree { moduleImports = [ ]; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "the package config `probe`, in `[^`]*` at line number [0-9]+: `moduleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `moduleImports = lib: \\[ lib\\.caisson\\.modules\\.nixpkgsConfig\\.<name> \\];`,\\s+but got a list\\.";
+      };
+    };
+
+    "test: a package config refuses an excludedDefaultModuleImports that returns no list" = {
+      expr = packageConfigUnfree { excludedDefaultModuleImports = _lib: 3; };
+      expectedError = {
+        type = "ThrownError";
+        msg = "the package config `probe`, in `[^`]*` at line number [0-9]+: `excludedDefaultModuleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `excludedDefaultModuleImports = lib: \\[ lib\\.caisson\\.modules\\.nixpkgsConfig\\.<name> \\];`,\\s+but it returned an int\\.";
+      };
+    };
+
+    "test: a package config adds extraModuleImports to its default selection" = {
+      expr = packageConfigUnfree {
+        excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.default ];
+        extraModuleImports = lib: [ lib.caisson.modules.nixpkgsConfig.default ];
+      };
+      expected = true;
+    };
+
+    # A package config records no declaration, so its entry point
+    # refuses the tag arguments, as Nix refuses any argument the
+    # pattern does not name.
+    "test: a package config refuses tags" = {
+      expr =
+        (mkTestLib {
+          dependencies = mockDependencies // {
+            nixpkgs = ./nixpkgs-stub;
+          };
+          libOverlays = _lib: {
+            nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+          };
+        }).caisson.nixpkgs.mkConfiguration
+          {
+            configModule = { };
+            tags = [ "web" ];
+          };
+      expectedError = unexpectedArgument "mkConfiguration" "tags";
     };
 
     "test: the nixpkgs WithEcosystemArgs entry point takes ecosystemArgs = null as omitted" = {
@@ -1482,6 +1752,310 @@ in
         in
         valueOf "explicitNull" == valueOf "omitted";
       expected = true;
+    };
+
+    # `ecosystemArgs.config` replaces the config the config module
+    # evaluates, and is evaluated as nixpkgs evaluates its `config`
+    # argument, so the set gets the options `config.nix` declares.
+    "test: a package config evaluates the config of its ecosystemArgs" = {
+      expr =
+        let
+          set =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                inherit (inputs) nixpkgs;
+              };
+              systems = [ "x86_64-linux" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgSets = lib: {
+                probe = lib.caisson.nixpkgs.mkConfigurationWithEcosystemArgs {
+                  configModule = { };
+                  ecosystemArgs.config.allowUnfree = true;
+                };
+              };
+            }).caisson-core.libManifest.pkgSets.probe.children.nixpkgs.x86_64-linux;
+        in
+        {
+          allowUnfree = set.value.config.allowUnfree;
+          contentAddressedByDefault = set.value.config.contentAddressedByDefault;
+          inherit (set) replacedArgs;
+        };
+      expected = {
+        allowUnfree = true;
+        contentAddressedByDefault = false;
+        replacedArgs = [ "config" ];
+      };
+    };
+
+    # The config manifest's `config` is the config passed to nixpkgs,
+    # so with `ecosystemArgs.config` it is that config, evaluated.
+    "test: a package config records the config of its ecosystemArgs in its manifest" = {
+      expr =
+        let
+          config =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                inherit (inputs) nixpkgs;
+              };
+              systems = [ "x86_64-linux" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgSets = lib: {
+                probe = lib.caisson.nixpkgs.mkConfigurationWithEcosystemArgs {
+                  configModule = { };
+                  ecosystemArgs.config.allowUnfree = true;
+                };
+              };
+            }).caisson-core.libManifest.pkgSets.probe.config;
+        in
+        {
+          inherit (config) allowUnfree contentAddressedByDefault;
+        };
+      expected = {
+        allowUnfree = true;
+        contentAddressedByDefault = false;
+      };
+    };
+
+    # `ecosystemArgs.overlays` replaces the package overlays the config
+    # selects, so the manifests record none, and the set manifest
+    # records the replaced argument.
+    "test: a package config whose ecosystemArgs replaces overlays records no package overlays" = {
+      expr =
+        let
+          config =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                nixpkgs = ./nixpkgs-stub;
+              };
+              systems = [ "x86_64-linux" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgOverlays = lib: {
+                default = lib.caisson-core.mkPkgOverlay ({ ... }: { overlay = _final: _prev: { }; });
+              };
+              pkgSets = lib: {
+                probe = lib.caisson.nixpkgs.mkConfigurationWithEcosystemArgs {
+                  configModule = { };
+                  ecosystemArgs.overlays = [ ];
+                };
+              };
+            }).caisson-core.libManifest.pkgSets.probe;
+          set = config.children.nixpkgs.x86_64-linux;
+        in
+        {
+          inherit (config) pkgOverlays;
+          inherit (set) entries replacedArgs;
+        };
+      expected = {
+        pkgOverlays = [ ];
+        entries = [ ];
+        replacedArgs = [ "overlays" ];
+      };
+    };
+
+    # A selection that returns null and a `defaultEcosystemSrc` entry
+    # that is null give no source, and the next place is used. The
+    # manifest records the place that supplied the source.
+    "test: a null ecosystem source selection uses the next place and records it" = {
+      expr =
+        let
+          configuration =
+            (mkTestLib {
+              dependencies = mockDependencies // {
+                nixpkgs = ./nixpkgs-stub;
+              };
+              systems = [ "x86_64-darwin" ];
+              libOverlays = _lib: {
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+              pkgSets = lib: {
+                nullSelection = lib.caisson.nixpkgs.mkConfiguration {
+                  configModule = { };
+                  ecosystemSrc = _dependencies: null;
+                };
+              };
+            }).caisson-core.libManifest.pkgSets.nullSelection;
+        in
+        {
+          inherit (configuration.ecosystems.nixpkgs) from source;
+          inherit (configuration.children.nixpkgs.x86_64-darwin.value) system;
+        };
+      expected = {
+        from = "dependencies";
+        source = "nixpkgs";
+        system = "x86_64-darwin";
+      };
+    };
+
+    "test: a null defaultEcosystemSrc entry uses the pinned dependency" = {
+      expr =
+        let
+          composition = mkTestLib {
+            dependencies = mockDependencies // {
+              nixpkgs = ./nixpkgs-stub;
+            };
+            defaultEcosystemSrc = dependencies: {
+              inherit (dependencies) nixpkgs-lib;
+              nixpkgs = null;
+            };
+            systems = [ "x86_64-darwin" ];
+            libOverlays = _lib: {
+              nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+            };
+            pkgSets = lib: { default = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; }; };
+          };
+          configuration = composition.caisson-core.libManifest.pkgSets.default;
+        in
+        {
+          inherit (configuration.ecosystems.nixpkgs) from source;
+          inherit (configuration.children.nixpkgs.x86_64-darwin.value) system;
+          ecosystemSrc = composition.caisson-core.ecosystemSrc "nixpkgs" == ./nixpkgs-stub;
+        };
+      expected = {
+        from = "dependencies";
+        source = "nixpkgs";
+        system = "x86_64-darwin";
+        ecosystemSrc = true;
+      };
+    };
+
+    # The account names the dependency that `resolveEcosystemSrc`
+    # resolves, for each place a null selection or a null default
+    # falls through to.
+    "test: the ecosystem account names the dependency a null selection resolves to" = {
+      expr =
+        let
+          ecosystem = {
+            name = "probe";
+            context = "probe";
+            holds = [ ];
+          };
+          dependencies = {
+            probe.outPath = ./nixpkgs-stub;
+            chosen.outPath = ./home-manager-stub;
+          };
+          resolvedName =
+            args:
+            let
+              account = caisson.integrations.ecosystemAccountOf ecosystem args;
+              resolved = caisson.integrations.resolveEcosystemSrc ecosystem args;
+            in
+            {
+              inherit (account) from source;
+              matches = resolved.outPath == dependencies.${account.source}.outPath;
+            };
+        in
+        {
+          nullSelection = resolvedName {
+            explicit = _dependencies: null;
+            manifest = { inherit dependencies; };
+          };
+          nullDefault = resolvedName {
+            explicit = _dependencies: null;
+            manifest = {
+              inherit dependencies;
+              defaultEcosystemSrc.probe = null;
+            };
+          };
+          defaultAfterNullSelection = resolvedName {
+            explicit = _dependencies: null;
+            manifest = {
+              inherit dependencies;
+              defaultEcosystemSrc.probe = dependencies.chosen;
+              defaultEcosystemSrcNames.probe = "chosen";
+            };
+          };
+        };
+      expected = {
+        nullSelection = {
+          from = "dependencies";
+          source = "probe";
+          matches = true;
+        };
+        nullDefault = {
+          from = "dependencies";
+          source = "probe";
+          matches = true;
+        };
+        defaultAfterNullSelection = {
+          from = "defaultEcosystemSrc";
+          source = "chosen";
+          matches = true;
+        };
+      };
+    };
+
+    "test: an ecosystem source that every place gives as null is refused" = {
+      expr =
+        (mkTestLib {
+          defaultEcosystemSrc = dependencies: {
+            inherit (dependencies) nixpkgs-lib;
+            nixpkgs = null;
+          };
+          systems = [ "x86_64-darwin" ];
+          libOverlays = _lib: {
+            nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+          };
+          pkgSets = lib: {
+            nullSelection = lib.caisson.nixpkgs.mkConfiguration {
+              configModule = { };
+              ecosystemSrc = _dependencies: null;
+            };
+          };
+        }).caisson-core.libManifest.pkgSets.nullSelection.children.nixpkgs.x86_64-darwin.value.system;
+      expectedError = {
+        type = "ThrownError";
+        msg = "the package config `nullSelection` has no `nixpkgs` ecosystem source";
+      };
+    };
+
+    # A package config other than `default` that is given no
+    # `configModule`, and whose name nothing is registered under, is
+    # refused as a package config.
+    "test: a package config given no configModule and registered under no name is refused as a package config" =
+      {
+        expr = packageConfigUnfree { configModule = null; };
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson: the package config `probe` is given no `configModule`, and[[:space:]]+no configuration is registered under its name, at configs/nixpkgs/probe";
+        };
+      };
+
+    # A relative string is not a source tree. Its refusal fails only
+    # the configuration whose source it is: the outputs of the top
+    # configuration that do not read that configuration evaluate.
+    "test: an ecosystem source that is not a source tree fails only its configuration" = {
+      expr =
+        let
+          top = (mkTestLib { systems = [ "x86_64-linux" ]; }).caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.flake-parts.inner = lib.caisson.flake-parts.mkConfiguration {
+                  ecosystemSrc = _dependencies: "not-a-source";
+                  configModule = {
+                    systems = [ "x86_64-linux" ];
+                  };
+                };
+              };
+          };
+        in
+        {
+          modules = builtins.isList (builtins.attrNames top.modules);
+          registries = top.checks.x86_64-linux ? registries;
+          inner = (builtins.tryEval top.caisson.manifest.children.flake-parts.inner.value).success;
+        };
+      expected = {
+        modules = true;
+        registries = true;
+        inner = false;
+      };
     };
 
     "test: modules.flake attrset receives working modules in flake-parts.mkTopConfiguration" = {
@@ -1687,6 +2261,7 @@ in
           };
           myLib = lib.caisson.mkLib {
             dependencies = mockDependencies;
+            projects = _dependencies: { };
             libOverlayImports = given: [
               given.caisson-core.libManifest.libOverlays.probe
               given.caisson-core.libManifest.libOverlays.integrations
@@ -1729,6 +2304,7 @@ in
             (builtins.tryEval (
               lib.caisson.mkLib {
                 dependencies = mockDependencies;
+                projects = _dependencies: { };
                 modules = 42;
               }
             )).success;
@@ -1947,6 +2523,22 @@ in
       };
     };
 
+    # An `ecosystemArgs` that is not an attribute set adds nothing to
+    # the evaluator's call, and `ecosystemSpecialArgsOf` refuses it.
+    "test: ecosystemArgs that is not an attribute set is left out of the evaluator's call" = {
+      expr = {
+        beside = lib.caisson.integrations.ecosystemArgsBeside { } { ecosystemArgs = [ ]; };
+        special =
+          (lib.caisson.integrations.ecosystemSpecialArgsOf { context = "probe"; } { lib = "composed-lib"; } {
+            ecosystemArgs.specialArgs = [ ];
+          }).value;
+      };
+      expected = {
+        beside = { };
+        special.lib = "composed-lib";
+      };
+    };
+
     "test: the framework module and the default default are selected by name" = {
       # Every entry named `core`, the local entry and the `<project>/core`
       # of a consumed project, is the framework module of the class;
@@ -2097,9 +2689,108 @@ in
         outputs ? checks;
       expected = true;
     };
+
+    # A structural top configuration returns the registry parts of
+    # `caisson.exports`. A flake-parts top configuration keeps the flake
+    # outputs in their upstream shapes and has every one of those parts
+    # in its manifest, in its `lib` output and its `caisson.manifest`
+    # output. It also publishes the modules that
+    # `caisson.flakeOutputs.modules` selects in its `modules` output.
+    # A flake-parts top configuration that imports the `flake` module
+    # `caisson/nixpkgs` also publishes the package overlays in its
+    # `overlays` output.
+    "test: a structural top configuration returns the registry exports and a flake-parts top configuration has them in its manifest" =
+      {
+        expr =
+          let
+            myLib = mkTestLib { systems = [ "x86_64-linux" ]; };
+            parts = [
+              "evalDataDirs"
+              "libOverlays"
+              "modules"
+              "pkgOverlays"
+              "sourceDirs"
+            ];
+            structural = myLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = { };
+            };
+            flake = myLib.caisson.flake-parts.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                systems = [ "x86_64-linux" ];
+              };
+            };
+            held = set: builtins.filter (name: set ? ${name}) parts;
+          in
+          {
+            structural = held structural;
+            flake = held flake;
+            libManifest = held flake.lib.caisson-core.evalManifest.outputs.exports;
+            outputManifest = held flake.caisson.manifest.outputs.exports;
+          };
+        expected = {
+          structural = [
+            "evalDataDirs"
+            "libOverlays"
+            "modules"
+            "pkgOverlays"
+            "sourceDirs"
+          ];
+          flake = [ "modules" ];
+          libManifest = [
+            "evalDataDirs"
+            "libOverlays"
+            "modules"
+            "pkgOverlays"
+            "sourceDirs"
+          ];
+          outputManifest = [
+            "evalDataDirs"
+            "libOverlays"
+            "modules"
+            "pkgOverlays"
+            "sourceDirs"
+          ];
+        };
+      };
   };
 
   errorPaths = {
+    # Only terranix adds `pkgsArgumentModule`; nixidy gives its modules
+    # the package set as a special argument. The doc comment of
+    # `pkgsArgumentModule` says which integration adds it, and how
+    # nixidy gives its modules the package set.
+    "test: the pkgsArgumentModule doc comment says terranix adds it and nixidy passes pkgs" = {
+      expr =
+        let
+          source = builtins.readFile (inputs.parent.outPath + "/lib-overlays/integrations/pkg-sets.nix");
+          count = pattern: (builtins.length (builtins.split pattern source) - 1) / 2;
+        in
+        {
+          terranix = count "The terranix integration[[:space:]]+adds it";
+          nixidy = count "The nixidy integration gives its modules that set as the special[[:space:]]+argument `pkgs`";
+        };
+      expected = {
+        terranix = 1;
+        nixidy = 1;
+      };
+    };
+
+    # A resource with no NixOS configuration is refused with a message
+    # that says it declares none.
+    "test: nixosConfigurationOf refuses a resource with no NixOS configuration" = {
+      expr = lib.caisson.caisson-nixops4-resource.nixosConfigurationOf {
+        context = "probe";
+        resource = "web";
+        declared = { };
+      };
+      expectedError = {
+        type = "ThrownError";
+        msg = "probe: the resource .web. declares no NixOS configuration";
+      };
+    };
+
     "test: callConsumerFlake names an input whose follows paths form a cycle" = {
       expr = (lib.caisson.callConsumerFlake { path = ./fixtures/follows-cycle; }).value;
       expectedError = {
@@ -2151,16 +2842,96 @@ in
     };
   };
 
+  mirror = {
+    # `lib.caisson` holds every name of `lib.caisson-core`, in the
+    # flake's library, in a library a module evaluation runs on, and in
+    # a package set's library. The manifests under `lib.caisson` are
+    # that library's manifests: the configuration's evaluation manifest
+    # and the package set's manifest.
+    "test: lib.caisson mirrors every name of lib.caisson-core" = {
+      expr =
+        let
+          mirrorOf = given: {
+            missing = builtins.filter (name: !(given.caisson ? ${name})) (
+              builtins.attrNames given.caisson-core
+            );
+            manifests = builtins.all (name: given.caisson.${name} == given.caisson-core.${name}) [
+              "evalManifest"
+              "pkgsManifest"
+              "libManifest"
+            ];
+          };
+          composition = mkTestLib {
+            dependencies = mockDependencies // {
+              inherit (inputs) nixpkgs;
+            };
+            name = "mirror";
+            systems = [ "x86_64-linux" ];
+            libOverlays = _lib: {
+              nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+            };
+            pkgSets = lib: { probe = lib.caisson.nixpkgs.mkConfiguration { configModule = { }; }; };
+          };
+          evaluation = composition.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                options.mirror = lib.mkOption { type = lib.types.raw; };
+                config.mirror = mirrorOf lib // {
+                  name = lib.caisson.evalManifest.type;
+                };
+              };
+          };
+          setLib = composition.caisson-core.libManifest.pkgSets.probe.children.nixpkgs.x86_64-linux.value.lib;
+        in
+        {
+          library = mirrorOf lib;
+          evaluation = evaluation.caisson.manifest.value.config.mirror;
+          packageSet = mirrorOf setLib // {
+            name = setLib.caisson.pkgsManifest.name;
+          };
+        };
+      expected = {
+        library = {
+          missing = [ ];
+          manifests = true;
+        };
+        evaluation = {
+          missing = [ ];
+          manifests = true;
+          name = "structural";
+        };
+        packageSet = {
+          missing = [ ];
+          manifests = true;
+          name = "x86_64-linux";
+        };
+      };
+    };
+
+    # caisson adds names under `lib.caisson` alone. The names of
+    # `lib.caisson-core` in a library that composes caisson are the
+    # names of `lib.caisson-core` in a library that composes
+    # caisson-core alone.
+    "test: caisson adds no name to lib.caisson-core" = {
+      expr =
+        let
+          coreAlone = lib.caisson-core.mkLib { dependencies = { }; };
+        in
+        builtins.filter (name: !(coreAlone.caisson-core ? ${name})) (builtins.attrNames lib.caisson-core);
+      expected = [ ];
+    };
+  };
+
   types = {
     "test: libOverlay type accepts a built overlay" = {
-      expr = lib.caisson-core.types.libOverlay.check (
-        mkLibOverlay ({ ... }: { overlay = final: prev: { }; })
-      );
+      expr = lib.caisson.types.libOverlay.check (mkLibOverlay ({ ... }: { overlay = final: prev: { }; }));
       expected = true;
     };
 
     "test: libOverlay type accepts nested imports" = {
-      expr = lib.caisson-core.types.libOverlay.check {
+      expr = lib.caisson.types.libOverlay.check {
         imports = [
           {
             imports = [ ];
@@ -2173,12 +2944,12 @@ in
     };
 
     "test: libOverlay type rejects a bare overlay function" = {
-      expr = lib.caisson-core.types.libOverlay.check (final: prev: { });
+      expr = lib.caisson.types.libOverlay.check (final: prev: { });
       expected = false;
     };
 
     "test: libOverlay type rejects a malformed import" = {
-      expr = lib.caisson-core.types.libOverlay.check {
+      expr = lib.caisson.types.libOverlay.check {
         imports = [ (final: prev: { }) ];
         overlay = final: prev: { };
       };
@@ -2188,7 +2959,7 @@ in
     # Two lib overlays that import each other: a cycle of keys, which
     # caisson-core composes.
     "test: libOverlay type accepts imports that form a cycle of keys" = {
-      expr = lib.caisson-core.types.libOverlay.check cyclicLibOverlays.a;
+      expr = lib.caisson.types.libOverlay.check cyclicLibOverlays.a;
       expected = true;
     };
 
@@ -2204,7 +2975,7 @@ in
             overlay = final: prev: { };
           };
         in
-        lib.caisson-core.types.libOverlay.check (entryNamed "a" "b");
+        lib.caisson.types.libOverlay.check (entryNamed "a" "b");
       expected = true;
     };
 
@@ -2228,7 +2999,7 @@ in
             overlay = final: prev: { };
           };
         in
-        lib.caisson-core.types.libOverlay.check a;
+        lib.caisson.types.libOverlay.check a;
       expected = false;
     };
 
@@ -2251,7 +3022,7 @@ in
             overlay = final: prev: { };
           };
         in
-        lib.caisson-core.types.libOverlay.check (entry 0);
+        lib.caisson.types.libOverlay.check (entry 0);
       expected = true;
     };
 
@@ -2260,7 +3031,7 @@ in
     "test: an exported lib overlay whose imports form a cycle of keys is read" = {
       expr =
         builtins.map (imported: imported.key)
-          (lib.caisson-core.types.libOverlays.merge
+          (lib.caisson.types.libOverlays.merge
             [
               "caisson"
               "exports"
@@ -2274,6 +3045,129 @@ in
             ]
           ).a.imports;
       expected = [ "b" ];
+    };
+
+    # An exported data directory is a path or a string that names a
+    # store path, which carries store-path context.
+    "test: an exported data directory that is a string without store-path context is refused" = {
+      expr =
+        (lib.caisson.types.dataDirs.merge
+          [
+            "caisson"
+            "exports"
+            "sourceDirs"
+          ]
+          [
+            {
+              file = "exports";
+              value.k.n = "not/a/store/path";
+            }
+          ]
+        ).k.n;
+      expectedError = {
+        type = "ThrownError";
+        msg = "is not a path or a string that names a store path: it is a string without store-path context\\. Make it with the entry constructor, such as `lib\\.caisson\\.mkSourceDir \\./dir`\\.";
+      };
+    };
+
+    # An exported overlay that is not an overlay is refused with the
+    # noun of one entry, what the entry is, and the constructor.
+    "test: an exported lib overlay that is an int is refused with its constructor" = {
+      expr =
+        (lib.caisson.types.libOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "libOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.bad = 1;
+            }
+          ]
+        ).bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `bad` of `caisson\\.exports\\.libOverlays` is not a library overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an int\\. Make it with `lib\\.caisson\\.mkLibOverlay \\./dir`\\.";
+      };
+    };
+    "test: an exported lib overlay that is an empty set is refused with its constructor" = {
+      expr =
+        (lib.caisson.types.libOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "libOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.bad = { };
+            }
+          ]
+        ).bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `bad` of `caisson\\.exports\\.libOverlays` is not a library overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an attribute set without a function `overlay`\\. Make it with `lib\\.caisson\\.mkLibOverlay \\./dir`\\.";
+      };
+    };
+    "test: an exported package overlay that is an int is refused with its constructor" = {
+      expr =
+        (lib.caisson.types.pkgOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "pkgOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.bad = 1;
+            }
+          ]
+        ).bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `bad` of `caisson\\.exports\\.pkgOverlays` is not a package overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an int\\. Make it with `lib\\.caisson\\.mkPkgOverlay \\./dir`\\.";
+      };
+    };
+    "test: an exported package overlay that is an empty set is refused with its constructor" = {
+      expr =
+        (lib.caisson.types.pkgOverlays.merge
+          [
+            "caisson"
+            "exports"
+            "pkgOverlays"
+          ]
+          [
+            {
+              file = "exports";
+              value.bad = { };
+            }
+          ]
+        ).bad;
+      expectedError = {
+        type = "ThrownError";
+        msg = "The entry `bad` of `caisson\\.exports\\.pkgOverlays` is not a package overlay \\(\\{ imports \\? \\[ \\], overlay \\}\\): it is an attribute set without a function `overlay`\\. Make it with `lib\\.caisson\\.mkPkgOverlay \\./dir`\\.";
+      };
+    };
+    "test: an exported data directory that is a store path string is read" = {
+      expr =
+        (lib.caisson.types.dataDirs.merge
+          [
+            "caisson"
+            "exports"
+            "sourceDirs"
+          ]
+          [
+            {
+              file = "exports";
+              value.k.n = "${./fixtures/hello-flake}";
+            }
+          ]
+        ).k.n;
+      expected = "${./fixtures/hello-flake}";
     };
 
     # `mkIntegration` generates the types of every integration from its
@@ -2312,6 +3206,87 @@ in
     "test: an integration over the class of another has the types of the owner" = {
       expr = builtins.mapAttrs (_: type: type.description) lib.caisson.nixos-minimal.types;
       expected = builtins.mapAttrs (_: type: type.description) lib.caisson.nixos.types;
+    };
+
+    # The types an integration adds are added to its module type and
+    # its configuration type.
+    "test: the nixpkgs integration adds its types beside the module and configuration types" = {
+      expr = builtins.attrNames lib.caisson.nixpkgs.types;
+      expected = [
+        "configuration"
+        "module"
+        "nixpkgs"
+        "nixpkgsOverlay"
+      ];
+    };
+
+    # An integration's overlay merges its `types` over the `types` an
+    # earlier overlay put in its namespace. Each alt integration over
+    # the nixos class does too.
+    "test: a type an earlier overlay adds to nixos.types or an alt's types stays" = {
+      expr =
+        let
+          composed = mkTestLib {
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+              nixos-minimal = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos-minimal");
+              microvm = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/microvm");
+              extra = mkLibOverlay (
+                { ... }:
+                {
+                  overlay = _final: prev: {
+                    caisson = (prev.caisson or { }) // {
+                      nixos = (prev.caisson.nixos or { }) // {
+                        types.extra = "kept";
+                      };
+                      nixos-minimal = (prev.caisson.nixos-minimal or { }) // {
+                        types.minimalExtra = "kept";
+                      };
+                      microvm = (prev.caisson.microvm or { }) // {
+                        types.microvmExtra = "kept";
+                      };
+                    };
+                  };
+                }
+              );
+            };
+            libOverlayImports =
+              coreLib:
+              let
+                registered = coreLib.caisson-core.libManifest.libOverlays;
+              in
+              [
+                registered.extra
+                registered.nixos
+                registered.nixos-minimal
+                registered.microvm
+              ];
+          };
+        in
+        {
+          nixos = builtins.attrNames composed.caisson.nixos.types;
+          nixos-minimal = builtins.attrNames composed.caisson.nixos-minimal.types;
+          microvm = builtins.attrNames composed.caisson.microvm.types;
+        };
+      expected = {
+        nixos = [
+          "configuration"
+          "extra"
+          "module"
+        ];
+        nixos-minimal = [
+          "configuration"
+          "extra"
+          "minimalExtra"
+          "module"
+        ];
+        microvm = [
+          "configuration"
+          "extra"
+          "microvmExtra"
+          "module"
+        ];
+      };
     };
 
     "test: the module type takes a registered module of its class" = {
@@ -2408,8 +3383,8 @@ in
       # (built from its source file, like the flake-parts
       # registration) alongside the harness's flake-parts
       # registration. A terranix configuration is evaluated per
-      # system the composition declares, here a single system, so a caisson
-      # top is the evaluation result for that system: what the stub returns.
+      # system the composition declares, here a single system, so a top
+      # configuration is the evaluation result for that system: what the stub returns.
       mkResolutionLib =
         extra:
         caisson.mkLib (
@@ -2468,7 +3443,7 @@ in
           }).passthru.stubbed;
         expectedError = {
           type = "ThrownError";
-          msg = "caisson\\.terranix: `ecosystemSrc` is a function of the dependencies passed to mkLib that\\s+returns the source to use, `ecosystemSrc = dependencies: dependencies\\.<name>;`,\\s+but got a set\\.";
+          msg = "caisson\\.terranix: the `ecosystemSrc` of the terranix top configuration[^.]* is a function of the dependencies passed to mkLib that\\s+returns the source to use, `ecosystemSrc = dependencies: dependencies\\.<name>;`,\\s+but got a set\\.";
         };
       };
 
@@ -2527,6 +3502,200 @@ in
       };
     };
 
+  # terranix's core and nixidy's `mkEnv` evaluate their modules without
+  # a class, so caisson checks the class that each module it hands them
+  # states. The stand-ins in tests/unit/terranix-stub/evaluating and
+  # tests/unit/nixidy-stub.nix evaluate the modules as terranix and
+  # nixidy do.
+  statedClasses =
+    let
+      # The JSON writer alone, as `ecosystemResolution` has it.
+      writerPkgs = {
+        formats.json = _: {
+          generate = name: value: {
+            inherit name value;
+            overrideAttrs = attrs: attrs;
+          };
+        };
+      };
+      classLib = caisson.mkLib {
+        dependencies = mockDependencies;
+        systems = [ "x86_64-linux" ];
+        pkgSets = stubPkgSets { default = writerPkgs; };
+        libOverlays = _lib: {
+          terranix = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/terranix");
+          nixidy = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixidy");
+        };
+      };
+      terranixWith =
+        configModule:
+        classLib.caisson.terranix.mkTopConfiguration {
+          ecosystemSrc = _dependencies: ./terranix-stub/evaluating;
+          inherit configModule;
+        };
+    in
+    {
+      "test: a terranix configuration refuses an inline module of another class" = {
+        expr =
+          (terranixWith {
+            _class = "nixos";
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `the inline module of the terranix top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a nixidy configuration refuses an inline module of another class" = {
+        expr =
+          builtins.attrNames
+            (classLib.caisson.nixidy.mkTopConfiguration {
+              ecosystemSrc = _dependencies: import ./nixidy-stub.nix;
+              configModule = {
+                _class = "nixos";
+              };
+            }).config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.nixidy: the module `the inline module of the nixidy top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"nixidy\"\\.";
+        };
+      };
+
+      # A function states its class in the module it returns, which
+      # the evaluation calls it for.
+      "test: a terranix configuration refuses a function module of another class" = {
+        expr =
+          (terranixWith (
+            { pkgs, ... }:
+            {
+              _class = "nixos";
+            }
+          )).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `the inline module of the terranix top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a terranix configuration refuses a path module of another class" = {
+        expr = (terranixWith ./fixtures/nixos-class.nix).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `[^`]*/fixtures/nixos-class\\.nix` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a terranix configuration refuses a path of another class that its module imports" = {
+        expr =
+          (terranixWith {
+            imports = [ ./fixtures/nixos-class.nix ];
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `[^`]*/fixtures/nixos-class\\.nix` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      # The module system checks the class of a module before it drops
+      # the disabled modules, so disabling the path keeps the refusal.
+      "test: a terranix configuration refuses a disabled path of another class" = {
+        expr =
+          (terranixWith {
+            imports = [ ./fixtures/nixos-class-set.nix ];
+            disabledModules = [ ./fixtures/nixos-class-set.nix ];
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `[^`]*/fixtures/nixos-class-set\\.nix` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a terranix configuration refuses a disabled path that holds a function of another class" = {
+        expr =
+          (terranixWith {
+            imports = [ ./fixtures/nixos-class.nix ];
+            disabledModules = [ ./fixtures/nixos-class.nix ];
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `[^`]*/fixtures/nixos-class\\.nix` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      # A path of the configuration's class is dropped when disabled.
+      "test: a terranix configuration drops a disabled path of its class" = {
+        expr =
+          (terranixWith {
+            imports = [ ./fixtures/terranix-variable.nix ];
+            disabledModules = [ ./fixtures/terranix-variable.nix ];
+          }).passthru.config.variable or { };
+        expected = { };
+      };
+
+      "test: a terranix configuration refuses a function of another class that its module imports" = {
+        expr =
+          (terranixWith {
+            imports = [
+              (
+                { ... }:
+                {
+                  _class = "nixos";
+                }
+              )
+            ];
+          }).passthru.config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.terranix: the module `the inline module of the terranix top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"terranix\"\\.";
+        };
+      };
+
+      "test: a nixidy configuration refuses a function module of another class" = {
+        expr =
+          builtins.attrNames
+            (classLib.caisson.nixidy.mkTopConfiguration {
+              ecosystemSrc = _dependencies: import ./nixidy-stub.nix;
+              configModule =
+                { ... }:
+                {
+                  _class = "nixos";
+                };
+            }).config;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.nixidy: the module `the inline module of the nixidy top configuration[^`]*` \\(class: \"nixos\"\\)\\s+cannot be imported into a configuration of the class \"nixidy\"\\.";
+        };
+      };
+
+      # The checked function is called with the arguments of the
+      # evaluation, `pkgs` among them.
+      "test: a terranix configuration takes a function module of its class that takes pkgs" = {
+        expr =
+          (terranixWith (
+            { pkgs, ... }:
+            {
+              _class = "terranix";
+              variable.v.default = builtins.attrNames pkgs.formats;
+            }
+          )).passthru.config.variable.v;
+        expected = {
+          default = [ "json" ];
+        };
+      };
+
+      # A module that states the class of the configuration is taken.
+      "test: a terranix configuration takes an inline module of its class" = {
+        expr =
+          (terranixWith {
+            _class = "terranix";
+            variable.v.default = null;
+          }).passthru.config.variable.v;
+        expected = {
+          default = null;
+        };
+      };
+    };
+
   # The nixos and nixos-minimal integrations: the composed library is
   # the library a NixOS evaluation runs on, threaded into the
   # evaluator of each. The ecosystem source is a stand-in nixpkgs
@@ -2550,7 +3719,7 @@ in
         nixos = dependencies.nixosStub;
       };
       # A composition with a module registered in the classes nixos,
-      # structural, and generic, and the caisson top `configModule`
+      # structural, and generic, and the top configuration `configModule`
       # makes in it. Each module adds its name to the option `notes`,
       # which the nixos module declares.
       classSelectionTop =
@@ -2589,6 +3758,26 @@ in
             inherit configModule;
           }
         );
+      # The `excluded` account of a nixos configuration under
+      # `classSelectionTop` whose default holds `nixos.notes`, and
+      # whose exclusions are an inline module, which has no registry
+      # key, followed by `nixos.notes`.
+      keylessAndKeyedExclusions =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.forChildren.extraDefaultModuleImports.nixos = lib: [ lib.caisson.modules.nixos.notes ];
+              caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                excludedDefaultModuleImports = lib: [
+                  { }
+                  lib.caisson.modules.nixos.notes
+                ];
+              };
+            }
+          );
+        in
+        top.children.system.x86_64-linux.children.nixos.host.moduleImports.excluded;
       mkComposition =
         extraOverlays:
         caisson.mkLib {
@@ -2625,6 +3814,59 @@ in
             // extraOverlays;
         };
       myLib = mkComposition { };
+      # A structural top configuration over `myLib` that declares the
+      # NixOS configuration `ok`, and the NixOS configuration `h`, which
+      # gives `ecosystemArgs`.
+      ecosystemArgsTop =
+        ecosystemArgs:
+        myLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nixos.ok = lib.caisson.nixos.mkConfiguration { configModule = probeModule; };
+              caisson.children.nixos.h = lib.caisson.nixos.mkConfigurationWithEcosystemArgs {
+                configModule = probeModule;
+                inherit ecosystemArgs;
+              };
+            };
+        };
+      # A structural top configuration whose NixOS configuration `good`
+      # selects the nixos stub and whose NixOS configuration `bad`
+      # selects no source, in a composition that gives the `nixos` key
+      # no default and pins no dependency named `nixos`. Each sets
+      # `probe` to its name.
+      missingSourceTop =
+        let
+          missLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          nixosConfiguration =
+            lib: name: ecosystemSrc:
+            lib.caisson.nixos.mkConfiguration {
+              inherit ecosystemSrc;
+              configModule =
+                { lib, ... }:
+                {
+                  options.probe = lib.mkOption { type = lib.types.str; };
+                  config.probe = name;
+                };
+            };
+        in
+        missLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nixos.good = nixosConfiguration lib "good" (dependencies: dependencies.nixosStub);
+              caisson.children.nixos.bad = nixosConfiguration lib "bad" (_dependencies: null);
+            };
+        };
       # A registered NixOS configuration that declares and sets
       # `registeredAs` to `value`.
       registeredAs =
@@ -2663,7 +3905,7 @@ in
         };
       };
       # The `registeredAs` of each NixOS configuration that a structural
-      # caisson top over `registeringLib` declares with
+      # top configuration over `registeringLib` declares with
       # `configurations`.
       registeringTop =
         configurations:
@@ -2715,7 +3957,7 @@ in
             structural = registered callbackLib.caisson.structural.mkModule "structural";
           };
         };
-      # A structural caisson top over `selfNestingLib` with the config
+      # A structural top configuration over `selfNestingLib` with the config
       # module `configModule`.
       selfNestingTop =
         configModule:
@@ -2767,13 +4009,14 @@ in
           }
           // extra
         );
-      # The same composition through `lib.caisson.mkLib`, which checks
-      # the entries of `pkgSets`.
+      # A composition of the structural and terranix integrations
+      # through `lib.caisson.mkLib`, with the arguments `extra` gives.
       pkgSetsLib =
         extra:
         lib.caisson.mkLib (
           {
             dependencies = mockDependencies;
+            projects = _dependencies: { };
             libOverlayImports =
               given:
               builtins.filter (entry: entry.project != "caisson-core") (
@@ -2786,6 +4029,32 @@ in
           }
           // extra
         );
+      # The names of the package configs that `mkLib` registers for a
+      # composition of the nixpkgs and structural integrations, with the
+      # stub nixpkgs source in tests/unit/nixpkgs-stub and one system,
+      # and with the arguments `extra` gives.
+      packageConfigNames =
+        mkLib: extra:
+        builtins.attrNames
+          (mkLib (
+            {
+              dependencies = mockDependencies // {
+                nixpkgs = ./nixpkgs-stub;
+              };
+              systems = [ "x86_64-darwin" ];
+              projects = _dependencies: { };
+              libOverlayImports =
+                given:
+                builtins.filter (entry: entry.project != "caisson-core") (
+                  builtins.attrValues given.caisson-core.libManifest.libOverlays
+                );
+              libOverlays = _lib: {
+                structural = structuralOverlay;
+                nixpkgs = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixpkgs");
+              };
+            }
+            // extra
+          )).caisson-core.libManifest.pkgSets;
       # A composition that declares a single system, a stand-in package
       # config, and a NixOS configuration registered under the name
       # `probe`, which records the name and the system of its
@@ -2839,7 +4108,7 @@ in
       minimalConfiguration = myLib.caisson.nixos-minimal.mkTopConfiguration {
         configModule = probeModule;
       };
-      # A structural caisson top over one system that declares the
+      # A structural top configuration over one system that declares the
       # NixOS configuration `original` and exports what `exported`
       # selects of its NixOS configurations.
       selectorTop =
@@ -2864,7 +4133,7 @@ in
                 caisson.exported.nixos = exported;
               };
           };
-      # A structural caisson top over one system that declares the
+      # A structural top configuration over one system that declares the
       # NixOS configuration `original` and the structural configuration
       # `original`, and the selector `module` returns.
       sameNameTop =
@@ -2942,10 +4211,117 @@ in
       # config `name`, which builds no set for it.
       splitSystemsRefusal = name: {
         type = "ThrownError";
-        msg = "lib\\.caisson\\.flake-parts\\.mkConfiguration: the package config `${name}` builds no set for x86_64-linux,\\s+which the flake for x86_64-linux needs";
+        msg = "[^.]caisson\\.flake-parts: the package config `${name}` builds no set for x86_64-linux,\\s+which the flake for x86_64-linux needs";
       };
     in
     {
+      # A configuration with no source for its evaluator's ecosystem
+      # is refused whole, as one whose source the check refuses is:
+      # the other configurations and the top configuration's attribute names
+      # evaluate, and the configuration fails with the refusal.
+      "test: a nixos configuration with no nixos source fails only that configuration" = {
+        expr = {
+          names = builtins.attrNames missingSourceTop.configurations.nixos;
+          good = missingSourceTop.configurations.nixos.good.config.probe;
+          top = builtins.elem "configurations" (builtins.attrNames missingSourceTop);
+          bad = (builtins.tryEval missingSourceTop.configurations.nixos.bad.config.probe).success;
+        };
+        expected = {
+          names = [
+            "bad"
+            "good"
+          ];
+          good = "good";
+          top = true;
+          bad = false;
+        };
+      };
+
+      "test: a nixos configuration with no nixos source is refused with its name" = {
+        expr = missingSourceTop.configurations.nixos.bad.config.probe;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.nixos: the nixos configuration `bad` for x86_64-linux has no `nixos` ecosystem source\\.";
+        };
+      };
+
+      # The top configuration of a mkLib call with a `name` is named as
+      # a top configuration, by that name.
+      "test: a nixos top configuration with a name and no nixos source is refused as the top configuration" =
+        {
+          expr =
+            (
+              (caisson.mkLib {
+                dependencies = dependenciesWithNixos;
+                name = "probe";
+                systems = [ "x86_64-linux" ];
+                pkgSets = stubPkgSets { default = { }; };
+                libOverlays = _lib: {
+                  nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+                };
+              }).caisson.nixos.mkTopConfiguration
+                {
+                  ecosystemSrc = _dependencies: null;
+                  configModule = probeModule;
+                }
+            ).config.seenLib;
+          expectedError = {
+            type = "ThrownError";
+            msg = "caisson\\.nixos: the nixos top configuration `probe` for x86_64-linux has no `nixos` ecosystem source\\.";
+          };
+        };
+
+      # An `ecosystemSrc` that is not a function is refused with the
+      # name of the configuration that gives it.
+      "test: an ecosystemSrc that is not a function is refused with the name of its configuration" = {
+        expr =
+          (
+            (caisson.mkLib {
+              dependencies = dependenciesWithNixos;
+              systems = [ "x86_64-linux" ];
+              pkgSets = stubPkgSets { default = { }; };
+              libOverlays = _lib: {
+                nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+              };
+            }).caisson.structural.mkTopConfiguration
+              {
+                moduleImports = _lib: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    caisson.children.nixos.b = lib.caisson.nixos.mkConfiguration {
+                      ecosystemSrc = "nixosStub";
+                      configModule = probeModule;
+                    };
+                  };
+              }
+          ).configurations.nixos.b.config.seenLib;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.nixos: the `ecosystemSrc` of the nixos configuration `b` for x86_64-linux is a function of the dependencies passed to mkLib that";
+        };
+      };
+
+      # The manifest of a refused configuration records the refusal,
+      # so a tool that walks the manifests can report it. The manifest
+      # of a configuration that is not refused records null.
+      "test: the manifest of a refused configuration records the refusal" = {
+        expr =
+          let
+            nixos = missingSourceTop.caisson.manifest.children.system.x86_64-linux.children.nixos;
+          in
+          {
+            good = nixos.good.refusal;
+            bad =
+              builtins.match "caisson\\.nixos: the nixos configuration `bad` for x86_64-linux has no `nixos` ecosystem source\\.(.|\n)*" nixos.bad.refusal
+              != null;
+          };
+        expected = {
+          good = null;
+          bad = true;
+        };
+      };
+
       # The proof that the composed library is passed to the modules of
       # a NixOS configuration: while the configuration is evaluated, a
       # module sees the composition's marker and a nixpkgs function on
@@ -3107,6 +4483,89 @@ in
           withEcosystemArgs = { };
         };
       };
+
+      # An `ecosystemArgs`, or an `ecosystemArgs.specialArgs`, that is
+      # not an attribute set is refused in the configuration that gives
+      # it: the configurations beside it and the listing of the outputs
+      # evaluate, and its manifest records no names.
+      "test: an ecosystemArgs that is not an attribute set fails only its configuration" = {
+        expr = {
+          names = builtins.attrNames (ecosystemArgsTop [ ]).nixosConfigurations;
+          specialNames = builtins.attrNames (ecosystemArgsTop { specialArgs = [ ]; }).nixosConfigurations;
+          ok = (ecosystemArgsTop { specialArgs = [ ]; }).nixosConfigurations.ok.config.seenLib.marker;
+          evaluatorArgs =
+            (ecosystemArgsTop [ ])
+            .caisson.manifest.children.system.x86_64-linux.children.nixos.h.evaluatorArgs.ecosystemArgs.names;
+        };
+        expected = {
+          names = [
+            "h"
+            "ok"
+          ];
+          specialNames = [
+            "h"
+            "ok"
+          ];
+          ok = "from-the-composition";
+          evaluatorArgs = [ ];
+        };
+      };
+
+      "test: an ecosystemArgs that is not an attribute set is refused" = {
+        expr = (ecosystemArgsTop [ ]).nixosConfigurations.h.config.seenLib;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.nixos: `ecosystemArgs` is an attribute set of arguments to the evaluator, but got a list\\.";
+        };
+      };
+
+      "test: an ecosystemArgs.specialArgs that is not an attribute set is refused" = {
+        expr = (ecosystemArgsTop { specialArgs = [ ]; }).nixosConfigurations.h.config.seenLib;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.nixos: `ecosystemArgs\\.specialArgs` is an attribute set of special arguments, but got a list\\.";
+        };
+      };
+
+      # The pkgSet record of a configuration on a package config that
+      # builds no set for its system fails with the error that names the
+      # integration and the configuration, as the configuration's
+      # evaluation does.
+      "test: the pkgSet record of a configuration on a package config with no set for its system names the configuration" =
+        {
+          expr =
+            builtins.deepSeq
+              (
+                (caisson.mkLib {
+                  dependencies = dependenciesWithNixos;
+                  defaultEcosystemSrc = nixosEcosystemSrc;
+                  systems = [ "x86_64-linux" ];
+                  pkgSets = stubPkgSetsBySystem {
+                    default.x86_64-linux = { };
+                    arm.aarch64-linux = { };
+                  };
+                  libOverlays = _lib: {
+                    nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+                  };
+                }).caisson.structural.mkTopConfiguration
+                  {
+                    moduleImports = _lib: [ ];
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.children.nixos.arm = lib.caisson.nixos.mkConfiguration {
+                          configModule = probeModule;
+                          defaultPkgs = pkgSets: pkgSets.arm;
+                        };
+                      };
+                  }
+              ).caisson.manifest.children.system.x86_64-linux.children.nixos.arm.pkgSet
+              true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "[^.]caisson\\.nixos: the package config `arm` builds no set for x86_64-linux,\\s+which the nixos configuration `arm` needs\\.";
+          };
+        };
 
       # A NixOS configuration takes its package set from the
       # composition, for the system the composition declares: the set
@@ -3400,7 +4859,7 @@ in
           };
       };
 
-      # Where no configuration from the caisson top down selects, a
+      # Where no configuration from the top configuration down selects, a
       # configuration runs on the set named `default`, and a
       # composition that declares none says so, with the sets it does
       # declare.
@@ -3423,7 +4882,7 @@ in
           }).config.nixpkgs.pkgs;
         expectedError = {
           type = "ThrownError";
-          msg = "runs on the package set named `default`,\\s+since no configuration from the caisson top down to it selects one, and the\\s+package sets available here are stable";
+          msg = "runs on the package set named `default`,\\s+since no configuration from the top configuration down to it selects one, and the\\s+package sets available here are stable";
         };
       };
 
@@ -3517,15 +4976,15 @@ in
             top.value.config.allSystems.x86_64-linux.marker;
           expectedError = {
             type = "ThrownError";
-            msg = "perSystem: the package config `arm` builds no set for x86_64-linux,\\s+which the structural configuration for x86_64-linux needs";
+            msg = "[^.]caisson\\.structural: the package config `arm` builds no set for x86_64-linux,\\s+which the `perSystem` of the structural configuration for x86_64-linux needs";
           };
         };
 
-      # A NixOS configuration declared at the caisson top has an evaluation
+      # A NixOS configuration declared in the top configuration has an evaluation
       # result for each system the composition declares: finalizing it
       # gives its evaluation results by system, also when that is a
       # single system, and none when the composition declares no system.
-      # A caisson top read as a tool reads it is the evaluation result where
+      # A top configuration read as a tool reads it is the evaluation result where
       # there is a single system, and the evaluation results by system
       # where there are several.
       "test: a nixos configuration has an evaluation result for each system the composition declares" = {
@@ -3709,6 +5168,23 @@ in
           };
         };
 
+      # A child declared as a plain function that returns no manifest is
+      # refused with a message that opens with "The configuration" and
+      # the option.
+      "test: a child that returns no manifest is refused with the option it is declared under" = {
+        expr =
+          ((crossingLib { }).caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule = {
+              caisson.children.structural.inner = { name, parent }: 42;
+            };
+          }).caisson.manifest.children;
+        expectedError = {
+          type = "ThrownError";
+          msg = "The configuration `caisson\\.children\\.structural\\.inner` did not return a manifest, or manifests by system\\.";
+        };
+      };
+
       # A plain function that returns a per-system configuration of the
       # integration of the option is accepted with no systems in force,
       # and adds no child.
@@ -3730,106 +5206,148 @@ in
           expected = { };
         };
 
-      # A package config is a configuration of the nixpkgs integration.
-      # An entry of `pkgSets` of another integration is refused with its
-      # name and its integration: a constructor's result before it is
-      # finalized, and a plain function of `{ name, parent }` from what
-      # finalizing it returns, whatever systems are in force.
-      "test: a pkgSets entry of a structural configuration is refused with its name and integration" = {
+      # `lib.caisson.mkLib` passes the entries of `pkgSets` to
+      # caisson-core's `mkLib` as given, and that `mkLib` registers a
+      # structural configuration as a package config.
+      "test: a pkgSets entry that is a structural configuration is registered" = {
         expr =
-          (pkgSetsLib {
-            pkgSets = lib: {
-              default = lib.caisson.structural.mkConfiguration {
-                moduleImports = throw "evaluated";
+          let
+            pkgSets =
+              (pkgSetsLib {
+                pkgSets = lib: {
+                  odd = lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; };
+                  plain =
+                    { name, parent }:
+                    lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; } { inherit name parent; };
+                };
+              }).caisson-core.libManifest.pkgSets;
+          in
+          {
+            odd = pkgSets.odd.type;
+            plain = pkgSets.plain.type;
+          };
+        expected = {
+          odd = "structural";
+          plain = "structural";
+        };
+      };
+
+      # A call whose `pkgSets` returns the empty set has no package
+      # configs, even where the library could build the package config
+      # `default`.
+      "test: pkgSets returning the empty set gives no package configs" = {
+        expr = packageConfigNames lib.caisson.mkLib { pkgSets = _lib: { }; };
+        expected = [ ];
+      };
+
+      # A call that leaves `pkgSets` out has the package config
+      # `default`, where the library can build it.
+      "test: a call that leaves pkgSets out has the package config default" = {
+        expr = packageConfigNames lib.caisson.mkLib { };
+        expected = [ "default" ];
+      };
+
+      # A call that gives `pkgSets` registers the same package configs
+      # through `lib.caisson.mkLib` as through caisson-core's `mkLib`.
+      "test: a call that gives pkgSets registers the same package configs through either mkLib" = {
+        expr =
+          let
+            calls = {
+              empty = {
+                pkgSets = _lib: { };
+              };
+              givenNull = {
+                pkgSets = null;
+              };
+              nixpkgs = {
+                pkgSets = lib: { stable = lib.caisson.nixpkgs.mkConfiguration { }; };
+              };
+              structural = {
+                pkgSets = lib: {
+                  odd = lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; };
+                };
               };
             };
-          }).caisson-core.libManifest.pkgSets.default.type;
-        expectedError = {
-          type = "ThrownError";
-          msg = "mkLib: `pkgSets\\.default` is a structural configuration\\. A package config is a";
-        };
-      };
-
-      "test: a pkgSets entry of a per-system configuration is refused with its name and integration" = {
-        expr =
-          (pkgSetsLib {
-            systems = [ "x86_64-linux" ];
-            pkgSets = lib: {
-              stable = lib.caisson.terranix.mkConfiguration { configModule = throw "evaluated"; };
+            through = mkLib: builtins.mapAttrs (_: packageConfigNames mkLib) calls;
+          in
+          {
+            caisson = through lib.caisson.mkLib;
+            core = through lib.caisson-core.mkLib;
+          };
+        expected =
+          let
+            names = {
+              empty = [ ];
+              givenNull = [ ];
+              nixpkgs = [ "stable" ];
+              structural = [ "odd" ];
             };
-          }).caisson-core.libManifest.pkgSets.stable.type;
-        expectedError = {
-          type = "ThrownError";
-          msg = "mkLib: `pkgSets\\.stable` is a terranix configuration\\.";
+          in
+          {
+            caisson = names;
+            core = names;
+          };
+      };
+
+      # A call that gives `projects = null` lists no projects, through
+      # `lib.caisson.mkLib` and through `lib.caisson-core.mkLib` alike.
+      # The default list applies only to a call that leaves `projects`
+      # out.
+      "test: a call that gives projects = null lists no projects through either mkLib" = {
+        expr =
+          let
+            projectsOf =
+              mkLib:
+              (mkLib {
+                dependencies = mockDependencies;
+                projects = null;
+              }).caisson-core.libManifest.projects;
+          in
+          {
+            caisson = projectsOf lib.caisson.mkLib;
+            core = projectsOf lib.caisson-core.mkLib;
+          };
+        expected = {
+          caisson = { };
+          core = { };
         };
       };
 
-      "test: a pkgSets entry that is a plain function returning another integration's configuration is refused with any systems" =
+      # A `lib.caisson.mkLib` call that leaves `projects` out lists
+      # caisson, the dependency named `caisson`. Where `dependencies`
+      # has no `caisson`, reading the library raises an error that says
+      # what to pass.
+      "test: a call that leaves projects out with no caisson dependency names the fix when the library is read" =
+        {
+          expr = (lib.caisson.mkLib { dependencies = mockDependencies; }).caisson-core.libManifest.projects;
+          expectedError = {
+            type = "ThrownError";
+            msg = "this `lib\\.caisson\\.mkLib` call leaves `projects` out, so it lists[[:space:]]+caisson, the dependency named `caisson`, and `dependencies` has no `caisson`\\.[[:space:]]+Pass `projects`, or pin caisson under the name `caisson`\\.";
+          };
+        };
+
+      # The library of such a call raises its error only when it is
+      # read: an attribute set that holds the library unread evaluates
+      # its other attributes.
+      "test: a call that leaves projects out with no caisson dependency raises nothing until the library is read" =
         {
           expr =
             let
-              refusedWith =
-                extra: pkgSet:
-                (builtins.tryEval
-                  (pkgSetsLib (extra // { pkgSets = lib: { default = pkgSet lib; }; }))
-                  .caisson-core.libManifest.pkgSets.default.type
-                ).success;
-              structural =
-                lib:
-                { name, parent }:
-                lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; } { inherit name parent; };
-              terranix =
-                lib:
-                { name, parent }:
-                lib.caisson.terranix.mkConfiguration { configModule = throw "evaluated"; } {
-                  inherit name parent;
-                };
+              outputs = {
+                lib = lib.caisson.mkLib { dependencies = mockDependencies; };
+                value = "read";
+              };
             in
             {
-              structural = refusedWith { } structural;
-              terranixAbsent = refusedWith { } terranix;
-              terranixNone = refusedWith { systems = [ ]; } terranix;
-              terranixOne = refusedWith { systems = [ "x86_64-linux" ]; } terranix;
+              names = builtins.attrNames outputs;
+              inherit (outputs) value;
             };
           expected = {
-            structural = false;
-            terranixAbsent = false;
-            terranixNone = false;
-            terranixOne = false;
-          };
-        };
-
-      "test: a pkgSets entry that is a plain function returning a structural configuration names the entry and the integration" =
-        {
-          expr =
-            (pkgSetsLib {
-              pkgSets = lib: {
-                default =
-                  { name, parent }:
-                  lib.caisson.structural.mkConfiguration { moduleImports = _lib: [ ]; } { inherit name parent; };
-              };
-            }).caisson-core.libManifest.pkgSets.default.type;
-          expectedError = {
-            type = "ThrownError";
-            msg = "mkLib: `pkgSets\\.default` is a structural configuration\\.";
-          };
-        };
-
-      "test: a pkgSets entry that is a plain function returning a per-system configuration with no systems names the entry and the integration" =
-        {
-          expr =
-            (pkgSetsLib {
-              pkgSets = lib: {
-                default =
-                  { name, parent }:
-                  lib.caisson.terranix.mkConfiguration { configModule = throw "evaluated"; } {
-                    inherit name parent;
-                  };
-              };
-            }).caisson-core.libManifest.pkgSets.default.type;
-          expectedError = {
-            type = "ThrownError";
-            msg = "mkLib: `pkgSets\\.default` is a terranix configuration\\.";
+            names = [
+              "lib"
+              "value"
+            ];
+            value = "read";
           };
         };
 
@@ -3936,7 +5454,7 @@ in
       # A module that defines `caisson.children.<integration>` with the
       # priority of an option default, as `lib.mkOptionDefault` gives
       # it, declares the configurations it holds as children: they are
-      # children of the manifest and the caisson top publishes them.
+      # children of the manifest and the top configuration publishes them.
       "test: children defined with mkOptionDefault are children and are published" = {
         expr =
           let
@@ -4097,7 +5615,7 @@ in
             { configModule = { }; };
         expectedError = {
           type = "ThrownError";
-          msg = "lib.caisson.nixos-minimal.mkConfigurations gives every configuration the";
+          msg = "[^.]caisson\\.nixos-minimal: `mkConfigurations` gives every configuration the";
         };
       };
 
@@ -4333,17 +5851,17 @@ in
           };
         };
 
-      # A structural caisson top whose name finds no registered
+      # A structural top configuration whose name finds no registered
       # structural configuration is refused where configurations are
       # registered for the structural integration.
-      "test: a structural caisson top whose name finds no registered structural configuration is refused" =
+      "test: a structural top configuration whose name finds no registered structural configuration is refused" =
         {
           expr = builtins.attrNames (
             selfNestingLib.caisson.structural.mkTopConfiguration { moduleImports = _lib: [ ]; }
           );
           expectedError = {
             type = "ThrownError";
-            msg = "the structural configuration `self-nesting` is given no `configModule`, and[[:space:]]+no configuration is registered under its name, at configs/structural/self-nesting.[[:space:]]+The configurations registered for structural are host, loop, ping, pong.";
+            msg = "the structural top configuration `self-nesting` is given no `configModule`, and[[:space:]]+no configuration is registered under its name, at configs/structural/self-nesting.[[:space:]]+The configurations registered for structural are host, loop, ping, pong.";
           };
         };
 
@@ -4819,7 +6337,7 @@ in
           expr = builtins.deepSeq host.moduleImports.selected true;
           expectedError = {
             type = "ThrownError";
-            msg = "a nixos configuration, in `[^`]*lib-overlays\\.nix` at line number [0-9]+: `extraModuleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `extraModuleImports = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but got a list\\.";
+            msg = "the nixos configuration `host`, in `[^`]*lib-overlays\\.nix` at line number [0-9]+: `extraModuleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `extraModuleImports = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but got a list\\.";
           };
         };
 
@@ -4854,7 +6372,66 @@ in
           expr = builtins.deepSeq host.moduleImports.selected true;
           expectedError = {
             type = "ThrownError";
-            msg = "a nixos configuration, in `[^`]*` at line number [0-9]+: `moduleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `moduleImports = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but it returned a set\\.";
+            msg = "the nixos configuration `host`, in `[^`]*` at line number [0-9]+: `moduleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `moduleImports = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but it returned a set\\.";
+          };
+        };
+
+      # The refusals of `moduleImports` and `excludedDefaultModuleImports`
+      # name a top configuration as one, with the `name` given to `mkLib`.
+      "test: a top configuration refuses a moduleImports that returns no list, naming it as the top configuration" =
+        let
+          top = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "top-given";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+          };
+        in
+        {
+          expr =
+            builtins.attrNames
+              (top.caisson.structural.mkTopConfiguration {
+                moduleImports = _lib: 3;
+              }).checks.x86_64-linux;
+          expectedError = {
+            type = "ThrownError";
+            msg = "the structural top configuration `top-given`, in `[^`]*` at line number [0-9]+: `moduleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `moduleImports = lib: \\[ lib\\.caisson\\.modules\\.structural\\.<name> \\];`,\\s+but it returned an int\\.";
+          };
+        };
+
+      "test: a nested configuration refuses an excludedDefaultModuleImports that returns no list, naming the configuration" =
+        let
+          setLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "excluded-given";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = setLib.caisson-core.finalizeTop (
+            setLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    configModule = { ... }: { };
+                    excludedDefaultModuleImports = _lib: 2;
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "the nixos configuration `host`, in `[^`]*` at line number [0-9]+: `excludedDefaultModuleImports` is a function that receives the lib of the\\s+configuration and returns a list of registered modules, `excludedDefaultModuleImports = lib: \\[ lib\\.caisson\\.modules\\.nixos\\.<name> \\];`,\\s+but it returned an int\\.";
           };
         };
 
@@ -4881,7 +6458,7 @@ in
           expr = builtins.deepSeq host.moduleImports.selected true;
           expectedError = {
             type = "ThrownError";
-            msg = "a nixos configuration, in `[^`]*` at line number [0-9]+: `moduleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
+            msg = "the nixos configuration `host`, in `[^`]*` at line number [0-9]+: `moduleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
           };
         };
 
@@ -4902,7 +6479,7 @@ in
           expr = builtins.deepSeq host.value.config.notes true;
           expectedError = {
             type = "ThrownError";
-            msg = "a nixos configuration, in `[^`]*` at line number [0-9]+: `extraModuleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
+            msg = "the nixos configuration `host`, in `[^`]*` at line number [0-9]+: `extraModuleImports` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
           };
         };
 
@@ -4925,7 +6502,7 @@ in
           expr = builtins.deepSeq host.value.config.notes true;
           expectedError = {
             type = "ThrownError";
-            msg = "the caisson top, in the inline module of the structural configuration `class-selection`, at the caisson top: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
+            msg = "the top configuration, in the inline module of the structural top configuration `class-selection`: `caisson\\.forChildren\\.extraDefaultModuleImports\\.nixos` selects the registered module `modules\\.structural\\.site`,\\s+a module of the class `structural`, and the selection takes modules of the class `nixos`\\.";
           };
         };
 
@@ -4980,6 +6557,57 @@ in
           expectedError = {
             type = "ThrownError";
             msg = "`caisson\\.forChildren\\.extraDefaultModuleImports` has the key `generic`, in the inline module of the structural configuration `rack`, at children\\.structural\\.rack, and no configuration is of the class `generic`\\. A module of the class `generic` is taken in a configuration of any class, so add it under the class of the configurations it is for\\. The classes are: [a-zA-Z0-9, -]*nixos[a-zA-Z0-9, -]*\\.";
+          };
+        };
+
+      # The refusal of the key generic in an exclusion says to exclude
+      # the module under the class of the configurations it is
+      # excluded from.
+      "test: excludedDefaultModuleImports refuses the key generic and says to exclude under the configurations' class" =
+        let
+          top = classSelectionTop {
+            caisson.forChildren.excludedDefaultModuleImports.generic = _: [ ];
+          };
+        in
+        {
+          expr = builtins.attrNames top.value.config.caisson.forChildren;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.excludedDefaultModuleImports` has the key `generic`, in the inline module of the structural top configuration `[^`]*`, and no configuration is of the class `generic`\\. A module of the class `generic` is taken in a configuration of any class, so exclude it under the class of the configurations it is excluded from\\. The classes are: ";
+          };
+        };
+
+      # The refusal of the key generic in a tag option says to name
+      # the class of the configurations the tags are for, with no
+      # reason about modules.
+      "test: a tag option refuses the key generic with advice about tags" =
+        let
+          top = classSelectionTop {
+            caisson.forChildren.extraDefaultTags.generic = [ "x" ];
+          };
+        in
+        {
+          expr = builtins.attrNames top.value.config.caisson.forChildren;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.extraDefaultTags` has the key `generic`, in the inline module of the structural top configuration `[^`]*`, and no configuration is of the class `generic`, so name the class of the configurations the tags are for\\. The classes are: ";
+          };
+        };
+
+      # The refusal of the key generic in `unsafeCrossChildReferences`
+      # says to name the class of the configurations the setting is
+      # for.
+      "test: unsafeCrossChildReferences refuses the key generic with advice about the setting" =
+        let
+          top = classSelectionTop {
+            caisson.forChildren.unsafeCrossChildReferences.generic = true;
+          };
+        in
+        {
+          expr = builtins.attrNames top.value.config.caisson.forChildren;
+          expectedError = {
+            type = "ThrownError";
+            msg = "`caisson\\.forChildren\\.unsafeCrossChildReferences` has the key `generic`, in the inline module of the structural top configuration `[^`]*`, and no configuration is of the class `generic`, so name the class of the configurations the setting is for\\. The classes are: ";
           };
         };
 
@@ -5435,7 +7063,1250 @@ in
           ];
         };
 
-      # A configuration is exported to the caisson top through each level
+      # A structural configuration is no level for
+      # `caisson.forDirectChildren`: what the top configuration gives its
+      # direct NixOS children reaches a NixOS configuration declared in
+      # a structural configuration that the top configuration declares, and
+      # the additions of that structural configuration follow. The
+      # structural configuration gets none of the additions for its
+      # class. A NixOS configuration nested in that NixOS configuration
+      # is no direct child.
+      "test: direct additions pass through structural configurations" =
+        let
+          passLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "direct-through-structural";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos = {
+                site = lib.caisson.nixos.mkModule ({ ... }: { });
+                rack = lib.caisson.nixos.mkModule ({ ... }: { });
+              };
+              structural.grouping = lib.caisson.structural.mkModule ({ ... }: { });
+            };
+          };
+          top = passLib.caisson-core.finalizeTop (
+            passLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.nixos.site
+                  ];
+                  caisson.forDirectChildren.extraDefaultModuleImports.structural = lib: [
+                    lib.caisson.modules.structural.grouping
+                  ];
+                  caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.rack
+                        ];
+                        caisson.children.nixos.node = lib.caisson.nixos.mkConfiguration {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.children.nixos.guest = lib.caisson.nixos.mkConfiguration {
+                                configModule = { ... }: { };
+                              };
+                            };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          rack = top.children.structural.rack;
+          node = rack.children.system.x86_64-linux.children.nixos.node;
+          guest = node.children.system.x86_64-linux.children.nixos.guest;
+        in
+        {
+          expr = {
+            rack = rack.moduleImports.selected;
+            node = node.moduleImports.selected;
+            levels = builtins.map (entry: entry.level) node.moduleImports.default;
+            guest = guest.moduleImports.selected;
+          };
+          expected = {
+            rack = [ ];
+            node = [
+              "modules.nixos.site"
+              "modules.nixos.rack"
+            ];
+            levels = [
+              [ ]
+              [
+                {
+                  type = "structural";
+                  name = "rack";
+                }
+              ]
+            ];
+            guest = [ ];
+          };
+        };
+
+      # Where the parent of a configuration is structural, the
+      # configurations above it add for its direct children too, up to
+      # and including the first that is not structural, or up to the
+      # top configuration. Their entries come before the parent's entries,
+      # with the entries of the configuration furthest up first.
+      "test: forDirectChildren additions through a structural parent list the levels furthest up first" =
+        let
+          orderLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "direct-order";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos.default = lib.caisson.nixos.mkModule ({ ... }: { });
+              nixos.fromTop = lib.caisson.nixos.mkModule ({ ... }: { });
+              nixos.fromG = lib.caisson.nixos.mkModule ({ ... }: { });
+            };
+          };
+          top = orderLib.caisson-core.finalizeTop (
+            orderLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.nixos.fromTop
+                  ];
+                  caisson.children.structural.g = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forDirectChildren.extraDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.fromG
+                        ];
+                        caisson.children.nixos.b = lib.caisson.nixos.mkConfiguration {
+                          configModule = { ... }: { };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          b = top.children.structural.g.children.system.x86_64-linux.children.nixos.b;
+        in
+        {
+          expr = {
+            keys = builtins.map (entry: entry.key) b.moduleImports.default;
+            levels = builtins.map (entry: entry.level) b.moduleImports.default;
+            direct = builtins.map (entry: entry.direct or null) b.moduleImports.default;
+          };
+          expected = {
+            keys = [
+              "modules.nixos.default"
+              "modules.nixos.fromTop"
+              "modules.nixos.fromG"
+            ];
+            levels = [
+              null
+              [ ]
+              [
+                {
+                  name = "g";
+                  type = "structural";
+                }
+              ]
+            ];
+            direct = [
+              null
+              true
+              true
+            ];
+          };
+        };
+
+      # `excludedDefaultModuleImports` removes registered modules from
+      # the default selection, matched by registry key, so they never
+      # enter the evaluation. On `mkConfiguration` it applies to that
+      # configuration alone: a module its parent forwards is excluded
+      # there and kept in its siblings. Through `caisson.forChildren` it
+      # applies to the whole subtree of the configuration that sets it,
+      # through `caisson.forNearestChildren` to the nearest
+      # configurations of the class, and through
+      # `caisson.forDirectChildren` to the direct children. Excluding a
+      # module the default does not hold is no error, and
+      # `extraModuleImports` adds an excluded module back. A
+      # configuration that passes `moduleImports` gets what it selects,
+      # and no exclusion applies to it. The account lists the entries
+      # that an exclusion removed from the default, each once, whatever
+      # the act.
+      "test: excludedDefaultModuleImports removes modules from the default selection" =
+        let
+          notesOption = {
+            key = "test-notes-option";
+            imports = [
+              (
+                { lib, ... }:
+                {
+                  options.notes = lib.mkOption {
+                    type = lib.types.listOf lib.types.str;
+                    default = [ ];
+                  };
+                }
+              )
+            ];
+          };
+          noted = note: {
+            imports = [ notesOption ];
+            config.notes = [ note ];
+          };
+          excludingLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "excluding-defaults";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos = {
+                site = lib.caisson.nixos.mkModule ({ ... }: noted "site");
+                spare = lib.caisson.nixos.mkModule ({ ... }: noted "spare");
+                near = lib.caisson.nixos.mkModule ({ ... }: noted "near");
+                direct = lib.caisson.nixos.mkModule ({ ... }: noted "direct");
+                unused = lib.caisson.nixos.mkModule ({ ... }: noted "unused");
+              };
+            };
+          };
+          host =
+            lib: extra:
+            lib.caisson.nixos.mkConfiguration (
+              {
+                configModule = {
+                  imports = [ notesOption ];
+                };
+              }
+              // extra
+            );
+          top = excludingLib.caisson-core.finalizeTop (
+            excludingLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forChildren.extraDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.nixos.site
+                    lib.caisson.modules.nixos.spare
+                  ];
+                  caisson.children.nixos.kept = host lib { };
+                  caisson.children.nixos.dropped = host lib {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                  };
+                  caisson.children.nixos.absent = host lib {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.unused ];
+                  };
+                  caisson.children.nixos.back = host lib {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                    extraModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                  };
+                  caisson.children.nixos.reset = host lib {
+                    moduleImports = lib: [ lib.caisson.modules.nixos.site ];
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.site ];
+                  };
+                  caisson.children.nixos.twice = host lib {
+                    excludedDefaultModuleImports = lib: [
+                      lib.caisson.modules.nixos.site
+                      lib.caisson.modules.nixos.site
+                    ];
+                  };
+                  caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forChildren.excludedDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.spare
+                        ];
+                        caisson.forNearestChildren.extraDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.near
+                          lib.caisson.modules.nixos.direct
+                        ];
+                        caisson.forDirectChildren.excludedDefaultModuleImports.nixos = lib: [
+                          lib.caisson.modules.nixos.direct
+                        ];
+                        caisson.children.nixos.inner = lib.caisson.nixos.mkConfiguration {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.forNearestChildren.excludedDefaultModuleImports.nixos = lib: [
+                                lib.caisson.modules.nixos.site
+                              ];
+                              caisson.children.nixos.deeper = host lib { };
+                            };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          nixos = top.children.system.x86_64-linux.children.nixos;
+          inner = top.children.structural.group.children.system.x86_64-linux.children.nixos.inner;
+          deeper = inner.children.system.x86_64-linux.children.nixos.deeper;
+          notesOf = manifest: builtins.sort builtins.lessThan manifest.value.config.notes;
+        in
+        {
+          expr = {
+            kept = notesOf nixos.kept;
+            dropped = notesOf nixos.dropped;
+            absent = notesOf nixos.absent;
+            back = notesOf nixos.back;
+            reset = notesOf nixos.reset;
+            inner = notesOf inner;
+            deeper = notesOf deeper;
+            droppedAccount = {
+              default = builtins.map (entry: entry.key) nixos.dropped.moduleImports.default;
+              excluded = nixos.dropped.moduleImports.excluded;
+            };
+            absentAccount = nixos.absent.moduleImports.excluded;
+            resetAccount = {
+              default = builtins.map (entry: entry.key) nixos.reset.moduleImports.default;
+              excluded = nixos.reset.moduleImports.excluded;
+            };
+            twiceAccount = nixos.twice.moduleImports.excluded;
+          };
+          expected = {
+            kept = [
+              "site"
+              "spare"
+            ];
+            dropped = [ "spare" ];
+            absent = [
+              "site"
+              "spare"
+            ];
+            back = [
+              "site"
+              "spare"
+            ];
+            reset = [ "site" ];
+            inner = [
+              "near"
+              "site"
+            ];
+            deeper = [ ];
+            droppedAccount = {
+              default = [ "modules.nixos.spare" ];
+              excluded = [
+                {
+                  key = "modules.nixos.site";
+                  level = null;
+                  file = null;
+                  project = null;
+                }
+              ];
+            };
+            # An exclusion that matches no entry of the default is not
+            # listed.
+            absentAccount = [ ];
+            # The account is recorded whatever the act.
+            resetAccount = {
+              default = [ "modules.nixos.spare" ];
+              excluded = [
+                {
+                  key = "modules.nixos.site";
+                  level = null;
+                  file = null;
+                  project = null;
+                }
+              ];
+            };
+            # An entry excluded twice is listed once.
+            twiceAccount = [
+              {
+                key = "modules.nixos.site";
+                level = null;
+                file = null;
+                project = null;
+              }
+            ];
+          };
+        };
+
+      # An exclusion is matched by registry key, so it holds registry
+      # entries alone. A module with no registry key, an inline module,
+      # given in the `excludedDefaultModuleImports` argument is refused,
+      # and the message names the class, the argument, and the file and
+      # line number of the argument.
+      "test: an exclusion refuses an inline module" =
+        let
+          inlineLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "inline-exclusion";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = inlineLib.caisson-core.finalizeTop (
+            inlineLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    excludedDefaultModuleImports = _lib: [ { } ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`, in `[^`]*` at line number [0-9]+\\.";
+          };
+        };
+
+      # In the `excluded` account of a configuration with a keyless
+      # exclusion and a keyed one, the keyed entry reads its key.
+      "test: a keyed entry of the excluded account beside a refused exclusion reads its key" = {
+        expr = (builtins.elemAt keylessAndKeyedExclusions 1).key;
+        expected = "modules.nixos.notes";
+      };
+
+      # In the same account, the entry of the keyless exclusion fails
+      # with its refusal where it is read.
+      "test: the entry of a refused exclusion in the excluded account fails with its refusal" = {
+        expr = (builtins.elemAt keylessAndKeyedExclusions 0).key;
+        expectedError = {
+          type = "ThrownError";
+          msg = "The exclusions from the default selection of the nixos class hold a module with no\\s+registry key, given in `excludedDefaultModuleImports`, in `[^`]*` at line number [0-9]+\\.";
+        };
+      };
+
+      # A refused exclusion fails the outputs of a configuration that
+      # passes `moduleImports` too, as its account does, whatever the
+      # act.
+      "test: an exclusion beside moduleImports refuses an inline module in the outputs" =
+        let
+          inlineLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "inline-exclusion-reset";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = inlineLib.caisson-core.finalizeTop (
+            inlineLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    moduleImports = _lib: [ ];
+                    excludedDefaultModuleImports = _lib: [ { } ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq (builtins.attrNames host.value.config.caisson) true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "with no\\s+registry key";
+          };
+        };
+
+      # A module with no registry key that a parent adds to the
+      # default selection fails the outputs of a child that passes
+      # `moduleImports` too, as its account does, whatever the act.
+      "test: an addition beside moduleImports refuses an inline module in the outputs" =
+        let
+          inlineLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "inline-addition-reset";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          top = inlineLib.caisson-core.finalizeTop (
+            inlineLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forChildren.extraDefaultModuleImports.nixos = _lib: [ { } ];
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    moduleImports = _lib: [ ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq (builtins.attrNames host.value.config.caisson) true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The default selection of the nixos class holds a module with no registry key";
+          };
+        };
+
+      # An exclusion names a registry entry by attribute, so an
+      # exclusion that names no entry fails where the attribute is
+      # read, as any missing attribute does.
+      "test: an exclusion that names no registry entry fails on the attribute" =
+        let
+          typoLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "typo-exclusion";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos.site = lib.caisson.nixos.mkModule ({ ... }: { });
+            };
+          };
+          top = typoLib.caisson-core.finalizeTop (
+            typoLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.sitee ];
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = builtins.deepSeq host.moduleImports.selected true;
+          expectedError = {
+            type = "EvalError";
+            msg = "attribute '[^']*sitee[^']*' missing";
+          };
+        };
+
+      # An exclusion is matched by registry key, and the key of a
+      # module registered in another class matches no entry of the
+      # default. Such an exclusion, given in the argument or in a
+      # container of the configuration above, excludes nothing.
+      "test: an exclusion of a module registered in another class excludes nothing" =
+        let
+          crossLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "cross-class-exclusion";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+            modules = lib: {
+              nixos.gaming = lib.caisson.nixos.mkModule ({ ... }: { });
+              structural.spare = lib.caisson.structural.mkModule ({ ... }: { });
+            };
+          };
+          top = crossLib.caisson-core.finalizeTop (
+            crossLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forChildren.excludedDefaultModuleImports.nixos = lib: [
+                    lib.caisson.modules.structural.spare
+                  ];
+                  caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                    excludedDefaultModuleImports = lib: [ lib.caisson.modules.nixos.gaming ];
+                  };
+                  caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                    configModule = { ... }: { };
+                  };
+                };
+            }
+          );
+          rack = top.children.structural.rack;
+          host = top.children.system.x86_64-linux.children.nixos.host;
+        in
+        {
+          expr = {
+            rack = builtins.map (entry: entry.key) rack.moduleImports.excluded;
+            host = builtins.map (entry: entry.key) host.moduleImports.excluded;
+            rackValue = builtins.isList (builtins.attrNames rack.value.config.caisson);
+            hostSelected = builtins.deepSeq host.moduleImports.selected true;
+          };
+          expected = {
+            rack = [ ];
+            host = [ ];
+            rackValue = true;
+            hostSelected = true;
+          };
+        };
+
+      # The tags of a configuration are managed as its module
+      # selection is. `extraDefaultTags` of `caisson.forChildren`
+      # applies to every configuration of the class nested in the
+      # configuration that sets it, that of `caisson.forNearestChildren`
+      # to the nearest of the class, and that of
+      # `caisson.forDirectChildren` to the direct children, through
+      # structural configurations. `excludedDefaultTags` of each
+      # applies to the same configurations. On `mkConfiguration`, `tags`
+      # replaces the default tags, `extraTags` adds to them, and
+      # `excludedDefaultTags` removes an inherited tag. Excluding a tag
+      # that the defaults do not hold is no error, and a tag that
+      # `extraTags` adds is kept where an exclusion names it. Each
+      # configuration records its tags in its `declaration`.
+      "test: the tag options of a parent and the tag arguments of a constructor set the tags of a configuration" =
+        let
+          taggingLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "tagging";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          host =
+            lib: extra:
+            lib.caisson.nixos.mkConfiguration (
+              {
+                configModule = { ... }: { };
+              }
+              // extra
+            );
+          top = taggingLib.caisson-core.finalizeTop (
+            taggingLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.forChildren.extraDefaultTags.nixos = [ "every" ];
+                  caisson.forNearestChildren.extraDefaultTags.nixos = [ "nearest" ];
+                  caisson.forDirectChildren.extraDefaultTags.nixos = [ "direct" ];
+                  caisson.children.nixos.plain = host lib {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.children.nixos.inner = host lib { };
+                      };
+                  };
+                  caisson.children.nixos.chosen = host lib { tags = [ "chosen" ]; };
+                  caisson.children.nixos.extended = host lib { extraTags = [ "more" ]; };
+                  caisson.children.nixos.excluding = host lib {
+                    excludedDefaultTags = [
+                      "every"
+                      "absent"
+                    ];
+                  };
+                  # A subtree exclusion, which applies to the whole subtree.
+                  caisson.children.structural.group = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forChildren.excludedDefaultTags.nixos = [ "every" ];
+                        caisson.children.nixos.grouped = host lib {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.children.nixos.below = host lib { };
+                            };
+                        };
+                        # `extraTags` keeps a tag that an exclusion names.
+                        caisson.children.nixos.readded = host lib { extraTags = [ "every" ]; };
+                      };
+                  };
+                  # A direct exclusion, which applies to the direct
+                  # children alone.
+                  caisson.children.structural.shelf = lib.caisson.structural.mkConfiguration {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forDirectChildren.excludedDefaultTags.nixos = [ "every" ];
+                        caisson.children.nixos.shelved = host lib {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.children.nixos.below = host lib { };
+                            };
+                        };
+                      };
+                  };
+                  # A nearest exclusion, which applies to the nearest
+                  # configurations of the class alone.
+                  caisson.children.nixos.outer = host lib {
+                    configModule =
+                      { lib, ... }:
+                      {
+                        caisson.forNearestChildren.excludedDefaultTags.nixos = [ "every" ];
+                        caisson.children.nixos.middle = host lib {
+                          configModule =
+                            { lib, ... }:
+                            {
+                              caisson.children.nixos.below = host lib { };
+                            };
+                        };
+                      };
+                  };
+                };
+            }
+          );
+          nixosOf = manifest: manifest.children.system.x86_64-linux.children.nixos;
+          tagsOf = manifest: manifest.declaration.tags;
+          nixos = nixosOf top;
+          grouped = (nixosOf top.children.structural.group).grouped;
+          shelved = (nixosOf top.children.structural.shelf).shelved;
+          middle = (nixosOf nixos.outer).middle;
+        in
+        {
+          expr = {
+            plain = tagsOf nixos.plain;
+            inner = tagsOf (nixosOf nixos.plain).inner;
+            chosen = tagsOf nixos.chosen;
+            extended = tagsOf nixos.extended;
+            excluding = tagsOf nixos.excluding;
+            grouped = tagsOf grouped;
+            groupedBelow = tagsOf (nixosOf grouped).below;
+            readded = tagsOf (nixosOf top.children.structural.group).readded;
+            shelved = tagsOf shelved;
+            shelvedBelow = tagsOf (nixosOf shelved).below;
+            outer = tagsOf nixos.outer;
+            middle = tagsOf middle;
+            middleBelow = tagsOf (nixosOf middle).below;
+          };
+          expected = {
+            plain = [
+              "direct"
+              "every"
+              "nearest"
+            ];
+            inner = [ "every" ];
+            chosen = [ "chosen" ];
+            extended = [
+              "direct"
+              "every"
+              "more"
+              "nearest"
+            ];
+            excluding = [
+              "direct"
+              "nearest"
+            ];
+            grouped = [
+              "direct"
+              "nearest"
+            ];
+            groupedBelow = [ ];
+            readded = [
+              "direct"
+              "every"
+              "nearest"
+            ];
+            shelved = [
+              "direct"
+              "nearest"
+            ];
+            shelvedBelow = [ "every" ];
+            outer = [
+              "direct"
+              "every"
+              "nearest"
+            ];
+            middle = [ ];
+            middleBelow = [ "every" ];
+          };
+        };
+
+      # A tag argument that is a list with an element that is not a
+      # string is refused, and the message names the position and the
+      # type of the first such element.
+      "test: the tags argument refuses an element that is not a string" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `tags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 2 is of type `int`\\.";
+          };
+        };
+
+      "test: the extraTags argument refuses an element that is not a string" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                extraTags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `extraTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 2 is of type `int`\\.";
+          };
+        };
+
+      "test: the excludedDefaultTags argument refuses an element that is not a string" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                excludedDefaultTags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `excludedDefaultTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 2 is of type `int`\\.";
+          };
+        };
+
+      # A tag argument that is not a list is refused with its type.
+      "test: the tags argument refuses a value that is not a list" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = "web";
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `tags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+it is of type `string`\\.";
+          };
+        };
+
+      # Beside `tags`, the `excludedDefaultTags` argument removes
+      # nothing and is checked.
+      "test: the excludedDefaultTags argument is checked beside tags" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [ "web" ];
+                excludedDefaultTags = "base";
+              };
+            }
+          );
+        in
+        {
+          expr = top.children.structural.rack.declaration.tags;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `excludedDefaultTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings";
+          };
+        };
+
+      # A tag argument is needed neither to find the configurations
+      # nor to evaluate one, so a refused tag argument is confined as
+      # a refused module selection is: each value read from the
+      # outputs of the configuration fails with the refusal, which
+      # names the argument, the class, and the file and line number of
+      # the argument.
+      "test: a tags argument that is not a list of strings fails the configuration's outputs" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural.rack.value.config.caisson;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `tags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 2 is of type `int`";
+          };
+        };
+
+      "test: an extraTags argument that is not a list of strings fails the configuration's outputs" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                extraTags = [ 1 ];
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural.rack.value.config.caisson;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `extraTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 1 is of type `int`";
+          };
+        };
+
+      "test: an excludedDefaultTags argument that is not a list of strings fails the configuration's outputs" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                excludedDefaultTags = "web";
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural.rack.value.config.caisson;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `excludedDefaultTags` argument of a structural configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+it is of type `string`";
+          };
+        };
+
+      # A NixOS configuration gets its modules through the module
+      # list the nixos integration composes, which holds the refusal
+      # of a tag argument too.
+      "test: a tags argument of a NixOS configuration that is not a list of strings fails its outputs" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.nixos.host = lib.caisson.nixos.mkConfiguration {
+                tags = [ 1 ];
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.system.x86_64-linux.children.nixos.host.value.config.caisson;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The `tags` argument of a nixos configuration, in `[^`]*` at line number [0-9]+, is a list of strings, but\\s+its element number 1 is of type `int`";
+          };
+        };
+
+      # The refusal of a tag argument fails only the outputs of the
+      # configuration that passes it: the outputs of its parent and of
+      # its siblings evaluate.
+      "test: a refused tags argument does not fail the outputs of the parent or a sibling" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [
+                  "web"
+                  1
+                ];
+              };
+              caisson.children.structural.shelf = lib.caisson.structural.mkConfiguration { };
+            }
+          );
+        in
+        {
+          expr = {
+            top = builtins.isList (builtins.attrNames top.value.config.caisson);
+            sibling = builtins.isList (builtins.attrNames top.children.structural.shelf.value.config.caisson);
+          };
+          expected = {
+            top = true;
+            sibling = true;
+          };
+        };
+
+      # The `moduleImports` account is the account of the module
+      # selection, which a refused tag argument does not fail.
+      "test: a refused tags argument does not fail the moduleImports account" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.rack = lib.caisson.structural.mkConfiguration {
+                tags = [
+                  "web"
+                  1
+                ];
+              };
+            }
+          );
+        in
+        {
+          expr = builtins.deepSeq top.children.structural.rack.moduleImports.selected true;
+          expected = true;
+        };
+
+      # Each declared child has a declaration, the inputs of its
+      # evaluation, apart from its evaluation. The parent reads the
+      # declarations of its children in its full evaluation, as
+      # `childDeclarations` of its manifest, without evaluating them,
+      # so a child whose evaluation throws does not stop it. A child
+      # reads its declaration and the declarations of its siblings,
+      # from its parent, the childless manifest. A child evaluated per
+      # system reads them from the parent of its system,
+      # `directParent`.
+      "test: a parent gathers its children by tag from their declarations" =
+        let
+          declaringLib = caisson.mkLib {
+            dependencies = dependenciesWithNixos;
+            name = "declaring";
+            defaultEcosystemSrc = nixosEcosystemSrc;
+            systems = [ "x86_64-linux" ];
+            pkgSets = stubPkgSets { default = { }; };
+            libOverlays = _lib: {
+              nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
+            };
+          };
+          readOption =
+            { lib, ... }:
+            {
+              options.read = lib.mkOption {
+                type = lib.types.raw;
+                default = null;
+              };
+            };
+          top = declaringLib.caisson-core.finalizeTop (
+            declaringLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  imports = [ readOption ];
+                  read = builtins.attrNames (
+                    lib.filterAttrs (
+                      _: declaration: builtins.elem "web" declaration.tags
+                    ) lib.caisson-core.evalManifest.childDeclarations.structural
+                  );
+                  caisson.children.structural = {
+                    front = lib.caisson.structural.mkConfiguration {
+                      tags = [ "web" ];
+                      configModule = { ... }: { };
+                    };
+                    broken = lib.caisson.structural.mkConfiguration {
+                      extraTags = [ "web" ];
+                      configModule = _: throw "the evaluation of broken";
+                    };
+                    store = lib.caisson.structural.mkConfiguration {
+                      tags = [ "db" ];
+                      configModule =
+                        { lib, ... }:
+                        {
+                          imports = [ readOption ];
+                          read = {
+                            self = lib.caisson-core.evalManifest.declaration.tags;
+                            siblings = builtins.mapAttrs (
+                              _: declaration: declaration.tags
+                            ) lib.caisson-core.evalManifest.parent.childDeclarations.structural;
+                          };
+                        };
+                    };
+                  };
+                  # A child evaluated per system, whose parent is a
+                  # system, reads the declarations of its siblings
+                  # through `directParent`, by system.
+                  caisson.children.nixos.peer = lib.caisson.nixos.mkConfiguration {
+                    tags = [ "peer" ];
+                    configModule =
+                      { lib, ... }:
+                      {
+                        imports = [ readOption ];
+                        read =
+                          let
+                            declarations = lib.caisson-core.evalManifest.parent.directParent.childDeclarations;
+                          in
+                          {
+                            nixos = builtins.mapAttrs (_: bySystem: bySystem.x86_64-linux.tags) declarations.nixos;
+                            structural = builtins.mapAttrs (_: declaration: declaration.tags) declarations.structural;
+                          };
+                      };
+                  };
+                };
+            }
+          );
+          broken = top.children.structural.broken;
+        in
+        {
+          expr = {
+            gathered = top.value.config.read;
+            store = top.children.structural.store.value.config.read;
+            peer = top.children.system.x86_64-linux.children.nixos.peer.value.config.read;
+            brokenEvaluates = (builtins.tryEval (builtins.deepSeq broken.value.config null)).success;
+            brokenDeclaration = {
+              inherit (broken.declaration) name type tags;
+              args = builtins.attrNames broken.declaration.args;
+              childDeclarations = top.childDeclarations.structural.broken.tags;
+            };
+          };
+          expected = {
+            gathered = [
+              "broken"
+              "front"
+            ];
+            store = {
+              self = [ "db" ];
+              siblings = {
+                broken = [ "web" ];
+                front = [ "web" ];
+                store = [ "db" ];
+              };
+            };
+            peer = {
+              nixos.peer = [ "peer" ];
+              structural = {
+                broken = [ "web" ];
+                front = [ "web" ];
+                store = [ "db" ];
+              };
+            };
+            brokenEvaluates = false;
+            brokenDeclaration = {
+              name = "broken";
+              type = "structural";
+              tags = [ "web" ];
+              args = [
+                "configModule"
+                "extraTags"
+              ];
+              childDeclarations = [ "web" ];
+            };
+          };
+        };
+
+      # A child entry under `mkIf` whose condition is false is left
+      # out, as in any `attrsOf` option: it is neither a child nor a
+      # declaration. Its sibling under `mkIf true` is both.
+      "test: a child entry under mkIf false is left out" =
+        let
+          top = classSelectionTop (
+            { lib, ... }:
+            {
+              caisson.children.structural.on = lib.mkIf true (lib.caisson.structural.mkConfiguration { });
+              caisson.children.structural.off = lib.mkIf false (lib.caisson.structural.mkConfiguration { });
+            }
+          );
+        in
+        {
+          expr = {
+            names = builtins.attrNames top.children.structural;
+            on = top.children.structural.on.name;
+            declarations = builtins.attrNames top.childDeclarations.structural;
+          };
+          expected = {
+            names = [ "on" ];
+            on = "on";
+            declarations = [ "on" ];
+          };
+        };
+
+      # The names of the child entries depend on their conditions, so
+      # the condition of an entry that reads `caisson.children` of the
+      # same integration recurses infinitely, as in any `attrsOf`
+      # option.
+      "test: a child entry whose condition reads its siblings recurses infinitely" =
+        let
+          top = classSelectionTop (
+            { lib, config, ... }:
+            {
+              caisson.children.structural.a = lib.caisson.structural.mkConfiguration { };
+              caisson.children.structural.b = lib.mkIf (
+                !lib.caisson-core.evalManifest.childless && config.caisson.children.structural ? a
+              ) (lib.caisson.structural.mkConfiguration { });
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural;
+          expectedError = {
+            type = "EvalError";
+            msg = "infinite recursion encountered";
+          };
+        };
+
+      # A condition that reads the children of another integration
+      # recurses infinitely too when a condition of one of those
+      # children reads the children of the first integration.
+      "test: child entry conditions that read each other's integration recurse infinitely" =
+        let
+          top = classSelectionTop (
+            { lib, config, ... }:
+            {
+              caisson.children.structural.a = lib.caisson.structural.mkConfiguration { };
+              caisson.children.structural.b = lib.mkIf (
+                !lib.caisson-core.evalManifest.childless && config.caisson.children.nixos ? x
+              ) (lib.caisson.structural.mkConfiguration { });
+              caisson.children.nixos.x = lib.mkIf (
+                !lib.caisson-core.evalManifest.childless && config.caisson.children.structural ? a
+              ) (lib.caisson.nixos.mkConfiguration { });
+            }
+          );
+        in
+        {
+          expr = builtins.attrNames top.children.structural;
+          expectedError = {
+            type = "EvalError";
+            msg = "infinite recursion encountered";
+          };
+        };
+
+      # A configuration is exported to the top configuration through each level
       # above it, whatever their integrations: each level exports the
       # configurations that it declares. Here a flake-parts configuration
       # declares a structural configuration, the structural configuration
@@ -5504,10 +8375,10 @@ in
       };
 
       # The child configurations of a NixOS configuration, in the tree of
-      # manifests and in what a caisson top publishes. They are in the
+      # manifests and in what a top configuration publishes. They are in the
       # manifest of the NixOS configuration, under their system where
       # they are evaluated per system. They see the NixOS configuration
-      # as the nearest NixOS configuration. A caisson top publishes them
+      # as the nearest NixOS configuration. A top configuration publishes them
       # with the others.
       "test: a nixos configuration holds configurations declared inside it" = {
         expr =
@@ -5571,13 +8442,13 @@ in
         };
       };
 
-      # What a caisson top publishes: the NixOS configurations nested in
-      # the caisson top, at any depth, as `nixosConfigurations.<name>`, each
+      # What a top configuration publishes: the NixOS configurations nested in
+      # the top configuration, at any depth, as `nixosConfigurations.<name>`, each
       # the evaluated configuration. The names come from the paths: a
       # name that is alone stays bare, with the system above it and the
       # structural configuration that declares it left out, and the same
       # name in several structural configurations gains their names.
-      "test: a caisson top publishes the nixos configurations inside it under names from their paths" = {
+      "test: a top configuration publishes its nested nixos configurations by their paths" = {
         expr =
           let
             nixosConfigurationNamed =
@@ -5644,7 +8515,7 @@ in
         };
       };
 
-      # Both kinds of caisson top publish the output `configurations`:
+      # Both kinds of top configuration publish the output `configurations`:
       # each exported configuration under
       # `configurations.<integration>.<name>`, with the names the paths
       # give. `nixosConfigurations` is derived from it and holds the same
@@ -5652,7 +8523,7 @@ in
       # `configurations` that each name of `nixosConfigurations` is
       # derived from. A configuration that `caisson.exported.nixos`
       # leaves out is in neither output.
-      "test: a caisson top publishes its configurations by integration and derives nixosConfigurations from them" =
+      "test: a top configuration publishes its configurations by integration and derives nixosConfigurations from them" =
         {
           expr =
             let
@@ -5780,7 +8651,7 @@ in
       # published for each evaluation result, told apart by the system.
       # `exported` selects what is exported, and what it leaves out is
       # not published.
-      "test: a caisson top publishes an evaluation result per system, and only what is selected" = {
+      "test: a top configuration publishes an evaluation result per system, and only what is selected" = {
         expr =
           let
             severalLib = caisson.mkLib {
@@ -5887,7 +8758,7 @@ in
           })).nixosConfigurations;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson.exported.nixos` of the structural configuration `[^`]*`, defined in";
+          msg = "`caisson.exported.nixos` of the structural top configuration `selector`, defined in";
         };
       };
 
@@ -6014,10 +8885,11 @@ in
           expected = { };
         };
 
-      # A configuration of another integration declared under the name
-      # `""` is not the configuration of the empty name it is mistaken
-      # for: it is refused, and not published.
-      "test: a selector that returns a configuration of another integration named with the empty name is refused" =
+      # A configuration name may not be empty, so a configuration of
+      # another integration declared under the name `""` is refused
+      # where it is declared. The outputs of a selector that returns it
+      # fail with that refusal.
+      "test: a configuration of another integration named with the empty name is refused before a selector returns it" =
         {
           expr =
             (sameNameTop (
@@ -6037,7 +8909,7 @@ in
             )).nixosConfigurations;
           expectedError = {
             type = "ThrownError";
-            msg = "returns `other` as the structural configuration ``, which is not declared in `caisson\\.children\\.nixos`";
+            msg = "configurations\\.structural: the configuration declared as `caisson\\.children\\.structural\\.\"\"`\\s+is named ``, and a configuration name may not be empty";
           };
         };
 
@@ -6235,7 +9107,7 @@ in
       # under each system. The treefmt-nix configuration `a` inside the
       # structural configuration `lab`, evaluated for both systems,
       # collides under x86_64-linux with the treefmt-nix configuration `a`
-      # declared at the caisson top, and is `lab/a` under both.
+      # declared in the top configuration, and is `lab/a` under both.
       "test: an output keyed by system names an entry the same under every system" = {
         expr =
           let
@@ -6665,8 +9537,7 @@ in
 
       # caisson supplies the special argument `lib`, the composed
       # library, so a `lib` in `ecosystemArgs.specialArgs` is refused,
-      # and the refusal names the entry point that takes
-      # `ecosystemArgs`.
+      # and the refusal names the nixos integration.
       "test: the caller's specialArgs may not name lib" = {
         expr =
           (myLib.caisson-core.finalizeTop (
@@ -6679,13 +9550,13 @@ in
           )).x86_64-linux.value.config.seenLib.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.caisson\\.nixos\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.specialArgs` names `lib`, which caisson supplies";
+          msg = "[^.]caisson\\.nixos: `ecosystemArgs\\.specialArgs` names `lib`, which caisson supplies";
         };
       };
     };
 
   # The checks of configurations: what a configuration declares in
-  # `caisson.checks`, what a caisson top gathers under `checks.<system>` of its
+  # `caisson.checks`, what a top configuration gathers under `checks.<system>` of its
   # outputs, and the check record. The NixOS configurations evaluate
   # the stand-in nixos tree, and a check is a stand-in derivation: an
   # attribute set of type `derivation` with a store path.
@@ -6723,7 +9594,7 @@ in
           moduleImports = _lib: [ ];
           configModule = module;
         };
-      # A structural caisson top with the NixOS configurations `nas-1`
+      # A structural top configuration with the NixOS configurations `nas-1`
       # and `pi`, each declaring the check `smoke`. `nas-1` declares the
       # stage `inner`.
       stagedTop = topWith (
@@ -6735,7 +9606,7 @@ in
               category = "eval";
             };
             caisson.checkStages.inner = {
-              description = "a stage inside the caisson top";
+              description = "a stage inside the top configuration";
               select = _: true;
             };
           };
@@ -6747,7 +9618,7 @@ in
           };
         }
       );
-      # A structural caisson top with the NixOS configuration `nas-1`, which
+      # A structural top configuration with the NixOS configuration `nas-1`, which
       # declares the checks `smoke` and `off`, and turns `off` off, and
       # the structural configuration `lab`. `lab` declares the NixOS
       # configuration `arm`, which declares the check `smoke`. `lab`
@@ -6789,9 +9660,9 @@ in
           category = "eval";
         };
       };
-      # A structural caisson top with the NixOS configurations `nas-1`
+      # A structural top configuration with the NixOS configurations `nas-1`
       # and `pi`, each declaring the check `smoke`, and `module`, a
-      # function of the library of the caisson top, beside them.
+      # function of the library of the top configuration, beside them.
       failingTopWith =
         module:
         topWith (
@@ -6874,7 +9745,7 @@ in
         );
         inherit failing;
       };
-      # A test caisson top with the check `a`, of the category `lab`,
+      # A test top configuration with the check `a`, of the category `lab`,
       # which it declares volatile. A check of a volatile category is a
       # fixed-output derivation.
       suiteTop = {
@@ -6913,7 +9784,7 @@ in
           };
         };
       };
-      # A structural caisson top on `twoSystemsLib` with the
+      # A structural top configuration on `twoSystemsLib` with the
       # configuration `module` makes, and what `confinement` returns for
       # it on each system.
       twoSystemsConfinement =
@@ -6924,7 +9795,7 @@ in
             configModule = module;
           }
         );
-      # What `confinement` returns for the caisson top `top` on each
+      # What `confinement` returns for the top configuration `top` on each
       # system of `twoSystemsLib`.
       twoSystemsTopConfinement =
         top:
@@ -6961,7 +9832,7 @@ in
           x86_64-linux = each;
           aarch64-linux = each;
         };
-      # What `twoSystemsTopConfinement` returns where the caisson top
+      # What `twoSystemsTopConfinement` returns where the top configuration
       # has the check `registries` alone on both systems, and it
       # passes.
       registriesOnBoth =
@@ -6977,7 +9848,7 @@ in
         };
     in
     {
-      "test: a caisson top names the checks inside it by the segments that tell them apart" = {
+      "test: a top configuration names the checks inside it by the segments that tell them apart" = {
         expr = {
           published = names gathering;
           inManifest = builtins.mapAttrs (_: builtins.attrNames) gathering.caisson.manifest.outputs.checks;
@@ -7129,7 +10000,7 @@ in
         };
       };
 
-      "test: a category a configuration declares applies to every check the caisson top gathers" = {
+      "test: a category a configuration declares applies to every check the top configuration gathers" = {
         expr =
           let
             top = topWith (
@@ -7172,14 +10043,14 @@ in
       };
 
       # The category `lab`, which the NixOS configuration `nas-1`
-      # declares, is declared for every check the caisson top gathers.
-      # The caisson top's manifest publishes it in `checkCategoryRecord`,
+      # declares, is declared for every check the top configuration gathers.
+      # The top configuration's manifest publishes it in `checkCategoryRecord`,
       # with its description and its volatility. The `checkCategories`
-      # of that manifest hold the categories the caisson top declares,
+      # of that manifest hold the categories the top configuration declares,
       # without `lab`. A category declared with different properties,
       # here `rack`, is refused where its entry is read, and the other
       # entries can still be read.
-      "test: the check category record of a caisson top holds the categories of nested configurations" = {
+      "test: the check category record of a top configuration holds nested categories" = {
         expr =
           let
             top = topWith (
@@ -7227,7 +10098,7 @@ in
         };
       };
 
-      # A flake-parts caisson top publishes the same record in the
+      # A flake-parts top configuration publishes the same record in the
       # flake's manifest.
       "test: a flake publishes the check category record of the categories its nested configurations declare" =
         {
@@ -7252,13 +10123,13 @@ in
           };
         };
 
-      # The test caisson top of a check of the NixOS configuration
-      # `nas-1` declares the category `lab`, and the caisson top's check
-      # category record holds it. The categories that the test caisson
-      # top of a check in `perSystem` of a flake-parts caisson top
-      # declares are in the `checkCategories` of the caisson top's
+      # The test top configuration of a check of the NixOS configuration
+      # `nas-1` declares the category `lab`, and the top configuration's check
+      # category record holds it. The categories that the test top
+      # configuration of a check in `perSystem` of a flake-parts top configuration
+      # declares are in the `checkCategories` of the top configuration's
       # manifest.
-      "test: the check category record holds the categories of test caisson tops" = {
+      "test: the check category record holds the categories of test top configurations" = {
         expr =
           let
             nested = topWith (
@@ -7311,6 +10182,32 @@ in
           msg = "the check `smoke` of the configuration at children\\.system\\.x86_64-linux\\.children\\.nixos\\.nas-1,\\s+declared at [^ ]*lib-overlays\\.nix:[0-9]+, names the category `undeclared`, which no";
         };
       };
+
+      # The refusal says which configurations' categories count. A
+      # top configuration that nests no deferred configuration gets no
+      # sentence about deferred configurations.
+      "test: an undeclared category is refused as declared by no configuration the top configuration gathers checks from" =
+        {
+          expr =
+            let
+              top = topWith (
+                { lib, ... }:
+                {
+                  caisson.children.nixos.nas-1 = nixosConfiguration lib {
+                    caisson.checks.smoke = {
+                      derivation = check "smoke";
+                      category = "undeclared";
+                    };
+                  };
+                }
+              );
+            in
+            top.checks.x86_64-linux.smoke.drvPath;
+          expectedError = {
+            type = "ThrownError";
+            msg = "^(?![\\s\\S]*deferred)[\\s\\S]*names the category `undeclared`, which no\\s+configuration the top configuration gathers checks from declares\\.\\s+Declare it in";
+          };
+        };
 
       "test: checks that still share a name are refused with their paths" = {
         expr =
@@ -7628,7 +10525,7 @@ in
       # `caisson.checkCategories` or `perSystem` the module system
       # refuses fails the checks it declares, and the names of every
       # check are read. The checks of the configurations beside it and
-      # of the caisson top evaluate.
+      # of the top configuration evaluate.
       "test: a misspelled field of an entry of caisson.checks fails the checks of its configuration alone" =
         {
           expr = confinement (failingTop {
@@ -7790,10 +10687,10 @@ in
           };
         };
 
-      # The names of the checks of a test caisson top are read to list
+      # The names of the checks of a test top configuration are read to list
       # the checks, so an error other than a throw there fails the
       # listing.
-      "test: an entry of caisson.checks whose test caisson top has checks that refer to a missing attribute fails the listing" =
+      "test: an entry of caisson.checks whose test top configuration has checks that refer to a missing attribute fails the listing" =
         {
           expr =
             let
@@ -7861,17 +10758,17 @@ in
           };
         };
 
-      # A test caisson top whose checks throw when they are read gives
+      # A test top configuration whose checks throw when they are read gives
       # the entry a single check, named after the entry, which fails
       # with that error.
-      "test: an entry of caisson.checks whose test caisson top throws fails its check alone" = {
+      "test: an entry of caisson.checks whose test top configuration throws fails its check alone" = {
         expr = confinement (failingTop {
           caisson.checks.suite.top.checks = throw "the suite fails";
         });
         expected = confined [ "suite" ];
       };
 
-      "test: an entry of caisson.checks whose test caisson top throws fails with that error" = {
+      "test: an entry of caisson.checks whose test top configuration throws fails with that error" = {
         expr =
           (failingTop { caisson.checks.suite.top.checks = throw "the suite fails"; })
           .checks.x86_64-linux.suite.drvPath;
@@ -7881,18 +10778,18 @@ in
         };
       };
 
-      "test: an entry of caisson.checks whose test caisson top has no attribute set of checks for the system is refused" =
+      "test: an entry of caisson.checks whose test top configuration has no attribute set of checks for the system is refused" =
         {
           expr =
             (failingTop { caisson.checks.suite.top.checks.x86_64-linux = "none"; })
             .checks.x86_64-linux.suite.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks\\.x86_64-linux` of the test caisson top is not an attribute set of checks,\\s+but a string\\.";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test top configuration, and\\s+`checks\\.x86_64-linux` of the test top configuration is not an attribute set of checks,\\s+but a string\\.";
           };
         };
 
-      "test: an entry of caisson.checks whose test caisson top has checks that are not an attribute set fails its check alone" =
+      "test: an entry of caisson.checks whose test top configuration has checks that are not an attribute set fails its check alone" =
         {
           expr = confinement (failingTop {
             caisson.checks.suite.top.checks = 5;
@@ -7900,27 +10797,27 @@ in
           expected = confined [ "suite" ];
         };
 
-      "test: an entry of caisson.checks whose test caisson top has checks that are not an attribute set is refused" =
+      "test: an entry of caisson.checks whose test top configuration has checks that are not an attribute set is refused" =
         {
           expr = (failingTop { caisson.checks.suite.top.checks = 5; }).checks.x86_64-linux.suite.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+`checks` of the test caisson top is not an attribute set of checks by system,\\s+but a int\\.";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test top configuration, and\\s+`checks` of the test top configuration is not an attribute set of checks by system,\\s+but an int\\.";
           };
         };
 
-      "test: an entry of caisson.checks whose test caisson top has no checks is refused" = {
+      "test: an entry of caisson.checks whose test top configuration has no checks is refused" = {
         expr = (failingTop { caisson.checks.suite.top = { }; }).checks.x86_64-linux.suite.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test caisson top, and\\s+the test caisson top has no `checks`\\.";
+          msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the checks of a test top configuration, and\\s+the test top configuration has no `checks`\\.";
         };
       };
 
-      # A check of a test caisson top under the name of another check
+      # A check of a test top configuration under the name of another check
       # of the configuration is listed once, and refused where it is
       # read. The other checks evaluate.
-      "test: a check of a test caisson top under the name of another check of a NixOS configuration fails alone" =
+      "test: a check of a test top configuration under the name of another check of a NixOS configuration fails alone" =
         {
           expr = confinement (failingTop {
             caisson.checks.suite-a = {
@@ -7932,7 +10829,7 @@ in
           expected = confined [ "suite-a" ];
         };
 
-      "test: a check of a test caisson top under the name of another check of a NixOS configuration is refused" =
+      "test: a check of a test top configuration under the name of another check of a NixOS configuration is refused" =
         {
           expr =
             (failingTop {
@@ -7944,11 +10841,11 @@ in
             }).checks.x86_64-linux.suite-a.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `suite-a` of its test caisson top, and the\\s+configuration declares another check of that name\\.";
+            msg = "`caisson\\.checks\\.suite` of the nixos configuration `nas-1`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `suite-a` of its test top configuration, and the\\s+configuration declares another check of that name\\.";
           };
         };
 
-      "test: a check of a test caisson top under the name of the check of a package of a flake-parts configuration fails alone" =
+      "test: a check of a test top configuration under the name of the check of a package of a flake-parts configuration fails alone" =
         {
           expr = confinement (
             failingTopWith (lib: {
@@ -7970,7 +10867,7 @@ in
           };
         };
 
-      "test: a check of a test caisson top under the name of the check of a package of a flake-parts configuration is refused" =
+      "test: a check of a test top configuration under the name of the check of a package of a flake-parts configuration is refused" =
         {
           expr =
             (failingTopWith (lib: {
@@ -7981,13 +10878,13 @@ in
             })).checks.x86_64-linux.hello-package.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`caisson\\.checks\\.hello` of the flake-parts configuration `sub`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `hello-package` of its test caisson top, and the\\s+configuration declares another check of that name\\.";
+            msg = "`caisson\\.checks\\.hello` of the flake-parts configuration `sub`, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+declares the check `hello-package` of its test top configuration, and the\\s+configuration declares another check of that name\\.";
           };
         };
 
-      # The categories a test caisson top declares are declared for the
-      # checks of the caisson top that gathers its checks.
-      "test: a category a test caisson top declares applies to its checks" = {
+      # The categories a test top configuration declares are declared for the
+      # checks of the top configuration that gathers its checks.
+      "test: a category a test top configuration declares applies to its checks" = {
         expr =
           let
             top = failingTop {
@@ -8005,7 +10902,7 @@ in
         };
       };
 
-      "test: a category a test caisson top declares with other properties than its configuration fails its checks alone" =
+      "test: a category a test top configuration declares with other properties than its configuration fails its checks alone" =
         {
           expr = confinement (failingTop {
             caisson.checkCategories.lab.description = "the machine passes the lab tests";
@@ -8014,7 +10911,7 @@ in
           expected = confined [ "suite-a" ];
         };
 
-      "test: a category a test caisson top declares with other properties than its configuration fails with the conflict" =
+      "test: a category a test top configuration declares with other properties than its configuration fails with the conflict" =
         {
           expr =
             (failingTop {
@@ -8097,16 +10994,16 @@ in
           expected = evaluationOnBoth;
         };
 
-      # A caisson top has the check `registries` on each system in
+      # A top configuration has the check `registries` on each system in
       # force, including the systems its children, or its `systems`,
       # leave out.
-      "test: a structural caisson top whose children are evaluated for no system has the check registries on each system" =
+      "test: a structural top configuration whose children are evaluated for no system has the check registries on each system" =
         {
           expr = twoSystemsConfinement { caisson.forChildren.systems = [ ]; };
           expected = registriesOnBoth;
         };
 
-      "test: a flake-parts caisson top with no systems has the check registries on each system" = {
+      "test: a flake-parts top configuration with no systems has the check registries on each system" = {
         expr = twoSystemsTopConfinement (
           twoSystemsLib.caisson.flake-parts.mkTopConfiguration {
             moduleImports = _lib: [ ];
@@ -8116,7 +11013,7 @@ in
         expected = registriesOnBoth;
       };
 
-      "test: a flake-parts caisson top with some of the systems has the check registries on each system" =
+      "test: a flake-parts top configuration with some of the systems has the check registries on each system" =
         {
           expr = twoSystemsTopConfinement (
             twoSystemsLib.caisson.flake-parts.mkTopConfiguration {
@@ -8129,10 +11026,10 @@ in
 
       # A structural configuration that lists a system not in force
       # where it is declared in `caisson.forChildren.systems` is refused,
-      # and the refusal fails every output of the caisson top, whether
+      # and the refusal fails every output of the top configuration, whether
       # or not a configuration nested in it is evaluated per system. No
       # check is published for that system.
-      "test: a structural configuration that lists a system not in force fails the outputs of the caisson top" =
+      "test: a structural configuration that lists a system not in force fails the outputs of the top configuration" =
         {
           expr = builtins.attrNames (
             twoSystemsLib.caisson.structural.mkTopConfiguration {
@@ -8436,7 +11333,7 @@ in
           flake.checks.x86_64-linux.hello-package.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "`checks\\.hello-package` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check: the flake-parts integration\\s+adds the check `hello-package` itself, which checks this:\\s+the package `hello` of the flake builds\\s+Rename `checks\\.hello-package`\\. To give the default check a category or a\\s+description, or to turn it off, define `caisson\\.checks\\.hello-package` without a\\s+`derivation` in place of `checks\\.hello-package`\\.";
+          msg = "`checks\\.hello-package` of the flake-parts top configuration, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check: the flake-parts integration\\s+adds the check `hello-package` itself, which checks this:\\s+the package `hello` of the flake builds\\s+Rename `checks\\.hello-package`\\. To give the default check a category or a\\s+description, or to turn it off, define `caisson\\.checks\\.hello-package` without a\\s+`derivation` in place of `checks\\.hello-package`\\.";
         };
       };
 
@@ -8460,7 +11357,7 @@ in
             flake.checks.x86_64-linux.hello-package.drvPath;
           expectedError = {
             type = "ThrownError";
-            msg = "`checks\\.hello-package` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+, [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check";
+            msg = "`checks\\.hello-package` of the flake-parts top configuration, defined at [^ ]*lib-overlays\\.nix:[0-9]+, [^ ]*lib-overlays\\.nix:[0-9]+,\\s+defines a check under the name of a default check";
           };
         };
 
@@ -8486,11 +11383,11 @@ in
           flake.checks.x86_64-linux.hello-package.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.checks\\.hello-package` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets a `derivation`, and the flake-parts integration declares a\\s+default check named `hello-package`, which checks this:\\s+the package `hello` of the flake builds\\s+Declare the check under another name, or leave `derivation` out to\\s+annotate the default check\\.";
+          msg = "`caisson\\.checks\\.hello-package` of the flake-parts top configuration, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets a `derivation`, and the flake-parts integration declares a\\s+default check named `hello-package`, which checks this:\\s+the package `hello` of the flake builds\\s+Declare the check under another name, or leave `derivation` out to\\s+annotate the default check\\.";
         };
       };
 
-      "test: the caisson top records its stages" = {
+      "test: the top configuration records its stages" = {
         expr =
           let
             top = topWith {
@@ -8513,7 +11410,7 @@ in
       # A stage declared in the NixOS configuration `nas-1` fails the
       # checks of `nas-1` with the refusal. The names of the checks are
       # read, and the check of `pi` evaluates.
-      "test: a stage declared inside the caisson top is refused in the checks of its configuration" = {
+      "test: a stage declared inside the top configuration is refused in its checks" = {
         expr =
           let
             top = stagedTop;
@@ -8525,7 +11422,7 @@ in
         };
       };
 
-      "test: a stage declared inside the caisson top leaves the other checks" = {
+      "test: a stage declared inside the top configuration leaves the other checks" = {
         expr = {
           names = builtins.attrNames stagedTop.checks.x86_64-linux;
           pi = stagedTop.checks.x86_64-linux."pi/smoke".drvPath;
@@ -8627,7 +11524,7 @@ in
         };
       };
 
-      "test: a caisson top whose configurations declare no checks gathers the default checks alone" = {
+      "test: a top configuration with no declared checks gathers the default checks alone" = {
         expr =
           let
             top = topWith (
@@ -8653,14 +11550,14 @@ in
         };
       };
 
-      "test: a check with `top` publishes the checks of the test caisson top under its name" = {
+      "test: a check with `top` publishes the checks of the test top configuration under its name" = {
         expr =
           let
             flake = checksLib.caisson.flake-parts.mkTopConfiguration {
               moduleImports = _lib: [ ];
               configModule = {
                 perSystem = {
-                  # A test caisson top that publishes a check record.
+                  # A test top configuration that publishes a check record.
                   caisson.checks.basic.top = {
                     checks.x86_64-linux = {
                       smoke = check "smoke";
@@ -8671,7 +11568,7 @@ in
                       description = "the smoke test passes";
                     };
                   };
-                  # A flake that is no caisson top, with a category for
+                  # A flake that is no top configuration, with a category for
                   # its checks.
                   caisson.checks.other = {
                     top.checks.x86_64-linux.a = check "a";
@@ -8680,8 +11577,8 @@ in
                 };
               };
             };
-            # The record entries of the checks of the test caisson tops,
-            # beside which the caisson top records its default check
+            # The record entries of the checks of the test top configurations,
+            # beside which the top configuration records its default check
             # `registries`.
             record = builtins.removeAttrs flake.caisson.manifest.checkRecord.x86_64-linux [ "registries" ];
           in
@@ -8749,11 +11646,11 @@ in
           flake.checks.x86_64-linux.basic-smoke.drvPath;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.checks\\.basic` of the flake-parts configuration at the caisson top, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets both a `derivation` and a `top`";
+          msg = "`caisson\\.checks\\.basic` of the flake-parts top configuration, defined at [^ ]*lib-overlays\\.nix:[0-9]+,\\s+sets both a `derivation` and a `top`";
         };
       };
 
-      "test: a refused check with `top` and `enable = false` lists none of the checks of its test caisson top and fails the other checks of its configuration" =
+      "test: a refused check with `top` and `enable = false` lists none of the checks of its test top configuration and fails the other checks of its configuration" =
         {
           expr =
             let
@@ -8785,7 +11682,7 @@ in
           };
         };
 
-      "test: a check with `top` beside an entry of `checks` of the same name lists the checks of its test caisson top and refuses each" =
+      "test: a check with `top` beside an entry of `checks` of the same name lists the checks of its test top configuration and refuses each" =
         {
           expr =
             let
@@ -8836,7 +11733,7 @@ in
         };
       };
 
-      "test: a check with `top` under the name of a default check lists the checks of its test caisson top and refuses each" =
+      "test: a check with `top` under the name of a default check lists the checks of its test top configuration and refuses each" =
         {
           expr =
             let
@@ -8935,7 +11832,11 @@ in
         nixpkgs = tree;
       };
       manifestOf =
-        upgrades: (lib.caisson.mkLib { inherit dependencies upgrades; }).caisson-core.libManifest;
+        upgrades:
+        (lib.caisson.mkLib {
+          inherit dependencies upgrades;
+          projects = _dependencies: { };
+        }).caisson-core.libManifest;
       recorded =
         (manifestOf {
           caisson.updater = "release";
@@ -9020,6 +11921,7 @@ in
                   };
                 };
               };
+              projects = _dependencies: { };
               upgrades.nixpkgs-lib = {
                 updater = "tag";
                 args.pattern = "^v";
@@ -9042,6 +11944,7 @@ in
                   };
                 };
               };
+              projects = _dependencies: { };
             }).caisson-core.libManifest.dependencies.nixpkgs-lib.upgrade;
           expected = {
             updater = "native";
@@ -9169,7 +12072,7 @@ in
   # The nemacs integration takes the core module of the class from the
   # registry, where the nemacs project registers it. This composition
   # lists no nemacs project, so no module declares `build.package`. Its
-  # caisson top declares the nemacs configuration `ed`, which leaves it
+  # top configuration declares the nemacs configuration `ed`, which leaves it
   # at that, and `stand-in`, whose module declares `build.package` in
   # place of the core module of nemacs.
   nemacs =
@@ -9241,6 +12144,7 @@ in
       expr =
         (lib.caisson.mkLib {
           dependencies = { };
+          projects = _dependencies: { };
           systems = [
             "x86_64-linux"
             null
@@ -9271,7 +12175,7 @@ in
         expr = refusal { caisson = { }; };
         expectedError = {
           type = "ThrownError";
-          msg = "mkLib expects `projects` to be a function of `dependencies` returning\n *the consumed projects keyed by project name,\n *`dependencies: \\{ inherit \\(dependencies\\) my-dep; \\}`, but got a\n *set";
+          msg = "mkLib expects `projects` to be a function of `dependencies` returning\n *the consumed projects keyed by project name,\n *`dependencies: \\{ inherit \\(dependencies\\) my-dep; \\}`, but got\n *a set";
         };
       };
 
@@ -9426,10 +12330,10 @@ in
     };
 
   # The dependencies that a flake-parts configuration nested in a
-  # caisson top adds to those of the caisson top. The `inputs` of the
-  # nested flake have the dependencies of the caisson top and the added
-  # dependencies. A name the caisson top pins keeps the dependency of
-  # the caisson top. The manifest records the added dependencies with
+  # top configuration adds to those of the top configuration. The `inputs` of the
+  # nested flake have the dependencies of the top configuration and the added
+  # dependencies. A name the top configuration pins keeps the dependency of
+  # the top configuration. The manifest records the added dependencies with
   # their pin files relative to the root.
   nestedDependencies =
     let
@@ -9486,7 +12390,7 @@ in
       child = flake.caisson.manifest.children.flake-parts.checks;
     in
     {
-      "test: a nested flake-parts configuration sees the added dependencies beside those of the caisson top" =
+      "test: a nested flake-parts configuration sees the added dependencies beside those of the top configuration" =
         {
           expr = child.outputs.flake.seen;
           expected = {
@@ -9521,11 +12425,11 @@ in
           };
         };
 
-      # The `self` of a flake-parts caisson top has the source-info
+      # The `self` of a flake-parts top configuration has the source-info
       # names of the `self` Nix gives the flake, for a clean git flake,
       # a dirty one, a path flake, and a github flake: the root's
       # `dirty` and its null fields are left out.
-      "test: the self of a flake-parts caisson top has the source-info names Nix gives each kind of flake" =
+      "test: the self of a flake-parts top configuration has the source-info names Nix gives each kind of flake" =
         let
           given = {
             git = {
@@ -9591,7 +12495,7 @@ in
           }) given;
         };
 
-      "test: an added dependency the caisson top already pins is recorded as shadowed" = {
+      "test: an added dependency the top configuration already pins is recorded as shadowed" = {
         expr = {
           dependencies = builtins.attrNames child.dependencies;
           shadowed = builtins.attrNames child.shadowedDependencies;
@@ -9666,8 +12570,8 @@ in
 
       # An added dependency without a `pin` has no pin system to move
       # it and carries no updater, as mkLib records a dependency of the
-      # caisson top without a `pin`.
-      "test: an added dependency moves natively by default, as a dependency of the caisson top that upgrades does not name" =
+      # top configuration without a `pin`.
+      "test: an added dependency moves natively by default, as a dependency of the top configuration that upgrades does not name" =
         {
           expr =
             let
@@ -9730,7 +12634,7 @@ in
         expected = "/extra";
       };
 
-      "test: reading the exports of the caisson top reads no dependency of a configuration its selector passes up to nothing" =
+      "test: reading the exports of the top configuration reads no dependency of a configuration its selector passes up to nothing" =
         {
           expr =
             let
@@ -9768,12 +12672,12 @@ in
           };
         };
 
-      "test: a configuration passed up whose imports read an added dependency evaluates when the root of the caisson top is read from its outputs" =
+      "test: a configuration passed up whose imports read an added dependency evaluates when the root of the top configuration is read from its outputs" =
         {
           expr =
             let
               # The root a flake's `self` gives: reading its out path
-              # forces the outputs of the caisson top, which publish
+              # forces the outputs of the top configuration, which publish
               # the configuration passed up.
               selfLib = caisson.mkLib {
                 dependencies = mockDependencies;
@@ -9817,7 +12721,7 @@ in
           };
         };
 
-      "test: dependencies given to the configuration at the caisson top are refused" = {
+      "test: dependencies given to the top configuration are refused" = {
         expr =
           builtins.attrNames
             (dependenciesLib.caisson.flake-parts.mkTopConfiguration {
@@ -9828,6 +12732,71 @@ in
           type = "ThrownError";
           msg = "is given `dependencies`\\. A configuration is given\\s+`dependencies` when it is nested in another configuration";
         };
+      };
+
+      # `dependencies = null` is the default, and the top configuration takes
+      # it as it takes no `dependencies`.
+      "test: a flake-parts top configuration given dependencies = null evaluates as without it" = {
+        expr =
+          let
+            pinCount =
+              args:
+              builtins.length (
+                builtins.attrNames
+                  (dependenciesLib.caisson.flake-parts.mkTopConfiguration (
+                    {
+                      moduleImports = _lib: [ ];
+                    }
+                    // args
+                  )).caisson.manifest.dependencies
+              );
+          in
+          pinCount { dependencies = null; } == pinCount { };
+        expected = true;
+      };
+
+      # A top configuration from `mkModuleConfiguration` given
+      # `dependencies = null`, its default, evaluates as one given no
+      # `dependencies`.
+      "test: mkModuleConfiguration as the top configuration given dependencies = null evaluates as without it" =
+        {
+          expr =
+            let
+              pinNames =
+                args:
+                builtins.attrNames
+                  (dependenciesLib.caisson-core.finalizeTop (
+                    dependenciesLib.caisson.integrations.mkModuleConfiguration (
+                      {
+                        type = "probe";
+                        evaluate = _: { value = { }; };
+                      }
+                      // args
+                    )
+                  )).dependencies;
+            in
+            pinNames { dependencies = null; } == pinNames { };
+          expected = true;
+        };
+
+      # A nested configuration given `dependencies = null` adds no
+      # dependencies, so its manifest records no `shadowedDependencies`.
+      "test: mkModuleConfiguration nested with dependencies = null records no shadowedDependencies" = {
+        expr =
+          (dependenciesLib.caisson-core.finalizeTop (
+            dependenciesLib.caisson.structural.mkConfiguration {
+              moduleImports = _lib: [ ];
+              configModule = {
+                caisson.children.structural.inner = dependenciesLib.caisson.integrations.mkModuleConfiguration {
+                  type = "structural";
+                  evaluate = _: { value = { }; };
+                  dependencies = null;
+                };
+              };
+            }
+          )).children.structural.inner
+            ? shadowedDependencies;
+        expected = false;
       };
     };
 
@@ -10067,7 +13036,7 @@ in
             };
           };
         };
-      # A home-manager configuration finalized as a caisson top, read as the
+      # A home-manager configuration finalized as a top configuration, read as the
       # home-manager CLI reads it: the evaluated home-manager
       # configuration.
       configuration = myLib.caisson.home-manager.mkTopConfiguration {
@@ -10184,7 +13153,7 @@ in
         expr = builtins.deepSeq undeclaredLib.hm true;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.hm: this composition declares no home-manager\\. Return a[[:space:]]+`home-manager` from the `defaultEcosystemSrc` function of the mkLib[[:space:]]+call";
+          msg = "[^.]caisson\\.home-manager: `lib\\.hm` is forced, and this composition declares no[[:space:]]+home-manager\\. Return a `home-manager` from the `defaultEcosystemSrc` function of the mkLib[[:space:]]+call";
         };
       };
 
@@ -10329,7 +13298,7 @@ in
 
       # caisson supplies the special argument `osConfig`, so an
       # `osConfig` in `ecosystemArgs.extraSpecialArgs` is refused, and
-      # the refusal names the entry point that takes `ecosystemArgs`.
+      # the refusal names the home-manager integration.
       "test: the caller's extraSpecialArgs may not name osConfig" = {
         expr =
           (topOf myLib (
@@ -10341,9 +13310,73 @@ in
           )).config.seenLib.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.caisson\\.home-manager\\.mkConfigurationWithEcosystemArgs: `ecosystemArgs\\.extraSpecialArgs` names `osConfig`, which caisson supplies";
+          msg = "[^.]caisson\\.home-manager: `ecosystemArgs\\.extraSpecialArgs` names `osConfig`, which caisson supplies";
         };
       };
+
+      # caisson supplies `lib` and `modulesPath`, so either one in
+      # `ecosystemArgs.extraSpecialArgs` is refused. `ecosystemArgs.lib`
+      # and `ecosystemArgs.modulesPath` replace them.
+      "test: the caller's extraSpecialArgs may not name lib" = {
+        expr =
+          (topOf myLib (
+            myLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+              configModule = probeModule;
+              check = false;
+              ecosystemArgs.extraSpecialArgs.lib = myLib // {
+                caissonMarker = "from-extraSpecialArgs";
+              };
+            }
+          )).config.seenLib.marker;
+        expectedError = {
+          type = "ThrownError";
+          msg = "[^.]caisson\\.home-manager: `ecosystemArgs\\.extraSpecialArgs` names `lib`";
+        };
+      };
+      "test: the caller's extraSpecialArgs may not name modulesPath" = {
+        expr =
+          (topOf myLib (
+            myLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+              configModule = probeModule;
+              check = false;
+              ecosystemArgs.extraSpecialArgs.modulesPath = "/elsewhere";
+            }
+          )).config.seenLib.marker;
+        expectedError = {
+          type = "ThrownError";
+          msg = "[^.]caisson\\.home-manager: `ecosystemArgs\\.extraSpecialArgs` names `modulesPath`";
+        };
+      };
+
+      # The `modulesPath` the modules receive is the one the evaluator
+      # call is given, here a copy of the stub's modules directory.
+      "test: the modules receive ecosystemArgs.modulesPath" =
+        let
+          given = toString (
+            builtins.path {
+              path = hmStub + "/modules";
+              name = "modules-copy";
+            }
+          );
+        in
+        {
+          expr =
+            (topOf myLib (
+              myLib.caisson.home-manager.mkConfigurationWithEcosystemArgs {
+                configModule =
+                  { lib, modulesPath, ... }:
+                  {
+                    options.seenModulesPath = lib.mkOption {
+                      type = lib.types.str;
+                      default = modulesPath;
+                    };
+                  };
+                check = false;
+                ecosystemArgs.modulesPath = given;
+              }
+            )).config.seenModulesPath;
+          expected = given;
+        };
 
       # An `ecosystemSrc` naming the declared source names the source
       # the entry composed `hm` from, and the configuration runs on the
@@ -10513,9 +13546,26 @@ in
             true;
         expectedError = {
           type = "ThrownError";
-          msg = "caisson\\.home-manager: no home-manager ecosystem source\\.";
+          msg = "caisson\\.home-manager: the home-manager top configuration .* has no `home-manager` ecosystem source\\.";
         };
       };
+
+      # The top configuration of a mkLib call with a `name` is named as
+      # a top configuration, by that name.
+      "test: a named home-manager top configuration with no source is refused as the top configuration" =
+        {
+          expr =
+            builtins.deepSeq
+              ((mkCompositionWith { name = "probe"; } { }).caisson.home-manager.mkTopConfiguration {
+                configModule = probeModule;
+                check = false;
+              }).config.seenLib
+              true;
+          expectedError = {
+            type = "ThrownError";
+            msg = "caisson\\.home-manager: the home-manager top configuration `probe` for x86_64-linux has no `home-manager` ecosystem source\\.";
+          };
+        };
 
       # A flake-parts configuration declared with `dependencies` adds
       # them for the configurations nested in it, and a home-manager
@@ -10594,7 +13644,7 @@ in
       # names another. It runs on the package set selected by its parent.
       # Nested in a NixOS configuration, it runs on the set of that NixOS
       # configuration, unless the home-manager configuration selects.
-      # A caisson top publishes it under `homeConfigurations`. Nested in a
+      # A top configuration publishes it under `homeConfigurations`. Nested in a
       # NixOS configuration, its name is `<user>@<name>`, where `<name>`
       # is the name of the NixOS configuration. Elsewhere its name is its
       # attribute name.
@@ -11084,7 +14134,7 @@ in
       # modules and its package overlays. A configuration and its child
       # configurations share the library, so they have the same
       # registries, and every entry a child configuration holds is an
-      # entry of the project. The selectors of the caisson top decide
+      # entry of the project. The selectors of the top configuration decide
       # what the project exports: a configuration exports to its parent
       # its child configurations, and none of its registry entries.
       #
@@ -11093,7 +14143,7 @@ in
       # the home-manager configuration `alice`. Each of them keeps the
       # default selectors, which choose every entry the project
       # registers.
-      "test: a caisson top exports the registry entries its selectors choose, whatever its child configurations select" =
+      "test: a top configuration exports the registry entries its selectors choose, whatever its child configurations select" =
         {
           expr =
             let
@@ -11135,8 +14185,8 @@ in
         };
 
       # `export.enabled = false` turns the export of a registry off at
-      # the caisson top, with child configurations declared in it.
-      "test: a caisson top whose export is disabled exports no registry entry of its child configurations" =
+      # the top configuration, with child configurations declared in it.
+      "test: a top configuration whose export is disabled exports no registry entry of its child configurations" =
         {
           expr =
             let
@@ -11169,8 +14219,8 @@ in
         };
 
       # A flake that lists the project in `projects` registers what the
-      # caisson top of the project exports, under `<project>/<name>`.
-      "test: a project that lists a caisson top with child configurations registers the entries its selectors choose" =
+      # top configuration of the project exports, under `<project>/<name>`.
+      "test: a project that lists a top configuration with child configurations registers the entries its selectors choose" =
         {
           expr =
             let
@@ -11298,7 +14348,7 @@ in
       # and the value. A library that composes neither the nixos nor the
       # home-manager integration publishes such entries: it reads
       # nothing but the entries.
-      "test: an entry holds what a caisson top needs to publish it" = {
+      "test: an entry holds what a top configuration needs to publish it" = {
         expr =
           let
             lib = flakeLibWith [ "x86_64-linux" ];
@@ -11379,6 +14429,50 @@ in
         expectedError = {
           type = "ThrownError";
           msg = "named `alice/work`, and a published name may not contain\\s+`/`";
+        };
+      };
+
+      # A configuration name may not be empty, and a child
+      # configuration declared under the name `""` is refused where it
+      # is declared.
+      "test: a child configuration named with the empty string is refused" = {
+        expr =
+          builtins.attrNames
+            ((flakeLibWith [ "x86_64-linux" ]).caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos."" = lib.caisson.nixos.mkConfiguration {
+                    configModule = { };
+                  };
+                };
+            }).configurations;
+        expectedError = {
+          type = "ThrownError";
+          msg = "is named ``, and a configuration name may not be empty";
+        };
+      };
+
+      # The refusal of a child configuration named `""` does not
+      # depend on its being exported.
+      "test: an unexported child named with the empty string is refused" = {
+        expr =
+          builtins.attrNames
+            ((flakeLibWith [ "x86_64-linux" ]).caisson.structural.mkTopConfiguration {
+              moduleImports = _lib: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.nixos."" = lib.caisson.nixos.mkConfiguration {
+                    configModule = { };
+                  };
+                  caisson.exported.nixos = _: { };
+                };
+            }).checks.x86_64-linux;
+        expectedError = {
+          type = "ThrownError";
+          msg = "is named ``, and a configuration name may not be empty";
         };
       };
     };
@@ -11478,7 +14572,7 @@ in
         {
           options.marker = lib.mkOption { type = lib.types.str; };
         };
-      # A composition whose registered configurations nest: the caisson top,
+      # A composition whose registered configurations nest: the top configuration,
       # found under the name the composition declares, declares `inner`
       # (found under its name) and `plain` (a module passed), and
       # `inner` declares `leaf`, which reads the marker of the
@@ -11525,6 +14619,18 @@ in
           caisson.modules.flake.exported = modules: { inherit (modules) thing; };
           caisson.libOverlays.exported = overlays: { inherit (overlays) provider; };
         };
+      # The names of the `flake` modules that a structural top
+      # configuration over `registeringLib` with the modules `settings`
+      # exports.
+      exportedNames =
+        settings:
+        builtins.attrNames
+          (registeringLib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule = {
+              imports = settings;
+            };
+          }).modules.flake or { };
     in
     {
       # A registry name may hold an `@`. The key of the registry
@@ -11568,7 +14674,33 @@ in
         };
       };
 
-      "test: a caisson top returns the selected exports with the manifest beside them" = {
+      # An inline config module records the inline-module sentence as
+      # its file, whether it is an attribute set or a function.
+      "test: an inline config module records its file whether it is a set or a function" = {
+        expr =
+          let
+            fileLib = caisson.mkLib {
+              dependencies = mockDependencies;
+              name = "inline-file";
+            };
+            inlineFilesOf =
+              configModule:
+              builtins.map (event: event.origin.file) (
+                builtins.filter (event: event.operation == "declaration" && fileLib.hasPrefix "inline/" event.key)
+                  (fileLib.caisson.structural.mkTopConfiguration { inherit configModule; }).caisson.manifest.history
+              );
+          in
+          {
+            set = inlineFilesOf { };
+            function = inlineFilesOf ({ ... }: { });
+          };
+        expected = {
+          set = [ "the inline module of the structural top configuration `inline-file`" ];
+          function = [ "the inline module of the structural top configuration `inline-file`" ];
+        };
+      };
+
+      "test: a top configuration returns the selected exports with the manifest beside them" = {
         expr =
           let
             top = registeringLib.caisson.structural.mkTopConfiguration {
@@ -11618,7 +14750,7 @@ in
         };
       };
 
-      "test: flake-parts and structural caisson tops export the same registries" = {
+      "test: flake-parts and structural top configurations export the same registries" = {
         expr =
           let
             top = registeringLib.caisson.structural.mkTopConfiguration {
@@ -11642,7 +14774,7 @@ in
               builtins.attrNames flake.lib.caisson-core.evalManifest.outputs.exports.libOverlays
               == builtins.attrNames top.libOverlays;
             # Both publish the composed library as `lib`, with the
-            # manifest of the caisson top in it.
+            # manifest of the top configuration in it.
             sameLib =
               builtins.attrNames top.lib.caisson-core.evalManifest.outputs.exports.libOverlays
               == builtins.attrNames top.libOverlays
@@ -11688,6 +14820,76 @@ in
           aClassOfTheComposition = true;
           aMisspelledClass = false;
           aMisspelledSetting = false;
+        };
+      };
+
+      # The settings of a class are the options of a submodule, so the
+      # module system refuses a name under `export` that is not an
+      # option, and an `export` that is not an attribute set.
+      "test: a misspelled name under export is refused" = {
+        expr = exportedNames [ { caisson.modules.flake.export.enabeld = false; } ];
+        expectedError = {
+          type = "ThrownError";
+          msg = "The option `caisson\\.modules\\.flake\\.export\\.enabeld' does not exist";
+        };
+      };
+
+      "test: an export that is a boolean is refused" = {
+        expr = exportedNames [ { caisson.modules.flake.export = false; } ];
+        expectedError = {
+          type = "ThrownError";
+          msg = "a value of type `bool'[[:space:]]+rather than an attribute set for the option[[:space:]]+`caisson\\.modules\\.flake\\.export'";
+        };
+      };
+
+      "test: a misspelled setting of a class is refused" = {
+        expr = exportedNames [ { caisson.modules.flake.exportd = modules: modules; } ];
+        expectedError = {
+          type = "ThrownError";
+          msg = "The option `caisson\\.modules\\.flake\\.exportd' does not exist";
+        };
+      };
+
+      # A priority on either setting takes effect, and equal definitions
+      # of `export.enabled` merge.
+      "test: the export settings take priorities and merge equal definitions" = {
+        expr = {
+          default = exportedNames [ ];
+          disabled = exportedNames [ { caisson.modules.flake.export.enabled = false; } ];
+          mkDefaultEnabled = exportedNames [
+            { caisson.modules.flake.export.enabled = lib.mkDefault false; }
+          ];
+          mkDefaultOverridden = exportedNames [
+            { caisson.modules.flake.export.enabled = lib.mkDefault false; }
+            { caisson.modules.flake.export.enabled = true; }
+          ];
+          twiceEnabled = exportedNames [
+            { caisson.modules.flake.export.enabled = false; }
+            { caisson.modules.flake.export.enabled = false; }
+          ];
+          mkDefaultExported = exportedNames [
+            { caisson.modules.flake.exported = lib.mkDefault (_: { }); }
+            { caisson.modules.flake.exported = modules: { inherit (modules) thing; }; }
+          ];
+          split = exportedNames [
+            { caisson.modules.flake.export.enabled = true; }
+            { caisson.modules.flake.exported = modules: { inherit (modules) thing; }; }
+          ];
+        };
+        expected = {
+          default = [
+            "other"
+            "thing"
+          ];
+          disabled = [ ];
+          mkDefaultEnabled = [ ];
+          mkDefaultOverridden = [
+            "other"
+            "thing"
+          ];
+          twiceEnabled = [ ];
+          mkDefaultExported = [ "thing" ];
+          split = [ "thing" ];
         };
       };
 
@@ -11801,10 +15003,10 @@ in
         expected = false;
       };
 
-      # A caisson top whose mkLib call passes no `name`, with a
+      # A top configuration whose mkLib call passes no `name`, with a
       # flake-parts configuration registered, is refused, with the
       # registered names, rather than evaluated with no config module.
-      "test: a caisson top with no name and registered configurations of its integration is refused" = {
+      "test: a top configuration with no name and registered configurations is refused" = {
         expr =
           (caisson.mkLib {
             dependencies = mockDependencies;
@@ -11825,14 +15027,14 @@ in
             { moduleImports = _lib: [ ]; };
         expectedError = {
           type = "ThrownError";
-          msg = "the flake-parts configuration at the caisson top has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for flake-parts are my-project.[[:space:]]+Set `name` in the mkLib call";
+          msg = "the flake-parts top configuration has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for flake-parts are my-project.[[:space:]]+Set `name` in the mkLib call";
         };
       };
 
-      # A caisson top whose mkLib call passes no `name`, with nothing
+      # A top configuration whose mkLib call passes no `name`, with nothing
       # registered for its integration, has no config module: a
       # project that only registers modules evaluates.
-      "test: a caisson top with no name and nothing registered for its integration has no config module" =
+      "test: a top configuration with no name and nothing registered for its integration has no config module" =
         {
           expr =
             let
@@ -11850,9 +15052,9 @@ in
           expected = [ "x86_64-linux" ];
         };
 
-      # A structural caisson top is refused the same way where
+      # A structural top configuration is refused the same way where
       # configurations are registered for the structural integration.
-      "test: a structural caisson top with no name and registered structural configurations is refused" =
+      "test: a structural top configuration with no name and registered structural configurations is refused" =
         {
           expr = builtins.attrNames (
             (caisson.mkLib {
@@ -11866,13 +15068,13 @@ in
           );
           expectedError = {
             type = "ThrownError";
-            msg = "the structural configuration at the caisson top has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for structural are my-project.[[:space:]]+Set `name` in the mkLib call";
+            msg = "the structural top configuration has no name, since the mkLib call[[:space:]]+passes no `name`, and it is given no `configModule`. The configurations[[:space:]]+registered for structural are my-project.[[:space:]]+Set `name` in the mkLib call";
           };
         };
 
-      # A structural caisson top with no name and nothing registered for
+      # A structural top configuration with no name and nothing registered for
       # the structural integration has no config module.
-      "test: a structural caisson top with no name and nothing registered for its integration has no config module" =
+      "test: a structural top configuration with no name and nothing registered for its integration has no config module" =
         {
           expr = builtins.attrNames (
             (caisson.mkLib {
@@ -11903,7 +15105,7 @@ in
           expr = introspectPkgsOfType "colmena";
           expectedError = {
             type = "ThrownError";
-            msg = "lib\\.caisson\\.colmena: `colmena eval` of the colmena configuration for x86_64-linux";
+            msg = "[^.]caisson\\.colmena: `colmena eval` of the colmena configuration for x86_64-linux";
           };
         };
 
@@ -11912,7 +15114,7 @@ in
           expr = introspectPkgsOfType "caisson-colmena";
           expectedError = {
             type = "ThrownError";
-            msg = "lib\\.caisson\\.caisson-colmena: `colmena eval` of the colmena configuration for x86_64-linux";
+            msg = "[^.]caisson\\.caisson-colmena: `colmena eval` of the colmena configuration for x86_64-linux";
           };
         };
 
@@ -11996,7 +15198,7 @@ in
 
       # Re-export: a configuration exports the configurations nested
       # in it that `exported` selects, and none of their registry
-      # entries. The registry entries of the caisson top are what its
+      # entries. The registry entries of the top configuration are what its
       # own selectors choose, whatever the configurations nested in it
       # select.
       "test: what the configurations declared inside select is not passed up" = {
@@ -12139,7 +15341,7 @@ in
           )).children.structural.reader.value.config.marker;
         expectedError = {
           type = "ThrownError";
-          msg = "`caisson\\.children\\.structural\\.quiet` was read in the childless evaluation[\\s\\S]*leaves out the child configurations of the structural\\s+configuration[\\s\\S]*Guard such a definition with `!lib\\.caisson-core\\.evalManifest\\.childless`";
+          msg = "`caisson\\.children\\.structural\\.quiet` was forced in the childless evaluation[\\s\\S]*leaves out the child configurations of the structural\\s+configuration[\\s\\S]*Guard such a definition with `!lib\\.caisson\\.evalManifest\\.childless`";
         };
       };
 
@@ -12701,6 +15903,65 @@ in
         };
       };
 
+      # The types in an alt's `extra.types` are added to the owner's
+      # types, as `mkIntegration` adds its `extra.types`.
+      "test: an alt's extra types are added to the owner's types" = {
+        expr =
+          builtins.attrNames
+            (declaringLib.caisson.integrations.mkAltIntegration {
+              name = "probe-typed-alt";
+              over = declaringLib.caisson.probe;
+              mkConfiguration =
+                {
+                  configModule ? null,
+                }:
+                { };
+              mkConfigurationWithEcosystemArgs =
+                {
+                  configModule ? null,
+                  ecosystemArgs ? null,
+                }:
+                { };
+              extra.types.added = "kept";
+            }).types;
+        expected = [
+          "added"
+          "configuration"
+          "module"
+        ];
+      };
+
+      # `over` is the integration that owns the class. A value without
+      # `mkModule` is refused with a sentence that names the argument
+      # and the alt.
+      "test: an alt whose over has no mkModule is refused with the argument" = {
+        expr =
+          (declaringLib.caisson.integrations.mkAltIntegration {
+            name = "probe-bad-alt";
+            over = { };
+            mkConfiguration = { }: { };
+            mkConfigurationWithEcosystemArgs = { }: { };
+          }).class;
+        expectedError = {
+          type = "ThrownError";
+          msg = "caisson\\.integrations\\.mkAltIntegration: `over` of the integration `probe-bad-alt` is an attribute set without `mkModule`, and it must be the integration that owns the class, such as `final\\.caisson\\.nixos`\\.";
+        };
+      };
+
+      "test: an alt whose over is an int is refused with the argument" = {
+        expr =
+          (declaringLib.caisson.integrations.mkAltIntegration {
+            name = "probe-bad-alt";
+            over = 1;
+            mkConfiguration = { }: { };
+            mkConfigurationWithEcosystemArgs = { }: { };
+          }).class;
+        expectedError = {
+          type = "ThrownError";
+          msg = "`over` of the integration `probe-bad-alt` is an int, and it must be the integration";
+        };
+      };
+
       # A pattern names the arguments the composition destructures
       # without a default, so a missing argument is Nix's function-argument
       # error, named after the entry point, and not an error from
@@ -12866,13 +16127,73 @@ in
           );
         };
 
+      # Each entry point takes the caisson-shaped arguments its
+      # integration needs: an integration that resolves no ecosystem
+      # source takes no `ecosystemSrc`, colmena takes its hive in place
+      # of `configModule`, and a package config takes no `defaultPkgs`.
+      "test: each entry point takes the caisson-shaped arguments but the documented exceptions" = {
+        expr =
+          let
+            names = integrationNames ++ [
+              "nixpkgs"
+              "colmena"
+              "nixops4"
+            ];
+            shaped = [
+              "configModule"
+              "defaultPkgs"
+              "ecosystemSrc"
+              "extraModuleImports"
+              "moduleImports"
+            ];
+          in
+          builtins.listToAttrs (
+            builtins.map (name: {
+              inherit name;
+              value = builtins.filter (
+                argument: builtins.functionArgs lib.caisson.${name}.mkConfiguration ? ${argument}
+              ) shaped;
+            }) names
+          );
+        expected =
+          let
+            names = integrationNames ++ [
+              "nixpkgs"
+              "colmena"
+              "nixops4"
+            ];
+            shaped = [
+              "configModule"
+              "defaultPkgs"
+              "ecosystemSrc"
+              "extraModuleImports"
+              "moduleImports"
+            ];
+            without = absent: builtins.filter (argument: !(builtins.elem argument absent)) shaped;
+            exceptions = {
+              structural = [ "ecosystemSrc" ];
+              nemacs = [ "ecosystemSrc" ];
+              caisson-facter = [ "ecosystemSrc" ];
+              nix-unit = [ "ecosystemSrc" ];
+              colmena = [ "configModule" ];
+              nixpkgs = [ "defaultPkgs" ];
+            };
+          in
+          builtins.listToAttrs (
+            builtins.map (name: {
+              inherit name;
+              value = without (exceptions.${name} or [ ]);
+            }) names
+          );
+      };
+
       "test: mkConfigurationFull takes the arguments of nixos.mkConfiguration" = {
         expr = builtins.functionArgs lib.caisson.nixos.mkConfigurationFull;
         expected = builtins.functionArgs lib.caisson.nixos.mkConfiguration;
       };
 
       # A colmena configuration with the attribute name `colmenaHive`
-      # fills the `colmenaHive` output of the caisson top that declares
+      # fills the `colmenaHive` output of the top configuration that declares
       # it. That output has a single value: the hive, with the `meta` of
       # the colmena configuration. The hive has no nodes when the colmena
       # configuration declares no NixOS configuration.
@@ -13072,7 +16393,7 @@ in
       # The alt finds its module under `configs/home-manager-minimal/<name>`,
       # so its `mkConfigurations` declares a configuration for each
       # configuration registered there, evaluated by the alt with the
-      # module registered under its name. Declared in a caisson top,
+      # module registered under its name. Declared in a top configuration,
       # each is a home-manager configuration, published in
       # `configurations.home-manager` and in `homeConfigurations`,
       # which is derived from it.
@@ -13083,7 +16404,7 @@ in
               dependencies = mockDependencies // {
                 inherit hmStub;
               };
-              # The name of a caisson top, which `alice` is finalized as.
+              # The name of a top configuration, which `alice` is finalized as.
               name = "alice";
               defaultEcosystemSrc = dependencies: { home-manager = dependencies.hmStub; };
               systems = [ "x86_64-linux" ];
@@ -13212,10 +16533,10 @@ in
       };
 
       # The composition reports a package set it cannot find against
-      # the entry point that called it. Here nothing selects, and the
-      # composition declares no set named `default`. The package set
-      # is read back from the evaluation result, which is where it is
-      # selected.
+      # the integration whose constructor was called. Here nothing
+      # selects, and the composition declares no set named `default`.
+      # The package set is read back from the evaluation result, which
+      # is where it is selected.
       "test: a missing default package set is reported against the alt" = {
         expr =
           builtins.seq
@@ -13224,324 +16545,68 @@ in
             true;
         expectedError = {
           type = "ThrownError";
-          msg = "lib\\.caisson\\.home-manager-minimal\\.mkConfiguration: this home-manager configuration for x86_64-linux runs on the package set named `default`";
+          msg = "[^.]caisson\\.home-manager-minimal: this home-manager configuration for x86_64-linux runs on the package set named `default`";
         };
       };
     };
 
-  # Aspects, from the lib overlay `denish`. The composition registers
-  # the aspect `gaming` in the class generic, and its NixOS part and
-  # home-manager part as `gaming` in the classes nixos and homeManager
-  # (fixtures/denish/modules). It also registers caisson's `default`
-  # NixOS module, which adds `nixos-parent` to the defaults of the
-  # home-manager configurations nested in a NixOS configuration.
-  denish =
-    let
-      denishLibWith =
-        args:
-        lib.caisson-core.mkLib (
-          {
+  # An integration's namespace under `lib.caisson`.
+  integrationNamespace = {
+
+    # An integration's overlay merges its namespace over what an
+    # earlier overlay put there, so an attribute that a lib overlay
+    # selected before it adds to `lib.caisson.nixos` stays beside the
+    # functions the integration's overlay writes.
+    "test: an earlier overlay's attributes in lib.caisson.nixos stay" = {
+      expr =
+        let
+          composed = lib.caisson-core.mkLib {
             dependencies = mockDependencies // {
               nixosStub = ./nixos-stub;
-              hmStub = ./home-manager-stub;
             };
-            name = "aspects";
+            name = "namespaces";
             defaultEcosystemSrc = dependencies: {
               nixpkgs = dependencies.nixosStub;
               nixos = dependencies.nixosStub;
-              home-manager = dependencies.hmStub;
             };
             systems = [ "x86_64-linux" ];
             pkgSets = stubPkgSets { default = { }; };
             libOverlays = _lib: {
-              structural = structuralOverlay;
-              home-manager = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/home-manager");
               nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
-              denish = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/denish");
-            };
-            modules =
-              given:
-              let
-                fixtures = given.caisson-core.mkModules ./fixtures/denish/modules;
-              in
-              fixtures
-              // {
-                nixos = fixtures.nixos // {
-                  inherit (lib.caisson.modules.nixos) default;
-                };
-              };
-          }
-          // args
-        );
-      selectAll =
-        coreLib:
-        builtins.filter (entry: entry.project != "caisson-core") (
-          builtins.attrValues coreLib.caisson-core.libManifest.libOverlays
-        );
-      aspectLib = denishLibWith { libOverlayImports = selectAll; };
-      homeManagerConfiguration =
-        lib: args:
-        lib.caisson.home-manager.mkConfiguration (
-          {
-            check = false;
-            configModule = { };
-          }
-          // args
-        );
-      # A caisson top with the NixOS configuration `laptop`, which
-      # selects the aspect and has the child home-manager
-      # configurations `declared` and `selecting`, the second passing
-      # `moduleImports`, and the NixOS configuration `plain`, which
-      # does not select the aspect.
-      top = aspectLib.caisson.structural.mkTopConfiguration {
-        moduleImports = _lib: [ ];
-        configModule =
-          { lib, ... }:
-          {
-            caisson.children.nixos.laptop = lib.caisson.nixos.mkConfiguration {
-              extraModuleImports = lib: [ lib.caisson.modules.generic.gaming ];
-              configModule =
-                { lib, ... }:
+              extra = mkLibOverlay (
+                { ... }:
                 {
-                  caisson.children.home-manager = {
-                    declared = homeManagerConfiguration lib { };
-                    selecting = homeManagerConfiguration lib {
-                      moduleImports = _lib: [ ];
-                    };
-                  };
-                };
-            };
-            caisson.children.nixos.plain = lib.caisson.nixos.mkConfiguration {
-              configModule =
-                { lib, ... }:
-                {
-                  caisson.children.home-manager.declared = homeManagerConfiguration lib { };
-                };
-            };
-          };
-      };
-      nixosManifestsOf = manifest: manifest.children.system.x86_64-linux.children.nixos;
-      homeManagerManifestsOf = manifest: manifest.children.system.x86_64-linux.children.home-manager;
-    in
-    {
-
-      # A composition that lists caisson composes the entries named
-      # `default` and `core`, and caisson's `default` does not import
-      # `denish`, so `lib.caisson.denish` is absent until a selection
-      # names the entry.
-      "test: the aspects of denish are absent until a selection names them" = {
-        expr =
-          let
-            listing =
-              extra:
-              lib.caisson-core.mkLib (
-                {
-                  dependencies = mockDependencies // {
-                    caisson = inputs.parent;
-                  };
-                  projects = _dependencies: {
-                    caisson = lib;
-                  };
-                }
-                // extra
-              );
-          in
-          {
-            without = (listing { }).caisson ? denish;
-            selected =
-              (listing {
-                extraLibOverlayImports = coreLib: [ coreLib.caisson-core.libManifest.libOverlays."caisson/denish" ];
-              }).caisson.denish
-                ? mkAspect;
-          };
-        expected = {
-          without = false;
-          selected = true;
-        };
-      };
-
-      # The overlays of denish and of an integration merge their
-      # namespaces over what an earlier overlay put there, so an
-      # attribute that a lib overlay selected before them adds to
-      # `lib.caisson.denish` or `lib.caisson.nixos` stays beside the
-      # functions the two overlays write.
-      "test: an earlier overlay's attributes in lib.caisson.denish and lib.caisson.nixos stay" = {
-        expr =
-          let
-            composed = denishLibWith {
-              libOverlays = _lib: {
-                nixos = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/nixos");
-                denish = mkLibOverlay (inputs.parent.outPath + "/lib-overlays/denish");
-                extra = mkLibOverlay (
-                  { ... }:
-                  {
-                    overlay = _final: prev: {
-                      caisson = (prev.caisson or { }) // {
-                        denish = (prev.caisson.denish or { }) // {
-                          extra = "kept";
-                        };
-                        nixos = (prev.caisson.nixos or { }) // {
-                          extra = "kept";
-                        };
+                  overlay = _final: prev: {
+                    caisson = (prev.caisson or { }) // {
+                      nixos = (prev.caisson.nixos or { }) // {
+                        extra = "kept";
                       };
                     };
-                  }
-                );
-              };
-              libOverlayImports =
-                coreLib:
-                let
-                  registered = coreLib.caisson-core.libManifest.libOverlays;
-                in
-                [
-                  registered.extra
-                  registered.denish
-                  registered.nixos
-                ];
+                  };
+                }
+              );
             };
-          in
-          {
-            denish = composed.caisson.denish.extra or null;
-            nixos = composed.caisson.nixos.extra or null;
-            mkAspect = composed.caisson.denish ? mkAspect;
-            mkConfiguration = composed.caisson.nixos ? mkConfiguration;
-          };
-        expected = {
-          denish = "kept";
-          nixos = "kept";
-          mkAspect = true;
-          mkConfiguration = true;
-        };
-      };
-
-      # The NixOS configuration that selects the aspect, registered in
-      # the class generic, records it as `modules.generic.gaming` and
-      # imports its NixOS part. Each of its child home-manager configurations
-      # that takes its default gets the home-manager part, and its
-      # record shows the part with the name path of the NixOS
-      # configuration and the file that registers the aspect. The
-      # home-manager configuration that passes `moduleImports` does
-      # not get it, nor does a home-manager configuration nested in the
-      # NixOS configuration that does not select the aspect.
-      "test: an aspect gives its home-manager part to the home-manager configurations inside the NixOS configuration that selects it" =
-        {
-          expr =
-            let
-              homeManagerConfigurations = top.homeConfigurations;
-              manifest = top.caisson.manifest;
-              laptop = (nixosManifestsOf manifest).laptop;
-              declared = (homeManagerManifestsOf laptop).declared;
-              gaming = configuration: configuration.config.seenLib.gaming or null;
-            in
-            {
-              selected = laptop.moduleImports.selected;
-              nixosPart = top.nixosConfigurations.laptop.config.systemd.services.gaming or null;
-              plainNixosPart = top.nixosConfigurations.plain.config.systemd.services.gaming or null;
-              declared = gaming homeManagerConfigurations."declared@laptop";
-              selecting = gaming homeManagerConfigurations."selecting@laptop";
-              insidePlain = gaming homeManagerConfigurations."declared@plain";
-              record = builtins.filter (
-                entry: entry.key == "modules.homeManager.gaming"
-              ) declared.moduleImports.default;
-            };
-          expected = {
-            selected = [
-              "modules.nixos.default"
-              "modules.generic.gaming"
-            ];
-            nixosPart = "from the NixOS part";
-            plainNixosPart = null;
-            declared = "from the home-manager part";
-            selecting = null;
-            insidePlain = null;
-            record = [
-              {
-                key = "modules.homeManager.gaming";
-                level = [
-                  {
-                    type = "system";
-                    name = "x86_64-linux";
-                  }
-                  {
-                    type = "nixos";
-                    name = "laptop";
-                  }
-                ];
-                file = "fixtures/denish/modules/generic/gaming";
-                project = null;
-              }
-            ];
-          };
-        };
-
-      # Selected in a home-manager configuration, the aspect imports
-      # the home-manager part, the part of that class, and gives
-      # nothing to the child configurations of the home-manager
-      # configuration.
-      "test: an aspect selected in a home-manager configuration imports its home-manager part" = {
-        expr =
-          let
-            alone = aspectLib.caisson.home-manager.mkTopConfiguration {
-              check = false;
-              configModule = { };
-              moduleImports = _lib: [
-                (aspectLib.caisson.denish.mkAspect {
-                  homeManager = aspectLib.caisson.modules.homeManager.gaming;
-                })
+            libOverlayImports =
+              coreLib:
+              let
+                registered = coreLib.caisson-core.libManifest.libOverlays;
+              in
+              [
+                registered.extra
+                registered.nixos
               ];
-            };
-          in
-          alone.config.seenLib.gaming;
-        expected = "from the home-manager part";
-      };
-
-      # A part given inline, not read from the registry of its class,
-      # is refused with its class.
-      "test: an aspect refuses a part that is not a registered module" = {
-        expr = aspectLib.caisson.denish.mkAspect {
-          nixos =
-            { ... }:
-            {
-              systemd.services.gaming = "inline";
-            };
-          homeManager = aspectLib.caisson.modules.homeManager.gaming;
+          };
+        in
+        {
+          nixos = composed.caisson.nixos.extra or null;
+          mkConfiguration = composed.caisson.nixos ? mkConfiguration;
         };
-        expectedError = {
-          type = "ThrownError";
-          msg = "mkAspect: the part of the class `nixos` is not a[[:space:]]+registered module";
-        };
-      };
-
-      # A part registered in another class is refused with the class
-      # it is given for and the registry key it has.
-      "test: an aspect refuses a part registered in another class" = {
-        expr = aspectLib.caisson.denish.mkAspect {
-          nixos = aspectLib.caisson.modules.homeManager.gaming;
-        };
-        expectedError = {
-          type = "ThrownError";
-          msg = "the part of the class `nixos` is the[[:space:]]+registered module `modules.homeManager.gaming`, of another class";
-        };
-      };
-
-      # Imported in a module evaluation that states no class and is no
-      # caisson configuration, the aspect is refused, since it cannot
-      # tell which part to import.
-      "test: an aspect imported in an evaluation that gives its modules no class is refused" = {
-        expr =
-          (lib.evalModules {
-            modules = [
-              (aspectLib.caisson.denish.mkAspect {
-                homeManager = aspectLib.caisson.modules.homeManager.gaming;
-              })
-            ];
-          }).config;
-        expectedError = {
-          type = "ThrownError";
-          msg = "mkAspect: the aspect is imported in a module evaluation that is not a caisson[[:space:]]+configuration,[[:space:]]+whose evaluation gives its modules no class as `_class`";
-        };
+      expected = {
+        nixos = "kept";
+        mkConfiguration = true;
       };
     };
+  };
 
   # An integration that a project adds to `lib.caisson` from its
   # library overlay, in the way `mkIntegration` documents. A library
@@ -13584,7 +16649,7 @@ in
                       # `ecosystemArgs.specialArgs`, and the module that
                       # refuses the configuration where they name `lib`.
                       special = lib.caisson.integrations.ecosystemSpecialArgsOf {
-                        context = "lib.caisson.greeter.mkConfigurationWithEcosystemArgs";
+                        context = "caisson.greeter";
                       } { inherit lib; } args;
                       deferred = lib.caisson.integrations.deferOptionCheck manifest (
                         lib.evalModules (
@@ -13625,7 +16690,7 @@ in
             };
         }
       );
-      # A project that is not a caisson top is selected as the attribute
+      # A project that is not a top configuration is selected as the attribute
       # set of the entries it exports.
       listingLib = caisson.mkLib {
         dependencies = mockDependencies;
@@ -13647,44 +16712,6 @@ in
       };
     in
     {
-      # The integration evaluates its modules with no class, so an
-      # aspect in one of its configurations is refused with the name
-      # path of the configuration.
-      "test: an aspect in a configuration whose evaluation gives its modules no class is refused with the configuration" =
-        {
-          expr =
-            let
-              aspectListingLib = caisson.mkLib {
-                dependencies = mockDependencies;
-                projects = _dependencies: {
-                  caisson = lib;
-                  greeter-project = {
-                    libOverlays.default = greeterOverlay;
-                  };
-                };
-                extraLibOverlayImports = coreLib: [ coreLib.caisson-core.libManifest.libOverlays."caisson/denish" ];
-              };
-              withAspect = aspectListingLib.caisson.structural.mkTopConfiguration {
-                moduleImports = _modules: [ ];
-                configModule =
-                  { lib, ... }:
-                  {
-                    caisson.children.greeter.hello = lib.caisson.greeter.mkConfiguration {
-                      configModule = {
-                        imports = [ (lib.caisson.denish.mkAspect { }) ];
-                        greeting = "hello";
-                      };
-                    };
-                  };
-              };
-            in
-            withAspect.caisson.manifest.children.greeter.hello.value.config.greeting;
-          expectedError = {
-            type = "ThrownError";
-            msg = "mkAspect: the aspect is imported in the greeter configuration children.greeter.hello,[[:space:]]+whose evaluation gives its modules no class as `_class`";
-          };
-        };
-
       "test: an integration added by a listed project has its configurations option" = {
         expr = {
           integrations = builtins.filter (name: name == "greeter" || name == "structural") (
@@ -13700,6 +16727,29 @@ in
           greeting = "hello from greeter-project";
         };
       };
+
+      # caisson's core module declares the options of `childrenModule`
+      # for the integration of the project, so importing
+      # `childrenModule` into a caisson evaluation declares them a
+      # second time.
+      "test: importing the childrenModule of an integration added by a listed project declares its options twice" =
+        {
+          expr =
+            builtins.attrNames
+              (listingLib.caisson.structural.mkTopConfiguration {
+                moduleImports = _modules: [ ];
+                configModule =
+                  { lib, ... }:
+                  {
+                    imports = [ lib.caisson.greeter.childrenModule ];
+                    caisson.children.greeter = { };
+                  };
+              }).checks;
+          expectedError = {
+            type = "ThrownError";
+            msg = "The option `caisson\\.children\\.greeter' in .* is already declared in";
+          };
+        };
 
       # The `WithEcosystemArgs` variant of the integration hands the
       # special arguments of its `ecosystemArgs` to the modules, as an
@@ -13753,7 +16803,7 @@ in
             children.refused.value.config.greeting;
           expectedError = {
             type = "ThrownError";
-            msg = "lib.caisson.greeter.mkConfigurationWithEcosystemArgs: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+            msg = "[^.]caisson\\.greeter: `ecosystemArgs\\.specialArgs` names `lib`, which caisson supplies";
           };
         };
 
@@ -13803,7 +16853,7 @@ in
                 structural.${entry} = entries.${entry};
               };
             };
-          # The message of the check `registries` of a caisson top whose
+          # The message of the check `registries` of a top configuration whose
           # structural configuration `child` selects the entry.
           messageOf =
             entry:
@@ -13818,7 +16868,7 @@ in
                   };
                 };
             }).caisson.manifest.checks.x86_64-linux.registries.derivation.message;
-          # The message of the check `registries` of a caisson top that
+          # The message of the check `registries` of a top configuration that
           # selects no entry.
           unselectedMessageOf =
             entry:
@@ -13829,7 +16879,7 @@ in
         in
         {
           expr = {
-            refused = lib.hasInfix "defines `caisson.children.greeter` in <unknown-file>, declared in modules/generic/caisson" (
+            refused = lib.hasInfix "defines `caisson.children.greeter` in <unknown-file>, declared in lib-overlays/integrations/integration.nix" (
               messageOf "undeclared"
             );
             accepted = messageOf "declared";
@@ -13849,12 +16899,164 @@ in
         };
     };
 
-  # The checks over the root of a caisson top share the names of its
+  # An integration whose `evaluate` leaves out `frameworkModules`, so its
+  # configurations have no options under `caisson`. Each use of such a
+  # configuration that forces its `config` gives the refusal that names
+  # the integration, for a top configuration and for a configuration
+  # nested in a structural top configuration.
+  noCaissonOptions =
+    let
+      bareOverlay = mkLibOverlay (
+        { ... }:
+        {
+          overlay =
+            final: prev:
+            let
+              configuration =
+                _args:
+                final.caisson.integrations.mkModuleConfiguration {
+                  type = "bare";
+                  evaluate =
+                    { lib, manifest }:
+                    let
+                      modules = [
+                        {
+                          options.label = lib.mkOption {
+                            type = lib.types.str;
+                            default = "x";
+                          };
+                        }
+                      ];
+                    in
+                    {
+                      value = lib.evalModules { inherit modules; };
+                      inherit modules;
+                    };
+                };
+              integration = final.caisson.integrations.mkIntegration {
+                name = "bare";
+                class = "bare";
+                mkConfiguration = { }@args: configuration args;
+                mkConfigurationWithEcosystemArgs =
+                  {
+                    ecosystemArgs ? null,
+                  }@args:
+                  configuration args;
+                top = manifest: manifest;
+              };
+            in
+            {
+              caisson = (prev.caisson or { }) // {
+                bare = integration.namespace;
+              };
+            };
+        }
+      );
+      bareLib = caisson.mkLib {
+        dependencies = mockDependencies;
+        systems = [ "x86_64-linux" ];
+        projects = _dependencies: {
+          bare-project = {
+            libOverlays.default = bareOverlay;
+          };
+        };
+      };
+      top = bareLib.caisson.bare.mkTopConfiguration { };
+      refusal = {
+        type = "ThrownError";
+        msg = "the bare integration returns no options under `caisson` from its";
+      };
+    in
+    {
+      "test: the checks of a top configuration with no caisson options give the refusal" = {
+        expr = builtins.attrNames top.checks.x86_64-linux;
+        expectedError = refusal;
+      };
+      "test: the children of a top configuration with no caisson options give the refusal" = {
+        expr = builtins.attrNames top.children;
+        expectedError = refusal;
+      };
+      "test: the checks of a nested configuration with no caisson options give the refusal" = {
+        expr =
+          builtins.attrNames
+            (bareLib.caisson.structural.mkTopConfiguration {
+              moduleImports = _modules: [ ];
+              configModule =
+                { lib, ... }:
+                {
+                  caisson.children.bare.a = lib.caisson.bare.mkConfiguration { };
+                };
+            }).checks.x86_64-linux;
+        expectedError = refusal;
+      };
+      # The top configuration of a mkLib call with a `name` is named as
+      # a top configuration, by that name.
+      "test: the refusal names a top configuration with a name as the top configuration" = {
+        expr =
+          builtins.attrNames
+            (
+              (caisson.mkLib {
+                dependencies = mockDependencies;
+                name = "probe";
+                systems = [ "x86_64-linux" ];
+                projects = _dependencies: {
+                  bare-project = {
+                    libOverlays.default = bareOverlay;
+                  };
+                };
+              }).caisson.bare.mkTopConfiguration
+                { }
+            ).checks.x86_64-linux;
+        expectedError = {
+          type = "ThrownError";
+          msg = "configurations of the bare top configuration `probe` from";
+        };
+      };
+    };
+
+  # The options that `childrenModuleFor` declares are declared in
+  # lib-overlays/integrations/integration.nix, whichever module imports
+  # it, so the options reference links that file.
+  childrenOptionDeclarations = {
+    "test: the children, exported, and exportNote options are declared in integration.nix" = {
+      expr =
+        let
+          options =
+            (lib.evalModules {
+              modules = [
+                {
+                  _file = "importer.nix";
+                  imports = [ (lib.caisson.integrations.childrenModuleFor [ "nixos" ]) ];
+                }
+              ];
+            }).options.caisson;
+        in
+        builtins.map
+          (
+            option:
+            builtins.map (
+              file: lib.hasSuffix "/lib-overlays/integrations/integration.nix" (toString file)
+            ) option.declarations
+          )
+          [
+            options.children.nixos
+            options.exported.nixos
+            options.exportNote.nixos
+          ];
+      expected = [
+        [ true ]
+        [ true ]
+        [ true ]
+      ];
+    };
+  };
+
+  # The checks over the root of a top configuration share the names of its
   # default checks. The integration `rooted` declares the default check
   # `probe`, and its upstream mapping gives a check over the root under
   # the name its configuration sets as `rootCheckName`. Its `top`
   # returns the manifests by system, so a test reads the checks of the
-  # caisson top from its manifest.
+  # top configuration from its manifest.
   rootCheckNames =
     let
       pass =
@@ -13965,7 +17167,7 @@ in
           };
         };
       };
-      # The names of the checks of a rooted caisson top that holds a
+      # The names of the checks of a rooted top configuration that holds a
       # rooted configuration whose check over the root is named
       # `rootCheckName`.
       checkNamesWith =
@@ -13982,7 +17184,7 @@ in
           }).x86_64-linux.checks.x86_64-linux;
     in
     {
-      "test: a check over the root beside the default checks of the caisson top keeps its name" = {
+      "test: a check over the root beside the default checks of the top configuration keeps its name" = {
         expr = checkNamesWith "root";
         expected = [
           "probe"
@@ -13995,16 +17197,16 @@ in
         expr = checkNamesWith "registries";
         expectedError = {
           type = "ThrownError";
-          msg = "the check `registries` of .* for x86_64-linux is declared[[:space:]]+twice: as the check that every caisson top carries, declared at .*[[:space:]]+and as a check over the root of the caisson top \\(`rootChecksOf`\\), declared at";
+          msg = "the check `registries` of .* for x86_64-linux is declared[[:space:]]+twice: as the check that every top configuration carries, declared at .*[[:space:]]+and as a check over the root of the top configuration \\(`rootChecksOf`\\), declared at";
         };
       };
 
-      "test: a check over the root named as a default check of the caisson top is refused, naming both sources" =
+      "test: a check over the root named as a default check of the top configuration is refused, naming both sources" =
         {
           expr = checkNamesWith "probe";
           expectedError = {
             type = "ThrownError";
-            msg = "the check `probe` of .* for x86_64-linux is declared[[:space:]]+twice: as a check over the root of the caisson top \\(`rootChecksOf`\\), declared at .*[[:space:]]+and as a default check of the rooted integration, declared at";
+            msg = "the check `probe` of .* for x86_64-linux is declared[[:space:]]+twice: as a check over the root of the top configuration \\(`rootChecksOf`\\), declared at .*[[:space:]]+and as a default check of the rooted integration, declared at";
           };
         };
     };
@@ -14183,7 +17385,7 @@ in
       };
 
       # A name path reads as the address under `children` of the
-      # manifests, and the empty path as the caisson top.
+      # manifests, and the empty path as the top configuration.
       "test: showNamePath writes a name path as an address under children" = {
         expr = {
           top = integrations.showNamePath [ ];
@@ -14191,10 +17393,15 @@ in
             (segment "structural" "rack")
             (segment "nixos" "nas-1")
           ];
+          quoted = integrations.showNamePath [
+            (segment "structural" "web.example")
+            (segment "nixos" "nas-1")
+          ];
         };
         expected = {
-          top = "the caisson top";
+          top = "the top configuration";
           nested = "children.structural.rack.children.nixos.nas-1";
+          quoted = "children.structural.\"web.example\".children.nixos.nas-1";
         };
       };
 
@@ -14253,7 +17460,7 @@ in
           )
         );
         expected = [
-          "the caisson top"
+          "the top configuration"
           "children.nixos.laptop"
           "children.nixos.laptop.children.home-manager.alice"
           "children.system.x86_64-linux.children.nixos.server"
@@ -14365,11 +17572,11 @@ in
         };
       };
 
-      # The paths of the nodes start from the caisson top, also where
+      # The paths of the nodes start from the top configuration, also where
       # the checks are gathered in a nested configuration, so the
-      # first node is written as its address and not as the caisson
-      # top.
-      "test: checkNodesOf gives paths from the caisson top for a nested configuration" = {
+      # first node is written as its address and not as the top
+      # configuration.
+      "test: checkNodesOf gives paths from the top configuration for a nested configuration" = {
         expr = builtins.map (node: integrations.showNamePath node.namePath) (
           integrations.checkNodesOf (
             manifestOf "nixos" {
@@ -14391,9 +17598,9 @@ in
       };
 
       # The checks a nested configuration gathers keep the names they
-      # would have in a caisson top: the segments of the path above
+      # would have in a top configuration: the segments of the path above
       # that configuration are dropped.
-      "test: checksOf names the checks of a nested configuration as in a caisson top" = {
+      "test: checksOf names the checks of a nested configuration as in a top configuration" = {
         expr =
           let
             check = derivation: {
@@ -14446,7 +17653,7 @@ in
           )
         );
         expected = [
-          "the caisson top"
+          "the top configuration"
           "children.nixos.server"
         ];
       };

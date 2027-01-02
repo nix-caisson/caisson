@@ -11,13 +11,13 @@
 # `neovimConfiguration` passes (`self` and `inputs`, the nvf flake, and
 # `modulesPath`), on the composed library extended with `lib.nvim`
 # built from the same nvf source. So the integration needs the nvf
-# flake, whose inputs nvf's modules read.
+# flake, whose inputs nvf's modules use.
 #
 # The output is `neovim`, the wrapped Neovim, the `neovim` that
 # `neovimConfiguration` returns. A configuration is published as
 # `configurations.nvf.<name>`, in the shape `neovimConfiguration`
 # returns, `neovim`, `config` and `options`, with `activationPackage` and
-# `profile` beside them, as a caisson top is. nvf defines no flake
+# `profile` beside them, as a top configuration is. nvf defines no flake
 # output, so caisson publishes the configuration under no other output
 # attribute set.
 #
@@ -53,7 +53,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nvf.mkConfiguration";
+      context = "caisson.nvf";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -61,7 +61,7 @@
         name = "nvf";
         context = "caisson.nvf";
         # The nvf flake holds its library at `lib` and its modules at
-        # `modules/modules.nix`, and carries the inputs its modules read.
+        # `modules/modules.nix`, and carries the inputs its modules use.
         holds = [
           "modules/modules.nix"
           "lib/default.nix"
@@ -78,7 +78,7 @@
             explicit = args.ecosystemSrc or null;
             inherit manifest;
           };
-          # The inputs nvf's modules read, with the flake as `self`, as a
+          # The inputs nvf's modules use, with the flake as `self`, as a
           # flake's `outputs` receives them.
           inputs = src.inputs // {
             self = src;
@@ -151,7 +151,7 @@
           special =
             selection.ecosystemSpecialArgsOf
               {
-                context = "lib.caisson.nvf.mkConfigurationWithEcosystemArgs";
+                context = "caisson.nvf";
               }
               {
                 inherit inputs;
@@ -255,25 +255,115 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nvf";
         class = "nvf";
-        # An nvf configuration that is a caisson top, as a tool reads it: the
+        # An nvf configuration that is the top configuration, as a tool uses it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
         top = final.caisson.integrations.profileTopValue;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.nvf.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top.
+        /**
+          Builds an nvf configuration, a Neovim written as modules of
+          the `nvf` class.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.nvf.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a top configuration.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's module. When null, the configuration
+            registered under its name in `configs/nvf`. A configuration
+            with nothing registered under its name is refused. A top
+            configuration whose `mkLib` call passes no `name` is not refused when
+            nothing is registered for the integration, and has no config
+            module. Pass `configModule = { };` for none.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The nvf flake, as a function of the dependencies passed to
+            `mkLib`, such as `dependencies: dependencies.nvf`. When
+            null, it is resolved from the composition.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the configuration: a function
+            that receives the package sets available where it is
+            declared, by package config name, each for the system the
+            configuration is evaluated for, and returns the set to run
+            on. When null, the selection of the nearest configuration
+            above applies, and the package set named `default` where
+            none above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from `lib.caisson.modules.nvf`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.nvf.<name> ]`. A module
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.nvf.<name>`), if any. Further modules
+            # (`lib.caisson.configs.nvf.<name>`). A configuration with
+            # nothing registered under its name is refused. A top configuration
+            # whose `mkLib` call passes no `name` is not refused when
+            # nothing is registered for the integration, and has no
+            # config module. Pass `configModule = { };` for none.
+            # Further modules
             # of the class are selected with `moduleImports`, from the
             # registry.
             configModule ? null,
-            # The nvf flake; resolved from the composition's
-            # declarations when absent.
+            # The nvf flake: a function of the dependencies passed to
+            # mkLib that returns it, `dependencies: dependencies.nvf`.
+            # When absent, resolved from the composition's declarations.
             ecosystemSrc ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is
@@ -289,12 +379,94 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the nvf class, matched by registry key: a function of the
+            # configuration's lib,
+            # `lib: [ lib.caisson.modules.nvf.<name> ]`. Naming a module
+            # the default does not hold is not an error. It does not remove
+            # a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special arguments caisson supplies,
-        # which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.nvf.mkConfiguration)
+          with `ecosystemArgs`, which is merged over the `evalModules`
+          call last. Its `specialArgs` join the special arguments that
+          caisson supplies and may not reuse their names.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the `evalModules` call, merged over the
+            call that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -302,6 +474,10 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
@@ -309,7 +485,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nvf = ((prev.caisson or { }).nvf or { }) // integration.namespace;
+        nvf =
+          let
+            prevNs = (prev.caisson or { }).nvf or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

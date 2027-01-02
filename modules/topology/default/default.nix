@@ -9,9 +9,9 @@
 # configuration, to the modules that such a NixOS configuration imports
 # by default. A NixOS configuration nested in one of those NixOS
 # configurations is not in the diagram and does not get it. A NixOS configuration that passes
-# `moduleImports` selects its modules itself, and then it lists
-# `topology` itself, as `caisson/topology` in a flake that lists caisson
-# in `projects`.
+# `moduleImports` selects its modules itself. It is drawn when it lists
+# `topology`, as `caisson/topology` in a flake that lists caisson in
+# `projects`, and it is left out of the diagram when it does not.
 #
 # `closure-lib` is the library of caisson, where the NixOS module
 # `topology` is registered under that name.

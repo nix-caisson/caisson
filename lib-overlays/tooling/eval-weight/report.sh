@@ -25,7 +25,7 @@ Options:
 
 Stages (cumulative, so each Δ row isolates one layer):
   shallow    flake output machinery up to selecting the configuration
-  config     module-system fixpoint far enough to read one merged option
+  config     module-system fixpoint far enough to force one merged option
   packages   forcing the configuration's package list
   toplevel   full instantiation of the build product (drvPath)
 

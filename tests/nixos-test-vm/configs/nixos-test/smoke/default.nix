@@ -7,7 +7,7 @@
 { ... }:
 { lib, ... }:
 let
-  parent = lib.caisson-core.evalManifest.nearest.nixos.value.config;
+  parent = lib.caisson.evalManifest.nearest.nixos.value.config;
 in
 {
   nodes.machine = {

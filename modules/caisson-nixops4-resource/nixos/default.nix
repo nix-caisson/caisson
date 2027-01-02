@@ -3,7 +3,7 @@
 # The NixOS adapter of the caisson-nixops4-resource class: it deploys
 # the NixOS configuration that belongs to a resource, as nixops4-nixos
 # deploys the NixOS configuration of its resource. The NixOS
-# configuration that belongs to the resource is read from the
+# configuration that belongs to the resource is taken from the
 # configurations the resource exports, with no NixOS configuration
 # between it and the resource (`lib.caisson.integrations.belongsHere`).
 # That is a NixOS configuration nested in the resource, directly or
@@ -27,7 +27,7 @@
 #
 # A resource deploys a single evaluation result of a single NixOS
 # configuration; the adapter refuses more. The NixOS configurations are
-# read in the full evaluation of the resource. In the childless
+# taken from the full evaluation of the resource. In the childless
 # evaluation, which the configurations nested in the resource
 # get, the resource holds none, and the adapter leaves it as it is.
 #

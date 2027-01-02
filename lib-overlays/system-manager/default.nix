@@ -7,7 +7,7 @@
 # system, once for each system its parent evaluates its children for, and
 # published as
 # `systemConfigs.<name>`, the system `system-manager switch --flake`
-# reads.
+# evaluates.
 #
 # A system-manager configuration runs on the package set selected for
 # it (`defaultPkgs`, else the set named `default`), as every other
@@ -51,7 +51,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.system-manager.mkConfiguration";
+      context = "caisson.system-manager";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -59,13 +59,15 @@
         name = "system-manager";
         context = "caisson.system-manager";
         # The system-manager flake holds its library, its modules, the
-        # module whose ignored options the bridge below reads, and the
-        # packages of its command, and pins the userborn flake its
-        # modules run.
+        # module whose ignored options the bridges below use, the
+        # userborn module whose `previousConfigPath` bridge (4) uses,
+        # and the packages of its command, and pins the userborn flake
+        # its modules run.
         holds = [
           "nix/lib.nix"
           "nix/modules/default.nix"
           "nix/modules/upstream/nixpkgs/default.nix"
+          "nix/modules/upstream/nixpkgs/userborn.nix"
           "nix/packages/wrapper.nix"
           "package.nix"
         ];
@@ -77,7 +79,7 @@
         ];
       };
 
-      # The source of the NixOS module collection the evaluation reads
+      # The source of the NixOS module collection the evaluation imports
       # modules from: the composition's `nixos` key, as for a NixOS
       # configuration.
       resolveNixpkgsSrc = final.caisson.integrations.resolveEcosystemSrc nixosEcosystem;
@@ -89,20 +91,24 @@
         # nixos source comes from the composition alone.
         argument = null;
         # NixOS' utilities, the modules system-manager imports from
-        # NixOS, and the module whose text the bridge below reads.
+        # NixOS, and the modules whose text the bridges below read.
         holds = [
           "nixos/lib/utils.nix"
           "nixos/modules/module-list.nix"
           "nixos/modules/config/nix.nix"
+          "nixos/modules/services/system/userborn.nix"
         ];
       };
 
       # system-manager imports selected NixOS modules from the nixpkgs
-      # the evaluation runs on. The nixos/modules/config/nix.nix of
-      # nixos-unstable declares and defines options in two ways, (1) and
-      # (2) below, that system-manager's module set does not absorb.
-      # They are bridged here, where every system-manager evaluation
-      # composes. When the reason for a half disappears:
+      # the evaluation runs on. In nixos-unstable,
+      # nixos/modules/config/nix.nix declares and defines options in two
+      # ways, (1) and (2) below, and
+      # nixos/modules/services/system/userborn.nix uses options in a
+      # third, (3) below, and defines one in a fourth, (4) below, that
+      # system-manager's module set does not absorb. They are bridged
+      # here, where every system-manager evaluation composes. When the
+      # reason for a bridge disappears:
       #
       # - (1) is left out, without an error, once the ignored-options
       #   file of system-manager mentions `displayManager`. If
@@ -116,6 +122,18 @@
       #   with a message that names the file and says the bridge can
       #   be removed (`checkedSrcFor`), since a `disabledModules` entry
       #   for a file nothing imports is ignored.
+      # - (3) is left out, without an error, once system-manager's
+      #   ignored-options file mentions `loginDefs` or imports NixOS'
+      #   programs/shadow.nix, which declares the options, or once
+      #   NixOS' userborn.nix no longer uses `security.loginDefs`. If
+      #   system-manager declares the options in another file, the
+      #   evaluation fails with a duplicate declaration of the option.
+      # - (4) is left out, without an error, once NixOS' userborn.nix
+      #   and system-manager's userborn.nix give `previousConfigPath`
+      #   the same double-quoted string, compared as text, or once
+      #   either file gives it no double-quoted string. A conflict that
+      #   remains then fails the evaluation with both definitions of
+      #   `USERBORN_PREVIOUS_CONFIG`.
 
       # The module (2) disables, in the system-manager source.
       nixStubFile = "nix/modules/upstream/nixpkgs/nix.nix";
@@ -179,7 +197,7 @@
           # distro's existing file, flakes stay on by default, and
           # `nix.enable` keeps the stub's off-by-default. The NixOS
           # declaration defaults it on, which would create nixbld users
-          # for system-manager configurations that did not ask for nix management.
+          # for system-manager configurations that did not enable nix management.
           nixStubReplacementModule = final.caisson.integrations.caissonModule {
             key = "caisson.systemManager.nixpkgsCompatNixStub";
             file = "caisson-system-manager:nixpkgs-compat-nix-stub";
@@ -204,25 +222,117 @@
               ];
             };
           };
+
+          # (3) NixOS' userborn.nix, which system-manager imports, takes
+          # the ID ranges of normal users and groups from
+          # `security.loginDefs.settings` and passes them to userborn.
+          # NixOS declares those options in programs/shadow.nix, which
+          # system-manager does not import, and using an undeclared
+          # option fails the userborn service's evaluation. Declare the
+          # four settings it uses, with NixOS' defaults. No module of a
+          # system-manager evaluation writes /etc/login.defs, which
+          # stays the distribution's file. The bridge is left out when
+          # system-manager's ignored-options file mentions `loginDefs`
+          # or imports programs/shadow.nix.
+          nixosUserbornReadsLoginDefs = final.hasInfix "security.loginDefs" (
+            builtins.readFile "${nixpkgsSrc}/nixos/modules/services/system/userborn.nix"
+          );
+          smDeclaresLoginDefs =
+            final.hasInfix "loginDefs" smIgnoredOptionsText
+            || final.hasInfix "/programs/shadow.nix" smIgnoredOptionsText;
+          loginDefsSinkModule = final.caisson.integrations.caissonModule {
+            key = "caisson.systemManager.nixpkgsCompatLoginDefs";
+            file = "caisson-system-manager:nixpkgs-compat-login-defs";
+            module =
+              { lib, ... }:
+              let
+                idOption =
+                  description: default:
+                  lib.mkOption {
+                    type = lib.types.ints.u32;
+                    inherit default description;
+                  };
+              in
+              {
+                options.security.loginDefs.settings = lib.mkOption {
+                  type = lib.types.submodule {
+                    options = {
+                      UID_MIN = idOption "The lowest user ID of a normal user, which NixOS' userborn module passes to userborn." 1000;
+                      UID_MAX = idOption "The highest user ID of a normal user, which NixOS' userborn module passes to userborn." 29999;
+                      GID_MIN = idOption "The lowest group ID of a normal group, which NixOS' userborn module passes to userborn." 1000;
+                      GID_MAX = idOption "The highest group ID of a normal group, which NixOS' userborn module passes to userborn." 29999;
+                    };
+                  };
+                  default = { };
+                  description = "Compatibility sink for the ID ranges of normal users and groups that NixOS' userborn module uses. No module of a system-manager configuration writes /etc/login.defs.";
+                };
+              };
+          };
+
+          # (4) NixOS' userborn.nix and system-manager's userborn.nix
+          # both set `USERBORN_PREVIOUS_CONFIG` in the userborn
+          # service's environment, each to its `previousConfigPath`.
+          # Where the two paths differ, the definitions conflict and the
+          # evaluation fails. system-manager's path wins, so a computer
+          # keeps the file from its earlier runs. After a run, each
+          # module links the userborn.json it writes to the path it
+          # names, and both links are made. The service runs on the
+          # userborn.json that NixOS' module writes. The file
+          # `USERBORN_PREVIOUS_CONFIG` names links to the userborn.json
+          # that system-manager's module writes, which leaves out the ID
+          # ranges, the expiry dates, and the subordinate ID ranges that
+          # NixOS' module passes. userborn reads user names, group
+          # names, and group members from that file, and both files hold
+          # the same ones. The bridge is left out when the two files give
+          # `previousConfigPath` the same double-quoted string, compared
+          # as text, or when either file gives it no double-quoted
+          # string.
+          previousConfigPathIn =
+            file:
+            let
+              found = builtins.filter builtins.isList (
+                builtins.split "previousConfigPath = \"([^\"]*)\";" (builtins.readFile file)
+              );
+            in
+            if found == [ ] then null else builtins.head (builtins.head found);
+          nixosPreviousConfigPath = previousConfigPathIn "${nixpkgsSrc}/nixos/modules/services/system/userborn.nix";
+          smPreviousConfigPath = previousConfigPathIn "${src}/nix/modules/upstream/nixpkgs/userborn.nix";
+          previousConfigPathsDiffer =
+            nixosPreviousConfigPath != null
+            && smPreviousConfigPath != null
+            && nixosPreviousConfigPath != smPreviousConfigPath;
+          previousConfigModule = final.caisson.integrations.caissonModule {
+            key = "caisson.systemManager.nixpkgsCompatUserbornPreviousConfig";
+            file = "caisson-system-manager:nixpkgs-compat-userborn-previous-config";
+            module =
+              { config, lib, ... }:
+              {
+                config = lib.mkIf config.services.userborn.enable {
+                  systemd.services.userborn.environment.USERBORN_PREVIOUS_CONFIG = lib.mkForce smPreviousConfigPath;
+                };
+              };
+          };
         in
         final.optional (!smDeclaresDisplayManager) displayManagerSinkModule
-        ++ final.optional (nixosNixOwnsDaemonOptionsIn nixpkgsSrc) nixStubReplacementModule;
+        ++ final.optional (nixosNixOwnsDaemonOptionsIn nixpkgsSrc) nixStubReplacementModule
+        ++ final.optional (nixosUserbornReadsLoginDefs && !smDeclaresLoginDefs) loginDefsSinkModule
+        ++ final.optional previousConfigPathsDiffer previousConfigModule;
 
       # What `makeSystemConfig` of system-manager's `nix/lib.nix` does,
       # reproduced against the same source tree, with the evaluation it
       # makes beside the system it returns. It takes the arguments of
       # `makeSystemConfig` and returns `value`, the system
       # `makeSystemConfig` returns, and the `config`, `options` and
-      # `graph` caisson reads (`deferOptionCheck`).
+      # `graph` caisson uses (`deferOptionCheck`).
       #
       # `makeSystemConfig` returns the system alone, and checks the
       # assertions of the configuration before it returns it, so
-      # nothing of the evaluation can be read when an assertion fails.
-      # caisson reads the evaluation of every configuration to find the
-      # outputs of a flake, so through `makeSystemConfig` one failed
-      # assertion in one configuration fails every output. Here the
-      # system fails when it is read, and the evaluation can be read
-      # either way.
+      # nothing of the evaluation can be forced when an assertion fails.
+      # caisson forces the evaluation of each configuration it evaluates
+      # to find the outputs of a flake, so through `makeSystemConfig`
+      # one failed assertion in one configuration fails every output.
+      # Here the system fails when it is forced, and the evaluation can
+      # be forced either way.
       #
       # The system is built in a module from the `config` of that
       # module. `makeSystemConfig` builds it from the `config` of its
@@ -254,7 +364,7 @@
               found = builtins.filter builtins.isList (builtins.split "supportedReleases = \\[([^]]*)]" libText);
             in
             if found == [ ] then
-              throw "caisson: cannot read `supportedReleases` from ${src}/nix/lib.nix, which `lib.caisson.system-manager` reproduces `makeSystemConfig` from."
+              throw "caisson.system-manager: cannot read `supportedReleases` from ${src}/nix/lib.nix, which `lib.caisson.system-manager` reproduces `makeSystemConfig` from."
             else
               builtins.concatMap (part: if builtins.isList part then part else [ ]) (
                 builtins.split "\"([^\"]*)\"" (builtins.head (builtins.head found))
@@ -465,6 +575,7 @@
       # `specialArgs` and `allowUnsupportedNixpkgs` can be set or
       # replaced there. `overlays` is refused: the selected set is the
       # package set, so an overlay passed there would change nothing.
+      # `extraSpecialArgs` is refused in favor of `specialArgs`.
       evaluate =
         args:
         { lib, manifest }:
@@ -500,7 +611,7 @@
           # system-manager's `nix/lib.nix`, called as system-manager's
           # flake calls it, with the composition's nixpkgs and the
           # composed library in place of the nixpkgs and library
-          # system-manager pins. `systemConfigOf` reads `printAttrPos`
+          # system-manager pins. `systemConfigOf` takes `printAttrPos`
           # from it.
           systemManagerLib = import "${src}/nix/lib.nix" {
             nixpkgs = nixpkgsSrc;
@@ -539,7 +650,7 @@
                 assertions = [
                   {
                     assertion = config.nixpkgs.overlays == [ ] && config.nixpkgs.config == { };
-                    message = "caisson: ${what} sets `nixpkgs.overlays` or `nixpkgs.config`, which have no effect: it runs on the package set caisson selects. Declare package configs and package overlays on `mkLib`, and select a set with `defaultPkgs`.";
+                    message = "${context}: ${what} sets `nixpkgs.overlays` or `nixpkgs.config`, which have no effect: it runs on the package set caisson selects. Declare package configs and package overlays on `mkLib`, and select a set with `defaultPkgs`.";
                   }
                   {
                     assertion =
@@ -549,7 +660,7 @@
                         else
                           config.nixpkgs.hostPlatform.system or null
                       ) == pkgs.stdenv.hostPlatform.system;
-                    message = "caisson: ${what} sets `nixpkgs.hostPlatform` to a platform other than that of the package set it runs on, ${pkgs.stdenv.hostPlatform.system}.";
+                    message = "${context}: ${what} sets `nixpkgs.hostPlatform` to a platform other than that of the package set it runs on, ${pkgs.stdenv.hostPlatform.system}.";
                   }
                 ];
               };
@@ -568,7 +679,7 @@
           # `_module.args`, so `pkgs` and `userborn` here are the values
           # every module receives, and the default of the read-only
           # `nixpkgs.pkgs`.
-          special = selection.ecosystemSpecialArgsOf { context = "${context}WithEcosystemArgs"; } {
+          special = selection.ecosystemSpecialArgsOf { inherit context; } {
             inherit
               lib
               pkgs
@@ -583,7 +694,19 @@
           overlaysRefusal =
             if (ecosystemArgs.overlays or [ ]) != [ ] then
               [
-                (selection.refusalModule "${context}WithEcosystemArgs: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`.")
+                (selection.refusalModule "${context}: ${what} passes `overlays` in `ecosystemArgs`, which have no effect: it runs on the package set caisson selects. Declare package overlays on `mkLib`.")
+              ]
+            else
+              [ ];
+
+          # system-manager deprecates `extraSpecialArgs` and refuses it
+          # together with `specialArgs`, which caisson always passes. The
+          # configuration is evaluated without `extraSpecialArgs`, and a
+          # `refusalModule` fails its outputs with the refusal.
+          extraSpecialArgsRefusal =
+            if ecosystemArgs ? extraSpecialArgs then
+              [
+                (selection.refusalModule "${context}: ${what} passes `extraSpecialArgs` in `ecosystemArgs`, which system-manager deprecates. Pass special arguments in `ecosystemArgs.specialArgs`.")
               ]
             else
               [ ];
@@ -601,10 +724,13 @@
               }
               (
                 {
-                  modules = moduleList ++ special.modules ++ overlaysRefusal;
+                  modules = moduleList ++ special.modules ++ overlaysRefusal ++ extraSpecialArgsRefusal;
                   specialArgs = special.value;
                 }
-                // builtins.removeAttrs (selection.ecosystemArgsBeside { } args) [ "overlays" ]
+                // builtins.removeAttrs (selection.ecosystemArgsBeside { } args) [
+                  "overlays"
+                  "extraSpecialArgs"
+                ]
               );
           inherit (evaluated) value;
         in
@@ -645,7 +771,7 @@
 
       # A system-manager configuration is published as
       # `systemConfigs.<name>`, which `system-manager switch --flake`
-      # reads, with `default` as the name it reads when none is given.
+      # evaluates, with `default` as the name it uses when none is given.
       exportsTo = {
         value = manifest: manifest.value;
         upstream.attrset = "systemConfigs";
@@ -687,25 +813,118 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "system-manager";
         class = "systemManager";
-        # A system-manager configuration that is a caisson top, as a tool reads
+        # A system-manager configuration that is the top configuration, as a tool uses
         # it: the system, or the systems by system where several are in
         # force.
         top = final.caisson.integrations.topValue;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.system-manager.<name>` finalizes it,
-        # and `mkTopConfiguration` finalizes it at a caisson top.
+        /**
+          Builds a system-manager configuration, a configuration of the
+          `systemManager` class.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.system-manager.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a top configuration.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's module. When null, the configuration
+            registered under its name in `configs/system-manager`. A
+            configuration with nothing registered under its name is
+            refused. A top configuration whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The system-manager flake, as a function of the dependencies
+            passed to `mkLib`, such as
+            `dependencies: dependencies.system-manager`. When null, it
+            is resolved from the composition.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the configuration: a function
+            that receives the package sets available where it is
+            declared, by package config name, each for the system the
+            configuration is evaluated for, and returns the set to run
+            on. When null, the selection of the nearest configuration
+            above applies, and the package set named `default` where
+            none above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from `lib.caisson.modules.systemManager`, as
+            a function of the library that the configuration is
+            evaluated with. It replaces the default selection, which is
+            every entry named `default` followed by what the
+            configurations above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.systemManager.<name> ]`. A
+            module missing from the default selection is not an error.
+            It removes nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.system-manager.<name>`), if any.
+            # (`lib.caisson.configs.system-manager.<name>`). A
+            # configuration with nothing registered under its name is
+            # refused. A top configuration whose `mkLib` call passes no `name`
+            # is not refused when nothing is registered for the
+            # integration, and has no config module. Pass
+            # `configModule = { };` for none.
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
-            # The system-manager flake; resolved from the composition's
-            # declarations when absent.
+            # The system-manager flake: a function of the dependencies
+            # passed to mkLib that returns it, `dependencies:
+            # dependencies.system-manager`. When absent, resolved from
+            # the composition's declarations.
             ecosystemSrc ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is
@@ -721,12 +940,99 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the systemManager class, matched by registry key: a
+            # function of the configuration's lib,
+            # `lib: [ lib.caisson.modules.systemManager.<name> ]`.
+            # Naming a module the default does not hold is not an
+            # error. It does not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special arguments caisson supplies,
-        # which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.system-manager.mkConfiguration)
+          with `ecosystemArgs`, which is merged last over the arguments
+          that caisson's reproduction of `makeSystemConfig` takes. It
+          can set `modules` and `allowUnsupportedNixpkgs`, and it is
+          refused when it sets `overlays`. Its `specialArgs` join the
+          special arguments that caisson supplies, `lib`, `pkgs`, and
+          `userborn`, and may not reuse those names. It is refused when
+          it sets `extraSpecialArgs`; pass special arguments in
+          `specialArgs`.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the `makeSystemConfig` reproduction,
+            merged over the call that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -734,6 +1040,10 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
@@ -741,7 +1051,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        system-manager = ((prev.caisson or { }).system-manager or { }) // integration.namespace;
+        system-manager =
+          let
+            prevNs = (prev.caisson or { }).system-manager or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

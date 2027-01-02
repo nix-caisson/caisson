@@ -16,9 +16,12 @@
 # `config.hardware.facter.report` in a NixOS configuration.
 #
 # The default module of the caisson-facter class adds this module to
-# the nearest disk layouts nested in a caisson-facter
-# configuration. A layout that passes `moduleImports` selects its
-# modules itself, and then it lists this module itself.
+# the nearest disk layouts nested in a caisson-facter configuration
+# with no NixOS configuration between them. A layout nested in a NixOS
+# configuration, such as the disk of an image or a guest, is not on
+# that hardware and does not get it. A layout that passes
+# `moduleImports` selects its modules itself, and then it lists this
+# module itself.
 { ... }:
 { lib, ... }:
 let

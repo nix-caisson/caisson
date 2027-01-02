@@ -17,7 +17,7 @@
 # manifest holds the members' manifests as its children.
 #
 # A composite declares providers, as NixOps4's components do, with
-# the `providers` option of NixOps4, and its module reads its members'
+# the `providers` option of NixOps4, and its module uses its members'
 # outputs through the `members` module argument: for each member, its
 # `outputs` and its `absoluteMemberPath`, both from the args and the
 # attribute names of the members (`db` for `members.db`). A member's config is not
@@ -28,7 +28,7 @@
 # What a composite publishes to NixOps4 is its export: its members'
 # exports, by name, as NixOps4's `_export` of a composite holds them.
 # The root composite is published as the `nixops4` output NixOps4's
-# command reads: `_type`, `rootFunction` and `getProviders`, as
+# command evaluates: `_type`, `rootFunction` and `getProviders`, as
 # NixOps4's `mkRoot` returns them.
 {
   mkLibOverlay,
@@ -54,7 +54,7 @@
     let
       resources = final.caisson.caisson-nixops4-resource;
       inherit (resources) showPath;
-      context = "lib.caisson.caisson-nixops4-composite";
+      context = "caisson.caisson-nixops4-composite";
       compositeType = "caisson-nixops4-composite";
       resourceType = "caisson-nixops4-resource";
 
@@ -101,7 +101,7 @@
       # root with the args NixOps4 passes and returns its export.
       # `getProviders` finalizes it with the deploying system alone and
       # builds the providers the root declares, as the `getProviders`
-      # of NixOps4 does; reading an output there fails, as it does
+      # of NixOps4 does; forcing an output there fails, as it does
       # upstream. Providers declared in the members of the root are
       # not collected, as upstream collects none of them either.
       rootOf = entry: {
@@ -153,19 +153,73 @@
         };
       };
 
-      # A composite configuration of the module class `class`, evaluated
-      # with the modules `baseModules` returns for the NixOps4 source,
-      # the member path, the finalized members and `crossChildFull`, the
-      # full manifest of the composite where it sets
-      # `unsafeCrossChildReferences` (null elsewhere), and the `members`
-      # module argument `membersArg` returns. The native integration
-      # evaluates its class with NixOps4's provider declarations and
-      # `nativeMembersArg`; the upstream-compatible integration builds on
-      # this with NixOps4's class and the modules of that integration.
+      /**
+        Builds a NixOps4 composite of another module class. The
+        `nixops4` integration builds its composites with it, with
+        another class, other base modules, and another `members`
+        argument.
+
+        The composite is evaluated with the modules that `baseModules`
+        returns, and with the `members` module argument that
+        `membersArg` returns. The native integration evaluates its
+        class with the NixOps4 provider declarations and the default
+        `membersArg`.
+
+        # Inputs
+
+        The first argument is an attribute set with these attributes:
+
+        `class` (String; _required_)
+
+        : The module class of the composite.
+
+        `type` (String; default `"caisson-nixops4-composite"`)
+
+        : The integration that the configuration manifest records as
+          `type`.
+
+        `context` (String; default `"caisson.caisson-nixops4-composite"`)
+
+        : The integration, as `caisson.<namespace>`, that opens a
+          refusal of the special arguments.
+
+        `baseModules` (AttrSet -> [Module]; _required_)
+
+        : The modules the composite is evaluated with before the
+          framework modules. It receives the NixOps4 source, the member
+          path, the finalized members, and `crossChildFull`, the full
+          manifest of the composite where it sets
+          `unsafeCrossChildReferences`, or null elsewhere.
+
+        `membersArg` (AttrSet -> AttrSet; _optional_)
+
+        : The function that returns the `members` module argument.
+          The default is the one the native integration uses.
+
+        The second argument takes the arguments of
+        [`mkConfiguration`](lib.md#lib.caisson.caisson-nixops4-composite.mkConfiguration),
+        and `ecosystemArgs`.
+
+        # Type
+
+        ```
+        mkCompositeConfiguration ::
+          {
+            class :: String;
+            type? :: String;
+            context? :: String;
+            baseModules :: AttrSet -> [Module];
+            membersArg? :: AttrSet -> AttrSet;
+          }
+          -> AttrSet
+          -> DeferredConfiguration
+        ```
+      */
       mkCompositeConfiguration =
         {
           class,
           type ? compositeType,
+          context ? "caisson.caisson-nixops4-composite",
           baseModules,
           membersArg ? nativeMembersArg,
         }:
@@ -203,7 +257,7 @@
               };
               # The members, by name. The names come from `naming`, and
               # each entry comes from the evaluation result, so the
-              # module of the composite may read `members` wherever it
+              # module of the composite may use `members` wherever it
               # does not decide which members there are.
               declared = memberEntriesOf path deferred.config;
               entries = builtins.mapAttrs (member: _: declared.${member}) (memberEntriesOf path naming.config);
@@ -258,7 +312,7 @@
               special =
                 selection.ecosystemSpecialArgsOf
                   {
-                    context = "lib.caisson.caisson-nixops4-composite.mkConfigurationWithEcosystemArgs";
+                    inherit context;
                   }
                   {
                     inherit lib;
@@ -291,7 +345,7 @@
               deferred = final.caisson.integrations.deferOptionCheck manifest (evaluationOf moduleList);
               evaluated = deferred.value;
               # The evaluation result that decides which members there are. The
-              # members and their outputs fail there when they are read,
+              # members and their outputs fail there when they are forced,
               # with an error that names the composite, since the names
               # of the members must be known before any member is
               # finalized.
@@ -300,7 +354,7 @@
                 finalized = membersUnknown;
               });
               membersUnknown = throw ''
-                ${context}: the composite at ${showPath path} reads its members, or their
+                caisson.${compositeType}: the composite at ${showPath path} uses its members, or their
                 outputs, where it decides which members it has. Which members a composite
                 has, and whether each is a composite or a resource, must not depend on its
                 members or on their outputs.
@@ -333,7 +387,12 @@
                 explicit = settings.ecosystemSrc or null;
                 inherit manifest;
               };
-              modules = moduleList;
+              # NixOps4's component modules are recorded as modules of
+              # the NixOps4 source.
+              modules = final.caisson.integrations.inEcosystem {
+                name = "nixops4";
+                inherit src;
+              } moduleList;
               # The finalized members, by integration and then name, so
               # the manifest holds their manifests.
               children = final.filterAttrs (_: members: members != { }) {
@@ -342,7 +401,7 @@
               };
               outputs = {
                 inherit path stateResources;
-                # What NixOps4 reads of the composite.
+                # What NixOps4 evaluates of the composite.
                 export.members = builtins.mapAttrs (_: member: member.outputs.export) finalized;
                 # The providers it declares, which `getProviders` builds
                 # for the root.
@@ -412,38 +471,204 @@
       integration = final.caisson.integrations.mkIntegration {
         name = compositeType;
         class = compositeType;
-        # What these return is a deferred configuration, an attribute set
-        # that holds the integration as `type` and, as `configuration`, a
-        # function of `{ name, parent, args }`. Declared where no
-        # composite holds it, it is the root, finalized when
-        # NixOps4 calls `rootFunction`. Declared under
-        # `caisson.children.caisson-nixops4-composite.<name>` of
-        # a composite, it is a member, finalized by that composite.
+        /**
+          Builds a NixOps4 composite in caisson's form, as a deferred
+          configuration (see
+          [Deferred configurations](lib.md#deferred-configurations)).
+
+          Declared where no composite holds it, the composite is the
+          root, finalized when NixOps4 calls `rootFunction`. Declared
+          under `caisson.children.caisson-nixops4-composite.<name>` in
+          a composite, it is a member, which that composite finalizes.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The composite's module: its providers and members. When
+            null, the configuration registered under its name in
+            `configs/caisson-nixops4-composite`. A configuration with
+            nothing registered under its name is refused. Pass
+            `configModule = { };` for none.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the composite and its
+            members: a function that receives the package sets
+            available, by package config name, and returns the set to
+            run on.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The NixOps4 flake, as a function of the dependencies passed
+            to `mkLib`, such as `dependencies: dependencies.nixops4`.
+            When null, it is resolved from the composition under the
+            name `nixops4`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `caisson-nixops4-composite` class of
+            `lib.caisson.modules`, as a function of the library that
+            the configuration is evaluated with. It replaces the
+            default selection.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key. A module that the default does not
+            hold is not an error. It removes no module beside
+            `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The tags of the configuration, in place of its default
+            tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes no tag
+            beside `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> DeferredConfiguration
+          ```
+        */
         mkConfiguration =
           {
             # The composite's module: its providers and members. When
             # absent, the configuration registered under the
-            # configuration's name, if any.
+            # configuration's name. A configuration with nothing
+            # registered under its name is refused. Pass
+            # `configModule = { };` for none.
             configModule ? null,
             # The package set the composite and its members are
             # evaluated with: a function that receives the package sets
             # available, by package config name, and returns the set to
             # run on.
             defaultPkgs ? null,
-            # The NixOps4 flake; resolved from the composition's
-            # declarations when absent.
+            # The NixOps4 flake: a function of the dependencies passed
+            # to mkLib that returns it, `dependencies:
+            # dependencies.nixops4`. When absent, resolved from the
+            # composition's declarations.
             ecosystemSrc ? null,
             # The selection over the caisson-nixops4-composite class of
             # the registry, replacing the default of the class.
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the caisson-nixops4-composite class, matched by registry
+            # key: a function of the configuration's lib,
+            # `lib: [ lib.caisson.modules.caisson-nixops4-composite.<name> ]`.
+            # Naming a module the default does not hold is not an
+            # error. It does not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@settings:
           configuration settings;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special arguments caisson supplies,
-        # which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.caisson-nixops4-composite.mkConfiguration)
+          with `ecosystemArgs`, which is merged last over the
+          `evalModules` call for the composite. Its `specialArgs` join
+          the special arguments that caisson supplies, `lib` and
+          `resourceProviderSystem`, which it may not name.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the `evalModules` call, merged over the
+            call that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> DeferredConfiguration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -451,6 +676,10 @@
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@settings:
           configuration settings;
@@ -463,7 +692,14 @@
     {
       caisson = (prev.caisson or { }) // {
         caisson-nixops4-composite =
-          ((prev.caisson or { }).caisson-nixops4-composite or { }) // integration.namespace;
+          let
+            prevNs = (prev.caisson or { }).caisson-nixops4-composite or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

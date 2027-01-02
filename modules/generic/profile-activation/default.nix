@@ -29,7 +29,7 @@
 # path of the profile. A NixOS configuration builds from that list the
 # session variables of every login: its `bin` directory goes on `PATH`,
 # and its `share` directory goes in `XDG_DATA_DIRS`, for the desktop
-# entries, icons and MIME data of the profile. system-manager reads
+# entries, icons and MIME data of the profile. system-manager uses
 # the list for `NIX_PROFILES` alone, so in a system-manager
 # configuration the module puts the `bin` and `share` directories of
 # each profile in front of `PATH` and `XDG_DATA_DIRS` itself, in

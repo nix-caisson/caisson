@@ -4,7 +4,7 @@
 # layout, which is a NixOS configuration nested in a caisson-disko
 # configuration. It gives the NixOS configuration the settings the
 # layout's devices produce, `fileSystems`, `boot` and `swapDevices`,
-# read from the layout through the manifest, at default priority.
+# taken from the layout through the manifest, with default priority.
 #
 # The default module of the caisson-disko class adds this module to
 # the nearest NixOS configurations nested in a caisson-disko
@@ -15,7 +15,7 @@
 # and no `disko` option. The scripts that format and destroy the disks
 # are outputs of the layout and are not reachable from the NixOS
 # configuration. A module of the NixOS configuration that needs more of
-# its layout reads it through
+# its layout gets it through
 # `lib.caisson-core.evalManifest.nearest.caisson-disko`.
 #
 # The settings are copied under a fixed set of keys, since the module
@@ -46,9 +46,10 @@ let
       others = builtins.attrNames (builtins.removeAttrs nixosConfig copiedKeys);
     in
     lib.throwIfNot (others == [ ]) ''
-      The disk layout `${layout.name or "default"}` produces NixOS settings under
-      ${builtins.concatStringsSep ", " others}, which caisson's `caisson-disko-layout`
-      NixOS module does not copy into the NixOS configuration.
+      caisson's `caisson-disko-layout` NixOS module: the disk layout
+      `${layout.name or "default"}` produces NixOS settings under
+      ${builtins.concatStringsSep ", " others}, which the module does not copy
+      into the NixOS configuration.
     '' (nixosConfig.${key} or default);
 in
 {

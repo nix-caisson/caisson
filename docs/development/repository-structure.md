@@ -44,7 +44,7 @@ export machinery that writes a composition's manifest into flake
 outputs). The pkgs-dependent tooling (`eval-weight`,
 `mkMemoizedDerivationRead`) lives here too. The flake of caisson
 declares the inputs caisson-core, nixpkgs-lib and flake-parts,
-used when caisson itself is evaluated; a consumer's evaluation reads none of them,
+used when caisson itself is evaluated; a consumer's evaluation uses none of them,
 since every ecosystem comes from the consumer's declarations, and a
 consumer that composes with caisson-core directly registers
 caisson's exported overlays and modules. Hand-wired evaluations (the
@@ -52,11 +52,11 @@ sandboxed test harnesses, which receive every source tree as an argument)
 inject the same names beside `self`.
 
 The `framework` overlay publishes, under `lib.caisson`, the names a
-caisson top calls: `mkLib`, the directory readers and the registries
+top configuration calls: `mkLib`, the directory readers and the registries
 of caisson-core, the pin readers, the root readers (`roots`), and
 `conventions`. `conventions path` gives the arguments of a `mkLib`
 call that the layout settles for the tree at `path`: the
-registrations read from `modules`, `configs`, `lib-overlays`,
+registries filled from `modules`, `configs`, `lib-overlays`,
 `pkg-overlays`, `eval-data-dirs`, `source-dirs`, and `packages`, and
 a package config for each configuration under `configs/nixpkgs`.
 Where a composition registers packages, `lib.caisson.mkLib` adds the
@@ -66,11 +66,14 @@ integration publishes them as the flat `packages` output.
 `lib.caisson.mkLib` takes it as `conventions` where a call gives a
 root with a path and leaves `conventions` out, and calls it with the
 `path` of the root. A call turns that off with `conventions = null`.
-The `mkLib` of caisson-core takes `conventions` only where a call
-gives it, so caisson's flake.nix and default.nix, which call it
-before any library exists, give it. A caisson top names its projects in the `mkLib`
-call, because whether a dependency is a caisson project is known only
-by evaluating it.
+caisson-core's `mkLib` takes `conventions` only where a call gives
+it, so caisson's flake.nix and default.nix, which call it before any
+library exists, give it. caisson-core's `mkLib` lists the projects
+that a call names in `projects`, because whether a dependency is a
+caisson project is known only by evaluating it. Where a call leaves
+`projects` out, `lib.caisson.mkLib` lists caisson, the dependency
+named `caisson`. A `projects` that a call gives replaces that
+default.
 
 ## The pinned world
 

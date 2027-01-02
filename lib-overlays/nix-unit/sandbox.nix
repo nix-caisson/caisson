@@ -29,8 +29,8 @@
 #   configuration as messages name it.
 #
 # A source that is a flake is evaluated again here with `callFlake`,
-# over its inputs, so a registration that reads the outputs of a flake
-# reads the same outputs here. The library is composed again with
+# over its inputs, so a registration that uses the outputs of a flake
+# gets the same outputs here. The library is composed again with
 # mkLib of that caisson-core from the same declaration, and the file of
 # the tests is called with it.
 { data }:
@@ -85,7 +85,7 @@ let
 
   # The sources of `ids`, by name, each that had a `pin` outside the
   # sandbox with a `pin` of the same names (`pinNames`, by name), every
-  # one of which fails when read: no pin reader runs here.
+  # one of which fails when forced: no pin reader runs here.
   sourcesOf =
     pinNames: ids:
     builtins.mapAttrs (
@@ -103,7 +103,7 @@ let
             builtins.map (field: {
               name = field;
               value = throw ''
-                caisson: a nix-unit test of ${spec.what} read `pin.${field}` of the source `${name}`.
+                caisson.nix-unit: a nix-unit test of ${spec.what} used `pin.${field}` of the source `${name}`.
                 nix-unit runs the tests in the build sandbox, where no pin reader runs, so pins
                 are not available there: each source is the store path its pin resolved to
                 outside the sandbox. Test what a pin holds outside the nix-unit configuration.
@@ -124,9 +124,9 @@ let
   # filled in. That manifest holds the evaluation of the configuration,
   # the configurations above it, and those nested in it. The record
   # holds none of them, so the library here has an evaluation manifest
-  # that refuses to be read.
+  # that throws when it is forced.
   evalManifest = throw ''
-    caisson: a nix-unit test of ${spec.what} read `lib.caisson-core.evalManifest`.
+    caisson.nix-unit: a nix-unit test of ${spec.what} used `lib.caisson.evalManifest`.
     nix-unit runs the tests in the build sandbox over the library composed again
     from its record. The evaluation manifest of the library holds the evaluation of
     the configuration that declares the nix-unit configuration, the configurations
@@ -135,10 +135,10 @@ let
     a check of the configuration that declares the nix-unit configuration.
   '';
 
-  # The dependencies of the library. mkLib reads the `pin.follows` of a
-  # dependency that `upgrades` names where its `upgrade` is read, since
+  # The dependencies of the library. mkLib forces the `pin.follows` of a
+  # dependency that `upgrades` names where its `upgrade` is forced, since
   # it refuses an entry for an input declared as a `follows`. The record
-  # read the `upgrade` of each such dependency outside the sandbox, so
+  # forced the `upgrade` of each such dependency outside the sandbox, so
   # none of them follows another input, and its `pin.follows` is null
   # here.
   libDependencies = builtins.mapAttrs (
@@ -256,14 +256,14 @@ let
         {
           # The package configs keep their names. Their declarations
           # are functions, which the record does not hold, so a test
-          # that reads a package config fails with this message.
+          # that uses a package config fails with this message.
           pkgSets =
             _lib:
             builtins.listToAttrs (
               builtins.map (name: {
                 inherit name;
                 value = throw ''
-                  caisson: a nix-unit test read the package config `${name}` of the library.
+                  caisson.nix-unit: a nix-unit test used the package config `${name}` of the library.
                   nix-unit runs the tests in the build sandbox over the library composed again
                   from its record, and the record holds no declaration of a package config.
                 '';

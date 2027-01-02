@@ -15,7 +15,9 @@ let
     checkDeclarationsOf
     checksOf
     checksOfConfiguration
+    childDeclarationsOf
     childrenCodeOf
+    configurationTextOf
     declarationEventsOf
     declarationsConfirm
     definitionCodeOf
@@ -33,237 +35,527 @@ let
     select
     selectionAccountOf
     showCode
+    tagEntriesOf
+    tagsOf
     uncheckedModule
     ;
   inherit (final.caisson-core.lists) last;
   inherit (final.caisson-core.attrsets) genAttrs;
 in
 {
-  # A configuration that is a module evaluation. `type` is the
-  # name of the integration and `perSystem` whether it evaluates a
-  # configuration per system, as caisson-core.mkConfiguration
-  # takes them. `evaluate` is the evaluator step of the
-  # integration: it takes the lib and manifest the configuration is
-  # evaluated with, `{ lib, manifest }`, and returns `value`, the
-  # evaluation result as the evaluator returned it, `outputs`, the references into it that
-  # the integration declares, `config` where the evaluated
-  # options are not `value.config`, `options` where the options
-  # are not `value.options`, and `confirm`, a function that
-  # returns its argument where the configuration passes its check
-  # of definitions of options that do not exist and its
-  # assertions, and fails where it does not, as
-  # `deferOptionCheck` returns it. An integration whose `value` is
-  # the result of `evalModules`, read with the check on, may leave
-  # `confirm` out, and the check and the assertions of `value`
-  # decide. caisson then reads the options under `caisson` of its
-  # configurations with the check on, so a refusal or a misspelled
-  # option in any of them nested in a caisson top fails every
-  # output of that caisson top. caisson passes the derivation of
-  # every check of the configuration through `confirm`: the
-  # default checks of the integration, the checks its modules
-  # declare, and the checks of a test caisson top they declare.
-  # A misspelled option, a failed assertion or a refused argument
-  # (`refusalModule`) fails each of them where it is read, and the
-  # names of the checks are read without the check. caisson reads
-  # the options under `caisson` from the options of the
-  # evaluation, and refuses a configuration whose `evaluate`
-  # returns none of them. Its module
-  # list carries `frameworkModules` of its class.
-  #
-  # The configurations its modules declare under
-  # `caisson.children.<integration>`, of any integration,
-  # are its children, and `caisson.exports`, which carries the
-  # registry entries its selectors chose and the children it
-  # exports, is its `exports` output. An integration whose
-  # evaluator finalizes the children returns them as
-  # `children`, by integration and then name, and they are its
-  # children in place of those values. A deferred configuration
-  # (`caisson-core.mkDeferredConfiguration`) finalizes its deferred
-  # child configurations this way, with their part of its args.
-  #
-  # `evaluate` may also return `argsNeeded`, the args a deferred
-  # configuration takes, and `discoverArgs`, the function of
-  # `{ system }` that returns the program which finds them, or
-  # null. The manifest carries both, as caisson-core describes
-  # them. A configuration whose `evaluate` returns neither takes no
-  # args.
-  #
-  # `defaultPkgs` is the selection of a package set the configuration
-  # was constructed with, null when it was given none. It is
-  # recorded on the manifest. The configuration runs on the selected
-  # set, and so do the configurations nested in it unless they or a
-  # configuration between them select another.
-  #
-  # `exportsTo` says how the configuration is published: `value`,
-  # the function from the manifest of the configuration to what a
-  # caisson top publishes in `configurations.<integration>.<name>`.
-  # It may carry `name`, for an integration whose
-  # configurations are known by a name other than the name they are
-  # declared under: a function of `{ name, manifest }`, the name
-  # the configuration is exported under and its manifest,
-  # returning `value`, the name to publish it under, and
-  # optionally `description`, a sentence saying what it did. It
-  # may carry `only`, a function of the manifest that says whether
-  # the configuration is published at all; a configuration it
-  # leaves out is still exported to its parent. It may carry
-  # `upstream`, the integration's upstream mapping: the
-  # compatibility output a caisson top derives from
-  # `configurations.<integration>` for the tools of the ecosystem,
-  # as `attrset`, the output attribute set (`nixosConfigurations`),
-  # with `single`, for an output that holds a single value
-  # (`colmenaHive`), and `bySystem`, for an output keyed by the
-  # system of each evaluation result first
-  # (`packages.<system>.<name>`). A mapping with `single` may give
-  # `rootChecks`, the checks over the root of a caisson top that the
-  # configuration the output takes gives (`rootChecksOf`), as the
-  # treefmt-nix integration gives the check `treefmt`. It is recorded on the manifest, with
-  # `exportsToPosition`, the file and line number where the integration
-  # wrote it, and applied where the configuration is exported
-  # (`entriesOf`). Null for a configuration that is not published
-  # under a name.
-  #
-  # `activation` is given by an integration whose configurations
-  # are activated on a computer or for a user: NixOS, nix-darwin and
-  # system-manager configurations, home-manager configurations, hjem
-  # configurations. It holds
-  # functions of a manifest of the configuration. `identity`
-  # returns the store path that names what the activation applies,
-  # computed from the result of the childless evaluation, or null
-  # where there is none. `standsAlone`, when true, says the
-  # configuration is applied by itself, as a NixOS configuration is
-  # activated on the computer it describes, so that it checks no
-  # configuration above it. `marker` returns the path of the file the activation
-  # writes that identity into, as shell text, which may name
-  # variables such as `$HOME`. It is recorded on the manifest. A
-  # configuration with an activation that is nested in another
-  # configuration with an activation checks the marker of the
-  # nearest such configuration above it when it is activated (`driftCheckOf`). `profileAdapter`, where an
-  # integration gives it, is a function of a full manifest of the
-  # configuration that returns the Nix profiles of the
-  # configuration as data: `activate`, the program that activates
-  # it, and `profiles`, by name, each with its `path`, the store
-  # path it `holds` once the configuration is applied, and `setBy`,
-  # what sets it. The home-manager integration gives one. Null for
-  # a configuration that is not activated.
-  #
-  # `selection` is `{ class; args; }`, the class of the configuration
-  # and the arguments the configuration was constructed with, from
-  # which the manifest records how the configuration selected its
-  # modules as `moduleImports` (`selectionAccountOf`), and which
-  # arguments it handed to the evaluator as it gave them as
-  # `evaluatorArgs` (`evaluatorArgsAccountOf`). Null for a
-  # configuration whose modules are not selected from a class. It
-  # may carry `integration`, the integration whose registered
-  # configurations the configuration takes its file from by its name
-  # (`configModuleOf`), for an integration that makes configurations
-  # of another's type: nixos-minimal makes configurations of the type
-  # `nixos` from configs/nixos-minimal. It defaults to `type`. The
-  # manifest records it as `configGroup` where the configuration is
-  # given no `configModule`, and null where it is given one, so the
-  # configurations nested in it know which registered file it took
-  # by its name.
-  #
-  # What the modules give the child configurations is read from
-  # `caisson.forChildren` and `caisson.forNearestChildren`
-  # (`additionsOf`).
-  #
-  # `checks` is a function that returns the default checks of the
-  # integration for an evaluation result that has a system, by
-  # name. caisson calls it with
-  # `{ outputs, system, pkgs, pkgSets, name, root }`: `outputs` are
-  # the outputs of the evaluation result as its manifest holds them,
-  # `system` is the system of the evaluation result, `pkgSets` are
-  # the package sets for that system by the name of the package
-  # config, `pkgs` is the set the selection of the configuration
-  # picks of them, `name` is the name of the configuration (at a
-  # caisson top, the `name` of `mkLib`, null where `mkLib` is given
-  # none), and `root` is the root of the caisson top
-  # (`mkLib`'s `root`), null where it has none. The names of the
-  # checks it returns are read from `system`, `name`, and `root`, or
-  # from names the modules of the configuration declare, such as
-  # the packages of a flake. A configuration whose package set or
-  # ecosystem source fails then fails the derivations of its
-  # checks, and the `checks` output that lists them evaluates.
-  # Each check it returns is
-  # `{ derivation; category; description; }`: `derivation` is the
-  # derivation of the check for that system, `category` is the name
-  # of a category of checks, and `description` is a clause that
-  # completes "which checks this:" and says what the check checks.
-  # The description begins in lowercase and has no final period.
-  # The nixos integration declares the check `toplevel` with
-  # `checks = { outputs, ... }: { toplevel = { derivation = outputs.toplevel; … }; }`.
-  # A configuration annotates a default check, or turns it off,
-  # with the entry of the same name in `caisson.checks`. An
-  # evaluation result that has no system carries no default checks.
-  #
-  # An evaluation result that has no check enabled for a system
-  # carries the check `evaluation` for that system
-  # (`evaluationCheckFor`), so that one of its checks fails where
-  # it misspells an option, fails an assertion, or is refused. An
-  # evaluation result that has no system carries it for each
-  # system in force where the configuration is declared. So does a
-  # configuration that declares its checks under `perSystem`, for
-  # each such system that its children are not evaluated for.
-  #
-  # The record writes two code positions for a default check: the
-  # position where the integration passes `checks`, and the
-  # position of the definition in the parent that declares the
-  # configuration, the line of
-  # `caisson.children.nixos.nas-1 = …` for the NixOS
-  # configuration `nas-1`. A caisson top has no parent
-  # configuration, so its default checks carry the first position
-  # alone. Each configuration records in `childrenCode` the
-  # positions of the definitions that declare its child
-  # configurations, by integration and then name. A configuration
-  # gets its position there, in the result of the childless
-  # evaluation of its parent.
-  #
-  # A caisson top also carries the check `registries`
-  # (`registriesCheckOf`), which reads `registryEntries`, the
-  # record of the registry entries each evaluation result
-  # evaluated (`registryEntriesOf`), and, where it has a root, the
-  # checks over the root that the upstream mappings of its
-  # single outputs give (`rootChecksOf`). A name that two of
-  # `registries`, the checks over the root, and the default checks
-  # of the integration of the caisson top give is refused, with the
-  # check and both sources.
-  # `checkCategories` are the categories of checks the integration
-  # declares, by name, each `{ description; volatile ? false; }`,
-  # for the categories its default checks name beyond those caisson
-  # declares (`caisson.checkCategories`).
-  #
-  # The manifest records the checks of the configuration in
-  # `checks`, by system and then name (`checksOfConfiguration`):
-  # the default checks of the integration and the checks the modules
-  # of the configuration declare, each with its `derivation`,
-  # `category`, `description`, `enable`, `refusal` and `code`. It records the
-  # categories of checks the integration and the modules declare in
-  # `checkCategories`, and the stages the modules declare in
-  # `checkStages`. The checks of the configuration and of the
-  # configurations nested in it are gathered into `checks` of
-  # its outputs (`checksOf`).
-  #
-  # `dependencies` are pinned dependencies the configuration adds to
-  # the dependencies of its parent configuration, in
-  # the shape a pin reader returns them. The flake-parts integration
-  # passes them from the `dependencies` argument of its
-  # `mkConfiguration`, and an integration that passes none leaves
-  # the argument out. The manifest of a configuration given the
-  # argument records `dependencies` and `shadowedDependencies`
-  # (`dependencyRecordOf`). Whether the argument is given decides
-  # the fields of the manifest, and its value is read when those
-  # fields are read, so a configuration whose manifest nothing reads
-  # reads no pin file.
-  #
-  # `system` is the system a configuration that is not evaluated
-  # per system is evaluated for, null for none. caisson-core records
-  # it as the `system` of the manifest, and the per-system
-  # configurations nested in the configuration are evaluated for it.
+  # The record is built by `additionsOf` and `tagEntriesOf` (what the
+  # modules give the children), `tagsOf`, `childDeclarationsOf`,
+  # `checksOfConfiguration`, `evaluationCheckFor`,
+  # `registriesCheckOf`, `registryEntriesOf`, `evaluatorArgsAccountOf`,
+  # and `dependencyRecordOf`.
+  /**
+    A configuration that caisson evaluates with the module system,
+    from the step of an integration that calls its evaluator.
+
+    An integration whose tool uses the module system describes its
+    configurations with `mkModuleConfiguration`. The guide
+    [Writing an integration](../guides/writing-an-integration.md#mkmoduleconfiguration)
+    walks through one. Structural, flake-parts, nixos, and
+    nixos-minimal configurations are built with
+    [`frameworkModules`](lib-caisson-integrations.md#lib.caisson.integrations.frameworkModules)
+    and `mkModuleConfiguration`.
+
+    `type`, `perSystem`, `system`, and `structural` are what
+    [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration)
+    takes. `evaluate` takes the `{ lib, manifest }` for the current
+    evaluation, which is the childless or the full evaluation, and
+    returns the evaluation result. An `evaluate` whose pattern names
+    `crossChildFull` also receives the configuration's full manifest
+    where the configuration sets
+    `unsafeCrossChildReferences` for some class, and null elsewhere.
+    caisson takes the checks, the check
+    categories, the check stages, the child configurations, and the
+    additions for the child configurations from the options under
+    `caisson`. A configuration whose `evaluate` returns no options
+    under `caisson` is refused.
+
+    ## What `evaluate` returns
+
+    - `value` is the evaluation result as the evaluator returned it.
+    - `outputs` contains the references into that result that the
+      integration declares.
+    - `config` says where the evaluated options are, when that is not
+      `value.config`. `options` says where the options themselves are,
+      when that is not `value.options`.
+    - `confirm` is a function that returns its argument or fails. It
+      fails unless the configuration passes the option definition
+      check and its assertions pass. caisson passes the derivation for
+      every check of the configuration through it. These are the
+      default checks that `checks` returns, the checks in
+      `caisson.checks`, the checks under `perSystem`, the `registries`
+      check of a top configuration, the checks of a test top configuration, and
+      the `evaluation` check. A misspelled option, a failed assertion,
+      or a refused argument then fails every check the configuration
+      has. The check names are evaluated without the check. An integration
+      that takes `config` from an evaluation with the check turned off
+      returns `confirm`, as
+      [`deferOptionCheck`](lib-caisson-integrations.md#lib.caisson.integrations.deferOptionCheck)
+      returns it. An integration whose `value` is the result of
+      `lib.evalModules`, evaluated with the check on, can leave `confirm`
+      out. The check on `value` and the entries in its `assertions`
+      option then decide. caisson evaluates the options under `caisson` in
+      each configuration of that integration with the check on. A
+      refusal or a misspelled option in any such configuration fails
+      every output of the top configuration it is nested in, unless the
+      configuration is a deferred configuration or is nested in a
+      deferred configuration, which the top configuration does not evaluate.
+    - `modules` is the list of modules that the evaluator received, in
+      that order. The builder records a `declaration` event in the
+      manifest history for each element (see
+      [`manifest`](lib.md#manifest)). Where the evaluator receives the
+      ecosystem module list, the list contains an
+      [`ecosystemUnit`](lib-caisson-integrations.md#lib.caisson.integrations.ecosystemUnit)
+      in place of those modules, so the module list is a single event.
+      [`inEcosystem`](lib-caisson-integrations.md#lib.caisson.integrations.inEcosystem)
+      makes those units for an integration whose list names ecosystem
+      modules by their files.
+    - `children` contains the children of an integration whose
+      evaluation finalizes them itself, by integration and then name.
+      They are then the children of the configuration, in place of the
+      value of `caisson.children.<integration>`. A deferred configuration
+      finalizes its nested deferred configurations this way, each with
+      its part of the args that the deferred configuration was given.
+    - `argsNeeded` and `discoverArgs` are the args that a deferred
+      configuration takes and the function of `{ system }` that
+      returns the program which finds them, or null. The manifest
+      records both, as
+      [Deferred configurations](lib.md#deferred-configurations)
+      describes them. A configuration whose `evaluate` returns neither
+      takes no args.
+    - `ecosystems` contains the account of each ecosystem source that
+      the integration resolved, by name. The manifest records them in
+      `ecosystems`. When an account's `refusal` is not null, the
+      configuration is refused: its value, its outputs, and its checks
+      fail with that refusal, and the manifest records it as `refusal`,
+      which is null for a configuration that is not refused. A
+      configuration with no source for the
+      ecosystem its evaluator comes from is refused this way, as is a
+      configuration whose source lacks what the integration uses.
+    - `checkDeclarations` contains the declarations of
+      `caisson.checks` by system, for an integration whose checks are
+      declared for several systems, as the structural and flake-parts
+      integrations take them from `perSystem`. Without it, caisson
+      evaluates `caisson.checks` for the evaluation result's system.
+    - `graph` is the import graph of the modules, when that is not
+      `value.graph`. caisson takes the registry entries that the
+      configuration evaluated from it. With a null graph, the manifest
+      records no registry entries.
+    - `events` lists further `declaration` events, recorded after
+      those of `modules`, for modules that the evaluator evaluates
+      inside a module of the configuration. The nixos-test integration
+      records each test node's modules this way.
+
+    ## Children and exports
+
+    The configuration can declare child configurations of any
+    integration. The configurations that its modules declare under
+    `caisson.children.<integration>` are its children. Its `exports`
+    output is `caisson.exports`. That attribute set contains the
+    registry entries that the selectors in the configuration choose.
+    It contains the nested configurations that the configuration
+    exports. It also contains the checks that `caisson.exportedChecks`
+    selects from the configuration and from the configurations nested in it. What its
+    modules define under `caisson.forChildren`,
+    `caisson.forNearestChildren`, and `caisson.forDirectChildren` is
+    what it gives its nested configurations (see
+    [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration)).
+
+    ## The declaration
+
+    The manifest records the evaluation's inputs as `declaration`: the
+    name, the type, the system, `args`, `tags`, `moduleImports`,
+    `ecosystems`, and `pkgSet`. `args` contains the arguments the
+    configuration was constructed with, and it is `{ }` when
+    `selection` is null. `tags` lists the configuration's tags,
+    sorted, each once. The default tags are those the configurations
+    above add with `extraDefaultTags` under `caisson.forChildren`,
+    `caisson.forNearestChildren`, and `caisson.forDirectChildren`,
+    less those they exclude with `excludedDefaultTags` and those the
+    `excludedDefaultTags` argument lists. The `tags` argument replaces
+    the default tags, and the `extraTags` argument adds to the tags. A `tags`, `extraTags`, or
+    `excludedDefaultTags` argument that is not a list of strings is
+    refused, and forcing `tags` fails with the refusal.
+    `moduleImports` is the account that
+    [`selectionAccountOf`](lib-caisson-integrations.md#lib.caisson.integrations.selectionAccountOf)
+    returns, and `ecosystems` and `pkgSet` are the manifest fields of those
+    names. Forcing the declaration evaluates none of the
+    configuration's modules.
+
+    The manifest records the declarations of the child configurations
+    as `childDeclarations`, by integration and then name, in the shape
+    of `children`. A child evaluated per system has
+    its declaration by system. A child declared as a deferred
+    configuration, and a child whose manifest records no declaration,
+    has null. caisson finalizes
+    each child from the definitions of
+    `caisson.children.<integration>` and forces only its declaration,
+    so the childless evaluation records `childDeclarations` too, and
+    forcing it evaluates no child. The configuration's full evaluation
+    has it as `lib.caisson.evalManifest.childDeclarations`. A child
+    gets its declaration as `lib.caisson.evalManifest.declaration`,
+    and the declarations of its siblings from its parent, the
+    childless manifest:
+    `lib.caisson.evalManifest.parent.childDeclarations`, or
+    `lib.caisson.evalManifest.parent.directParent.childDeclarations`
+    for a child evaluated per system, whose parent is a system.
+
+    ## Checks
+
+    `checks` returns the default checks, by name, for an evaluation
+    result that has a system. An evaluation result that has no system
+    has no default checks. Each check is
+    `{ derivation; category; description; }`: the check's derivation
+    for that system, the name of a check category, and a clause that
+    completes "which checks this:", in lowercase and with no final
+    period. caisson calls `checks` with these arguments:
+
+    - `outputs` is the evaluation result's outputs.
+    - `system` is the evaluation result's system.
+    - `pkgSets` is the package sets for that system, by package config
+      name.
+    - `pkgs` is the package set in `pkgSets` that the configuration
+      selects.
+    - `name` is the configuration name.
+    - `root` is the `root` given to `mkLib`, null where the
+      composition has none.
+
+    For a top configuration, `name` is the `name` given to `mkLib`, null
+    where `mkLib` is given none. The check names that `checks` returns
+    are computed from `system`, `name`, and `root`, or from names that the
+    configuration modules declare, such as flake packages. A
+    configuration whose package set fails, or whose ecosystem source
+    caisson refuses, then fails its check derivations. The `checks`
+    output lists those checks beside the checks from the other
+    configurations. A configuration annotates a default check, or
+    turns it off, with the entry of the same name in
+    `caisson.checks`.
+
+    A configuration declares the `evaluation` check for each system
+    where none of its other checks is enabled, so that one of its
+    checks fails where it misspells an option, fails an assertion, or
+    is refused. A configuration with no system declares it for each
+    system in force where it is declared.
+
+    A top configuration's default checks are the `registries` check, the
+    checks over the root (see
+    [`rootChecksOf`](lib-caisson-integrations.md#lib.caisson.integrations.rootChecksOf)),
+    and the default checks that its integration's `checks` returns. A
+    name that two of these sources give is refused where the check
+    names are evaluated. The message names the check, both sources, and the
+    positions that declare each. It says to rename one of them.
+
+    The record writes two code positions for a default check: the
+    position where the integration passes `checks`, and the position
+    of the definition in the parent that declares the configuration.
+    A top configuration has no parent configuration, so the record writes
+    the first position alone for its default checks. The manifest
+    records the configuration's checks in `checks`, by system and then
+    name, each with its `derivation`, `category`, `description`, `enable`, `refusal`,
+    `code`, and `top`. `top` is null, except for a check of a test top
+    configuration that a declaration with a `top` declares, where it
+    holds the declaration's `name`, the `check` in the test top
+    configuration, and that check's `record`.
+
+    ## Publication
+
+    `exportsTo` says how the configuration is published, and the
+    builder records it on the manifest, with `exportsToPosition`, the
+    file and line number where the integration wrote it. `value` takes
+    the configuration manifest and returns what a top configuration
+    publishes for it in the `configurations` output, as
+    `configurations.<integration>.<name>`.
+
+    `only` takes the manifest and says whether the configuration is
+    published at all. A configuration that it leaves out is exported
+    to the parent all the same. The NixOps4 composite integration uses
+    `only` to leave out a composite nested in another composite, which
+    is a member of that composite.
+
+    `upstream` is the integration's upstream mapping. It names the
+    compatibility output, which is the output where the ecosystem's
+    tools look for the integration's configurations. A top configuration
+    derives that output from `configurations.<integration>`. The
+    mapping is the only place an integration names its compatibility
+    output. `attrset` is the output attribute set. The NixOS
+    integration maps its configurations to `nixosConfigurations`. Each
+    value in the compatibility output is the value in `configurations`
+    that it is derived from. An integration whose ecosystem's tools
+    look for no output gives no mapping, and its configurations are published in
+    `configurations` alone.
+
+    `single` says that the compatibility output is a single value,
+    not values by name, as `colmenaHive` is. The output's value is
+    the value of the only configuration published there, whatever name
+    it is declared under. A second configuration for that output is
+    refused. The refusal gives the paths of both and names
+    `caisson.exported.<integration>`, which chooses the configuration
+    to export.
+
+    `rootChecks`, in a mapping with `single`, gives checks over the
+    top configuration's root (`mkLib`'s `root`). Its arguments are the
+    manifest of the configuration that the output takes, that
+    configuration's value, the root, and the system. It returns checks
+    by name, each a check as `checks` returns them. A top configuration that
+    has a root declares these checks beside `registries`. A top
+    configuration with no root, or with no configuration for the output, has
+    none of them. Where the output refuses its configurations, each of
+    these checks fails with that refusal. The check names are computed
+    without evaluating the configuration. The treefmt-nix integration
+    gives the `treefmt` check this way.
+
+    `bySystem` says that the compatibility output is keyed by system
+    first, as flakes key `packages` and `formatter`. Each
+    configuration is published under the system it is evaluated for,
+    as `<attrset>.<system>.<name>`. The name follows the usual rules
+    over its path, without the systems on the path. When caisson
+    refuses two configurations that would share a name, it prints each
+    path with its systems. With `single` too, the output has a single
+    configuration for each system, as `formatter.<system>` is the
+    treefmt-nix configuration's wrapper for that system. When caisson
+    refuses a second configuration for a system, it prints the paths
+    with their systems as well. A configuration with no system, that
+    is, not evaluated per system, is refused in such an output. The
+    mapping changes the compatibility output alone. In
+    `configurations`, each evaluation result has a name, with its
+    system in the name where results of several systems would
+    otherwise share it.
+
+    `name` is for an integration whose configurations are published
+    under a name other than their attribute name. It takes the
+    attribute name that the configuration is exported under, and its
+    manifest. It returns `value`, the name to publish the
+    configuration under. It can also return `description`, a sentence
+    that says how the name was formed. The home-manager integration
+    uses it to name a home-manager configuration nested in a NixOS
+    configuration: the home-manager configuration name, `@`, and the
+    NixOS configuration name, as in `alice@laptop`.
+
+    A structural or flake-parts configuration is built with no
+    `exportsTo` and is not published under a name. Its child
+    configurations are published, with its attribute name as a segment
+    of their paths.
+
+    A deferred configuration entry is published in the same way, from
+    the `exportsTo` in its `record`
+    ([Deferred configurations](lib.md#deferred-configurations)).
+    `value` and `only` then receive the entry, which contains the name,
+    the type, the class, and the parent. No configuration nested in
+    the entry is evaluated when the flake is evaluated, so the entry
+    exports nothing else to its parent.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `type` (String; _required_)
+
+    : The name of the integration, as `lib.caisson.mkConfiguration`
+      takes it.
+
+    `perSystem` (Bool; default `false`)
+
+    : Whether the configuration is evaluated per system.
+
+    `system` (Null | String; default `null`)
+
+    : The system that a configuration not evaluated per system is
+      evaluated for, null for none. The manifest records it as
+      `system`, and the per-system configurations nested in the
+      configuration are evaluated for it.
+
+    `structural` (Bool; default `false`)
+
+    : Whether the configuration groups the configurations nested in
+      it. The configurations declared in it receive what the
+      configuration above it gives its direct children
+      (`caisson.forDirectChildren`). The structural integration passes
+      `true`.
+
+    `defaultPkgs` (Null | (AttrSet -> Pkgs); default `null`)
+
+    : The package set selection that the configuration was
+      constructed with. The builder records it on the manifest (see
+      [`pkgSetOf`](lib-caisson-integrations.md#lib.caisson.integrations.pkgSetOf)).
+      The configuration runs on the selected set, and so do the
+      configurations nested in it unless they or a configuration
+      between them select another.
+
+    `exportsTo` (Null | ExportsTo; default `null`)
+
+    : How the configuration is published, as "Publication" above
+      describes. Null for a configuration that is not published under
+      a name.
+
+    `activation` (Null | AttrSet; default `null`)
+
+    : Given by an integration whose configurations are activated on a
+      computer or for a user: NixOS, nix-darwin, system-manager,
+      home-manager, and hjem configurations. The manifest records it.
+      Each attribute other than `standsAlone`, a Bool, is a function
+      of a manifest of the configuration:
+
+      - `identity` returns the store path that identifies what the
+        activation applies, computed from the childless evaluation's
+        result, or null where there is none.
+      - `standsAlone`, when true, says that the configuration is
+        applied by itself, as a NixOS configuration is activated on
+        the computer it describes, so it checks no configuration above
+        it.
+      - `marker` returns the path of the file that the activation
+        writes that identity into, as shell text, which may use
+        variables such as `$HOME`. A configuration with an activation
+        that is nested in another configuration with an activation
+        checks the marker of the nearest such configuration above it
+        when it is activated (see
+        [`driftCheckOf`](lib-caisson-integrations.md#lib.caisson.integrations.driftCheckOf)).
+      - `profileAdapter`, where an integration gives it, takes a full
+        manifest of the configuration and returns the configuration's
+        Nix profiles as data: `activate`, the program that
+        activates it, and `profiles`, by name, each with its `path`,
+        the store path it `holds` once the configuration is applied,
+        and `setBy`, what sets it. The home-manager integration gives
+        one.
+
+    `selection` (Null | AttrSet; default `null`)
+
+    : `{ class; args; }`: the configuration class, and the arguments
+      that the configuration was constructed with. From it, the
+      builder records how the configuration selected its modules, as
+      `moduleImports`, and the arguments that it handed to the
+      evaluator, as `evaluatorArgs`. Each caisson integration passes
+      it. It may contain `integration`, the integration whose registered
+      configurations the configuration takes its file from by its name
+      (see
+      [`configModuleOf`](lib-caisson-integrations.md#lib.caisson.integrations.configModuleOf)),
+      for an integration that makes configurations of another's type:
+      nixos-minimal makes configurations of the type `nixos` from
+      `configs/nixos-minimal`. It defaults to `type`. The manifest
+      records it as `configGroup` where the configuration is given no
+      `configModule`, and null where it is given one. Null for a
+      configuration whose modules are not selected from a class.
+
+    `checks` (AttrSet -> AttrsOf Check; default `_: { }`)
+
+    : The default checks, as "Checks" above describes.
+
+    `checkCategories` (AttrsOf AttrSet; default `{ }`)
+
+    : The categories of checks that the integration declares, by name,
+      each `{ description; volatile ? false; }`, for the categories its
+      default checks name beyond those caisson declares
+      (`caisson.checkCategories`).
+
+    `dependencies` (Null | AttrSet; default `null`)
+
+    : Pinned dependencies that the configuration adds to its parent
+      configuration's dependencies, in the shape a pin reader returns them.
+      The flake-parts integration passes the `dependencies` argument
+      of its `mkConfiguration`, null by default. The other
+      integrations leave the argument out. The manifest of a
+      configuration given dependencies that are not null records
+      `dependencies` and `shadowedDependencies`. The argument is forced
+      when those fields are forced, so a configuration whose manifest
+      nothing forces reads no pin file.
+
+    `evaluate` ({ lib :: Lib; manifest :: Manifest; crossChildFull? :: Null | Manifest; } -> AttrSet; _required_)
+
+    : The integration step that calls its evaluator, as "What
+      `evaluate` returns" above describes.
+
+    # Type
+
+    ```
+    mkModuleConfiguration ::
+      {
+        type :: String;
+        perSystem? :: Bool;
+        system? :: Null | String;
+        structural? :: Bool;
+        defaultPkgs? :: Null | (AttrSet -> Pkgs);
+        exportsTo? :: Null | ExportsTo;
+        activation? :: Null | AttrSet;
+        selection? :: Null | {
+          class :: String;
+          args :: AttrSet;
+          integration? :: String;
+        };
+        checks? :: {
+          outputs :: AttrSet;
+          system :: String;
+          pkgs :: Pkgs;
+          pkgSets :: AttrsOf Pkgs;
+          name :: Null | String;
+          root :: Null | AttrSet;
+        } -> AttrsOf Check;
+        checkCategories? :: AttrsOf {
+          description :: String;
+          volatile? :: Bool;
+        };
+        dependencies? :: Null | AttrSet;
+        evaluate ::
+          {
+            lib :: Lib;
+            manifest :: Manifest;
+            crossChildFull? :: Null | Manifest;
+          }
+          -> Evaluated;
+      }
+      -> Configuration
+
+    Check :: {
+      derivation :: Derivation;
+      category :: String;
+      description :: String;
+    }
+
+    Evaluated :: {
+      value :: a;
+      outputs? :: AttrSet;
+      config? :: AttrSet;
+      options? :: AttrSet;
+      confirm? :: b -> b;
+      modules? :: [Module | Unit];
+      children? :: AttrsOf (AttrsOf Manifest);
+      argsNeeded? :: AttrSet;
+      discoverArgs? :: { system :: String; } -> Null | Derivation;
+      ecosystems? :: AttrsOf AttrSet;
+      checkDeclarations? :: AttrsOf AttrSet;
+      graph? :: Null | [AttrSet];
+      events? :: [AttrSet];
+    }
+
+    ExportsTo :: {
+      value :: Manifest -> a;
+      upstream? :: Null | {
+        attrset :: String;
+        single? :: Bool;
+        bySystem? :: Bool;
+        rootChecks? :: {
+          manifest :: Manifest;
+          value :: a;
+          root :: AttrSet;
+          system :: String;
+        } -> AttrsOf Check;
+      };
+      only? :: Manifest -> Bool;
+      name? :: { name :: String; manifest :: Manifest; } -> {
+        value :: String;
+        description? :: String;
+      };
+    }
+    ```
+  */
   mkModuleConfiguration =
     args@{
       type,
       perSystem ? false,
       system ? null,
+      structural ? false,
       defaultPkgs ? null,
       exportsTo ? null,
       activation ? null,
@@ -290,7 +582,12 @@ in
       }) checkCategories;
     in
     final.caisson-core.mkConfiguration {
-      inherit type perSystem system;
+      inherit
+        type
+        perSystem
+        system
+        structural
+        ;
       # The class of the configuration, where the additions for the
       # nearest children of that class connect.
       class = if selection == null then null else selection.class;
@@ -298,15 +595,18 @@ in
         "checkCategories"
         "checks"
         "checkStages"
+        "childDeclarations"
         "childrenCode"
+        "declaration"
         "ecosystems"
         "namespaces"
         "pkgSet"
+        "refusal"
         "registryEntries"
       ]
       ++ (if selection == null then [ ] else [ "moduleImports" ])
       ++ (
-        if args ? dependencies then
+        if dependencies != null then
           [
             "dependencies"
             "shadowedDependencies"
@@ -349,22 +649,22 @@ in
         }@given:
         let
           # What the integration evaluates. A source the
-          # configuration reads that caisson refuses
+          # configuration uses that caisson refuses
           # (`ecosystemSrcRefusalOf`), carried as the `refusal` of
           # the account of that source, refuses the configuration
-          # whole: it is read from `standIn`, an evaluation of the
+          # whole: it is taken from `standIn`, an evaluation of the
           # options of caisson alone, so it has no child
           # configurations and no exports, and its value, its
           # outputs and its checks fail with the refusal. The
           # configurations beside it and above it evaluate. An
-          # evaluator read from the source cannot evaluate the
+          # evaluator taken from the source cannot evaluate the
           # options of caisson at all, and the modules of the child
-          # configurations of another may be read from the source,
+          # configurations of another may come from the source,
           # so the configuration is the unit the refusal confines.
           # The stand-in declares `caisson.checks`, which the checks
-          # of every configuration are read from. Where the
+          # of every configuration are taken from. Where the
           # integration returns `checkDeclarations`, the stand-in
-          # returns `checkDeclarations` too, read from its
+          # returns `checkDeclarations` too, taken from its
           # `caisson.checks`, for each system that the integration's
           # `checkDeclarations` names. So the integration's default
           # checks are published under their names and fail with the
@@ -379,8 +679,9 @@ in
           refusals = builtins.concatMap (
             account:
             let
-              # A missing source throws where it is read, as it
-              # does without the check.
+              # The refusal of a source that is missing or that the
+              # check refuses. A refusal that throws counts as none,
+              # and the error surfaces where the source is used.
               read = builtins.tryEval (account.refusal or null);
             in
             if read.success && read.value != null then [ read.value ] else [ ]
@@ -427,7 +728,9 @@ in
                 { }
             );
           evaluated = if refused then standIn else ofIntegration;
-          config = evaluated.config or evaluated.value.config;
+          # Forcing `config` forces the refusal of an evaluation that
+          # returns no options under `caisson` first.
+          config = builtins.seq caissonOptions (evaluated.config or evaluated.value.config);
           options =
             evaluated.options
               or (if builtins.isAttrs evaluated.value then evaluated.value.options or { } else { });
@@ -435,15 +738,16 @@ in
           # declares through the framework module of its class. An
           # integration whose evaluator keeps the options to itself
           # returns them as `options`, and one that returns none of
-          # them is refused: caisson reads the checks, categories,
-          # stages, children and additions of the configuration
+          # them is refused: caisson takes the checks, categories,
+          # stages, children, and additions of the configuration
           # from them.
           caissonOptions =
             options.caisson or (throw ''
               caisson: the ${type} integration returns no options under `caisson` from its
-              `evaluate`, so caisson cannot read ${what}: its checks, check
-              categories, check stages, child configurations, and what it adds to
-              them. Return the evaluated options as `options`, with `caisson` among them.
+              `evaluate`, so caisson has no options to take the checks, check categories,
+              check stages, child configurations, and additions for the child
+              configurations of ${what} from. Return the evaluated options as
+              `options`, with `caisson` among them.
             '');
           # The options as the readers of the options under
           # `caisson` take them.
@@ -463,14 +767,12 @@ in
               checks = checksOf given.manifest;
             };
 
-          what = "the ${type} configuration ${
-            if given.manifest ? name then "`${toString given.manifest.name}`" else "at the caisson top"
-          }";
+          what = configurationTextOf given.manifest;
 
           # The configuration that declares this configuration: the
           # parent, or, for an evaluation result of a configuration
           # evaluated per system, the parent of its system. Null for
-          # a caisson top, whose parent is the manifest of the lib.
+          # a top configuration, whose parent is the manifest of the lib.
           declaring =
             let
               parent = given.manifest.parent or null;
@@ -532,13 +834,13 @@ in
           # The checks of the configuration for a system, from the
           # declarations of its modules: the default checks of the
           # integration for that system, the check `registries` at a
-          # caisson top, the checks the modules declare, and, where
+          # top configuration, the checks the modules declare, and, where
           # none of those is enabled, the check `evaluation`. caisson
           # calls `checks` with the outputs, the system, the package
           # sets for that system, by the name of the package config,
           # as `pkgSets`, the set the selection of the configuration
           # picks of them as `pkgs`, the name of the configuration as
-          # `name`, and the root of the caisson top as `root`.
+          # `name`, and the root of the top configuration as `root`.
           checksFor =
             system:
             let
@@ -581,7 +883,7 @@ in
             );
 
           # The check `registries` and the checks over the root
-          # (`rootChecksOf`) for a system at a caisson top, each as
+          # (`rootChecksOf`) for a system of a top configuration, each as
           # `{ source; checks; }`, and nothing in a configuration nested
           # in it.
           ofTopFor =
@@ -589,14 +891,14 @@ in
             if declaring == null then
               [
                 {
-                  source = "the check that every caisson top carries";
+                  source = "the check that every top configuration carries";
                   checks = registriesCheckOf {
                     inherit system;
                     inherit (given) manifest;
                   };
                 }
                 {
-                  source = "a check over the root of the caisson top (`rootChecksOf`)";
+                  source = "a check over the root of the top configuration (`rootChecksOf`)";
                   checks = rootChecksOf {
                     entries = outputs.exports.configurations or [ ];
                     inherit system;
@@ -611,7 +913,7 @@ in
           # name, from `sources`, each `{ source; checks; }`, where
           # `source` says where its checks come from in the messages.
           # A name that two sources give is refused where the names
-          # are read, with the check and both sources.
+          # are evaluated, with the check and both sources.
           defaultsFor =
             system: sources:
             (builtins.foldl'
@@ -665,7 +967,7 @@ in
               # `evaluation` (`evaluationCheckFor`) where no other
               # check of the configuration for the system is
               # enabled, whether the integration or the modules
-              # declare it. Whether one is enabled is read from the
+              # declare it. Whether one is enabled comes from the
               # names and the `enable` of the checks.
               listed =
                 if
@@ -677,7 +979,7 @@ in
                 else
                   listedWith (defaults // evaluationCheckFor system);
               # `value`, after the `refusal` of each check with
-              # `enable = false` is read, so the refusal of an entry
+              # `enable = false` is forced, so the refusal of an entry
               # that is turned off fails every check of the
               # configuration.
               offConfirm =
@@ -693,7 +995,7 @@ in
           # Returns its argument where the configuration passes its
           # check and its assertions (`confirm` of `evaluate`). An
           # integration whose `value` is a module evaluation it
-          # reads with the check on may return no `confirm`: the
+          # runs with the check on may return no `confirm`: the
           # check of that evaluation and its assertions decide.
           confirm =
             if refused then
@@ -711,13 +1013,13 @@ in
               '';
 
           # `confirm`, after every field of the declarations of checks
-          # is read (`declarationsConfirm`) and the errors of the
+          # is forced (`declarationsConfirm`) and the errors of the
           # categories (`categoriesHere`) that are `unreadable` are
           # raised. The derivation of every check of the
           # configuration passes through it, so an entry of
           # `caisson.checks` or of `caisson.checkCategories` that the
           # module system refuses, or a field of an entry of
-          # `caisson.checks` that fails when it is read, fails every
+          # `caisson.checks` that fails when it is forced, fails every
           # check of the configuration, as a definition of an option
           # that does not exist does.
           confirmChecks =
@@ -765,15 +1067,15 @@ in
           };
 
           # The checks of a system on which the configuration
-          # declares no check: the check `registries` at a caisson
-          # top, and the check `evaluation` elsewhere.
+          # declares no check: the check `registries` in a top
+          # configuration, and the check `evaluation` elsewhere.
           undeclaredChecksFor = system: listChecks system (defaultsFor system (ofTopFor system)) { };
 
           # The declarations of `caisson.checks` of an evaluation
           # result that has no system. An entry with a `derivation`
           # or a `top` is listed under its name, with no `top`, and
           # is refused where its `derivation`, its `category`, or its
-          # `refusal` is read. An entry with neither annotates a
+          # `refusal` is forced. An entry with neither annotates a
           # check, as it does in a configuration that has a system.
           withoutSystemDeclarations = builtins.mapAttrs (
             name: declaration:
@@ -805,7 +1107,7 @@ in
             if systems == null then [ ] else systems;
 
           # The flake-parts and structural integrations return the
-          # declarations of each system as `checkDeclarations`, read
+          # declarations of each system as `checkDeclarations`, taken
           # from `perSystem` for each system of the children of the
           # configuration. Such a configuration declares the check
           # `evaluation` for each system in force where it is
@@ -855,12 +1157,12 @@ in
               };
 
           # The categories the modules declare, by name. In a
-          # configuration nested in the caisson top, an entry whose
+          # configuration nested in the top configuration, an entry whose
           # `description` or `volatile` the module system refuses
-          # to read, such as an entry that defines a field that does
+          # to evaluate, such as an entry that defines a field that does
           # not exist, has `unreadable` set, and its `description`
           # and `volatile` fail with that error (`categoriesUnion`).
-          # In a caisson top, such an entry fails each check of its
+          # In a top configuration, such an entry fails each check of its
           # category.
           categoriesHere = builtins.mapAttrs (
             name: category:
@@ -882,11 +1184,11 @@ in
               }
           ) config.caisson.checkCategories;
 
-          # The categories that the test caisson tops of the enabled
+          # The categories that the test top configurations of the enabled
           # entries of `caisson.checks` with a `top` declare, each
           # set of them as its `caisson.manifest.checkCategories`
-          # records it. A test caisson top whose manifest records no
-          # categories, or whose manifest throws when it is read,
+          # records it. A test top configuration whose manifest records no
+          # categories, or whose manifest throws when it is forced,
           # declares none here.
           categoriesOfTops =
             let
@@ -946,7 +1248,18 @@ in
           # What the modules give the child configurations
           # (`caisson.forChildren`).
           forChildren = {
-            extraDefaultModuleImports = additionsOf caissonOptions.forChildren config.caisson.forChildren;
+            extraDefaultModuleImports =
+              additionsOf "extraDefaultModuleImports" caissonOptions.forChildren
+                config.caisson.forChildren;
+            excludedDefaultModuleImports =
+              additionsOf "excludedDefaultModuleImports" caissonOptions.forChildren
+                config.caisson.forChildren;
+            extraDefaultTags =
+              tagEntriesOf "extraDefaultTags" caissonOptions.forChildren
+                config.caisson.forChildren;
+            excludedDefaultTags =
+              tagEntriesOf "excludedDefaultTags" caissonOptions.forChildren
+                config.caisson.forChildren;
             defaultPkgs = config.caisson.forChildren.defaultPkgs;
             systems = config.caisson.forChildren.systems;
             inherit (config.caisson.forChildren) unsafeCrossChildReferences;
@@ -954,13 +1267,35 @@ in
           # What the modules give the nearest nested configurations
           # of a class (`caisson.forNearestChildren`).
           forNearestChildren = {
-            extraDefaultModuleImports = additionsOf caissonOptions.forNearestChildren config.caisson.forNearestChildren;
+            extraDefaultModuleImports =
+              additionsOf "extraDefaultModuleImports" caissonOptions.forNearestChildren
+                config.caisson.forNearestChildren;
+            excludedDefaultModuleImports =
+              additionsOf "excludedDefaultModuleImports" caissonOptions.forNearestChildren
+                config.caisson.forNearestChildren;
+            extraDefaultTags =
+              tagEntriesOf "extraDefaultTags" caissonOptions.forNearestChildren
+                config.caisson.forNearestChildren;
+            excludedDefaultTags =
+              tagEntriesOf "excludedDefaultTags" caissonOptions.forNearestChildren
+                config.caisson.forNearestChildren;
             inherit (config.caisson.forNearestChildren) unsafeCrossChildReferences;
           };
           # What the modules give the direct child configurations
           # of a class (`caisson.forDirectChildren`).
           forDirectChildren = {
-            extraDefaultModuleImports = additionsOf caissonOptions.forDirectChildren config.caisson.forDirectChildren;
+            extraDefaultModuleImports =
+              additionsOf "extraDefaultModuleImports" caissonOptions.forDirectChildren
+                config.caisson.forDirectChildren;
+            excludedDefaultModuleImports =
+              additionsOf "excludedDefaultModuleImports" caissonOptions.forDirectChildren
+                config.caisson.forDirectChildren;
+            extraDefaultTags =
+              tagEntriesOf "extraDefaultTags" caissonOptions.forDirectChildren
+                config.caisson.forDirectChildren;
+            excludedDefaultTags =
+              tagEntriesOf "excludedDefaultTags" caissonOptions.forDirectChildren
+                config.caisson.forDirectChildren;
             inherit (config.caisson.forDirectChildren) unsafeCrossChildReferences;
           };
           # What the evaluator received, as `declaration` events:
@@ -977,70 +1312,99 @@ in
               modules = evaluated.modules or [ ];
             }
             ++ (evaluated.events or [ ]);
-          record = {
-            # The checks of the configuration, by system and then
-            # name, the categories of checks and the stages it
-            # declares.
-            checks = recordedChecks;
-            checkCategories = recordedCategories;
-            checkStages = recordedStages;
-            # Where the child configurations are declared,
-            # and the registry entries the evaluation result
-            # evaluated.
-            childrenCode = recordedChildrenCode;
-            registryEntries = recordedRegistryEntries;
-            # Where each part of the stack the configuration used came
-            # from (`ecosystemAccountOf`): the library of the lib it
-            # runs on, and each ecosystem the integration resolved,
-            # which its `evaluate` returns as `ecosystems`.
-            ecosystems = {
-              nixpkgs-lib = ecosystemAccountOf {
-                name = "nixpkgs-lib";
-                context = "the nixpkgs-lib entry";
-              } { manifest = given.lib.caisson-core.libManifest or { }; };
-            }
-            // builtins.mapAttrs (_: account: builtins.removeAttrs account [ "refusal" ]) evaluatedEcosystems;
-            # The names of the namespaces of the lib the configuration
-            # runs on (`namespacesOf`).
-            namespaces = namespacesOf given.lib;
-          }
-          # Which package config the configuration runs on and the
-          # configuration that selected it (`pkgSetAccountOf`). A
-          # configuration evaluated once for every system runs on
-          # no single set, so it records the level alone.
-          // {
-            pkgSet =
-              pkgSetAccountOf
-                {
-                  own = defaultPkgs != null;
-                  inherit perSystem what;
+          record =
+            let
+              recorded = {
+                # The checks of the configuration, by system and then
+                # name, the categories of checks and the stages it
+                # declares.
+                checks = recordedChecks;
+                checkCategories = recordedCategories;
+                checkStages = recordedStages;
+                # Where the child configurations are declared,
+                # and the registry entries the evaluation result
+                # evaluated.
+                childrenCode = recordedChildrenCode;
+                registryEntries = recordedRegistryEntries;
+                # Where each part of the stack the configuration used came
+                # from (`ecosystemAccountOf`): the library of the lib it
+                # runs on, and each ecosystem the integration resolved,
+                # which its `evaluate` returns as `ecosystems`.
+                ecosystems = {
+                  nixpkgs-lib = ecosystemAccountOf {
+                    name = "nixpkgs-lib";
+                    context = "the nixpkgs-lib entry";
+                  } { manifest = given.lib.caisson-core.libManifest or { }; };
                 }
-                given.manifest
-                (
-                  pkgSetsForSystem {
-                    context = "the pkgSet record";
-                    what = "the configuration";
-                  } given.manifest given.manifest.system
-                );
-          }
-          # How the configuration selected its modules.
-          // (
-            if selection == null then
-              { }
-            else
-              { moduleImports = selectionAccountOf selection { inherit lib manifest; }; }
-          )
-          # The dependencies the configuration and its child
-          # configurations at any depth are evaluated with.
-          // (
-            if args ? dependencies then
-              dependencyRecordOf {
-                inherit what dependencies;
-                inherit (given) manifest;
+                // builtins.mapAttrs (_: account: builtins.removeAttrs account [ "refusal" ]) evaluatedEcosystems;
+                # The refusal of the configuration (`refusals`), null for
+                # a configuration caisson does not refuse.
+                refusal = if refused then refusal else null;
+                # The names of the namespaces of the lib the configuration
+                # runs on (`namespacesOf`).
+                namespaces = namespacesOf given.lib;
+                # The declarations of the child configurations.
+                childDeclarations = childDeclarationsOf {
+                  options = withCaissonOptions;
+                  inherit (given) lib;
+                };
               }
-            else
-              { }
-          );
+              # Which package config the configuration runs on and the
+              # configuration that selected it (`pkgSetAccountOf`). A
+              # configuration evaluated once for every system runs on
+              # no single set, so it records the level alone.
+              // {
+                pkgSet =
+                  pkgSetAccountOf
+                    {
+                      own = defaultPkgs != null;
+                      inherit perSystem what;
+                    }
+                    given.manifest
+                    (
+                      pkgSetsForSystem {
+                        context = "caisson.${type}";
+                        inherit what;
+                      } given.manifest given.manifest.system
+                    );
+              }
+              # How the configuration selected its modules.
+              // (
+                if selection == null then
+                  { }
+                else
+                  { moduleImports = selectionAccountOf selection { inherit lib manifest; }; }
+              )
+              # The dependencies the configuration and its child
+              # configurations at any depth are evaluated with.
+              // (
+                if dependencies != null then
+                  dependencyRecordOf {
+                    inherit what dependencies;
+                    inherit (given) manifest;
+                  }
+                else
+                  { }
+              );
+            in
+            recorded
+            // {
+              # The inputs of the evaluation. Reading them evaluates
+              # none of the configuration's modules.
+              declaration = {
+                inherit (given.manifest) name;
+                inherit type;
+                system = given.manifest.system or null;
+                args = if selection == null then { } else selection.args;
+                tags =
+                  if selection == null then
+                    [ ]
+                  else
+                    tagsOf selection.class { inherit (given) manifest; } selection.args;
+                moduleImports = recorded.moduleImports or null;
+                inherit (recorded) ecosystems pkgSet;
+              };
+            };
         }
         # The args of a deferred configuration and the program that
         # finds them, where the integration's `evaluate` returns

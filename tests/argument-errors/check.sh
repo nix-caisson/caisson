@@ -167,7 +167,7 @@ check_lines() {
 # output, which reports the output as an attribute the flake does not
 # provide.
 check_lines "mkModule of a file without the closure layer" \
-  'builtins.head (lib.caisson-core.mkModule "nixos" (builtins.toFile "without-closure.nix" "{ config, lib, ... }: { }")).imports' \
+  'builtins.head (lib.caisson.mkModule "nixos" (builtins.toFile "without-closure.nix" "{ config, lib, ... }: { }")).imports' \
   'In module for the registry key `nixos` imported from `/nix/store/' \
   '-without-closure.nix`.' \
   'module requires `config` and `lib`, which the closure attrset does not hold.'

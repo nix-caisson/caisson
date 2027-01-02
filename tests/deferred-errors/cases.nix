@@ -59,7 +59,7 @@ let
         };
     };
 
-  # A caisson top whose root composite `nixops4` has the module `module`.
+  # A top configuration whose root composite `nixops4` has the module `module`.
   topWith =
     module:
     lib.caisson.structural.mkTopConfiguration {
@@ -71,7 +71,7 @@ let
         };
     };
 
-  # A caisson top whose root is an upstream-compatible nixops4 configuration
+  # A top configuration whose root is an upstream-compatible nixops4 configuration
   # made from `modules`.
   upstreamTopWith =
     modules:
@@ -87,7 +87,43 @@ let
         };
     };
 
-  # The root of a caisson top, finalized with the deploying system alone, as
+  # A top configuration whose root `nixops4`, of the integration
+  # `integration`, a nixops4 or a native composite root, has the
+  # NixOps4 source `src`.
+  wrongSourceTop =
+    integration: src:
+    lib.caisson.structural.mkTopConfiguration {
+      moduleImports = _lib: [ ];
+      configModule =
+        { lib, ... }:
+        {
+          caisson.children.${integration}.nixops4 = lib.caisson.${integration}.mkConfiguration {
+            ecosystemSrc = _dependencies: src;
+            configModule = { };
+          };
+        };
+    };
+
+  # The value of the configuration `inner` of the integration
+  # `integration` whose source is `src`, in a top configuration with no
+  # system.
+  wrongSourceValue =
+    integration: src:
+    (lib.caisson.structural.mkTopConfiguration {
+      moduleImports = _lib: [ ];
+      configModule =
+        { lib, ... }:
+        {
+          caisson.children.${integration}.inner = lib.caisson.${integration}.mkConfiguration (
+            {
+              ecosystemSrc = _dependencies: src;
+            }
+            // (if integration == "colmena" then { hive = { }; } else { configModule = { }; })
+          );
+        };
+    }).caisson.manifest.children.${integration}.inner.value;
+
+  # The root of a top configuration, finalized with the deploying system alone, as
   # `getProviders` finalizes it: every output fails when it is read.
   rootOf =
     top:
@@ -98,6 +134,41 @@ let
       args.resourceProviderSystem = system;
       argsSource = _: "the check";
     };
+
+  # The root `nixops4` of the integration `integration`, a nixops4 or
+  # a native composite root that names `lib` in
+  # `ecosystemArgs.specialArgs`, finalized. A nixops4 root holds the
+  # member `m`, a composite.
+  nixops4SpecialLibRoot =
+    integration:
+    let
+      top = lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.${integration}.nixops4 =
+              lib.caisson.${integration}.mkConfigurationWithEcosystemArgs
+                {
+                  ecosystemSrc = _dependencies: ecosystemSrc;
+                  ecosystemArgs.specialArgs.lib = "a string";
+                  configModule = if integration == "nixops4" then { members.m = { }; } else { };
+                };
+          };
+      };
+    in
+    top.caisson.manifest.children.${integration}.nixops4.finalize {
+      args = {
+        resourceProviderSystem = system;
+        outputValues.m = { };
+      };
+      argsSource = _: "the check";
+    };
+
+  # The start of the refusal of `lib` in `ecosystemArgs.specialArgs`
+  # that names the integration `integration`. It is built here, so
+  # the code that an error shows around a case's `value` leaves it out.
+  nixops4LibRefusal = integration: "caisson.${integration}: `ecosystemArgs.specialArgs` names `lib`";
 
   # A composite module whose resource `reader` reads the output
   # `stdout` of its member `source`.
@@ -144,6 +215,7 @@ let
   systemManagerFiles = [
     "nix/modules/default.nix"
     "nix/modules/upstream/nixpkgs/default.nix"
+    "nix/modules/upstream/nixpkgs/userborn.nix"
     "nix/packages/wrapper.nix"
     "package.nix"
   ];
@@ -156,7 +228,7 @@ let
   };
 
   # The value of the configuration `box` of the integration
-  # `integration`, in a structural caisson top whose sources of hjem,
+  # `integration`, in a structural top configuration whose sources of hjem,
   # system-manager, and NixOS are the stub sources, with those of
   # `sources` in their place or beside them.
   stubSourceValue =
@@ -169,7 +241,7 @@ let
     )).value;
 
   # The manifest of the configuration `box` that `configuration`
-  # returns from the library of such a caisson top.
+  # returns from the library of such a top configuration.
   stubManifest =
     integration: sources: configuration:
     let
@@ -343,7 +415,7 @@ in
           }
         )
       )).argsNeeded;
-    message = "the composite at the root reads its members, or their";
+    message = "the composite at the root uses its members, or their";
   };
 
   # The error names the composite that reads them. Here that composite
@@ -365,7 +437,7 @@ in
           }
         )
       )).argsNeeded;
-    message = "the composite at a reads its members, or their";
+    message = "the composite at a uses its members, or their";
   };
 
   # Whether an upstream member is a composite or a resource may not
@@ -386,7 +458,7 @@ in
           }
         )
       ])).argsNeeded;
-    message = "the composite at the root reads its members, or their";
+    message = "the composite at the root uses its members, or their";
   };
 
   # A resource may not compute the names of its outputs from the values
@@ -411,7 +483,7 @@ in
           }
         )
       )).argsNeeded;
-    message = "the resource at selfish reads its outputs in its";
+    message = "the resource at selfish uses its outputs in its";
   };
 
   # A member is a composite or a resource.
@@ -484,6 +556,139 @@ in
     message = "caisson.flake-parts: the `flake-parts` ecosystem source of the flake-parts configuration `inner` does not hold `lib.nix`.";
   };
 
+  # The refusal of a source of another ecosystem opens with
+  # `caisson.<name>`, the integration whose constructor made the
+  # configuration. disko reads its ecosystem through caisson-disko,
+  # colmena through caisson-colmena, and the nixops4 integrations
+  # through caisson-nixops4-resource, so each is checked beside the
+  # integration it reads through. The NixOps4 source is the source of
+  # another ecosystem for disko and colmena, and the stub hjem source
+  # for NixOps4. A `message` that starts with `error: ` matches the
+  # refusal from its first word.
+  # Each `message` stands two lines above `value`, so the code that
+  # the error shows around `value` leaves the message out.
+  diskoSourceOfTheWrongKind = {
+    message = "caisson.disko: the `disko` ecosystem source of the disko configuration `inner`";
+    # The NixOps4 source as the disko source.
+    value = wrongSourceValue "disko" nixops4;
+  };
+  caissonDiskoSourceOfTheWrongKind = {
+    message = "error: caisson.caisson-disko: the `disko` ecosystem source of the caisson-disko configuration `inner`";
+    # The NixOps4 source as the disko source.
+    value = wrongSourceValue "caisson-disko" nixops4;
+  };
+  colmenaSourceOfTheWrongKind = {
+    message = "error: caisson.colmena: the `colmena` ecosystem source of the colmena configuration `inner`";
+    # The NixOps4 source as the colmena source.
+    value = wrongSourceValue "colmena" nixops4;
+  };
+  caissonColmenaSourceOfTheWrongKind = {
+    message = "error: caisson.caisson-colmena: the `colmena` ecosystem source of the caisson-colmena configuration `inner`";
+    # The NixOps4 source as the colmena source.
+    value = wrongSourceValue "caisson-colmena" nixops4;
+  };
+  compositeSourceOfTheWrongKind = {
+    message = "error: caisson.caisson-nixops4-composite: the `nixops4` ecosystem source";
+    # The stub hjem source as the NixOps4 source.
+    value = (rootOf (wrongSourceTop "caisson-nixops4-composite" ./sources/hjem)).value;
+  };
+  nixops4SourceOfTheWrongKind = {
+    message = "error: caisson.nixops4: the `nixops4` ecosystem source";
+    # The stub hjem source as the NixOps4 source.
+    value = (rootOf (wrongSourceTop "nixops4" ./sources/hjem)).value;
+  };
+  resourceSourceOfTheWrongKind = {
+    message = "error: caisson.caisson-nixops4-resource: the `nixops4` ecosystem source";
+    # The stub hjem source as the NixOps4 source of a member resource.
+    value =
+      (rootOf (
+        topWith (
+          { lib, ... }:
+          {
+            caisson.children.caisson-nixops4-resource.machine =
+              lib.caisson.caisson-nixops4-resource.mkConfiguration
+                {
+                  ecosystemSrc = _dependencies: ./sources/hjem;
+                  configModule = { };
+                };
+          }
+        )
+      )).argsNeeded;
+  };
+
+  # The refusal of the source of a package config names the nixpkgs
+  # integration, whose constructor made the package config.
+  nixpkgsSourceOfTheWrongKind = {
+    message = "caisson.nixpkgs: the `nixpkgs` ecosystem source of the package config `default`";
+    # The NixOps4 source as the nixpkgs source.
+    value =
+      (lib.caisson-core.mkLib {
+        inherit (lib.caisson-core.libManifest) dependencies;
+        systems = [ system ];
+        pkgSets = lib: {
+          default = lib.caisson.nixpkgs.mkConfiguration { ecosystemSrc = _dependencies: nixops4; };
+        };
+        modules = lib: lib.caisson-core.mkModules ../../modules;
+        libOverlays = lib: lib.caisson-core.mkLibOverlays ../../lib-overlays;
+      }).caisson.nixpkgs.pkgSets.default.children.nixpkgs.${system}.value;
+  };
+
+  # The source of a key that holds files is refused as not a source
+  # tree when it is not a path, a string that starts with `/`, or an
+  # attribute set whose `outPath` is one of them. A flake reference
+  # written as a string is such a source.
+  ecosystemSrcThatIsNotASourceTree = {
+    value =
+      (lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.flake-parts.inner = lib.caisson.flake-parts.mkConfiguration {
+              ecosystemSrc = _dependencies: "github:hercules-ci/flake-parts";
+              configModule = { };
+            };
+          };
+      }).caisson.manifest.children.flake-parts.inner.value;
+    message = "the `flake-parts` ecosystem source of the flake-parts configuration `inner` is not a source tree";
+  };
+
+  # A source that is a function is refused, and the refusal names its
+  # type, since a function has no text to show.
+  ecosystemSrcThatIsAFunction = {
+    value =
+      (lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.flake-parts.inner = lib.caisson.flake-parts.mkConfiguration {
+              ecosystemSrc = _dependencies: (x: x);
+              configModule = { };
+            };
+          };
+      }).caisson.manifest.children.flake-parts.inner.value;
+    message = "(a lambda)";
+  };
+
+  # The `colmena` key reads only attributes of its source. A source
+  # that is an integer publishes none of them, and the refusal names
+  # the type of the source.
+  colmenaSourceThatIsAnInteger = {
+    value =
+      (lib.caisson.structural.mkTopConfiguration {
+        moduleImports = _lib: [ ];
+        configModule =
+          { lib, ... }:
+          {
+            caisson.children.caisson-colmena.inner = lib.caisson.caisson-colmena.mkConfiguration {
+              ecosystemSrc = _dependencies: 5;
+            };
+          };
+      }).caisson.manifest.children.caisson-colmena.inner.value;
+    message = "The source is the source that `ecosystemSrc` gives (an int).";
+  };
+
   # The `ecosystemSrc` of a configuration is taken before
   # `defaultEcosystemSrc` and the dependency named by the key, so the
   # refusal offers those two where the configuration sets no
@@ -516,6 +721,17 @@ in
         extraLibOverlayImports = _lib: [ lib.caisson-core.libManifest.libOverlays.nixpkgs-lib ];
       }).mkOption;
     message = "Return such a source as `nixpkgs-lib` from the `defaultEcosystemSrc` function of the";
+  };
+
+  # A `nixpkgs-lib` source that is a relative string is refused as not
+  # a source tree.
+  nixpkgsLibSourceThatIsNotASourceTree = {
+    value =
+      (lib.caisson-core.mkLib {
+        dependencies.nixpkgs-lib = "lib";
+        extraLibOverlayImports = _lib: [ lib.caisson-core.libManifest.libOverlays.nixpkgs-lib ];
+      }).mkOption;
+    message = "the `nixpkgs-lib` ecosystem source of the library is not a source tree";
   };
 
   # The `nixpkgs-lib` that `defaultEcosystemSrc` returns is taken
@@ -594,7 +810,7 @@ in
     value = stubSourceValue "system-manager" {
       system-manager = systemManagerFlake (without ./sources/system-manager systemManagerFiles);
     };
-    message = "caisson.system-manager: the `system-manager` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nix/modules/default.nix`, `nix/modules/upstream/nixpkgs/default.nix`, `nix/packages/wrapper.nix`, and `package.nix`.";
+    message = "caisson.system-manager: the `system-manager` ecosystem source of the system-manager configuration `box` for ${system} does not hold `nix/modules/default.nix`, `nix/modules/upstream/nixpkgs/default.nix`, `nix/modules/upstream/nixpkgs/userborn.nix`, `nix/packages/wrapper.nix`, and `package.nix`.";
   };
   systemManagerNixosSourceLacksFiles = {
     value = stubSourceValue "system-manager" {
@@ -627,18 +843,23 @@ in
 
   # A microvm configuration's `microvmSrc` selects its microvm.nix
   # source, so the refusals of a `microvmSrc` that is not a function and
-  # of a source of another ecosystem name `microvmSrc` and the
-  # constructor that takes it. For a source of another ecosystem, the
+  # of a source of another ecosystem name `microvmSrc` and the microvm
+  # integration. For a source of another ecosystem, the
   # remedy and the line that says how the source was selected name
   # `microvmSrc`. Each `message` stands two lines above `value`, so the
   # code that the error shows around `value` leaves the message out.
   microvmSrcNotAFunction = {
-    message = "lib.caisson.microvm.mkConfiguration: `microvmSrc` is a function of the dependencies passed to mkLib that";
+    message = "caisson.microvm: the `microvmSrc` of the nixos configuration `box`";
     # A `microvmSrc` that is a string.
     value = microvmValue "not-a-function";
   };
   microvmSrcOfTheWrongKind = {
     message = "Select such a source with `microvmSrc = dependencies: dependencies.<name>;` on the";
+    # The stub hjem source as the microvm.nix source.
+    value = microvmValue (_dependencies: ./sources/hjem);
+  };
+  microvmSrcOfTheWrongKindPrefix = {
+    message = "caisson.microvm: the `microvm` ecosystem source of the nixos configuration `box`";
     # The stub hjem source as the microvm.nix source.
     value = microvmValue (_dependencies: ./sources/hjem);
   };
@@ -679,8 +900,8 @@ in
 
   # A system-manager configuration refuses a special argument caisson
   # supplies and `overlays` in `ecosystemArgs`, with a message that
-  # names the entry point that takes `ecosystemArgs`. The
-  # configuration's checks fail with the refusal, and the stub sources
+  # names the system-manager integration. The configuration's checks
+  # fail with the refusal, and the stub sources
   # evaluate no further than that.
   systemManagerSpecialArgsRefusal = {
     value =
@@ -691,7 +912,7 @@ in
           ecosystemArgs.specialArgs.lib = lib;
         }
       )).checks;
-    message = "lib.caisson.system-manager.mkConfigurationWithEcosystemArgs: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
+    message = "caisson.system-manager: `ecosystemArgs.specialArgs` names `lib`, which caisson supplies";
   };
   systemManagerOverlaysRefusal = {
     value =
@@ -702,6 +923,144 @@ in
           ecosystemArgs.overlays = [ (_final: _prev: { }) ];
         }
       )).checks;
-    message = "lib.caisson.system-manager.mkConfigurationWithEcosystemArgs: the system-manager configuration `box` for ${system} passes `overlays` in `ecosystemArgs`";
+    message = "caisson.system-manager: the system-manager configuration `box` for ${system} passes `overlays` in `ecosystemArgs`";
+  };
+
+  # A nixops4 root that names `lib` in `ecosystemArgs.specialArgs` is
+  # refused with the name of the nixops4 entry point, for the root and
+  # for its member `m`, which gets the same special arguments. A native
+  # composite root is refused with the name of the native entry point.
+  nixops4RootRefusalNamesNixops4 = {
+    value = builtins.attrNames (nixops4SpecialLibRoot "nixops4").value.config;
+    message = nixops4LibRefusal "nixops4";
+  };
+  nixops4MemberRefusalNamesNixops4 = {
+    value =
+      let
+        root = nixops4SpecialLibRoot "nixops4";
+      in
+      builtins.attrNames root.children.caisson-nixops4-composite.m.value.config;
+    message = nixops4LibRefusal "nixops4";
+  };
+  nativeCompositeRefusalNamesItself = {
+    value = builtins.attrNames (nixops4SpecialLibRoot "caisson-nixops4-composite").value.config;
+    message = nixops4LibRefusal "caisson-nixops4-composite";
+  };
+
+  # A nixops4 root checks its tags as every other configuration does.
+  # The `message` stands two lines above `value`, so the code that the
+  # error shows around `value` leaves the message out.
+  nixops4RootRefusesBadTags = {
+    message = "is a list of strings, but";
+    # A root whose tags hold an integer.
+    value =
+      let
+        root = rootOf (
+          lib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.nixops4.nixops4 = lib.caisson.nixops4.mkConfiguration {
+                  ecosystemSrc = _dependencies: ecosystemSrc;
+                  configModule = { };
+                  tags = [ 1 ];
+                };
+              };
+          }
+        );
+      in
+      builtins.attrNames root.value.config;
+  };
+
+  # A check that names a category declared only in a deferred
+  # configuration is refused, and the refusal names the deferred
+  # configurations nested in the top configuration, whose categories do not
+  # count. The `message` stands three lines above `value`, so the code
+  # that the error shows around `value` leaves the message out.
+  undeclaredCategoryNamesDeferredConfigurations = {
+    message = "does not count. The top configuration nests the deferred configuration at children.caisson-nixops4-composite.deploy";
+    # The check `boots` of `inner` names `hardware`, which only the
+    # composite `deploy` declares.
+    value =
+      let
+        top = systemLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.structural.inner = lib.caisson.structural.mkConfiguration {
+                moduleImports = _lib: [ ];
+                configModule.perSystem.caisson.checks.boots = {
+                  derivation = derivation {
+                    name = "boots";
+                    inherit system;
+                    builder = "/bin/sh";
+                  };
+                  category = "hardware";
+                };
+              };
+              caisson.children.caisson-nixops4-composite.deploy = composite lib {
+                caisson.checkCategories.hardware = {
+                  description = "The machine boots on its hardware.";
+                  volatile = false;
+                };
+              };
+            };
+        };
+      in
+      top.checks.${system}.boots.drvPath;
+  };
+
+  # `extraSpecialArgs` in `ecosystemArgs` is refused with a message
+  # that names `specialArgs`, for any name in it, `pkgs` included.
+  systemManagerExtraSpecialArgsRefusal = {
+    value =
+      (stubManifest "system-manager" { } (
+        lib:
+        lib.caisson.system-manager.mkConfigurationWithEcosystemArgs {
+          configModule = { };
+          ecosystemArgs.extraSpecialArgs.foo = "bar";
+        }
+      )).checks;
+    message = "caisson.system-manager: the system-manager configuration `box` for ${system} passes `extraSpecialArgs` in `ecosystemArgs`";
+  };
+  systemManagerExtraSpecialArgsPkgsRefusal = {
+    value =
+      (stubManifest "system-manager" { } (
+        lib:
+        lib.caisson.system-manager.mkConfigurationWithEcosystemArgs {
+          configModule = { };
+          ecosystemArgs.extraSpecialArgs.pkgs = 1;
+        }
+      )).checks;
+    message = "passes `extraSpecialArgs` in `ecosystemArgs`, which system-manager deprecates. Pass special arguments in `ecosystemArgs.specialArgs`.";
+  };
+
+  # A NixOS configuration with no `nixos` ecosystem source is refused
+  # with a message that names it, in a top configuration whose other NixOS
+  # configuration, `good`, selects the stand-in source in
+  # tests/unit.
+  nixosSourceMissing = {
+    value =
+      let
+        top = systemLib.caisson.structural.mkTopConfiguration {
+          moduleImports = _lib: [ ];
+          configModule =
+            { lib, ... }:
+            {
+              caisson.children.nixos.good = lib.caisson.nixos.mkConfiguration {
+                ecosystemSrc = _dependencies: ../unit/nixos-stub;
+                configModule = { };
+              };
+              caisson.children.nixos.bad = lib.caisson.nixos.mkConfiguration {
+                ecosystemSrc = _dependencies: null;
+                configModule = { };
+              };
+            };
+        };
+      in
+      top.configurations.nixos.bad.config.system.build.toplevel;
+    message = "caisson.nixos: the nixos configuration `bad` for ${system} has no `nixos` ecosystem source.";
   };
 }

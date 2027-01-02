@@ -18,7 +18,7 @@
 # The outputs are nixidy's packages: `environmentPackage`, the
 # rendered manifests, `activationPackage` and `bootstrapPackage`. A
 # configuration is published as `nixidyEnvs.<system>.<name>`, which the
-# nixidy CLI reads.
+# nixidy CLI evaluates.
 {
   mkLibOverlay,
   ...
@@ -38,7 +38,7 @@
   overlay =
     final: prev:
     let
-      context = "lib.caisson.nixidy.mkConfiguration";
+      context = "caisson.nixidy";
 
       resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
@@ -103,7 +103,7 @@
                   type = lib.types.raw;
                   internal = true;
                   readOnly = true;
-                  description = "The options under `caisson`, which caisson reads.";
+                  description = "The options under `caisson`, which caisson evaluates.";
                 };
                 config._caissonOptions = options.caisson;
               };
@@ -116,7 +116,7 @@
           # priority of `mkDefault`. A module of the configuration may
           # set others. A nixidy configuration nested in another
           # configuration takes the name it is declared under there,
-          # not the name it is published under. A caisson top is
+          # not the name it is published under. A top configuration is
           # declared under no name: the name it holds is the name of
           # the composition, and it keeps the defaults of nixidy.
           declaredUnderAName = name != null && (manifest.parent.parent.type or "lib") != "lib";
@@ -132,20 +132,25 @@
               };
           };
 
+          # `mkEnv` evaluates the modules without a class, so caisson
+          # checks the class that each module it hands `mkEnv` states,
+          # and each module those import.
           moduleList =
             (if declaredUnderAName then [ envModule ] else [ ])
             ++ frameworkModules
-            ++ moduleImports registry
-            ++ (if configModule == null then [ ] else [ configModule ])
+            ++ builtins.map (selection.classCheckedModule {
+              inherit context;
+              class = "nixidy";
+            }) (moduleImports registry ++ (if configModule == null then [ ] else [ configModule ]))
             ++ [ optionsModule ];
 
           # `mkEnv` returns the `config` of its evaluation, which
-          # checks the definitions of the modules on every read, and
+          # checks the definitions of the modules whenever it is forced, and
           # not the evaluation. `value` is what it returns for the
-          # modules of the configuration, and caisson reads the options
+          # modules of the configuration, and caisson takes the options
           # under `caisson` from what it returns with the check off
           # (`deferOptionCheckOf`). A misspelled option or a failed
-          # assertion fails `value` where it is read.
+          # assertion fails `value` where it is forced.
           #
           # nixidy evaluates the modules on a library built from the
           # library of the package set it is given (`pkgs.lib`), and
@@ -153,9 +158,9 @@
           # The call with the check off gives it the library of the
           # composition in a placeholder set (`pkgSetPlaceholderWithLib`),
           # and gives the modules the package set of the call as the
-          # special argument `pkgs`, so caisson reads the options of the
+          # special argument `pkgs`, so caisson evaluates the options of the
           # configuration without the package set, and a package set
-          # selection that fails fails `value` where it is read.
+          # selection that fails fails `value` where it is forced.
           deferred = selection.deferOptionCheckOf manifest (
             extra:
             if extra == [ ] then
@@ -173,10 +178,17 @@
           );
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
-          special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.nixidy.mkConfigurationWithEcosystemArgs";
-            attr = "extraSpecialArgs";
-          } { _class = "nixidy"; } args;
+          special =
+            selection.ecosystemSpecialArgsOf
+              {
+                context = "caisson.nixidy";
+                attr = "extraSpecialArgs";
+              }
+              {
+                inherit lib pkgs;
+                _class = "nixidy";
+              }
+              args;
           value = deferred.checked;
           mkEnv = extra: src.lib.mkEnv (mkEnvArgs extra);
           mkEnvArgs =
@@ -187,8 +199,17 @@
                 modules = moduleList ++ special.modules ++ extra;
                 # `mkEnv` evaluates the modules without a class, so
                 # `_class` among the special arguments gives the modules
-                # the class of the integration as `_class`.
-                extraSpecialArgs = special.value;
+                # the class of the integration as `_class`, and caisson
+                # checks the classes that the modules state
+                # (`classCheckedModule`). nixidy
+                # gives its modules `lib`, which it builds from the
+                # nixidy library and `libOverlay`, and `pkgs`, the set
+                # `mkEnv` is given, so caisson refuses those two names
+                # and does not pass them.
+                extraSpecialArgs = builtins.removeAttrs special.value [
+                  "lib"
+                  "pkgs"
+                ];
                 # The namespaces of the composed library that nixidy's
                 # library does not have.
                 libOverlay = _self: super: builtins.removeAttrs lib (builtins.attrNames super);
@@ -219,16 +240,16 @@
           inherit (deferred.unchecked) config;
           options.caisson = deferred.unchecked.config._caissonOptions;
           # The entry point returns no import graph of the modules, and
-          # reading one from `value` would read the package set.
+          # taking one from `value` would force the package set.
           graph = null;
           # nixidy checks the definitions and the assertions of the
           # configuration where a package of what `mkEnv` returns is
-          # read, so the checks of the configuration read one.
+          # forced, so the checks of the configuration force one.
           confirm = builtins.seq value.environmentPackage;
         };
 
       # A nixidy configuration is published as
-      # `nixidyEnvs.<system>.<name>`, which the nixidy CLI reads.
+      # `nixidyEnvs.<system>.<name>`, which the nixidy CLI evaluates.
       exportsTo = {
         value = manifest: manifest.value;
         upstream = {
@@ -269,25 +290,118 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "nixidy";
         class = "nixidy";
-        # A nixidy configuration that is a caisson top, as a tool reads it: the
+        # A nixidy configuration that is the top configuration, as a tool uses it: the
         # evaluation result, or the evaluation results by system where
         # the composition declares several systems.
         top = final.caisson.integrations.topValue;
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: a parent that declares it under
-        # `caisson.children.nixidy.<name>` finalizes it, and
-        # `mkTopConfiguration` finalizes it at a caisson top.
+        /**
+          Builds a nixidy configuration, an Argo CD environment written
+          as modules of the `nixidy` class.
+
+          The result is a configuration, called with `{ name, parent }`.
+          The configuration that declares it under
+          `caisson.children.nixidy.<name>` finalizes it, and
+          `mkTopConfiguration` finalizes it in a top configuration.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The configuration's module. When null, the configuration
+            registered under its name in `configs/nixidy`. A
+            configuration with nothing registered under its name is
+            refused. A top configuration whose `mkLib` call passes no `name` is
+            not refused when nothing is registered for the integration,
+            and has no config module. Pass `configModule = { };` for
+            none.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The nixidy flake, as a function of the dependencies passed
+            to `mkLib`, such as `dependencies: dependencies.nixidy`.
+            When null, it is resolved from the composition under the
+            name `nixidy`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection for the configuration: a function
+            that receives the package sets available where it is
+            declared, by package config name, each for the system the
+            configuration is evaluated for, and returns the set to run
+            on. When null, the selection of the nearest configuration
+            above applies, and the package set named `default` where
+            none above selects.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from `lib.caisson.modules.nixidy`, as a
+            function of the library that the configuration is evaluated
+            with. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.nixidy.<name> ]`. A module
+            missing from the default selection is not an error. It
+            removes nothing from `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The configuration's tags, in place of its default tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes nothing
+            from `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
             # The configuration's module. When absent, the configuration
             # registered under the configuration's name
-            # (`lib.caisson.configs.nixidy.<name>`), if any. Further
+            # (`lib.caisson.configs.nixidy.<name>`). A configuration
+            # with nothing registered under its name is refused. A
+            # top configuration whose `mkLib` call passes no `name` is not
+            # refused when nothing is registered for the integration,
+            # and has no config module. Pass `configModule = { };` for
+            # none. Further
             # modules of the class are selected with `moduleImports`,
             # from the registry.
             configModule ? null,
-            # The nixidy flake; resolved from the composition's
-            # declarations when absent.
+            # The nixidy flake: a function of the dependencies passed
+            # to mkLib that returns it, `dependencies:
+            # dependencies.nixidy`. When absent, resolved from the
+            # composition's declarations.
             ecosystemSrc ? null,
             # The package set the configuration runs on: a function
             # that receives the package sets available where it is
@@ -303,12 +417,99 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the nixidy class, matched by registry key: a function of
+            # the configuration's lib,
+            # `lib: [ lib.caisson.modules.nixidy.<name> ]`. Naming a
+            # module the default does not hold is not an error. It does
+            # not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `extraSpecialArgs` are the special arguments nixidy hands
-        # the modules.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.nixidy.mkConfiguration)
+          with `ecosystemArgs`, which is merged over the `mkEnv`
+          arguments last. Its `extraSpecialArgs`, the special
+          arguments that nixidy hands the modules, join the special
+          argument that caisson supplies, `_class`. They may not name
+          `_class`, `lib`, or `pkgs`. nixidy gives the modules `lib`,
+          its library with the composed library's namespaces added, and
+          `pkgs`, the package set of the `mkEnv` call, which
+          `ecosystemArgs.pkgs` replaces.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The `mkEnv` arguments, merged over the call that caisson
+            composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -316,6 +517,10 @@
             defaultPkgs ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
@@ -323,7 +528,15 @@
     in
     {
       caisson = (prev.caisson or { }) // {
-        nixidy = ((prev.caisson or { }).nixidy or { }) // integration.namespace;
+        nixidy =
+          let
+            prevNs = (prev.caisson or { }).nixidy or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 

@@ -3,7 +3,7 @@
 # A NixOS module that imports the NixOS module of disko, for a NixOS
 # configuration that writes its disk layout itself, as `disko.devices`,
 # the way disko's NixOS form has it. The system and its layout are then
-# a single NixOS configuration, and disko's tools read it as they read any NixOS
+# a single NixOS configuration, and disko's tools evaluate it as they evaluate any NixOS
 # configuration that imports disko's module: disko's command finds
 # `config.disko.devices` and the scripts under `system.build`,
 # `disko-install` replaces the disks with `extendModules`, and disko's
@@ -13,7 +13,7 @@
 # `caisson/disko` in a flake that lists caisson in `projects`.
 #
 # The disko source is the source the composition declares or pins under
-# the name `disko`, read from the library of the NixOS configuration.
+# the name `disko`, taken from the library of the NixOS configuration.
 { ... }:
 { lib, ... }:
 let

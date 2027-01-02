@@ -4,11 +4,13 @@
 # top-level directory of a git working tree and in a directory below
 # it, clean and dirty; `pins.npins` fetching each pin under the store
 # name npins' generated default.nix gives it, and replacing a pin with
-# the local path in NPINS_OVERRIDE_<name> as that default.nix does; and
+# the local path in NPINS_OVERRIDE_<name> as that default.nix does; the
+# warning of `callConsumerFlake` for an override that names no input of
+# the flake; and
 # `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
 # set for the current system, called by an expression with `system` or
 # `localSystem` and by a command that evaluates a file; and the
-# source-info names of the `self` of a flake-parts caisson top against
+# source-info names of the `self` of a flake-parts top configuration against
 # those Nix gives a git flake, clean and dirty, and a path flake; the
 # root of a flake that passes its `self` to `roots.flake`; the refusal
 # of the default.nix of caisson for a lock it cannot resolve; and
@@ -113,6 +115,14 @@ refuses "roots.git of a directory git does not track is refused" \
   "($gitRoot (/. + \"$repo/untracked\")).outPath" \
   "which is in the git"
 
+# The `path` of a root from `roots.flake` or `roots.mkRoot` reads
+# nothing else: not `self`, and not the `outPath` of the info.
+holds "the path of roots.flake and roots.mkRoot reads nothing else" \
+  "(lib.caisson.roots.flake { self = throw \"self read\"; } (/. + \"$repo/untracked\")).path
+     == /. + \"$repo/untracked\"
+   && (lib.caisson.roots.mkRoot { outPath = throw \"outPath read\"; } (/. + \"$repo/untracked\")).path
+     == /. + \"$repo/untracked\""
+
 # A flake in a git working tree whose output `received` is the set its
 # `outputs` receives, `self` included. `roots.flake` of that set is the
 # root that `roots.mkRoot` builds from the fields of `self`, with
@@ -143,7 +153,7 @@ NIX_CONFIG="extra-experimental-features = flakes" holds \
   "roots.flake of the inputs of a dirty git flake is dirty" \
   "($rootOfInputs) (root: root.dirty && root.dirtyRev != null && root.rev == null)"
 
-# A flake-parts caisson top that passes its `self` to `roots.flake` in
+# A flake-parts top configuration that passes its `self` to `roots.flake` in
 # place of its `inputs`, so its outputs come from a `mkLib` call whose
 # root is `roots.flake self ./.`. Its library evaluates, since `mkLib`
 # reads the root's `path` alone while it computes the outputs, and
@@ -165,6 +175,7 @@ cat > "$selfAsInputs/flake.nix" <<EOF
           flake-parts = /. + "$FLAKE_PARTS";
         };
         root = base.caisson.roots.flake self ./.;
+        projects = _dependencies: { };
         name = "probe";
         systems = [ "x86_64-linux" ];
         modules = _: base.caisson-core.libManifest.modules;
@@ -189,7 +200,7 @@ NIX_CONFIG="extra-experimental-features = flakes" holds \
 NIX_CONFIG="extra-experimental-features = flakes" refuses \
   "the root of a flake that passes its self to roots.flake refuses its outPath and names inputs.self" \
   "$selfAsInputsLib.caisson.root.outPath" \
-  "reads the revision from \`inputs.self\`, but got"
+  "takes the revision from \`inputs.self\`, but got"
 
 # npins pins of a file, a PyPI package, a tarball and the git
 # repository, as npins writes them.
@@ -296,6 +307,26 @@ else
   failures=$((failures + 1))
 fi
 
+# A name in `overrides` that the flake does not declare is ignored with
+# a warning, as Nix warns of an `--override-input` that matches no
+# input. The warning is a trace, which a nix-unit test cannot match.
+strictInputs="$(cd "$(dirname "$0")/../unit/fixtures/strict-inputs" && pwd)"
+holds "callConsumerFlake ignores an override that names no input of the flake" \
+  "(lib.caisson.callConsumerFlake {
+     path = /. + \"$strictInputs\";
+     pool.nixpkgs.text = \"nixpkgs\";
+     overrides.extra = 1;
+   }).value == \"nixpkgs\""
+
+name="callConsumerFlake warns of an override that names no input of the flake"
+if grep -qF -- 'warning: callConsumerFlake: `overrides` of' "$work/stderr" \
+  && grep -qF -- 'has `extra`, which the flake does not declare as an input' "$work/stderr"; then
+  printf 'ok   %s\n' "$name"
+else
+  printf 'FAIL %s: the trace does not name the override\n%s\n\n' "$name" "$(cat "$work/stderr")"
+  failures=$((failures + 1))
+fi
+
 cd "$work"
 NPINS_OVERRIDE_local_repo_v2=local holds \
   "npins reads a relative NPINS_OVERRIDE_<name> from the directory in PWD" \
@@ -315,7 +346,7 @@ holds "roots.git below the top-level directory of a dirty working tree is marked
      && r.revCount == null && r.submodules == false
      && builtins.readFile (r.outPath + \"/file\") == \"two\n\""
 
-# A flakeless caisson top whose root is `roots.git` of its working
+# A flakeless top configuration whose root is `roots.git` of its working
 # tree and whose pins are in that tree, as the default.nix of caisson
 # reads them (`pins.flake-compat ./.`, a flake.lock beside it whose
 # input is a relative path, located and not fetched), and as a project
@@ -354,7 +385,7 @@ NPINS_OVERRIDE_local_repo_v2="$work/local" holds \
      !(pin ? dir) && !pin.workingTreeNamed
      && pin.files == { refs = \"npins/sources.json\"; revisions = \"npins/sources.json\"; }"
 
-# A flakeless caisson top whose root is `roots.git` of its working
+# A flakeless top configuration whose root is `roots.git` of its working
 # tree, with the nix-unit configurations `t` and `u` registered from
 # that tree. The record of `t` names its files at the same positions
 # in the root's store copy. The file of the tests of `u` is not
@@ -517,7 +548,7 @@ holds "mkTopPkgSet gives the set of another system when the current system has n
 
 refuses "mkTopPkgSet refuses the current system when it has no set" \
   "$elsewhere (top { }).marker" \
-  "lib.caisson.nixpkgs.mkTopPkgSet: the package config \`elsewhere\` has no set for"
+  "caisson.nixpkgs: the package config \`elsewhere\` has no set for"
 
 holds "mkTopPkgSet gives the set of the system of a localSystem" \
   "$elsewhere (top { localSystem = other; }).marker == other
@@ -525,7 +556,7 @@ holds "mkTopPkgSet gives the set of the system of a localSystem" \
 
 refuses "mkTopPkgSet refuses system and localSystem together" \
   "$elsewhere (top { system = other; localSystem = other; }).marker" \
-  "lib.caisson.nixpkgs.mkTopPkgSet: \`system\` and \`localSystem\` name the same platform"
+  "caisson.nixpkgs: \`system\` and \`localSystem\` name the same platform"
 
 # The same package config as the `default.nix` of a directory, read by
 # a command that evaluates a file. The command calls the functor with
@@ -551,14 +582,14 @@ name="a command calls mkTopPkgSet for the current system"
 if out="$(nix eval "${flags[@]}" --raw --file "$work/top" marker 2>&1)"; then
   printf 'FAIL %s: evaluated without an error:\n%s\n\n' "$name" "$out"
   failures=$((failures + 1))
-elif grep -qF -- "lib.caisson.nixpkgs.mkTopPkgSet: the package config \`elsewhere\` has no set for" <<< "$out"; then
+elif grep -qF -- "caisson.nixpkgs: the package config \`elsewhere\` has no set for" <<< "$out"; then
   printf 'ok   %s\n' "$name"
 else
   printf 'FAIL %s: the error does not name the missing set\n%s\n\n' "$name" "$out"
   failures=$((failures + 1))
 fi
 
-# The `self` of a flake-parts caisson top whose root is `roots.flake`
+# The `self` of a flake-parts top configuration whose root is `roots.flake`
 # of inputs that hold the `self` Nix gives a flake: its source
 # information has the
 # names of the source information Nix gives that flake, for a clean
@@ -593,18 +624,18 @@ selfNamesMatch="flakeRef: let
   in top.names == builtins.attrNames nixSelf.sourceInfo"
 
 NIX_CONFIG="extra-experimental-features = flakes" holds \
-  "the self of a flake-parts caisson top has the source-info names Nix gives a clean git flake" \
+  "the self of a flake-parts top configuration has the source-info names Nix gives a clean git flake" \
   "($selfNamesMatch) \"git+file://$selfFlake\""
 
 NIX_CONFIG="extra-experimental-features = flakes" holds \
-  "the self of a flake-parts caisson top has the source-info names Nix gives a path flake" \
+  "the self of a flake-parts top configuration has the source-info names Nix gives a path flake" \
   "($selfNamesMatch) \"path:$selfFlake\""
 
 printf 'x\n' > "$selfFlake/other"
 git -C "$selfFlake" add other
 
 NIX_CONFIG="extra-experimental-features = flakes" holds \
-  "the self of a flake-parts caisson top has the source-info names Nix gives a dirty git flake" \
+  "the self of a flake-parts top configuration has the source-info names Nix gives a dirty git flake" \
   "($selfNamesMatch) \"git+file://$selfFlake\""
 
 # A copy of the default.nix of caisson beside a lock whose input

@@ -26,7 +26,7 @@
 # switch puts the profile of `alice` back after it is changed by hand,
 # and that a boot puts the profiles of the system and of `carol` back.
 #
-# The user `frank` has a home-manager configuration that is a caisson top.
+# The user `frank` has a home-manager configuration that is a top configuration.
 # The home-manager configuration declares an nvf and a nixvim
 # configuration, which `home-manager switch` would activate.
 # The test runs its activation package as `frank` in v1, v2 and v1
@@ -34,7 +34,7 @@
 # activating v1 again puts the nvf profile back after it is changed by
 # hand.
 #
-# The user `bob` has a hjem configuration that is a caisson top. It
+# The user `bob` has a hjem configuration that is a top configuration. It
 # declares the nvf configuration `standalone-editor`, and it is applied
 # with `hjem standalone switch`, as on a computer that caisson does not
 # manage. The test applies v1, which activates nothing until the
@@ -169,7 +169,7 @@ let
     };
 
   # The home-manager configuration of `frank` in a version, a
-  # home-manager configuration that is a caisson top, which `home-manager
+  # home-manager configuration that is a top configuration, which `home-manager
   # switch` activates: the activation package of the home-manager
   # configuration. It holds the nvf configuration `home-editor` and the
   # nixvim configuration `vim-editor`, and the Neovims of v2 have `vim`.
@@ -519,7 +519,7 @@ pkgs.testers.runNixOSTest {
       holds("${bobProfile}", "v2")
       has_file("bob", "v2")
 
-      # The home-manager configuration of `frank` is a caisson top, activated as
+      # The home-manager configuration of `frank` is a top configuration, activated as
       # `home-manager switch` activates it, by its activation package, as
       # `frank`: v1, v2 and v1 again. The profiles of the nvf and the
       # nixvim configurations nested in the home-manager configuration

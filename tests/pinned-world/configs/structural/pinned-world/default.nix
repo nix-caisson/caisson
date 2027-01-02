@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 #
-# The caisson top of the registered world of the pinned-world suite.
+# The top configuration of the registered world of the pinned-world suite.
 # The composition of that world is named `pinned-world`, so
 # `structural.mkTopConfiguration { }` evaluates this file. The file
 # declares a configuration named `registered` in the integrations below, such

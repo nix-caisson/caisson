@@ -3,17 +3,21 @@
 # What an integration is written from: the functions every integration
 # overlay shares, under `lib.caisson.integrations`. Each integration
 # imports this overlay by key, so composing any of them composes
-# this, and reads the functions through `final`. `mkIntegration` and
+# this, and takes the functions through `final`. `mkIntegration` and
 # `mkAltIntegration` generate an integration from its declaration
 # (design section 8) out of these pieces.
 #
 #   mkEvaluation         a helper that composes an evaluator call from
 #                        `compose` and `evaluate`. No integration uses
 #                        it. Every integration's entry points take
-#                        exactly the caisson-shaped arguments
-#                        (configModule, moduleImports,
-#                        extraModuleImports, defaultPkgs, ecosystemSrc,
-#                        and the few of its ecosystem) and compose the
+#                        caisson-shaped arguments, drawn from
+#                        configModule, moduleImports,
+#                        extraModuleImports, excludedDefaultModuleImports,
+#                        tags, extraTags, excludedDefaultTags,
+#                        defaultPkgs, and ecosystemSrc as the
+#                        integration needs them, plus the few of its
+#                        ecosystem (a package config takes no tags),
+#                        and compose the
 #                        evaluator's call from them. Nothing else is forwarded: an
 #                        evaluator argument handed in directly would be
 #                        silently overwritten, silently dropped, or
@@ -40,7 +44,7 @@
 #                        with `? null`; the composition supplies the
 #                        value of an omitted argument, so the pattern
 #                        binds `@args` and hands the call on as it came.
-#                        `builtins.functionArgs` reads the signature
+#                        `builtins.functionArgs` returns the signature
 #                        back as data.
 #   resolveEcosystemSrc  the layered ecosystem-source resolution:
 #                        caisson-core's `resolve` (the explicit
@@ -49,15 +53,15 @@
 #                        call returns, then the pinned
 #                        source with exactly the declared name), with
 #                        the miss interpreted here, where the
-#                        integration knows what to say; the resolver
+#                        integration has the context for the message; the resolver
 #                        itself never formats a message, because a miss
 #                        is the plain value null. The declarations and
-#                        dependencies are read from the manifest the
+#                        dependencies are taken from the manifest the
 #                        caller passes: a configuration passes its own
 #                        manifest, which records the dependencies the
 #                        configurations it is declared inside add, and
 #                        what is declared on the lib itself (its
-#                        package configs and library entries) reads
+#                        package configs and library entries) uses
 #                        the manifest of the lib, the default. A
 #                        manifest-less composition resolves only the
 #                        explicit argument.
@@ -98,7 +102,7 @@
 #   activation.nix            the activation of home configurations and
 #                             their profiles
 #   checks.nix                the checks of a configuration and of a
-#                             caisson top, and the check record
+#                             top configuration, and the check record
 #   dependency-record.nix     the dependency record of a configuration
 #   display.nix               how messages and the record write files,
 #                             positions, paths, and code
@@ -110,7 +114,7 @@
 #   pkg-sets.nix              the package sets of a configuration and
 #                             the package set placeholder
 #   publication.nix           what a configuration exports and what a
-#                             caisson top publishes
+#                             top configuration publishes
 #   record.nix                the declaration events, additions, and
 #                             namespaces of a configuration
 #   refusals.nix              refusal modules and the deferred option
@@ -126,17 +130,17 @@
 # alone. ecosystem-sources.nix and the nixpkgs-lib entry import it
 # directly, so the nixpkgs-lib entry can apply it before a library
 # exists. `h` is the attribute set of the functions
-# of every file, and a file reads every function it uses from `h`,
+# of every file, and a file takes every function it uses from `h`,
 # including the functions of the same file. The names of the set a file
 # returns do not depend on `h`, so `h` can be built from the files that
-# read it.
+# take it.
 { closure-lib, mkLibOverlay, ... }:
 {
 
   # These functions use `builtins`, the list, attribute set, string and
   # function helpers of caisson-core (`caisson-core.lists` and its
   # neighbours), and functions of the library of nixpkgs that they
-  # read from the composed library, such as `splitString`, `hasPrefix`,
+  # take from the composed library, such as `splitString`, `hasPrefix`,
   # and `escapeShellArg`. So this overlay imports the library of
   # nixpkgs by the key `nixpkgs-lib`, and a library that holds it needs
   # a source for that library, the `nixpkgs-lib` of its dependencies.
@@ -174,19 +178,13 @@
 
     in
     {
-      # The option types the core module of caisson declares its
-      # options with (modules/generic/caisson/types.nix), built on the
-      # library of nixpkgs in this library. caisson-core is written on
-      # builtins alone, and an option type is built on the library of
-      # nixpkgs, so caisson adds the types to the namespace of
-      # caisson-core here, beside the manifests they type.
-      caisson-core = (prev.caisson-core or { }) // {
-        types =
-          ((prev.caisson-core or { }).types or { })
-          // import ../../modules/generic/caisson/types.nix { lib = final; };
-      };
-
       caisson = (prev.caisson or { }) // {
+        # The option types that caisson's core module declares its
+        # options with (modules/generic/caisson/types.nix), built on the
+        # nixpkgs library that this library holds.
+        types =
+          ((prev.caisson or { }).types or { })
+          // import ../../modules/generic/caisson/types.nix { lib = final; };
         integrations = ((prev.caisson or { }).integrations or { }) // {
           inherit (h)
             checkCategoryRecordOf
@@ -207,6 +205,7 @@
             modulesOverPkgSetPlaceholder
             moduleOverPkgSetPlaceholder
             isCaissonTop
+            configurationTextOf
             uncheckedModule
             refusalModule
             refusalModuleRaising
@@ -279,6 +278,7 @@
             inlineModuleFile
             showDefinitionFile
             caissonModule
+            classCheckedModule
             mkModuleConfiguration
             moduleImportsOf
             named
@@ -289,7 +289,61 @@
             pkgSetOf
             pkgSetsForSystem
             ;
+          /**
+            The entries named `core` in a class registry, which form the
+            class's framework module. Each integration applies them
+            to each evaluation of its class. See
+            [Core and default](../concepts/module-classes.md#core-and-default).
+
+            `coreModules` takes a class registry,
+            `lib.caisson.modules.<class>`, and returns each entry named
+            `core`: `core` and the `<project>/core` entry of each listed
+            project. These are the keys that
+            [`namedKeys`](lib-caisson.md#lib.caisson.namedKeys) gives over
+            the manifest of the library that the function is taken from.
+            An entry that a listed project re-exports, such as
+            `<project>/<other>/core`, is not among them. `coreModules` is
+            [`select "core"`](lib-caisson-integrations.md#lib.caisson.integrations.select).
+
+            # Inputs
+
+            `registry`
+
+            : A class registry, such as `lib.caisson.modules.nixos`.
+
+            # Type
+
+            ```
+            coreModules :: AttrSet -> [Module]
+            ```
+          */
           coreModules = h.select "core";
+          /**
+            The entries named `default` in a class registry, which form
+            the class's default selection. An evaluation gets the
+            default selection when it passes no `moduleImports`. See
+            [Core and default](../concepts/module-classes.md#core-and-default).
+
+            `defaultModuleImports` takes a class registry,
+            `lib.caisson.modules.<class>`, and returns each entry named
+            `default`: `default` and the `<project>/default` entry of each
+            listed project, the keys that
+            [`namedKeys`](lib-caisson.md#lib.caisson.namedKeys) gives. It
+            is
+            [`select "default"`](lib-caisson-integrations.md#lib.caisson.integrations.select).
+
+            # Inputs
+
+            `registry`
+
+            : A class registry, such as `lib.caisson.modules.nixos`.
+
+            # Type
+
+            ```
+            defaultModuleImports :: AttrSet -> [Module]
+            ```
+          */
           defaultModuleImports = h.select "default";
         };
       };

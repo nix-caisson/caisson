@@ -16,13 +16,16 @@
 #   touched   the names the step gave: the arguments of a
 #             `callPackage` or an `override`, null for a step that
 #             takes a function
-#   position  the file and line number of the argument set the caller
-#             wrote, null where there is none
+#   position  the file and line number of the attribute of the
+#             argument set whose name sorts first, null for an empty
+#             set
 #
 # The record of the `callPackage` at the bottom also holds `file`, the
 # file of the package function where it is a path, `resolved`, the
-# arguments the function takes that came from the scope, and `set`,
-# the package set the call resolved from.
+# arguments the function takes that came from the call's scope,
+# and `set`, the package set the call was made in. A call in a scope
+# of the set, such as `python3Packages`, took `resolved` from that
+# scope.
 #
 # The trace is attributes beside the derivation, so every derivation
 # keeps its `drvPath`. Each attribute is lazy, and a set that is not
@@ -119,8 +122,8 @@ let
   callPackageWith =
     autoArgs: fn: args:
     let
-      function = if builtins.isFunction fn then fn else import fn;
-      wanted = builtins.attrNames (builtins.functionArgs function);
+      function = if lib.isFunction fn then fn else import fn;
+      wanted = builtins.attrNames (lib.functionArgs function);
     in
     traced (lib.callPackageWith autoArgs fn args) {
       step = "callPackage";

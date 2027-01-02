@@ -86,11 +86,11 @@
 # listed in `usersDeclaredElsewhere`, which has no entry in
 # `users.users`, the module builds `/etc/profiles/per-user/<user>` from
 # `home.path` as NixOS builds it from `users.users.<user>.packages`.
-# The module reads the path of the profile and what it holds from the
+# The module takes the path of the profile and what it holds from the
 # profile adapter of the home-manager configuration
 # (`activation.profileAdapter` of the home-manager integration).
 #
-# The module reads the home-manager configurations from the result of
+# The module takes the home-manager configurations from the result of
 # the full evaluation of the NixOS configuration. The childless
 # evaluation leaves out the child configurations of the NixOS
 # configuration, so there the module defines nothing.
@@ -105,10 +105,10 @@
 # configuration activates the home-manager configurations nested in it
 # the same way: system-manager declares `users.users` and runs the
 # units, and starts those wanted by `multi-user.target` with
-# `system-manager.target`. The module reads
+# `system-manager.target`. The module uses
 # `config.caisson.exports.configurations`, which the core module
 # declares; it imports the core module of the configuration's class,
-# read from its manifest.
+# taken from its manifest.
 { closure-lib, ... }:
 {
   config,
@@ -179,10 +179,10 @@ let
     # messages.
     name = entry.manifest.name;
     # The user, from the outputs of the home-manager configuration.
-    # Reading the evaluated options of the home-manager configuration
-    # checks its assertions, and home-manager's assertions read
+    # Forcing the evaluated options of the home-manager configuration
+    # checks its assertions, and home-manager's assertions use
     # `home.homeDirectory`, which a home-manager configuration whose
-    # user has no account may leave unset. The output is read without
+    # user has no account may leave unset. The output is taken without
     # that check, so the assertion of this module names the
     # home-manager configuration first.
     inherit (entry.manifest.outputs) username;
@@ -212,6 +212,10 @@ let
 
   # The name of the integration of this configuration, for messages.
   integrationName = if onSystemManager then "system-manager" else "NixOS";
+
+  # The name of this module with that integration, which opens each
+  # refusal.
+  context = "caisson's `home-manager-activation` ${integrationName} module";
 
   # The home-manager configurations whose packages this NixOS
   # configuration installs (`caisson.useUserPackages`).
@@ -246,16 +250,16 @@ let
   elsewhere = config.caisson.home-manager.activation.usersDeclaredElsewhere;
   isElsewhere = homeManagerConfiguration: builtins.elem homeManagerConfiguration.username elsewhere;
 
-  # The home-manager configurations whose user has no account the
-  # NixOS configuration knows of: not in `users.users`, and not listed as declared
+  # The home-manager configurations whose user has no account in the
+  # NixOS configuration: not in `users.users`, and not listed as declared
   # elsewhere. The module refuses these.
   withoutAccount = builtins.filter (
     homeManagerConfiguration:
     !(isDeclared homeManagerConfiguration) && !(isElsewhere homeManagerConfiguration)
   ) homeManagerConfigurations;
 
-  # True when every home-manager configuration has an account the
-  # NixOS configuration knows of. The definitions below that read the
+  # True when every home-manager configuration has an account in the
+  # NixOS configuration. The definitions below that use the
   # evaluated options of a home-manager configuration are made only
   # then. Reading those options checks the assertions of the
   # home-manager configuration, and a home-manager configuration whose
@@ -436,26 +440,58 @@ in
     default = [ ];
     example = [ "alice" ];
     description = ''
-      The users that have an account on the computers that run this
-      configuration although `users.users` does not declare it.
+      This option lists the users whose account something other than
+      `users.users` provides, such as systemd-homed. A NixOS
+      configuration activates a listed user's home-manager configuration
+      without an account in `users.users`.
+
+      A NixOS or system-manager configuration declares the option when
+      it imports `caisson/home-manager-activation`, which the `nixos`
+      and `systemManager` modules `caisson/default` import.
 
       A NixOS configuration activates the home-manager configurations
-      nested in the NixOS configuration. It expects the account of the user of each
-      home-manager configuration in `users.users`, and it refuses a
-      home-manager configuration whose user has no account there,
-      because such a home-manager configuration is usually a mistake:
-      a misspelled user name, or a home-manager configuration nested
-      in the wrong NixOS configuration.
+      nested in it under `caisson.children.home-manager`. It expects the
+      user of each home-manager configuration to have an account in
+      `users.users`, and it refuses a home-manager configuration whose
+      user has no account there. Such a home-manager configuration is
+      usually a mistake: a misspelled user name, or a home-manager
+      configuration nested in the wrong NixOS configuration.
 
       An account that systemd-homed manages is not in `users.users`.
-      systemd-homed keeps the record of the account, and the NixOS
-      configuration must not declare it a second time. List the user here. The
-      home-manager configuration of a listed user is not refused. It
-      is activated by a user unit that runs when the user logs in,
-      which is when systemd-homed mounts the home directory.
+      systemd-homed keeps the account record, and the NixOS
+      configuration must not declare it a second time. List the user
+      here:
 
-      A user that is listed here and also declared in `users.users`
-      is refused, because the two statements contradict each other.
+      ```nix
+      { lib, ... }:
+      {
+        services.homed.enable = true;
+
+        caisson.home-manager.activation.usersDeclaredElsewhere = [ "alice" ];
+
+        caisson.children.home-manager = {
+          alice = lib.caisson.home-manager.mkConfiguration {
+            configModule = {
+              home.homeDirectory = "/home/alice";
+              home.stateVersion = "25.11";
+            };
+          };
+        };
+      }
+      ```
+
+      A home-manager configuration whose user is listed is not refused.
+      It is activated by a user unit that runs when the user logs in,
+      which is when systemd-homed mounts the home directory. The
+      home-manager configuration sets its home directory itself, because
+      the NixOS configuration has no account to take it from.
+
+      A user that is listed here and also declared in `users.users` is
+      refused, because the statements contradict each other.
+
+      See
+      [`modules.generic."caisson/home-manager-activation"`](./lib.md#modulesgenericcaissonhome-manager-activation)
+      for the units.
     '';
   };
 
@@ -470,7 +506,7 @@ in
           {
             assertion = withoutAccount == [ ];
             message = ''
-              caisson: this ${integrationName} configuration has a home-manager configuration whose user has no account in `users.users`.
+              ${context}: this ${integrationName} configuration has a home-manager configuration whose user has no account in `users.users`.
               ${lib.concatMapStringsSep "\n" (
                 homeManagerConfiguration:
                 "  the home-manager configuration `${homeManagerConfiguration.name}` is for the user `${homeManagerConfiguration.username}`"
@@ -482,14 +518,14 @@ in
           {
             assertion = inBoth == [ ];
             message = ''
-              caisson: `caisson.home-manager.activation.usersDeclaredElsewhere` lists a user that `users.users` also declares: ${lib.concatStringsSep ", " inBoth}.
+              ${context}: `caisson.home-manager.activation.usersDeclaredElsewhere` lists a user that `users.users` also declares: ${lib.concatStringsSep ", " inBoth}.
               Remove the user from one of the two.
             '';
           }
           {
             assertion = !onSystemManager || !accountsKnown || installedHere == [ ];
             message = ''
-              caisson: this system-manager configuration has a home-manager configuration that sets `caisson.useUserPackages`.
+              ${context}: this system-manager configuration has a home-manager configuration that sets `caisson.useUserPackages`.
               ${lib.concatMapStringsSep "\n" (
                 homeManagerConfiguration:
                 "  the home-manager configuration `${homeManagerConfiguration.name}` for the user `${homeManagerConfiguration.username}`"
@@ -500,7 +536,7 @@ in
           {
             assertion = repeated == [ ];
             message = ''
-              caisson: this ${integrationName} configuration activates more than one home-manager configuration for the same user.
+              ${context}: this ${integrationName} configuration activates more than one home-manager configuration for the same user.
               ${lib.concatMapStringsSep "\n" (
                 username:
                 "  ${username}: ${

@@ -32,15 +32,15 @@
 # the hjem configuration and the user, a hjem configuration whose user
 # has no enabled account in `users.users` of the NixOS configuration.
 #
-# The module activates the hjem configurations that this NixOS
-# configuration exports. When a second NixOS configuration is nested
-# in this NixOS configuration, the hjem configurations nested in the
-# second NixOS configuration are left out. Hjem configurations evaluated
-# for another system are left out too. caisson's `default` NixOS module imports this module.
+# The module activates the hjem configurations that this
+# configuration exports. When a NixOS, nix-darwin, or system-manager
+# configuration is nested in this configuration, the hjem
+# configurations nested in that inner configuration are left out. Hjem
+# configurations evaluated for another system are left out too. caisson's `default` NixOS module imports this module.
 # A NixOS configuration that passes `moduleImports` activates its hjem
 # configurations only if it lists it.
 #
-# The module reads the hjem configurations from the result of the full
+# The module takes the hjem configurations from the result of the full
 # evaluation of the NixOS configuration; in the childless evaluation,
 # and in a configuration without systemd options, it defines nothing.
 #
@@ -50,10 +50,10 @@
 # same way, with the units written for each user rather than as
 # templates (`perUser` below). system-manager has no
 # `system.extraDependencies`, so there the module keeps no extra
-# dependencies in the system. The module reads
+# dependencies in the system. The module uses
 # `config.caisson.exports.configurations`, which the core module
 # declares; it imports the core module of the configuration's class,
-# read from its manifest.
+# taken from its manifest.
 { closure-lib, ... }:
 {
   config,
@@ -227,6 +227,11 @@ let
   # configuration, which each distribution writes differently.
   onSystemManager = (lib.caisson-core.evalManifest.type or null) == "system-manager";
 
+  # The class of the configuration, as the refusals name it, and the
+  # name of this module with that class, which opens each refusal.
+  integrationName = if onSystemManager then "system-manager" else "NixOS";
+  context = "caisson's `hjem-activation` ${integrationName} module";
+
   # The units `hjem.target` requires for a user.
   unitsOf =
     user:
@@ -246,7 +251,7 @@ let
     builtins.filter (name: lib.lists.count (other: other == name) names > 1) names
   );
 
-  # The accounts this configuration declares, read from the result of
+  # The accounts this configuration declares, taken from the result of
   # its childless evaluation: this module adds the packages of each
   # user to `users.users`, so the full evaluation result has an entry
   # for every user it activates.
@@ -270,15 +275,11 @@ in
       assertions = [
         {
           assertion = repeated == [ ];
-          message = "caisson: this ${
-            if onSystemManager then "system-manager" else "NixOS"
-          } configuration activates more than one hjem configuration for ${lib.concatStringsSep ", " repeated}.";
+          message = "${context}: this ${integrationName} configuration activates more than one hjem configuration for ${lib.concatStringsSep ", " repeated}.";
         }
         {
           assertion = withoutAccount == [ ];
-          message = "caisson: this ${
-            if onSystemManager then "system-manager" else "NixOS"
-          } configuration has no enabled account in `users.users` for the user of ${
+          message = "${context}: this ${integrationName} configuration has no enabled account in `users.users` for the user of ${
             lib.concatMapStringsSep ", " (
               user: "the hjem configuration `${user.name}`, `${user.user}`"
             ) withoutAccount

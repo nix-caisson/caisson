@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 #
-# A home-manager module that declares `caisson.drift.warn`, with which a
+# A home-manager module that imports the `generic` registry entry
+# `drift-warning`, which declares `caisson.drift.warn`, with which a
 # home-manager configuration turns off its drift check. The home-manager
 # configuration is nested in a configuration that has an activation,
 # such as a NixOS, nix-darwin, or system-manager configuration.
@@ -35,40 +36,14 @@
 #
 # The check is `lib.caisson.integrations.driftCheckOf`. A home-manager
 # configuration with no configuration with an activation above it, or
-# one the caisson top does not publish, such as a home-manager
-# configuration nested in a NixOS configuration that is the caisson top,
+# one the top configuration does not publish, such as a home-manager
+# configuration nested in a NixOS configuration that is the top configuration,
 # has nothing to check, and its standalone activation is its activation
 # (`lib.caisson.integrations.activatedApartOf`).
 #
 # caisson's `default` home-manager module imports this module.
+{ closure-lib, ... }:
 { ... }:
-{ lib, ... }:
 {
-  options.caisson.drift.warn = lib.mkOption {
-    type = lib.types.bool;
-    default = true;
-    description = ''
-      Whether the standalone activation of this home-manager
-      configuration, which `home-manager switch` runs, prints a warning
-      when the home-manager configuration was built for a version of a
-      configuration above it that differs from the version that is
-      applied. The activation that the configuration above runs when it
-      is activated itself checks nothing.
-
-      Each configuration above, such as a NixOS configuration, records
-      what it applied in a marker file. The standalone activation of
-      this home-manager configuration compares each marker with that
-      configuration as it is in the source this home-manager
-      configuration was built from. The comparison leaves out the
-      configurations nested in the configuration above, so a change to
-      a home-manager configuration does not cause a warning.
-
-      A home-manager configuration that sets `caisson.useUserPackages`
-      has its packages installed by the NixOS configuration. The marker
-      of the NixOS configuration also records the digest of the
-      `home.path` it installed, and the standalone activation of the
-      home-manager configuration warns when the `home.path` of the
-      home-manager configuration differs from it.
-    '';
-  };
+  imports = [ closure-lib.caisson.modules.generic.drift-warning ];
 }

@@ -9,10 +9,11 @@
 # hjem, nvf, nixvim, and nemacs configurations nested in that
 # nix-darwin configuration:
 #
-# - `./caisson/forChildren.nix` gives each home-manager configuration
-#   the home-manager module `darwin-parent`, and each hjem
-#   configuration the hjem module `darwin-parent`. Both set the options
-#   that come from the nix-darwin configuration.
+# - `./caisson/forDirectChildren.nix` gives each home-manager
+#   configuration declared in the nix-darwin configuration the
+#   home-manager module `darwin-parent`, and each hjem configuration
+#   declared in it the hjem module `darwin-parent`. Both set the
+#   options that come from the nix-darwin configuration.
 # - The registered module `home-manager-activation` activates the
 #   home-manager configurations when the nix-darwin configuration is
 #   activated.
@@ -30,7 +31,7 @@
 # when it was built for a different version of the nix-darwin
 # configuration.
 #
-# The parts read options of caisson's core module. The core module
+# The parts use options of caisson's core module. The core module
 # leaves its options out when the library of the configuration is not a
 # caisson composition, so the parts are left out in the same case.
 { closure-lib, mkModule, ... }:

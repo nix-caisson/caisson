@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# The caisson top of the project, as a reader that is not a flake
+# The top configuration of the project, as a reader that is not a flake
 # reads it: a value carrying the manifest under `caisson.manifest`,
 # which exports the lib overlay `default` and the module `service`.
 {

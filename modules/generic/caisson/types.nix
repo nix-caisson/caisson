@@ -2,15 +2,15 @@
 #
 # The option types the core module declares its options with. The
 # core module imports this file, and the integrations overlay
-# publishes it as `lib.caisson-core.types`.
+# publishes it as `lib.caisson.types`.
 { lib }:
 let
   # Whether `v` is a library overlay: an attribute set whose `overlay`
   # is a function and whose `imports` is a list of library overlays.
-  # The check reads each key once, the first time it reaches the key,
+  # The check visits each key once, the first time the walk comes to the key,
   # so imports that form a cycle of keys end the check as they end the
   # walk of caisson-core, and an import that many entries share is
-  # read once. An import without a key is read where it is imported.
+  # checked once. An import without a key is checked where it is imported.
   # caisson-core checks every entry it composes, including an entry
   # that replaces another under the same key.
   isLibOverlay =
@@ -52,9 +52,9 @@ let
 
   # An attribute set of registered entries, merged as one attribute set.
   # The definitions are joined with `//`, and an entry is checked when
-  # it is read. Every configuration defines the exports of its library,
-  # so merging each entry as a separate option would cost a merge per
-  # entry in every configuration.
+  # it is forced. Every configuration other than a package config defines
+  # the exports of its library, so merging each entry as a separate
+  # option would cost a merge per entry in each such configuration.
   #
   # caisson defines an option of such a type once, in the module of the
   # selector of the export (exports.nix). Another module of the
@@ -65,6 +65,8 @@ let
     {
       name,
       description,
+      noun,
+      constructor,
       checkEntry,
     }:
     lib.mkOptionType {
@@ -79,7 +81,12 @@ let
           if checkEntry entry then
             entry
           else
-            throw "The entry `${entryName}` of `${lib.showOption loc}` is not a ${description}."
+            throw "The entry `${entryName}` of `${lib.showOption loc}` is not a ${noun}: it is ${
+              if builtins.isAttrs entry then
+                "an attribute set without a function `overlay`"
+              else
+                "${if builtins.isInt entry then "an" else "a"} ${builtins.typeOf entry}"
+            }. Make it with `${constructor}`."
         ) (builtins.foldl' (merged: def: merged // def.value) { } defs);
     };
 in
@@ -105,11 +112,15 @@ in
   libOverlays = entries {
     name = "libOverlays";
     description = "library overlays ({ imports ? [ ], overlay })";
+    noun = "library overlay ({ imports ? [ ], overlay })";
+    constructor = "lib.caisson.mkLibOverlay ./dir";
     checkEntry = isLibOverlay;
   };
   pkgOverlays = entries {
     name = "pkgOverlays";
     description = "package overlays ({ imports ? [ ], overlay })";
+    noun = "package overlay ({ imports ? [ ], overlay })";
+    constructor = "lib.caisson.mkPkgOverlay ./dir";
     checkEntry = isPkgOverlay;
   };
 
@@ -118,7 +129,7 @@ in
   # a store path. The definitions are joined kind by kind with `//`,
   # as the entries above are, the definition listed last giving an
   # entry two definitions hold, and an entry is checked when it is
-  # read.
+  # forced.
   dataDirs = lib.mkOptionType {
     name = "dataDirs";
     description = "attribute set of kinds of directories (path)";
@@ -131,10 +142,15 @@ in
           kind:
           builtins.mapAttrs (
             entryName: entry:
-            if builtins.isPath entry || builtins.isString entry then
+            if builtins.isPath entry || (builtins.isString entry && builtins.hasContext entry) then
               entry
             else
-              throw "The entry `${kind}.${entryName}` of `${lib.showOption loc}` is not a path."
+              throw "The entry `${kind}.${entryName}` of `${lib.showOption loc}` is not a path or a string that names a store path: it is ${
+                if builtins.isString entry then
+                  "a string without store-path context"
+                else
+                  "${if builtins.isInt entry then "an" else "a"} ${builtins.typeOf entry}"
+              }. Make it with the entry constructor, such as `lib.caisson.mkSourceDir ./dir`."
           )
         )
         (
@@ -152,7 +168,7 @@ in
   # name that the configuration already has: a default check of its
   # integration, or, under `perSystem` in flake-parts, the entry of the
   # same name in `checks`. An entry with a `top` declares the checks of
-  # a test caisson top under `<name>-`.
+  # a test top configuration under `<name>-`.
   check = lib.types.submodule {
     options = {
       derivation = lib.mkOption {
@@ -164,7 +180,7 @@ in
           evaluation result that declares it: the check passes when the
           derivation builds. Null for an entry that annotates a check the
           configuration already has, and for an entry with a `top`. A
-          check of a volatile category (`caisson.checkCategories`) has a
+          check in a volatile category (`caisson.checkCategories`) has a
           fixed-output derivation, such as the derivation
           `lib.caisson.mkVolatileCheck` returns.
         '';
@@ -179,26 +195,26 @@ in
           }
         '';
         description = ''
-          A test caisson top, as a flake that `lib.caisson.callConsumerFlake`
+          A test top configuration, as a flake that `lib.caisson.callConsumerFlake`
           evaluates from source returns it, or any value with a `checks`
-          output. Each check of that output for the system of this
-          evaluation result is a check here, named `<name>-<check>`, where
-          `<name>` is the name of this entry. When the value is a caisson
-          top, its `caisson.manifest.checkRecord` gives each check its
-          category and its description, and the check record of the
-          configuration that declares this entry keeps that record entry
-          under `top`. The categories its
+          output. Each check in that output for this evaluation result's
+          system is a check here, named `<name>-<check>`, where `<name>`
+          is the name of this entry. When the value is a top configuration, its
+          `caisson.manifest.checkRecord` gives each check its category and
+          its description, and the check record of the configuration that
+          declares this entry keeps that record entry under `top`. Where
+          this entry is enabled, the categories that its
           `caisson.manifest.checkCategories` records are declared for
-          every check the caisson top above gathers, as the categories of
-          this configuration are, where this entry is enabled. The
-          `category` and `description` of this entry,
-          where they are given, apply to every check of the test caisson
-          top, and a check that neither names falls in the category
-          `build`. An entry with a `top` sets no `derivation`. A test
-          caisson top that has no `checks`, whose `checks` are not an
-          attribute set, or whose checks for the system throw when they
-          are read or are not an attribute set, gives a single check
-          named `<name>`, which fails with that error.
+          every check that the top configuration above gathers, as this
+          configuration's categories are. This entry's `category` and
+          `description`, where they are given, apply to every check in
+          the test top configuration, and a check that neither names falls in
+          the category `build`. An entry with a `top` sets no
+          `derivation`. A test top configuration that has no `checks`, whose
+          `checks` are not an attribute set, or whose checks for the
+          system throw when they are forced or are not an attribute set,
+          gives a single check named `<name>`, which fails with that
+          error.
         '';
       };
       category = lib.mkOption {
@@ -206,10 +222,10 @@ in
         default = null;
         example = "eval";
         description = ''
-          The name of the category of the check, a category declared in
+          The name of the check's category, a category declared in
           `caisson.checkCategories`. A check that sets a `derivation` names
           its category. An annotation that leaves it null keeps the
-          category of the check it annotates.
+          category that the check it annotates has.
         '';
       };
       description = lib.mkOption {
@@ -224,9 +240,10 @@ in
       enable = lib.mkOption {
         type = lib.types.bool;
         default = true;
+        example = false;
         description = ''
           Whether the check is a check of the configuration. A check with
-          `enable = false` stays in the `checks` record of the manifest with
+          `enable = false` stays in the manifest's `checks` record with
           the definition that turned it off, and it is not gathered. A
           configuration that has no check enabled for a system has the
           check `evaluation` for that system.
@@ -240,22 +257,23 @@ in
     options = {
       description = lib.mkOption {
         type = lib.types.str;
-        description = "A sentence saying what the checks of the category check.";
+        example = "The machine boots on the hardware it is declared for.";
+        description = "A sentence saying what the category's checks check.";
       };
       volatile = lib.mkOption {
         type = lib.types.bool;
         default = false;
+        example = true;
         description = ''
-          Whether the result of a check of the category depends on
-          something outside the build, such as a network, a service or a
-          piece of hardware. The derivation of a check of a volatile
-          category is a fixed-output derivation, the kind of derivation
-          Nix lets reach the network, and its output is a pass marker.
+          Whether a check in the category has a result that depends on
+          something outside the build, such as a network, a service, or
+          a piece of hardware. A check in a volatile category has a
+          fixed-output derivation, the kind of derivation that Nix lets
+          use the network, and its output is a pass marker.
           `lib.caisson.mkVolatileCheck` builds it from the program the
-          check runs. The check record of a caisson top refuses a
-          check of a volatile category, when its `volatile` field is
-          read, if the `drvAttrs` of its derivation declare no
-          `outputHash`.
+          check runs. The check record of a top configuration refuses a check
+          in a volatile category, when its `volatile` field is forced, if
+          the `drvAttrs` of its derivation declare no `outputHash`.
         '';
       };
     };
@@ -266,6 +284,7 @@ in
     options = {
       description = lib.mkOption {
         type = lib.types.str;
+        example = "The checks pass that a pull request builds before it merges.";
         description = "A sentence saying what the checks the stage selects establish.";
       };
       select = lib.mkOption {
@@ -273,8 +292,9 @@ in
         example = lib.literalExpression ''entry: entry.category != "vm"'';
         description = ''
           The function that says whether the stage selects a check. It
-          receives an entry of the `checkRecord` of the manifest of the caisson top and
-          returns true for a check the stage selects.
+          receives an entry of the check record, `checkRecord` in the
+          top configuration's manifest, and returns true for a check the stage
+          selects.
         '';
       };
     };
@@ -285,7 +305,7 @@ in
   # consumers assume shape.
   manifest = lib.mkOptionType {
     name = "caissonManifest";
-    description = "caisson-core lib manifest ({ dependencies, root, modules, libOverlays, defaultEcosystemSrc, projects, systems })";
+    description = "caisson lib manifest ({ dependencies, root, modules, libOverlays, defaultEcosystemSrc, projects, systems })";
     descriptionClass = "noun";
     check =
       v:

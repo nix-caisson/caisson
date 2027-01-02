@@ -30,7 +30,7 @@ plumbing works.
   configurations installed onto them, a nix-darwin configuration
   evaluated for aarch64-darwin with and without a nested home-manager
   configuration and hjem configuration, hjem configurations declared in
-  the caisson top of the test flake and in a NixOS configuration, a
+  the top configuration of the test flake and in a NixOS configuration, a
   terranix and a system-manager configuration, and the composition
   guarantees of the real exported overlays. The `hjem-system` check
   builds the manifest file of the hjem configuration nested in the NixOS
@@ -44,7 +44,7 @@ plumbing works.
 - **Mechanism:** The checks configuration forces the suite's `summary` at
   evaluation time as the `pinned-world` check, so `nix flake check` runs it
   at the committed pins and a change to caisson is judged against the last
-  known good world. `summary` reads each probe from a separate call of
+  known good world. `summary` takes each probe from a separate call of
   the suite, so the evaluator frees the configurations of a probe before
   it runs the next probe. The `drift` workflow runs daily on `main`, advances the
   pins in the working tree without committing, and builds the same check
@@ -70,7 +70,7 @@ plumbing works.
   call site: between `error:` and the message stands the call site and
   no frame of caisson.
 - **Location:** `tests/argument-errors/check.sh`
-- **Mechanism:** nix-unit matches error messages and cannot see frames, so
+- **Mechanism:** nix-unit matches error messages and cannot match frames, so
   the script runs the real evaluator (`nix eval`) against each entry point
   with a wrong call and reads the trace. The `argument-errors` check runs
   it in the sandbox over a library composed from store paths.
@@ -85,7 +85,7 @@ plumbing works.
 - **Scope:** The text of the errors of deferred configurations and the
   NixOps4 integrations. A tool tells an arg it lacks from a failure by
   `caisson-deferred: needs <path>`, and `builtins.tryEval` in the
-  pinned-world suite sees only that the evaluation failed.
+  pinned-world suite reports only that the evaluation failed.
 - **Location:** `tests/deferred-errors/check.sh` and its cases in
   `tests/deferred-errors/cases.nix`.
 - **Mechanism:** the script runs `nix eval` on each case and looks for
@@ -110,7 +110,7 @@ plumbing works.
   and
   `lib.caisson.nixpkgs.mkTopPkgSet` of a package config that builds no
   set for the current system, called with `system` or `localSystem`,
-  and the source-info names of the `self` of a flake-parts caisson top
+  and the source-info names of the `self` of a flake-parts top configuration
   against those Nix gives a git flake, clean and dirty, and a path
   flake.
 - **Location:** `tests/impure-evaluation/check.sh`

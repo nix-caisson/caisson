@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 #
-# What a configuration exports and what a caisson top publishes: the
-# exports of a configuration, the entries exported to a caisson top,
+# What a configuration exports and what a top configuration publishes: the
+# exports of a configuration, the entries exported to a top configuration,
 # their names, the outputs and the export record, and the value of a
-# caisson top.
+# top configuration.
 {
   final,
   closure-lib,
@@ -11,6 +11,7 @@
 }:
 let
   inherit (h)
+    configurationTextOf
     definitionFileOf
     displayName
     entryOf
@@ -34,14 +35,32 @@ let
   inherit (final.caisson-core.strings) hasInfix;
 in
 {
-  # How a configuration is published: the export its manifest
-  # records in `exportsTo`, as a list of one export, empty for a
-  # configuration that is not published under a name (structural,
-  # flake-parts) and for one that the export's `only` does not hold
-  # true for. The entry of a deferred configuration
-  # (`caisson-core.deferChild`) is published in the same way, from
-  # the `exportsTo` its `record` holds: `value` and `only` receive
-  # the entry, which holds its name, type, class and parent.
+  /**
+    How a configuration is published: a list that contains the export
+    that its manifest records in `exportsTo`.
+
+    The list is empty when `only` returns false for the manifest. A
+    configuration that is not published under a name, such as a
+    structural or flake-parts configuration, has none. A list recorded
+    as `exportsTo` is refused, since a configuration is published once.
+    A deferred configuration's entry
+    ([`lib.caisson.deferChild`](lib-caisson.md#lib.caisson.deferChild))
+    is published in the same way, from the `exportsTo` in its `record`.
+    `value` and `only` receive the entry, which has its name, type,
+    class, and parent.
+
+    # Inputs
+
+    `manifest`
+
+    : The configuration's manifest, or a deferred entry.
+
+    # Type
+
+    ```
+    exportsOf :: Manifest -> [AttrSet]
+    ```
+  */
   exportsOf =
     manifest:
     let
@@ -69,7 +88,7 @@ in
   # which the name its `exportsTo` gives, where it gives one, stands
   # in place of that name.
   #
-  # The entry also carries what the export record of the caisson top holds
+  # The entry also carries what the export record of the top configuration holds
   # for it (`recordOf`): `namePath`, its path by the attribute names
   # of the configurations, which is its address under
   # the `children` of the manifests from here; `notes`, the
@@ -104,7 +123,12 @@ in
           leaf
           // {
             name =
-              if hasInfix "/" named.value then
+              if named.value == "" then
+                throw ''
+                  configurations.${leaf.type}: the configuration at ${showPath prefix} is
+                  named ``, and a published name may not be empty.
+                ''
+              else if hasInfix "/" named.value then
                 throw ''
                   configurations.${leaf.type}: the configuration at ${showPath prefix} is
                   named `${named.value}`, and a published name may not contain
@@ -123,20 +147,57 @@ in
     }
     // (if named ? description then { inherit (named) description; } else { });
 
-  # What `caisson.exported.<integration>` selects of the
-  # configurations a configuration declares under
-  # `caisson.children.<integration>`, by the name each is
-  # exported under. `option` is the option `caisson.exported.<integration>`, `manifest`
-  # the manifest of the configuration that declares it, and
-  # `configurations` the value of `caisson.children.<integration>`.
-  # Each definition of the selector is applied to the configurations
-  # and must return an attribute set whose values are among them: a
-  # manifest, a deferred entry, or the evaluation results by system
-  # of a configuration declared there. Anything else is refused,
-  # with the option, the configuration that declares it, the file
-  # of the definition, the name, and what the selector returned.
-  # The names of the selected configurations are part of the output
-  # names, so the refusal fails every output of the caisson top.
+  /**
+    Applies a configuration's `caisson.exported.<integration>` selector
+    and checks what it returns. The caisson `core` module uses it.
+
+    The result is the option's value applied to `configurations`: the
+    selected configurations, by the name each is exported under. Each
+    definition of the selector must return an attribute set whose
+    values are among `configurations`. A value is a manifest, a
+    deferred entry, or the evaluation results by system of a
+    configuration declared there. A configuration of the same name from
+    another integration, or nested elsewhere, is not among them.
+
+    Anything else is refused. The message names the option, the
+    configuration that declares it, the definition's file, the name,
+    and what the selector returned. The selected configurations' names
+    are part of the output names, so the refusal fails every output of
+    the top configuration.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `integration` (String; _required_)
+
+    : The integration whose configurations the selector selects.
+
+    `manifest` (Manifest; _required_)
+
+    : The manifest of the configuration that declares the option.
+
+    `option` (AttrSet; _required_)
+
+    : The option `caisson.exported.<integration>`.
+
+    `configurations` (AttrSet; _required_)
+
+    : The value of `caisson.children.<integration>`.
+
+    # Type
+
+    ```
+    exportedSelectionOf ::
+      {
+        integration :: String;
+        manifest :: Manifest;
+        option :: AttrSet;
+        configurations :: AttrSet;
+      }
+      -> AttrSet
+    ```
+  */
   exportedSelectionOf =
     {
       integration,
@@ -146,14 +207,12 @@ in
     }:
     let
       selector = "`caisson.exported.${integration}`";
-      declaring = "the ${manifest.type} configuration ${
-        if manifest ? name then "`${toString manifest.name}`" else "at the caisson top"
-      }";
+      declaring = configurationTextOf manifest;
       declared = "`caisson.children.${integration}`";
       isEvaluations =
         value:
         builtins.isAttrs value && !(value ? _type) && builtins.all isManifest (builtins.attrValues value);
-      # The name a configuration is declared under, read from what
+      # The name a configuration is declared under, taken from what
       # the option `caisson.children.<integration>` finalized it into, or null for a
       # value that is not a configuration. The evaluation results of
       # a configuration with no system in force are empty and carry
@@ -178,7 +237,7 @@ in
           null;
       # What tells a configuration apart from another configuration
       # of the same name: the types and names on its path from the
-      # caisson top for a manifest, that path for each evaluation
+      # top configuration for a manifest, that path for each evaluation
       # result of the evaluation results by system, and the type,
       # the name, and the path of the parent for a deferred entry.
       identityOf =
@@ -212,7 +271,7 @@ in
           && name != ""
           && configurations ? ${name}
           && identityOf value == identityOf configurations.${name};
-      # Where a configuration is nested, from the caisson top.
+      # Where a configuration is nested, from the top configuration.
       pathOf =
         value:
         showNamePath (
@@ -325,29 +384,85 @@ in
     in
     if builtins.all check option.definitionsWithLocations then option.value configurations else { };
 
-  # The entries a configuration exports to its parent for the
-  # configurations nested in it: for each, its manifest, the
-  # integration it is declared under, the upstream mapping of that
-  # integration, the value published, and its path from here, a list of
-  # `{ type, name }` segments. An evaluation result of a configuration
-  # evaluated per system has its system above its name on the
-  # path. `selected`
-  # is what each integration's `exported` selected, by integration
-  # and then name, each value a manifest or the evaluation results of a
-  # configuration by system. A configuration whose manifest
-  # records `exportsTo` is an entry, made here, where the name it
-  # is exported under is known, from what the manifest records;
-  # and every configuration contributes the entries it exports
-  # in turn, with its segments in front. An entry carries all a
-  # caisson top needs to publish it.
-  #
-  # `levels` is what this configuration adds, by integration, to
-  # the entries of the configurations of that integration it passes
-  # up, nested configurations included: `notes`, its `exportNote` as a list,
-  # and `code`, the positions of the definitions of its `exported`.
-  # The segments of `namePath` carry the attribute names of the
-  # configurations, which a parent's `exported` may have
-  # changed on `path`.
+  /**
+    The entries that a configuration exports to its parent for the
+    configurations nested in it.
+
+    The functions in this file name and publish the
+    configurations in a flake, such as each NixOS configuration under
+    `configurations.nixos` and `nixosConfigurations`, and record where
+    each published name came from.
+
+    `entriesOf levels selected` gives an entry for each configuration
+    nested in that configuration, at any depth, whose manifest records
+    `exportsTo`. Every configuration contributes the entries it exports
+    in turn, with its segments in front. The entry is made by the
+    configuration that passes a child up, since that configuration
+    declares the child under an attribute name, such as `laptop` in
+    `caisson.children.nixos.laptop`. The caisson core module defines
+    `caisson.exports.configurations` with `entriesOf`.
+
+    An entry has everything a top configuration needs to publish it:
+
+    - `manifest`, `value`, and `system`. `value` is what
+      `exportsTo`'s `value` function returns for the manifest;
+    - `integration`, the integration the child is declared under, and
+      `upstream`, its upstream mapping (`exportsTo.upstream`, null when
+      the integration gives none);
+    - `path`, the path from that configuration to the child, a list of
+      `{ type, name }` segments. The structural and flake-parts
+      configurations between them, and the systems, are segments of
+      the path. An evaluation result of a configuration evaluated per
+      system has its system above its name. When the integration
+      defines `exportsTo.name`, the last segment is the name that it
+      returns. A name that is empty or contains `/` is refused.
+    - `namePath`, the same path by the configurations' attribute
+      names, before any `caisson.exported.<integration>`
+      renamed them;
+    - `notes` and `code`, which
+      [`recordOf`](lib-caisson-integrations.md#lib.caisson.integrations.recordOf)
+      records.
+
+    # Inputs
+
+    `levels`
+
+    : What the configuration adds to the entries it passes up, by
+      integration, nested configurations included. `notes` is its
+      `caisson.exportNote.<integration>`, as a list. `code` is the
+      positions of its `caisson.exported.<integration>` definitions.
+      A selector left at its default
+      adds no position.
+
+    `selected`
+
+    : What each `caisson.exported.<integration>` selector selected, by
+      integration and then name. Each value is a manifest, a deferred
+      entry, or the evaluation results of a configuration by system.
+
+    # Type
+
+    ```
+    entriesOf :: AttrSet -> AttrSet -> [AttrSet]
+    ```
+
+    Each entry has this shape:
+
+    ```
+    {
+      path :: [{ type :: String; name :: String; }];
+      namePath :: [{ type :: String; name :: String; }];
+      notes :: [String];
+      code :: [AttrSet];
+      manifest :: Manifest;
+      integration :: String;
+      upstream :: Null | AttrSet;
+      system :: Null | String;
+      value :: a;
+      description? :: String;
+    }
+    ```
+  */
   entriesOf =
     levels: selected:
     builtins.concatMap (
@@ -421,55 +536,122 @@ in
       ) (builtins.attrNames selected.${integration})
     ) (builtins.attrNames selected);
 
-  # What a caisson top publishes of the entries exported to it, by
-  # the integration each entry is declared under and then name, in
-  # the output `configurations`: `configurations.<integration>.<name>`,
-  # each value one evaluation result. The caisson top reads nothing
-  # but the entries. Within an integration the names come from
-  # `caisson-core.elide` over the paths: a name that is alone stays
-  # bare, and names that collide gain the segments that tell them
-  # apart, systems included. Entries that still share a name are
-  # refused, with their paths.
-  #
-  # The compatibility outputs, those named as the upstream tools of
-  # an integration read them (`nixosConfigurations`), are derived
-  # from `configurations`: each entry whose `exportsTo` gives an
-  # `upstream` mapping is published in the output attribute set
-  # `upstream.attrset`, and the value there is its value in
-  # `configurations`. Within an attribute set the names come from
-  # the paths of its entries as above, so an attribute set that
-  # holds the entries of one integration names them as
-  # `configurations.<integration>` does.
-  #
-  # An output whose mapping says `single` (`colmenaHive`) holds a
-  # single value, the value of its one entry. A second entry for
-  # that output is refused, since the output has no names to hold it
-  # under.
-  #
-  # An output whose mapping says `bySystem` is keyed by the system of
-  # each evaluation result first, as flakes key `packages` and
-  # `formatter`: `<attrset>.<system>`, holding the entries evaluated
-  # for that system, or the single value there. The entries are
-  # named by the rules above over their paths without the systems on
-  # them, from the entries of every system together, so an entry has
-  # the same name under each system.
+  /**
+    What a top configuration publishes of the entries exported to it.
+
+    `publish` groups the entries by the integration named in each
+    entry. It computes the names in each group with
+    [`lib.caisson.elide`](lib-caisson.md#lib.caisson.elide) over the
+    paths, and returns the values as
+    `configurations.<integration>.<name>`, each value one evaluation
+    result. A name that is alone stays bare, and names that collide
+    gain the segments that tell them apart, systems included. Entries
+    that share a name after that are refused, with their paths. The
+    top configuration forces nothing but the entries.
+
+    It then derives the compatibility outputs, those named as an
+    integration's upstream tools look them up, such as
+    `nixosConfigurations`, from `configurations`. It groups the entries
+    that have an upstream mapping by the mapping's `attrset`, names
+    them in the same way, and gives each name the value it has in
+    `configurations`. An attribute set that contains the entries of a
+    single integration therefore has the same names as
+    `configurations.<integration>`.
+
+    - An output whose mapping says `single`, such as `colmenaHive`, is
+      a single value: the value of its entry. A second entry for that
+      output is refused, since the output has no names to put it
+      under.
+    - An output whose mapping says `bySystem` is keyed first by each
+      evaluation result's system, as flakes key `packages` and
+      `formatter`: `<attrset>.<system>` contains the entries evaluated
+      for that system, or the single value there. The entries are named
+      over their paths without the systems, from the entries of every
+      system together, so an entry has the same name under each system.
+
+    The flake-parts top configuration writes the result into the flake
+    outputs, and the structural top configuration writes it into what it
+    returns. `publish` is
+    [`publicationOf`](lib-caisson-integrations.md#lib.caisson.integrations.publicationOf)
+    `(entry: entry.value) (_path: value: value)`.
+
+    # Inputs
+
+    `entries`
+
+    : The entries exported to the top configuration, as
+      [`entriesOf`](lib-caisson-integrations.md#lib.caisson.integrations.entriesOf)
+      gives them.
+
+    # Type
+
+    ```
+    publish :: [AttrSet] -> AttrSet
+    ```
+  */
   publish = entries: publicationOf (entry: entry.value) (_path: value: value) entries;
 
-  # The checks over the root of a caisson top for `system`, by name,
-  # which the caisson top declares beside `registries`. `entries`
-  # are the configurations the caisson top publishes, and `root` is
-  # its root (`mkLib`'s `root`). A single output whose upstream
-  # mapping gives `rootChecks` (`formatter`) has the checks that
-  # function returns for the configuration the output takes. The
-  # function receives `{ manifest, value, root, system }` and returns
-  # checks by name, each `{ derivation; category; description; }`.
-  # Where the output refuses its configurations, each of these checks
-  # fails with that refusal. A caisson top with no root, or with no
-  # configuration for such an output, has none of these checks. The
-  # names are read from the first configuration for the output, so
-  # they do not depend on the refusal. A name that two outputs give
-  # is refused where the names are read, with the check and both
-  # outputs.
+  /**
+    The checks with which a top configuration checks its root, by name.
+
+    The checks come from the upstream mappings that give `rootChecks`
+    (see
+    [`mkModuleConfiguration`](lib-caisson-integrations.md#lib.caisson.integrations.mkModuleConfiguration)).
+    The top configuration declares them beside its `registries` check, so
+    they are gathered into `checks.<system>` and listed in the check
+    record.
+
+    Each compatibility output whose mapping gives `rootChecks` adds the
+    checks that `rootChecks` returns. For an output whose mapping says
+    `bySystem`, only the entries evaluated for `system` count.
+    `rootChecks` receives `{ manifest, value, root, system }`, with the
+    first such entry's manifest and value. It returns checks by name,
+    each `{ derivation; category; description; }`. The check names are
+    taken from that call, so they do not depend on whether the output
+    refuses its entries. Each check's derivation fails with the
+    output's refusal when the output takes more than one
+    configuration. A check's `code` is the position of `rootChecks` in
+    the mapping, followed by the entry's `code`.
+
+    The result is empty when `root` is null, and when no entry's
+    mapping gives `rootChecks`. Among the integrations caisson
+    provides, only treefmt-nix gives `rootChecks`. Its mapping for
+    `formatter` gives the `treefmt` check.
+
+    A mapping that gives `rootChecks` without `single = true` is
+    refused. The message names the output attribute set and says to
+    give `single = true` or to leave out `rootChecks`. A check name
+    that two outputs' `rootChecks` give is refused where the names are
+    evaluated. The message names the check and both outputs, and
+    says to rename the check in one of them. A check over the root
+    named `registries`, or named as a default check of the
+    integration of the top configuration, is refused too.
+
+    # Inputs
+
+    Takes an attribute set with these attributes:
+
+    `entries` ([AttrSet]; _required_)
+
+    : The entries that the top configuration publishes, its
+      `caisson.exports.configurations`.
+
+    `system` (String; _required_)
+
+    : The system to give the checks for.
+
+    `root` (Null | AttrSet; _required_)
+
+    : The `root` given to `lib.caisson.mkLib`.
+
+    # Type
+
+    ```
+    rootChecksOf ::
+      { entries :: [AttrSet]; system :: String; root :: Null | AttrSet; }
+      -> AttrSet
+    ```
+  */
   rootChecksOf =
     {
       entries,
@@ -541,18 +723,90 @@ in
         from = { };
       } (unique (builtins.map (entry: entry.upstream.attrset) holding))).checks;
 
-  # The export record of a caisson top, keyed as `publish` keys the
-  # outputs. For each name in `configurations`: `from.namePath`, the
-  # path from the caisson top to the manifest of the configuration by
-  # the names declared, which is its address under the `children` of
-  # the manifest of the caisson top; `notes`, the sentences each side
-  # that transformed the configuration on the way up wrote, from the
-  # configuration up to the caisson top; and `code`, the positions of
-  # that code, the definitions of each `exported` and each
-  # integration's `exportsTo`, in the same order. For each name in a
-  # compatibility output: `from`, as above, and `derivedFrom`, the
-  # path of the value it is derived from, as
-  # `[ "configurations" <integration> <name> ]`.
+  /**
+    A top configuration's export record for the entries exported to it,
+    keyed as
+    [`publish`](lib-caisson-integrations.md#lib.caisson.integrations.publish)
+    keys the values.
+
+    For each name in `configurations`, the record has these fields:
+
+    - `from.namePath` is the path from the top configuration to the
+      configuration, by attribute names, before any
+      `caisson.exported.<integration>` renamed them. So it addresses
+      the configuration manifest under `children` in the top configuration
+      manifest.
+    - `notes` lists the sentence that `exportsTo.name` in the
+      integration wrote, when it wrote one, followed by the
+      `caisson.exportNote.<integration>` from each configuration that
+      the entry passed through.
+    - `code` lists the positions of the
+      `caisson.exported.<integration>` definitions in each of those
+      configurations, in the same order, from the configuration up to
+      the top configuration. The position where the integration gives its
+      `exportsTo` follows the positions from the exported
+      configuration's parent, the first of those configurations.
+
+    For each name in a compatibility output, the record has
+    `from.namePath`, as above, and `derivedFrom`, the path of the value
+    it is derived from, such as `[ "configurations" "nixos" "laptop" ]`
+    for `nixosConfigurations.laptop`. The notes and the code are on the
+    entry under `configurations`. The flake-parts and structural
+    top configurations publish their manifest as `caisson.manifest`, with the
+    record as `exportRecord`.
+
+    A position is `{ project; file; line; }`, with the line number in
+    `line`. A file inside a source in the Nix store is written relative
+    to that source, such as `configs/flake-parts/proj/default.nix`.
+    `project` names the project whose source contains the file, as
+    [`projectOfFile`](lib-caisson-integrations.md#lib.caisson.integrations.projectOfFile)
+    names it from the library manifest: `caisson` for a file of caisson
+    that the library lists under that name, and the library's `name`
+    for a file under its `root`. `project` is null for a file that is
+    in no source the library records. Every position that caisson
+    records in a manifest has this shape: the `code` of an export
+    record entry, of a check, of a check category, and of a check
+    stage, the positions in `childrenCode`, `exportsToPosition`, the
+    `position` in `moduleImports` and in `evaluatorArgs`, and the
+    `position` of an `upgrade`.
+
+    For a `caisson.exported.<integration>` selector, the position names
+    the file that contains its definition. The module system records a
+    module imported from a directory under the directory, and the
+    position names the `default.nix` in that directory, the file Nix
+    imports. The module system records the file that contains each
+    definition of an option and not the attribute set the definition
+    is written in. Nix gives the position of an attribute only from the
+    attribute set that contains it, through `builtins.unsafeGetAttrPos`,
+    and has no builtin that gives the position of a function. A
+    selector is a function, so its position has a null `line`.
+
+    # Inputs
+
+    `entries`
+
+    : The entries exported to the top configuration.
+
+    # Type
+
+    ```
+    recordOf :: [AttrSet] -> AttrSet
+    ```
+
+    Each entry of the record has one of these shapes:
+
+    ```
+    {
+      from :: { namePath :: [{ type :: String; name :: String; }]; };
+      notes :: [String];
+      code :: [{ project :: Null | String; file :: String; line :: Null | Int; }];
+    }
+    {
+      from :: { namePath :: [{ type :: String; name :: String; }]; };
+      derivedFrom :: [String];
+    }
+    ```
+  */
   recordOf =
     entries:
     publicationOf
@@ -566,23 +820,62 @@ in
       })
       entries;
 
-  # `of` applied to each of `entries`, keyed as `publish` keys the
-  # outputs: `configurations`, by the integration of each entry and
-  # then by the name the entry is published under there
-  # (`namedByPath`), and the compatibility outputs, by the
-  # `upstream.attrset` of each entry, then by system where the
-  # mapping says `bySystem`, then by name. A value in a compatibility
-  # output is `derive` applied to the path of the value in
-  # `configurations` it is derived from and to that value. An output
-  # whose mapping says `single` holds that value for its one entry,
-  # under each system for an output keyed by system, with no name
-  # key. It refuses an output keyed by system where an entry lacks
-  # `bySystem` or a system, an output with `single` that holds more
-  # than one entry, entries that share a name in one output or in
-  # `configurations.<integration>` (`refuseShared`), and an upstream
-  # mapping that names the output `configurations`. `publish` is
-  # `publicationOf (entry: entry.value) (_path: value: value)`, and
-  # `recordOf` applies it to the record of each entry.
+  /**
+    Applies a function to each entry and keys the results as
+    [`publish`](lib-caisson-integrations.md#lib.caisson.integrations.publish)
+    keys the values.
+
+    `publicationOf`,
+    [`namedByPath`](lib-caisson-integrations.md#lib.caisson.integrations.namedByPath),
+    and
+    [`exportsOf`](lib-caisson-integrations.md#lib.caisson.integrations.exportsOf)
+    are the parts of `publish` and
+    [`recordOf`](lib-caisson-integrations.md#lib.caisson.integrations.recordOf),
+    for an integration or a tool that publishes or records entries in
+    another way.
+
+    In `configurations`, the results are keyed by integration and then
+    by name (`namedByPath`). In a compatibility output, they are keyed
+    by the mapping's `attrset`, then by system for a mapping that says
+    `bySystem`, then by name. The value there is `derive` applied to
+    the path of the value in `configurations`, such as
+    `[ "configurations" "nixos" "laptop" ]`, and to that value. A
+    compatibility output whose mapping says `single` is that value for
+    its entry with no name key, under each system for an output keyed
+    by system.
+
+    It refuses what `publish` refuses: an output keyed by system with
+    an entry that lacks `bySystem` or a system, an output with `single`
+    that would get more than one entry, and entries that would share a
+    name in one output or in `configurations.<integration>`. It also
+    refuses an upstream mapping that names the output
+    `configurations`. `publish` is
+    `publicationOf (entry: entry.value) (_path: value: value)`, and
+    `recordOf` applies `publicationOf` to the record fields of each
+    entry.
+
+    # Inputs
+
+    `of`
+
+    : The function applied to each entry.
+
+    `derive`
+
+    : The function that gives a value in a compatibility output, from
+      the path of the value in `configurations` and that value.
+
+    `entries`
+
+    : The entries.
+
+    # Type
+
+    ```
+    publicationOf ::
+      (AttrSet -> a) -> ([String] -> a -> b) -> [AttrSet] -> AttrSet
+    ```
+  */
   publicationOf =
     of: derive: entries:
     let
@@ -708,23 +1001,42 @@ in
         if builtins.elem "configurations" attrsets then
           throw ''
             configurations: an upstream mapping names the output `configurations`,
-            which holds every configuration the caisson top publishes, by
+            which holds every configuration the top configuration publishes, by
             integration and then name. A compatibility output takes another name.
           ''
         else
           configurations;
     };
 
-  # Members paired with the names they are published under, as
-  # `{ name, entry }`. Each member has a `path` of `{ type, name }`
-  # segments without systems, and the names are
-  # `caisson-core.elide` over the paths, written by `displayName`: a
-  # name that is alone stays bare, and names that collide gain the
-  # segments that tell them apart. For an output keyed by system the
-  # members are those of every system, and `elide` runs once over
-  # their paths with each path counted once, so a member evaluated
-  # for several systems has the same name under each, and its name
-  # gains a segment wherever a collision exists on any system.
+  /**
+    Pairs each member with the name it is published under, as
+    `{ name, entry }`.
+
+    Each member has a `path` of `{ type; name; }` segments. The names
+    are [`lib.caisson.elide`](lib-caisson.md#lib.caisson.elide) over
+    the paths, written by
+    [`displayName`](lib-caisson-integrations.md#lib.caisson.integrations.displayName).
+    A name that is alone stays bare, and names that collide gain the
+    segments that tell them apart. `elide` runs once over the paths,
+    with each path counted once, so a member that appears with the same
+    path more than once gets the same name each time. For an output
+    keyed by system the members are those of every system, so a member
+    evaluated for several systems has the same name under each.
+
+    # Inputs
+
+    `members`
+
+    : The members, each with a `path`.
+
+    # Type
+
+    ```
+    namedByPath ::
+      [{ path :: [{ type :: String; name :: String; }]; ... }]
+      -> [{ name :: String; entry :: AttrSet; }]
+    ```
+  */
   namedByPath =
     members:
     let
@@ -767,14 +1079,45 @@ in
     else
       items;
 
-  # What a tool reads from a caisson top that is a configuration
-  # evaluated per system, given its evaluation results by system. They
-  # are named like anything published, by `caisson-core.elide` over
-  # their paths; the caisson top is addressed by the file that returns
-  # it, so the name of the caisson top is left out of each. Where that leaves a single
-  # evaluation result with no name, the result is its value, the evaluated
-  # configuration; otherwise it is the values by what is left of
-  # each name.
+  /**
+    What a tool evaluates of a top configuration that is a configuration
+    evaluated per system.
+
+    `topValue` takes the evaluation results by system. They are named
+    as anything published is, by
+    [`lib.caisson.elide`](lib-caisson.md#lib.caisson.elide) over their
+    paths, and the top configuration name is left out of each, because the
+    file that returns the top configuration stands for it. A single
+    evaluation result is its value, the evaluated configuration. More
+    than one give the values by system.
+
+    # Inputs
+
+    `evaluations`
+
+    : The evaluation results of the top configuration, by system.
+
+    # Type
+
+    ```
+    topValue :: AttrSet -> a
+    ```
+
+    # Examples
+
+    ```nix
+    topValue { x86_64-linux = manifest; }
+    => manifest.value
+    topValue {
+      x86_64-linux = manifestA;
+      aarch64-linux = manifestB;
+    }
+    => {
+      aarch64-linux = manifestB.value;
+      x86_64-linux = manifestA.value;
+    }
+    ```
+  */
   topValue =
     evaluations:
     let
@@ -803,12 +1146,32 @@ in
         }) names systems
       );
 
-  # What a tool reads from a caisson top that is an nvf, nixvim, or
-  # nemacs configuration (`topValue`), each evaluated configuration
-  # with the standalone activation of its profile as
-  # `activationPackage` and the profile as `profile`
-  # (`profileOf`), as those configurations are published where they
-  # are nested.
+  /**
+    What a tool evaluates of an nvf, nixvim, or nemacs top configuration.
+
+    It is
+    [`topValue`](lib-caisson-integrations.md#lib.caisson.integrations.topValue)
+    of the evaluations, where each evaluated configuration has its
+    profile's standalone activation as `activationPackage` and the
+    profile as `profile`
+    ([`profileOf`](lib-caisson-integrations.md#lib.caisson.integrations.profileOf)),
+    as those configurations are published where they are nested. The
+    nvf, nixvim, and nemacs integrations pass it to
+    [`mkIntegration`](lib-caisson-integrations.md#lib.caisson.integrations.mkIntegration)
+    as `top`.
+
+    # Inputs
+
+    `evaluations`
+
+    : The evaluation results of the top configuration, by system.
+
+    # Type
+
+    ```
+    profileTopValue :: AttrSet -> a
+    ```
+  */
   profileTopValue =
     evaluations:
     topValue (

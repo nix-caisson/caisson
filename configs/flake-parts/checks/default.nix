@@ -1,20 +1,27 @@
 # SPDX-License-Identifier: MIT
 #
 # The checks of caisson: a flake-parts configuration nested in
-# the flake-parts caisson top (configs/flake-parts/caisson), whose
-# dependencies are those of the caisson top with the pins of
-# eval-data-dirs/flake-pins/dev-dependencies beside them, which the
-# caisson top reads as the eval data directory
-# `lib.caisson.evalDataDirs.flake-pins.dev-dependencies`. The caisson
-# top gathers the checks declared here into its `checks` output. A
-# flake that uses caisson reads nothing of this configuration, so it
+# the flake-parts top configuration (configs/flake-parts/caisson), whose
+# dependencies are those of the top configuration with the pins of
+# eval-data-dirs/flake-pins/dev-dependencies beside them, whose lock
+# `pins.flake-compat` reads from the eval data directory
+# `lib.caisson.evalDataDirs.flake-pins.dev-dependencies`. The top
+# configuration gathers the checks declared here into its `checks` output. A
+# flake that uses caisson evaluates nothing of this configuration, so it
 # locks none of those pins.
 #
 # `inputs` are those dependencies. Where those pins name a
 # dependency that flake.lock pins as well (caisson-core, flake-parts,
 # nixpkgs-lib), `inputs` hold the pin of flake.lock. `self` is the
-# flake of this configuration, and `self.outPath` is the source tree of
-# caisson.
+# flake of this configuration.
+#
+# The checks refer to caisson's source tree as `root`, the composition's
+# root path. Using `root` forces nothing of the flake's outputs.
+# Forcing `self` needs the flake's output names, which come from the
+# registries, so a use of `self` that a registry depends on recurses.
+# Five fixtures are registered as eval data directories of the kind `tests`,
+# links in eval-data-dirs/tests to directories under tests/. The checks
+# refer to the other files under tests/ through `root`.
 { ... }:
 {
   inputs,
@@ -24,13 +31,27 @@
 }:
 let
 
+  root = lib.caisson.root.path;
+
+  # The tree as a string that carries its store path as context, for a
+  # derivation that reads it. Nix names a flake's source tree `source`
+  # in the store, so this is the same store path and the tree is not
+  # copied a second time.
+  rootSource = "${builtins.path {
+    path = root;
+    name = "source";
+  }}";
+
+  fixtures = lib.caisson.evalDataDirs.tests;
+
   # The flake of caisson, evaluated from source by
   # `lib.caisson.callConsumerFlake` over the inputs of this
   # configuration: its inputs are those flake.lock pins. The checks
-  # read caisson from it as a flake that lists caisson as an input
-  # reads it.
+  # get caisson from it as a flake that lists caisson as an input
+  # gets it. Its out path is `rootSource`, so a derivation that reads
+  # it, such as a check that runs nix-unit, has the tree as an input.
   caisson = lib.caisson.callConsumerFlake {
-    path = self.outPath;
+    path = rootSource;
     pool = inputs;
     sourceInfo = builtins.removeAttrs self.sourceInfo [ "dirty" ];
   };
@@ -43,7 +64,7 @@ let
 
   # nixpkgs for each system of the checks, imported as the tests in
   # tests/ import it. Each test takes the set for its system as `pkgs`,
-  # so a package that several tests read is evaluated for all of them
+  # so a package that several tests use is evaluated for all of them
   # together.
   testPkgsOf = {
     x86_64-linux = import inputs.nixpkgs { system = "x86_64-linux"; };
@@ -52,7 +73,7 @@ let
 
   # The sequence of changes of the system-manager tests, which the test
   # of each distribution runs, in a VM or in a container.
-  systemManagerSequence = import (self.outPath + "/tests/system-manager/sequence.nix") {
+  systemManagerSequence = import (fixtures.system-manager + "/sequence.nix") {
     inputs = testInputs;
     pkgs = testPkgsOf.x86_64-linux;
   };
@@ -70,7 +91,7 @@ in
     let
       # Consumer-style flakes, evaluated from source with inputs
       # resolved by name from this pool (see callConsumerFlake). A test
-      # flake that follows `deps/<name>` reads `<name>` of the inputs of
+      # flake that follows `deps/<name>` gets `<name>` of the inputs of
       # `deps`. `deps` is the flake of this configuration, whose inputs
       # are those of this configuration and whose out path is the
       # source tree of caisson. nix-unit takes that out path as the
@@ -96,26 +117,26 @@ in
 
       # Integration Tests
       integrationOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/basic-composition";
+        path = fixtures.integration + "/basic-composition";
       };
 
       minimalConsumerOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/minimal-consumer";
+        path = fixtures.integration + "/minimal-consumer";
       };
 
       moduleClassExportOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/module-class-export";
+        path = fixtures.integration + "/module-class-export";
       };
 
       libConsumerChainMiddleOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/lib-consumer-chain/middle-flake";
+        path = fixtures.integration + "/lib-consumer-chain/middle-flake";
         overrides.middleMarker = {
           source = "middle";
         };
       };
 
       libConsumerChainFinalOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/lib-consumer-chain/final-consumer";
+        path = fixtures.integration + "/lib-consumer-chain/final-consumer";
         overrides = {
           middle-flake = libConsumerChainMiddleOutputs;
           finalMarker = {
@@ -125,56 +146,56 @@ in
       };
 
       nixpkgsConsumerOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/nixpkgs-consumer";
+        path = fixtures.integration + "/nixpkgs-consumer";
       };
 
       nixpkgsOverlayExportOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/nixpkgs-overlay-export";
+        path = fixtures.integration + "/nixpkgs-overlay-export";
       };
 
       nixpkgsNoPkgSetsOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/nixpkgs-no-pkg-sets";
+        path = fixtures.integration + "/nixpkgs-no-pkg-sets";
       };
 
       nixpkgsPkgSetsOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/nixpkgs-pkg-sets";
+        path = fixtures.integration + "/nixpkgs-pkg-sets";
       };
 
       nixpkgsLibOnlyOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/nixpkgs-lib-only";
+        path = fixtures.integration + "/nixpkgs-lib-only";
       };
 
       # A project that registers package overlays, and a consumer
       # that takes them through `projects`.
       pkgOverlaysProducerOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/pkg-overlays-registry/producer";
+        path = fixtures.integration + "/pkg-overlays-registry/producer";
       };
 
       pkgOverlaysConsumerOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/pkg-overlays-registry/consumer";
+        path = fixtures.integration + "/pkg-overlays-registry/consumer";
         overrides.producer = pkgOverlaysProducerOutputs;
       };
 
       # A project whose checks configuration adds dependencies that
-      # throw when they are read, and a consumer that lists it in
+      # throw when they are forced, and a consumer that lists it in
       # `projects`.
       checksEvaluationProducerOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/checks-evaluation/producer";
+        path = fixtures.integration + "/checks-evaluation/producer";
       };
 
       checksEvaluationConsumerOutputs = callConsumer {
-        path = self.outPath + "/tests/integration/checks-evaluation/consumer";
+        path = fixtures.integration + "/checks-evaluation/consumer";
         overrides.producer = checksEvaluationProducerOutputs;
       };
 
       # Unit Tests
       unitTestOutputs = callConsumer {
-        path = self.outPath + "/tests/unit";
+        path = root + "/tests/unit";
       };
 
       # Example: Literate Flake
       exampleOutputs = callConsumer {
-        path = self.outPath + "/examples/literate-flake";
+        path = root + "/examples/literate-flake";
         overrides.caisson = caisson;
       };
 
@@ -183,24 +204,22 @@ in
       testPkgs = testPkgsOf.${system};
 
       # The composition of tests/hjem-system, which the checks
-      # `hjem-system` and `drift-message` read.
-      hjemProbe = import (self.outPath + "/tests/hjem-system") {
+      # `hjem-system` and `drift-message` use.
+      hjemProbe = import fixtures.hjem-system {
         inputs = testInputs;
         pkgs = testPkgs;
       };
 
-      evalWeight = import (self.outPath + "/lib-overlays/tooling/eval-weight") {
-        lib = pkgs.lib;
-      };
+      evalWeight = lib.caisson.eval-weight;
       evalWeightArgs = {
-        caisson = self.outPath;
+        caisson = rootSource;
         caisson-core = inputs.caisson-core.outPath;
         flake-parts = inputs.flake-parts.outPath;
         nixpkgs = inputs.nixpkgs.outPath;
         nixpkgs-lib = inputs.nixpkgs-lib.outPath;
         inherit system;
       };
-      evalWeightBaseline = self.outPath + "/tests/eval-weight/baseline.json";
+      evalWeightBaseline = fixtures.eval-weight + "/baseline.json";
 
       # The library the argument-error check evaluates against:
       # caisson's overlays and modules composed from store paths,
@@ -212,8 +231,8 @@ in
         in
         core.mkLib {
           dependencies.nixpkgs-lib = ${inputs.nixpkgs-lib.outPath};
-          modules = lib: lib.caisson-core.mkModules ${self.outPath}/modules;
-          libOverlays = lib: lib.caisson-core.mkLibOverlays ${self.outPath}/lib-overlays;
+          modules = lib: lib.caisson-core.mkModules ${rootSource}/modules;
+          libOverlays = lib: lib.caisson-core.mkLibOverlays ${rootSource}/lib-overlays;
         }
       '';
 
@@ -222,7 +241,7 @@ in
       # with the eval data directories and the source directories that
       # `defaultDirs` reads under that root. Its nixpkgs-lib is a tree
       # whose `outPath` is a string, as a pin reader hands a dependency
-      # over: the nixpkgs-lib integration reads the library through
+      # over: the nixpkgs-lib integration imports the library through
       # that string, and a path in its place would be copied to the
       # store, which a read-only evaluation does not do.
       readOnlyEvaluationLib = ''
@@ -232,15 +251,15 @@ in
         in
         core.mkLib {
           dependencies.nixpkgs-lib.outPath = "${inputs.nixpkgs-lib.outPath}";
-          modules = lib: lib.caisson-core.mkModules ${self.outPath}/modules;
-          libOverlays = lib: lib.caisson-core.mkLibOverlays ${self.outPath}/lib-overlays;
+          modules = lib: lib.caisson-core.mkModules ${rootSource}/modules;
+          libOverlays = lib: lib.caisson-core.mkLibOverlays ${rootSource}/lib-overlays;
           inherit (core.defaultDirs root) evalDataDirs sourceDirs;
         }
       '';
 
       # The checks of the test flake `name` for this system. A test
-      # flake that is a caisson top has the check `registries`, and the
-      # caisson top of caisson publishes the check `registries` of
+      # flake that is a top configuration has the check `registries`, and the
+      # top configuration of caisson publishes the check `registries` of
       # caisson under that name, so the check `registries` of the test
       # flake is published as `<name>-registries`.
       testChecksOf =
@@ -271,6 +290,28 @@ in
           debug-disabled =
             assert !(caisson ? debug);
             pkgs.runCommand "debug-disabled" { } "touch $out";
+          # The standalone activation of a package whose entries include
+          # one whose name starts with `.`: that entry is linked like the
+          # others, and the entry that `omit` lists is not.
+          standalone-activation-entries =
+            let
+              package = pkgs.runCommand "standalone-activation-package" { } ''
+                mkdir $out
+                touch $out/activate $out/gen-version $out/.hidden $out/other
+              '';
+              standalone = caisson.lib.caisson.integrations.standaloneActivationOf {
+                inherit pkgs package;
+                check = "true";
+                omit = [ "gen-version" ];
+              };
+            in
+            pkgs.runCommand "standalone-activation-entries" { } ''
+              test -L ${standalone}/.hidden
+              test -L ${standalone}/other
+              test ! -e ${standalone}/gen-version
+              test -x ${standalone}/activate
+              touch $out
+            '';
           # The pinned-world suite, forced at evaluation time: the
           # caisson itself composed with the upstream pins of
           # eval-data-dirs/flake-pins/dev-dependencies, so the check
@@ -279,15 +320,15 @@ in
           #
           # The suite is forced through an attribute of the
           # derivation, so instantiating the derivation forces it.
-          # Reading the checks of one system evaluates every check of
+          # Forcing the checks of one system evaluates every check of
           # every system to its attribute set, including this one, and
-          # the suite reads the pin of every integration. A suite
+          # the suite uses the pin of every integration. A suite
           # forced with the attribute set would fetch and evaluate all
           # of those pins for a check such as
           # `checks.aarch64-darwin.darwin-system`.
           pinned-world =
             let
-              suite = import (self.outPath + "/tests/pinned-world") {
+              suite = import fixtures.pinned-world {
                 inputs = testInputs;
                 pkgs = testPkgs;
               };
@@ -332,7 +373,7 @@ in
           # evaluated with home-manager's minimal module list, built
           # (`minimalHomeTop` of tests/pinned-world).
           home-manager-minimal =
-            (import (self.outPath + "/tests/pinned-world") {
+            (import fixtures.pinned-world {
               inputs = testInputs;
               pkgs = testPkgs;
             }).fixtures.minimalHomeTop.homeConfigurations.alice.activationPackage;
@@ -348,13 +389,13 @@ in
           # The warning of a drift check, printed by a real
           # activation and compared with the text it is written
           # to print.
-          drift-message = import (self.outPath + "/tests/drift-message") {
+          drift-message = import (root + "/tests/drift-message") {
             probe = hjemProbe;
           };
           # The discovery program of a NixOps4 root, built and run
           # against recorded state dumps, with a stand-in for
           # NixOps4 that prints them (tests/nixops4-discovery).
-          nixops4-discovery = import (self.outPath + "/tests/nixops4-discovery") {
+          nixops4-discovery = import (root + "/tests/nixops4-discovery") {
             inputs = testInputs;
             pkgs = testPkgs;
           };
@@ -363,7 +404,7 @@ in
           # and the profiles that it declares, and a standalone
           # hjem configuration, each through sequences of changes
           # (tests/activation-vm).
-          activation-vm = import (self.outPath + "/tests/activation-vm") {
+          activation-vm = import (root + "/tests/activation-vm") {
             inputs = testInputs;
             pkgs = testPkgs;
           };
@@ -371,16 +412,16 @@ in
           # integration in a NixOS configuration, run in a VM: its
           # node uses the settings of the NixOS configuration that
           # declares the test (tests/nixos-test-vm).
-          nixos-test-vm = import (self.outPath + "/tests/nixos-test-vm") {
+          nixos-test-vm = import (root + "/tests/nixos-test-vm") {
             inputs = testInputs;
             pkgs = testPkgs;
           };
           # The nix-unit integration: the checks of a passing and a
           # failing nix-unit configuration, declared in a flake-parts
-          # caisson top evaluated for x86_64-linux and aarch64-linux.
+          # top configuration evaluated for x86_64-linux and aarch64-linux.
           # The passing check builds and the failing check fails to
           # build (tests/nix-unit).
-          nix-unit-integration = import (self.outPath + "/tests/nix-unit") {
+          nix-unit-integration = import (root + "/tests/nix-unit") {
             inputs = inputs // {
               inherit caisson;
             };
@@ -389,14 +430,14 @@ in
           # the home-manager configurations that set
           # `caisson.useUserPackages`, through switches and a boot
           # (tests/user-packages-vm).
-          user-packages-vm = import (self.outPath + "/tests/user-packages-vm") {
+          user-packages-vm = import (root + "/tests/user-packages-vm") {
             inputs = testInputs;
             pkgs = testPkgs;
           };
           # The argument error of every entry point comes from Nix
           # itself, raised at the call site with no frame of caisson
           # above it: the real evaluator runs each wrong call and the
-          # script reads the trace, since nix-unit sees messages
+          # script reads the trace, since nix-unit matches messages
           # alone. The evaluator runs the way nix-unit's does in
           # the sandbox, on a local store beside the real store.
           argument-errors =
@@ -409,12 +450,12 @@ in
                 unset NIX_STORE
                 export NIX_STORE_DIR=${builtins.storeDir}
                 export NIX_REMOTE="$HOME/storedata"
-                bash ${self.outPath}/tests/argument-errors/check.sh ${lib.escapeShellArg argumentErrorsLib} \
+                bash ${rootSource}/tests/argument-errors/check.sh ${lib.escapeShellArg argumentErrorsLib} \
                   --impure --extra-experimental-features nix-command
                 touch $out
               '';
           # The errors of deferred configurations and the NixOps4
-          # integrations, read as text by the real evaluator, as
+          # integrations, printed as text by the real evaluator, as
           # a tool that finalizes a deferred configuration reads
           # them, and the error context of a package set
           # selection. It runs as the argument-error check does,
@@ -429,14 +470,14 @@ in
                 unset NIX_STORE
                 export NIX_STORE_DIR=${builtins.storeDir}
                 export NIX_REMOTE="$HOME/storedata"
-                bash ${self.outPath}/tests/deferred-errors/check.sh ${lib.escapeShellArg argumentErrorsLib} \
+                bash ${rootSource}/tests/deferred-errors/check.sh ${lib.escapeShellArg argumentErrorsLib} \
                   ${inputs.nixops4.outPath} \
                   --impure --extra-experimental-features nix-command
                 touch $out
               '';
           # What an impure evaluation gets from caisson, and the trees
           # the pin readers fetch from local git repositories that the
-          # script makes, read by the real evaluator, and a lock read by
+          # script makes, evaluated by the real evaluator, and a lock read by
           # `pins.flake-compat` and by call-flake.nix of the Nix source.
           # It runs as the argument-error check does, on the same
           # library.
@@ -455,7 +496,7 @@ in
                 export NIX_REMOTE="$HOME/storedata"
                 export CALL_FLAKE_NIX=${pkgs.nix.src}/src/libflake/call-flake.nix
                 export FLAKE_PARTS=${inputs.flake-parts.outPath}
-                bash ${self.outPath}/tests/impure-evaluation/check.sh ${lib.escapeShellArg argumentErrorsLib} \
+                bash ${rootSource}/tests/impure-evaluation/check.sh ${lib.escapeShellArg argumentErrorsLib} \
                   --impure --extra-experimental-features nix-command
                 touch $out
               '';
@@ -474,10 +515,47 @@ in
                 unset NIX_STORE
                 export NIX_STORE_DIR=${builtins.storeDir}
                 export NIX_REMOTE="$HOME/storedata"
-                bash ${self.outPath}/tests/read-only-evaluation/check.sh ${lib.escapeShellArg readOnlyEvaluationLib} \
+                bash ${rootSource}/tests/read-only-evaluation/check.sh ${lib.escapeShellArg readOnlyEvaluationLib} \
                   --impure --extra-experimental-features nix-command
                 touch $out
               '';
+          # No Nix file refers to the source tree through `self`, as
+          # `self.outPath` or `self + "/..."`, except the readers and the
+          # fixtures that tests/self-out-path.sh allows.
+          self-out-path =
+            pkgs.runCommand "self-out-path"
+              {
+                nativeBuildInputs = [ pkgs.nix ];
+              }
+              ''
+                export HOME="$(realpath .)"
+                export NIX_REMOTE="local?root=$HOME/nix-root"
+                bash ${rootSource}/tests/self-out-path.sh ${rootSource}
+                touch $out
+              '';
+          # The comment beside each source argument that an entry
+          # point takes, such as `ecosystemSrc`, calls it a function
+          # of the dependencies passed to mkLib
+          # (tests/source-argument-comments.sh).
+          source-argument-comments = pkgs.runCommand "source-argument-comments" { } ''
+            bash ${rootSource}/tests/source-argument-comments.sh ${rootSource}
+            touch $out
+          '';
+          # Each argument of the entry point of an integration has a
+          # comment above it (tests/argument-comments.sh).
+          argument-comments = pkgs.runCommand "argument-comments" { } ''
+            bash ${rootSource}/tests/argument-comments.sh ${rootSource}
+            touch $out
+          '';
+          # The `configModule` comment of each integration says that a
+          # configuration with nothing registered under its name is
+          # refused, and that a top configuration whose `mkLib` call passes no
+          # `name` is not refused when nothing is registered for the
+          # integration (tests/config-module-comments.sh).
+          config-module-comments = pkgs.runCommand "config-module-comments" { } ''
+            bash ${rootSource}/tests/config-module-comments.sh ${rootSource}
+            touch $out
+          '';
           minimal-consumer-all-outputs = builtins.seq minimalConsumerOutputs.flakeModule (
             builtins.seq minimalConsumerOutputs.lib (
               pkgs.runCommand "minimal-consumer-all-outputs" { } "touch $out"
@@ -488,15 +566,15 @@ in
             name = "caisson";
             scenarios = {
               raw-flake-parts = {
-                entry = self.outPath + "/tests/eval-weight/raw-flake-parts.nix";
+                entry = root + "/tests/eval-weight/raw-flake-parts.nix";
                 args = evalWeightArgs;
               };
               minimal-consumer = {
-                entry = self.outPath + "/tests/eval-weight/minimal-consumer.nix";
+                entry = root + "/tests/eval-weight/minimal-consumer.nix";
                 args = evalWeightArgs;
               };
               caisson-pkg-set = {
-                entry = self.outPath + "/tests/eval-weight/caisson-pkg-set.nix";
+                entry = root + "/tests/eval-weight/caisson-pkg-set.nix";
                 args = evalWeightArgs;
               };
             };
@@ -507,8 +585,8 @@ in
               # composed lib, since the raw scenario's flake-parts is
               # built over the plain nixpkgs lib and is not shared,
               # and the evaluation of the structural configuration
-              # that the caisson top of caisson's flake declares, which a
-              # consumer pays for when it reads caisson's outputs.
+              # that the top configuration of caisson's flake declares, which a
+              # consumer pays for when it uses caisson's outputs.
               {
                 name = "caisson-overhead";
                 minuend = "minimal-consumer";
@@ -546,7 +624,7 @@ in
           builtins.map
             (distro: {
               name = "system-manager-vm-${distro}";
-              value = import (self.outPath + "/tests/system-manager/vm.nix") {
+              value = import (root + "/tests/system-manager/vm.nix") {
                 inputs = testInputs;
                 inherit distro;
                 sequence = systemManagerSequence;
@@ -566,7 +644,7 @@ in
       # darwin job of the workflow builds it on a macOS runner.
       darwinChecks.darwin-system =
         let
-          probe = import (self.outPath + "/tests/darwin-system") {
+          probe = import (root + "/tests/darwin-system") {
             inputs = testInputs;
             pkgs = testPkgs;
           };
@@ -575,7 +653,7 @@ in
         # configuration and a hjem configuration nested in it, whose
         # system holds the activation of the home-manager
         # configuration and the launchd agents of hjem. Beside them,
-        # the manifests of a hjem configuration that is a caisson top, in the
+        # the manifests of a hjem configuration that is a top configuration, in the
         # versions v1 and v2, and the hjem CLI, with which the darwin
         # job applies it on the runner
         # (tests/darwin-system/hjem-standalone.sh).
@@ -632,7 +710,7 @@ in
     {
       # Duplicated in configs/flake-parts/caisson/partitions/formatter.nix:
       # the formatter partition is a separate evaluation of the modules
-      # of the caisson top, so sharing the settings would need more
+      # of the top configuration, so sharing the settings would need more
       # wiring than the duplication. The check of the formatter is a
       # check for x86_64-linux.
       treefmt = {
@@ -647,9 +725,9 @@ in
         else
           { };
       # The checks of the consumer of tests/integration/checks-evaluation,
-      # published as `checks-evaluation-<name>`. Evaluating them reads
+      # published as `checks-evaluation-<name>`. Evaluating them forces
       # the exports of the producer, whose checks configuration is
-      # declared with dependencies that throw when they are read, as a
+      # declared with dependencies that throw when they are forced, as a
       # `nix flake check` of the consumer does.
       caisson.checks = lib.mkIf (system == "x86_64-linux") {
         checks-evaluation.top = checksEvaluationConsumerOutputs;
@@ -663,11 +741,11 @@ in
   # build sandbox only where Nix runs with
   # `auto-allocate-uids = true`, so the tests are not checks
   # `nix flake check` builds; the workflow builds them by name. The
-  # caisson top publishes them as its `containerTests` output.
+  # top configuration publishes them as its `containerTests` output.
   flake.containerTests.x86_64-linux =
     let
       distros = builtins.attrNames (
-        import (self.outPath + "/tests/system-manager/container-distros.nix") {
+        import (root + "/tests/system-manager/container-distros.nix") {
           inputs = testInputs;
           pkgs = inputs.nixpkgs.legacyPackages.x86_64-linux;
         }
@@ -676,7 +754,7 @@ in
     builtins.listToAttrs (
       builtins.map (distro: {
         name = "system-manager-${distro}";
-        value = import (self.outPath + "/tests/system-manager/container.nix") {
+        value = import (root + "/tests/system-manager/container.nix") {
           inputs = testInputs;
           inherit distro;
           sequence = systemManagerSequence;
@@ -691,12 +769,10 @@ in
   # it needs nested KVM. On a CI runner, which is itself a VM, the
   # guest is three levels deep and does not finish booting within
   # the start timeout, so the test is not a check; it is built by
-  # name on a machine with KVM. The caisson top publishes it as its
+  # name on a machine with KVM. The top configuration publishes it as its
   # `nestedVmTests` output.
-  flake.nestedVmTests.x86_64-linux.microvm-host-vm =
-    import (self.outPath + "/tests/microvm-host-vm")
-      {
-        inputs = testInputs;
-        pkgs = testPkgsOf.x86_64-linux;
-      };
+  flake.nestedVmTests.x86_64-linux.microvm-host-vm = import (root + "/tests/microvm-host-vm") {
+    inputs = testInputs;
+    pkgs = testPkgsOf.x86_64-linux;
+  };
 }

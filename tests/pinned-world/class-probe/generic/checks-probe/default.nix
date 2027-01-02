@@ -10,7 +10,7 @@
 { ... }:
 { lib, _class, ... }:
 let
-  manifest = lib.caisson-core.evalManifest or null;
+  manifest = lib.caisson.evalManifest or null;
   recorded = import ../../../class-probe-checks.nix;
   key = if manifest == null then null else "${manifest.type}.${toString manifest.name}";
   marker =

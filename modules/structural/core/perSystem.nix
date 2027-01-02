@@ -20,11 +20,11 @@
 #
 # The check of definitions of options that do not exist
 # (`_module.check`) of `perSystem` follows that of the structural
-# configuration. caisson reads the checks of a structural
-# configuration nested in a caisson top from an evaluation of the
+# configuration. caisson takes the checks of a structural
+# configuration nested in a top configuration from an evaluation of the
 # configuration with the check off, so the checks of a configuration
 # whose `perSystem` defines an option that does not exist are listed,
-# and fail where they are read
+# and fail where they are forced
 # (`lib.caisson.integrations.deferOptionCheckFollowing`).
 { lib, config, ... }:
 let
@@ -52,8 +52,8 @@ let
       pkgs =
         let
           messages = {
-            context = "perSystem";
-            what = "the structural configuration for ${system}";
+            context = "caisson.structural";
+            what = "the `perSystem` of the structural configuration for ${system}";
           };
         in
         integrations.pkgSetOf messages manifest (integrations.pkgSetsForSystem messages manifest system);
@@ -66,7 +66,7 @@ let
     {
       _file = "caisson-structural:perSystem";
       options.caisson.checks = lib.mkOption {
-        type = lib.types.attrsOf lib.caisson-core.types.check;
+        type = lib.types.attrsOf lib.caisson.types.check;
         default = { };
         example = lib.literalExpression ''
           {
@@ -81,7 +81,7 @@ let
           The checks of the structural configuration for this system, by
           name. An entry with a `derivation` declares a check, and it
           names its `category`. A check is gathered under
-          `checks.<system>` of the outputs of the caisson top, under its
+          `checks.<system>` of the outputs of the top configuration, under its
           name where no other check gathered for any system has that
           name, and otherwise under the names of the configurations at
           which the paths of those checks fork and its name, separated by

@@ -4,7 +4,7 @@
 # owns the `caisson-colmena` class, prefixed because caisson defines
 # it, colmena's hive format being no module class. A colmena
 # configuration is a module of that class with
-# `meta`, the metadata colmena's command reads. It declares the NixOS
+# `meta`, the metadata colmena's command uses. It declares the NixOS
 # configurations colmena deploys the way any configuration declares
 # NixOS configurations, under `caisson.children.nixos.<name>`.
 #
@@ -13,15 +13,15 @@
 # published under.
 # The default module of the class adds caisson's `colmena-deployment`
 # NixOS module to those configurations, which declares colmena's
-# `deployment` options; the integration reads `deployment` back from
+# `deployment` options; the integration takes `deployment` back from
 # each node and builds the hive: the small versioned attribute set
-# (the hive schema) that colmena's command reads. Every node is an
+# (the hive schema) that colmena's command evaluates. Every node is an
 # evaluated NixOS configuration, so settings written for colmena's
 # `makeHive`, such as `defaults` and `meta.nixpkgs`, do not apply here.
 #
 # A colmena configuration is published as
 # `configurations.<integration>.<name>`, and from there as
-# `colmenaHive`, an output that holds a single value, so a caisson top
+# `colmenaHive`, an output that holds a single value, so a top configuration
 # publishes one colmena configuration. The nodes are published as well, as the NixOS
 # configurations they are, so `nixos-rebuild` and `colmena apply` build
 # the same system.
@@ -48,7 +48,7 @@
       # The name of the integration a colmena configuration was built
       # with, from its manifest, for the messages: this integration, or
       # the `colmena` integration, which builds on it.
-      contextOf = manifest: "lib.caisson.${manifest.type or "caisson-colmena"}";
+      contextOf = manifest: "caisson.${manifest.type or "caisson-colmena"}";
       # The colmena source of a configuration and its account, from its
       # manifest, with the messages naming the integration the
       # configuration was built with.
@@ -104,7 +104,7 @@
       ];
 
       # The options of the class. `meta` declares the keys colmena's
-      # command reads (its metaOptions also declare per-node package
+      # command uses (its metaOptions also declare per-node package
       # sets and special arguments, which have no meaning here: every
       # node is an evaluated configuration already).
       colmenaOptions =
@@ -175,7 +175,7 @@
       # declares, such as an image, belongs to the node and is not a node. A node is
       # refused when it has more than one evaluation result, when colmena could
       # not select it, and when it does not declare the `deployment`
-      # options colmena reads.
+      # options colmena uses.
       nodesOf =
         context: allEntries:
         let
@@ -192,7 +192,7 @@
             else
               throw ''
                 ${context}: the node `${name}` declares no `deployment` options,
-                which colmena reads. A NixOS configuration nested in a colmena
+                which colmena uses. A NixOS configuration nested in a colmena
                 configuration gets them from caisson's `colmena-deployment` module by
                 default; a configuration that passes `moduleImports` lists that module itself.
               '';
@@ -217,21 +217,38 @@
             }. A node name is non-empty, does not start with `@` (a tag) and contains no `,` (a separator).
           '';
 
-      # The package set `colmena eval` hands the expression it
-      # evaluates as `pkgs`: the set the package set selection that
-      # applies to the colmena configuration picks, for the system of
-      # the colmena configuration: the `system` it is constructed with.
-      # A colmena configuration constructed without one takes the
-      # system of the evaluating machine, `builtins.currentSystem`,
-      # which `colmena eval --impure` provides.
-      # `manifest` is the manifest of the colmena configuration.
+      /**
+        The package set that `colmena eval` hands the expression it
+        evaluates as `pkgs`.
+
+        It is the set that the package set selection for the colmena
+        configuration picks, for the configuration's `system`. A
+        colmena configuration constructed without `system` takes
+        `builtins.currentSystem`, which `colmena eval --impure`
+        provides. In a pure evaluation, such a configuration is refused
+        with a message that says to construct it with `system` or to
+        run `colmena eval --impure`. The messages name the integration
+        that `manifest.type` names.
+
+        # Inputs
+
+        `manifest`
+
+        : The manifest of the colmena configuration.
+
+        # Type
+
+        ```
+        introspectPkgsOf :: AttrSet -> AttrSet
+        ```
+      */
       introspectPkgsOf =
         manifest:
         let
           context = contextOf manifest;
           system =
             manifest.system or builtins.currentSystem or (throw ''
-              ${context}: `colmena eval` reads the package set of the colmena
+              ${context}: `colmena eval` uses the package set of the colmena
               configuration for the system evaluating it, since the colmena configuration
               states no `system`, and pure evaluation has no current system.
               Construct the colmena configuration with `system`, or run `colmena eval --impure`.
@@ -244,14 +261,64 @@
         in
         final.caisson.integrations.pkgSetOf messages manifest pkgSets;
 
-      # The hive: the attributes colmena's command reads, under the
-      # schema version it asserts. The deployment settings of a node are
-      # its `deployment` options as its configuration defines them, with
-      # the target host that caisson's `colmena-deployment` module
-      # defaults (modules/nixos/colmena-deployment). `pkgs` is the
-      # package set `colmena eval` hands its expression, read only by
-      # `introspect`. `context` names the integration the colmena
-      # configuration was built with, in the messages.
+      /**
+        The hive of an evaluated colmena configuration: `__schema`,
+        `nodes`, `toplevel`, `deploymentConfig`, `evalSelected`, and
+        the other attributes that the colmena CLI uses.
+
+        The nodes are the NixOS configurations that the colmena
+        configuration exports, each under the name it is published
+        under. The deployment settings of a node are its `deployment`
+        options, with the target host that caisson's
+        `colmena-deployment` NixOS module defaults. The schema version
+        is asserted against `makeHive` in the colmena source, so a
+        colmena revision that changes it fails during evaluation.
+
+        The hive refuses these nodes:
+
+        - a node that declares no `deployment` options;
+        - a node whose name the colmena `--on` filter cannot select: a
+          name that contains a comma, starts with `@`, or is empty;
+        - a NixOS configuration evaluated for more than one system.
+
+        The `colmena` integration builds its hive with this function
+        too.
+
+        # Inputs
+
+        Takes an attribute set with these attributes:
+
+        `context` (String; _required_)
+
+        : The integration that the messages name, such as
+          `"caisson.colmena"`.
+
+        `src` (AttrSet; _required_)
+
+        : The colmena source.
+
+        `config` (AttrSet; _required_)
+
+        : The `config` of the evaluated colmena configuration.
+
+        `pkgs` (AttrSet; _required_)
+
+        : The package set that `colmena eval` hands its expression,
+          used only by `introspect`.
+
+        # Type
+
+        ```
+        hiveOf ::
+          {
+            context :: String;
+            src :: AttrSet;
+            config :: AttrSet;
+            pkgs :: AttrSet;
+          }
+          -> AttrSet
+        ```
+      */
       hiveOf =
         {
           context,
@@ -264,7 +331,7 @@
           upstreamSchema = (src.lib.makeHive { }).__schema;
         in
         if upstreamSchema != schema then
-          throw "${context} emits hive schema ${schema}, but this colmena expects ${upstreamSchema}."
+          throw "${context}: caisson emits hive schema ${schema}, but this colmena expects ${upstreamSchema}."
         else
           rec {
             __schema = schema;
@@ -329,7 +396,7 @@
           # The special arguments, and the module that refuses the
           # configuration where they name one caisson supplies.
           special = selection.ecosystemSpecialArgsOf {
-            context = "lib.caisson.caisson-colmena.mkConfigurationWithEcosystemArgs";
+            context = "caisson.caisson-colmena";
           } { inherit lib; } args;
           evaluation = lib.evalModules (
             {
@@ -401,17 +468,126 @@
       integration = final.caisson.integrations.mkIntegration {
         name = "caisson-colmena";
         class = "caisson-colmena";
-        # What these return is a configuration, an attribute set that holds
-        # the integration as `type` and is called as a function of
-        # `{ name, parent }` through `__functor`: the parent that declares it under
-        # `caisson.children.caisson-colmena.<name>` finalizes it.
+        /**
+          Builds a colmena configuration in caisson's form: a module of
+          the `caisson-colmena` class that declares `meta` and nests
+          the nodes as NixOS configurations.
+
+          The result is a configuration, called with `{ name, parent }`
+          and built with
+          [`lib.caisson.mkConfiguration`](lib-caisson.md#lib.caisson.mkConfiguration).
+          The configuration that declares it under
+          `caisson.children.caisson-colmena.<name>` finalizes it.
+
+          `colmena eval` hands its expression (`introspect`) a package
+          set. The `defaultPkgs` selection that applies to the colmena
+          configuration picks it for the system that the colmena
+          configuration is evaluated for. A colmena configuration
+          constructed without `system` takes `builtins.currentSystem`,
+          the system that the evaluating machine reports, for
+          `colmena eval`. A pure evaluation lacks
+          `builtins.currentSystem`. There, forcing `pkgs` fails with a
+          message that names `system` and `colmena eval --impure`.
+
+          # Inputs
+
+          Takes an attribute set with these attributes:
+
+          `configModule` (Null | Module; default `null`)
+
+          : The colmena configuration's module: `meta`, and the NixOS
+            configurations under `caisson.children.nixos`. When null,
+            the configuration registered under the configuration's
+            name in `configs/caisson-colmena`. A configuration with
+            nothing registered under its name is refused. Pass
+            `configModule = { };` for none.
+
+          `system` (Null | String; default `null`)
+
+          : The system that the colmena configuration is evaluated
+            for, such as `"x86_64-linux"`, from the systems in force
+            where it is declared. Its nested NixOS configurations are
+            evaluated for it, and `colmena eval` receives the package
+            set for it.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The package set selection: a function that receives the
+            package sets available to the configuration, by package
+            config name, and returns the set to run on. The
+            configurations nested in it run on that set, and
+            `colmena eval` receives the set it selects for `system`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : The colmena flake, as a function of the dependencies passed
+            to `mkLib`, such as `dependencies: dependencies.colmena`.
+            When null, it is resolved from the composition. The NixOS
+            configurations nested in the colmena configuration take
+            their `deployment` options from that colmena source.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : The selection from the `caisson-colmena` class of
+            `lib.caisson.modules`, as a function of the configuration's
+            library. It replaces the default selection, which is every
+            entry named `default` followed by what the configurations
+            above add.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Modules added to the selection, whichever it is.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : Registered modules removed from the default selection,
+            matched by registry key, such as
+            `lib: [ lib.caisson.modules.caisson-colmena.<name> ]`. A
+            module that the default does not hold is not an error. It
+            removes no module beside `moduleImports`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : The tags of the configuration, in place of its default
+            tags.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : Tags added to the tags, whichever apply.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : Tags removed from the default tags. It removes no tag
+            beside `tags`.
+
+          # Type
+
+          ```
+          mkConfiguration ::
+            {
+              configModule? :: Null | Module;
+              system? :: Null | String;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+            }
+            -> Configuration
+          ```
+        */
         mkConfiguration =
           {
             # The colmena configuration's module: `meta`, and the
             # NixOS configurations under `caisson.children.nixos`. When
             # absent, the configuration registered under the
             # configuration's name
-            # (`lib.caisson.configs.caisson-colmena.<name>`), if any.
+            # (`lib.caisson.configs.caisson-colmena.<name>`). A
+            # configuration with nothing registered under its name is
+            # refused. Pass `configModule = { };` for none.
             # Further modules of the class are selected with
             # `moduleImports`, from the registry.
             configModule ? null,
@@ -434,8 +610,8 @@
             # to mkLib that returns it, `dependencies:
             # dependencies.colmena`. When absent, resolved from the
             # composition's declarations. The NixOS configurations
-            # nested in this configuration use the colmena source of the
-            # caisson top for their `deployment` options.
+            # nested in this configuration take their `deployment`
+            # options from this colmena source.
             ecosystemSrc ? null,
             # The selection over the caisson-colmena class of the
             # registry. It replaces the default of the class, which is
@@ -444,12 +620,100 @@
             moduleImports ? null,
             # A selection added to that selection, whichever it is.
             extraModuleImports ? null,
+            # Registered modules removed from the default selection of
+            # the caisson-colmena class, matched by registry key: a
+            # function of the configuration's lib,
+            # `lib: [ lib.caisson.modules.caisson-colmena.<name> ]`.
+            # Naming a module the default does not hold is not an
+            # error. It does not remove a module beside `moduleImports`.
+            excludedDefaultModuleImports ? null,
+            # The tags of the configuration, a list of strings, in place
+            # of its default tags.
+            tags ? null,
+            # Tags added to the tags, whichever apply.
+            extraTags ? null,
+            # Tags removed from the default tags. It does not remove a tag beside
+            # `tags`.
+            excludedDefaultTags ? null,
           }@args:
           configuration args;
-        # The same arguments and `ecosystemArgs`, the evaluator's
-        # arguments merged over the composed call last. Its
-        # `specialArgs` join the special argument caisson supplies,
-        # `lib`, which it may not name.
+        /**
+          [`mkConfiguration`](lib.md#lib.caisson.caisson-colmena.mkConfiguration)
+          with `ecosystemArgs`, which is merged over the `evalModules`
+          call (`class`, `modules`) last. Its `specialArgs` join the
+          special argument that caisson supplies, `lib`, which it may
+          not name.
+
+          # Inputs
+
+          Takes an attribute set with the attributes of
+          `mkConfiguration`, and `ecosystemArgs`:
+
+          `configModule` (Null | Module; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `system` (Null | String; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `defaultPkgs` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemSrc` (Null | (AttrSet -> AttrSet); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `moduleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultModuleImports` (Null | (Lib -> [Module]); default `null`)
+
+          : As for `mkConfiguration`.
+
+          `tags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `extraTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `excludedDefaultTags` (Null | [String]; default `null`)
+
+          : As for `mkConfiguration`.
+
+          `ecosystemArgs` (Null | AttrSet; default `null`)
+
+          : The arguments of the `evalModules` call, merged over the
+            call that caisson composes.
+
+          # Type
+
+          ```
+          mkConfigurationWithEcosystemArgs ::
+            {
+              configModule? :: Null | Module;
+              system? :: Null | String;
+              defaultPkgs? :: Null | (AttrSet -> AttrSet);
+              ecosystemSrc? :: Null | (AttrSet -> AttrSet);
+              moduleImports? :: Null | (Lib -> [Module]);
+              extraModuleImports? :: Null | (Lib -> [Module]);
+              excludedDefaultModuleImports? :: Null | (Lib -> [Module]);
+              tags? :: Null | [String];
+              extraTags? :: Null | [String];
+              excludedDefaultTags? :: Null | [String];
+              ecosystemArgs? :: Null | AttrSet;
+            }
+            -> Configuration
+          ```
+        */
         mkConfigurationWithEcosystemArgs =
           {
             configModule ? null,
@@ -458,45 +722,120 @@
             ecosystemSrc ? null,
             moduleImports ? null,
             extraModuleImports ? null,
+            excludedDefaultModuleImports ? null,
+            tags ? null,
+            extraTags ? null,
+            excludedDefaultTags ? null,
             ecosystemArgs ? null,
           }@args:
           configuration args;
         # What the upstream-compatible colmena integration builds on, so
-        # both integrations read colmena the same way and build the same
+        # both integrations take colmena the same way and build the same
         # hive from what a colmena configuration exports.
         extra = {
-          # The module declaring `meta`, the keys colmena's command reads.
+          /**
+            The module that declares the `caisson-colmena` class
+            options: `meta`, with the keys that the colmena CLI uses
+            (`name`, `description`, `machinesFile`, and
+            `allowApplyAll`).
+
+            # Type
+
+            ```
+            metaOptions :: Module
+            ```
+          */
           metaOptions = colmenaOptions;
-          # The hive of an evaluated colmena configuration, from its
-          # `config`, the colmena source, the package set of
-          # `colmena eval`, and the `context` its messages name, such as
-          # `lib.caisson.colmena`.
           inherit hiveOf;
-          # The package set of `colmena eval` for a colmena
-          # configuration, from its manifest. Its messages name the
-          # integration of the manifest's `type`.
           inherit introspectPkgsOf;
           # How a colmena configuration is published: as `colmenaHive`.
           inherit exportsTo;
-          # The colmena source of a configuration: `explicit` when given,
-          # else what the composition declares or pins under the name
-          # `colmena`, as recorded on `manifest`; refused when it is no
-          # colmena flake.
+          /**
+            The colmena source of a configuration, checked to be a
+            colmena flake.
+
+            The source is `explicit` when it is given. Otherwise it is
+            what the composition declares or pins under the name
+            `colmena`, as `manifest` records it. A source that is no
+            colmena flake is refused, and the message names the
+            integration that `manifest.type` names.
+
+            # Inputs
+
+            Takes an attribute set with these attributes:
+
+            `explicit` (Null | (AttrSet -> AttrSet); _required_)
+
+            : The configuration's `ecosystemSrc` selection, or null.
+
+            `manifest` (AttrSet; _required_)
+
+            : The configuration's manifest.
+
+            # Type
+
+            ```
+            ecosystemSrcOf ::
+              {
+                explicit :: Null | (AttrSet -> AttrSet);
+                manifest :: AttrSet;
+              }
+              -> AttrSet
+            ```
+          */
           ecosystemSrcOf =
             { explicit, manifest }:
             resolveEcosystemSrc {
               inherit explicit manifest;
             };
-          # Where that colmena source came from, from the same
-          # arguments, as a manifest records it under
-          # `ecosystems.colmena`.
+          /**
+            Where the colmena source of a configuration came from, as
+            a manifest records it under `ecosystems.colmena`. It takes
+            the arguments of
+            [`ecosystemSrcOf`](lib.md#lib.caisson.caisson-colmena.ecosystemSrcOf).
+
+            # Inputs
+
+            Takes an attribute set with these attributes:
+
+            `explicit` (Null | (AttrSet -> AttrSet); _required_)
+
+            : The configuration's `ecosystemSrc` selection, or null.
+
+            `manifest` (AttrSet; _required_)
+
+            : The configuration's manifest.
+
+            # Type
+
+            ```
+            ecosystemAccountOf ::
+              {
+                explicit :: Null | (AttrSet -> AttrSet);
+                manifest :: AttrSet;
+              }
+              -> {
+                from :: String;
+                source :: Null | String;
+                refusal :: Null | String;
+              }
+            ```
+          */
           ecosystemAccountOf = { explicit, manifest }: ecosystemAccountOf { inherit explicit manifest; };
         };
       };
     in
     {
       caisson = (prev.caisson or { }) // {
-        caisson-colmena = ((prev.caisson or { }).caisson-colmena or { }) // integration.namespace;
+        caisson-colmena =
+          let
+            prevNs = (prev.caisson or { }).caisson-colmena or { };
+          in
+          prevNs
+          // integration.namespace
+          // {
+            types = (prevNs.types or { }) // integration.namespace.types;
+          };
       };
     };
 
