@@ -29,11 +29,12 @@ in
       '';
     };
 
-    # The modules of a class are a lazy attribute set: listing them
-    # forces none of them, so a module that throws when it is forced fails
-    # only what forces it.
+    # The classes and the modules of each class are lazy attribute sets:
+    # taking the modules of one class forces neither the export settings
+    # of another class nor any module, so a module that throws when it is
+    # forced fails only what forces it.
     modules = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.lazyAttrsOf lib.types.deferredModule);
+      type = lib.types.lazyAttrsOf (lib.types.lazyAttrsOf lib.types.deferredModule);
       description = ''
         This option holds the registered modules that the
         [`caisson.modules`](#caissonmodules) selectors chose, by class.

@@ -14799,7 +14799,7 @@ in
             evaluates =
               settings:
               (builtins.tryEval (
-                builtins.deepSeq (builtins.attrNames
+                builtins.deepSeq (builtins.mapAttrs (_: builtins.attrNames)
                   (registeringLib.caisson-core.finalizeTop (
                     registeringLib.caisson.structural.mkConfiguration {
                       configModule = {
@@ -14848,6 +14848,21 @@ in
           type = "ThrownError";
           msg = "The option `caisson\\.modules\\.flake\\.exportd' does not exist";
         };
+      };
+
+      # The exports of one class force the export settings of no other
+      # class: the settings of `structural` throw when forced, and the
+      # `flake` modules are exported without them.
+      "test: the exports of a class force no export settings of another class" = {
+        expr = exportedNames [
+          {
+            caisson.modules.structural.export.enabled = throw "the export settings of structural were forced";
+          }
+        ];
+        expected = [
+          "other"
+          "thing"
+        ];
       };
 
       # A priority on either setting takes effect, and equal definitions
