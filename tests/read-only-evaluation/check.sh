@@ -110,8 +110,11 @@ holds "a configuration reads the pins of a flake in an eval data directory throu
 holds "a configuration reads a file of an eval data directory through its path" \
   "($probe).key == \"ssh-ed25519 $nonce\n\""
 
-holds "a source directory is a separate store path, named after its entry, that a derivation takes as src" \
-  "let probe = $probe; in builtins.match \".*-app-source\" probe.src != null && builtins.isString probe.drvPath"
+holds "a source directory is a path, which a derivation takes as src" \
+  "let probe = $probe; in builtins.isPath probe.src && builtins.isString probe.drvPath"
+
+holds "a configuration reads a file of a source directory through its path" \
+  "builtins.readFile (lib.caisson.sourceDirs.rust-crates.app + \"/main.rs\") == \"fn main() { println!(\\\"$nonce\\\"); }\n\""
 
 # The conditions of the cases above: in this evaluation the copy of an
 # entry is not in the store, so a read through it fails as it fails
@@ -120,8 +123,8 @@ refuses "a read through a store copy of an eval data directory fails" \
   "builtins.readFile \"\${lib.caisson.evalDataDirs.ssh-keys.admins}/key.pub\"" \
   "is not valid"
 
-refuses "a read through the copy of a source directory fails" \
-  "builtins.readFile (lib.caisson.sourceDirs.rust-crates.app + \"/main.rs\")" \
+refuses "a read through the store copy of a source directory fails" \
+  "builtins.readFile \"\${lib.caisson.sourceDirs.rust-crates.app}/main.rs\"" \
   "is not valid"
 
 if [ "$failures" -ne 0 ]; then

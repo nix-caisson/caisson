@@ -50,7 +50,13 @@
 # `lib.caisson.mkLib` hands the functions it returns their library as
 # it hands those of the call. A call with no `conventions` that leaves
 # `pkgSets` out gets the package config `default`. A call that leaves
-# `projects` out lists caisson, the dependency named `caisson`.
+# `projects` out lists caisson, the dependency named `caisson`. Where
+# the composition registers packages (`packages`, or the packages/
+# directory that `conventions` lists), `lib.caisson.mkLib` registers
+# the overlay that `lib.caisson.nixpkgs.packagesOverlay` assembles from
+# them as the package overlay `default`, beside the package overlays
+# that the call or `conventions` registers. An entry `default` that
+# the call or `conventions` registers wins.
 # `lib.caisson.root` is the root of the
 # library, as its manifest records it, so an argument that extends a
 # registry uses `lib.caisson.root.path`.
@@ -381,7 +387,7 @@ let
       It takes the same arguments and calls that `mkLib` with every
       argument that the call gives, `conventions` and `pkgSets` among
       them. Each library argument is handed its library with the names
-      under `lib.caisson`. It adds three defaults:
+      under `lib.caisson`. It adds three defaults and one registration:
 
       - A call that gives a `root` whose `path` is not null and leaves
         `conventions` out gets
@@ -392,6 +398,11 @@ let
         package config `default`, as the `pkgSets` input describes.
       - A call that leaves `projects` out lists caisson, the dependency
         named `caisson`, as the `projects` input describes.
+      - Where the composition registers packages, the package overlay
+        registry holds the overlay that
+        [`lib.caisson.nixpkgs.packagesOverlay`](lib.md#lib.caisson.nixpkgs.packagesOverlay)
+        assembles from them, as `default`, as the `packages` input
+        describes.
 
       `mkLib` builds a composed library, starting from the empty
       attribute set. It applies these overlays in order:
@@ -424,11 +435,12 @@ let
         receive it.
       - The **bootstrap lib** adds the selected overlays, and with them
         the `nixpkgs-lib` entry and the integration attribute sets.
-        `modules`, `configs`, `pkgOverlays`, `evalDataDirs`, and
-        `sourceDirs` receive it. Its manifest has no `modules`,
-        `moduleProjects`, `configs`, `pkgOverlays`, `pkgOverlayProjects`,
-        `evalDataDirs`, `evalDataDirProjects`, `sourceDirs`,
-        `sourceDirProjects`, or `pkgSets`.
+        `modules`, `configs`, `pkgOverlays`, `evalDataDirs`,
+        `sourceDirs`, and `packages` receive it. Its manifest has no
+        `modules`, `moduleProjects`, `configs`, `pkgOverlays`,
+        `pkgOverlayProjects`, `evalDataDirs`, `evalDataDirProjects`,
+        `sourceDirs`, `sourceDirProjects`, or `pkgSets`. The manifest of
+        every stage holds `packages`.
       - The **registered lib** is the bootstrap lib with the module
         registrations, the configurations, the package overlay registry,
         and the `evalDataDirs` and `sourceDirs` registries added.
@@ -492,8 +504,9 @@ let
         caisson-core's `mkLib` has no default for `conventions`, and
         `lib.caisson.mkLib` has the default described above. Each of
         `modules`, `configs`, `libOverlays`, `pkgOverlays`,
-        `evalDataDirs`, `sourceDirs`, and `pkgSets` that the call leaves
-        out or passes as null takes the field of the same name from
+        `evalDataDirs`, `sourceDirs`, `pkgSets`, and `packages` that the
+        call leaves out or passes as null takes the field of the same
+        name from
         `conventions root.path`. An argument that the call gives wins. A
         field that the result does not give registers nothing. A field
         that names no registry argument is ignored, so a `conventions`
@@ -640,6 +653,27 @@ let
         `lib.caisson.mkSourceDir`.
         `lib: lib.caisson.mkSourceDirs ./source-dirs` registers the
         directories of the layout.
+
+      `packages` (Null | (Lib -> [Package]); default `null`)
+
+      : Receives the bootstrap lib and returns the project's package
+        entries. `lib: lib.caisson.mkPackages ./packages` registers the
+        packages of the layout, one directory per package, named after
+        its attribute path, that holds its `package.nix`.
+        `lib.caisson.mkShardedPackages` lists a directory sharded as
+        nixpkgs' `pkgs/by-name` is. A package file takes the closure
+        `{ closure-lib, mkPackage, ... }` and returns the function that
+        `callPackage` calls.
+
+        Where the entries are not empty, `lib.caisson.mkLib` registers
+        the overlay that
+        [`lib.caisson.nixpkgs.packagesOverlay`](lib.md#lib.caisson.nixpkgs.packagesOverlay)
+        assembles from them as the package overlay `default`. An entry
+        `default` that `pkgOverlays` returns wins over it. The overlay
+        places each package under `pkgs.<name>`, where `<name>` is the
+        `name` given to `mkLib`. The flake-parts integration publishes
+        the packages as the flat `packages` output, keyed by attribute
+        path.
 
       `pkgSets` (Null | (Lib -> AttrsOf Configuration); default the package config `default` where no `conventions` applies, given or default, else `null`)
 
@@ -833,7 +867,10 @@ let
       registry, so a `libOverlays` return value of another shape fails
       any use of the library. A class, an integration, or an entry of
       another shape is refused when it is forced, with an error that names
-      the registry, the key, and what was found.
+      the registry, the key, and what was found. A `packages` that is not
+      a function, a return value that is not a list, and an item that is
+      not a package entry are refused when the entries are forced, and
+      each error names the argument.
 
       # Type
 
@@ -853,6 +890,7 @@ let
           evalDataDirs? :: Null | (Lib -> AttrsOf (AttrsOf Path));
           sourceDirs? :: Null | (Lib -> AttrsOf (AttrsOf (Path | String)));
           pkgSets? :: Null | (Lib -> AttrsOf Configuration);
+          packages? :: Null | (Lib -> [Package]);
           defaultEcosystemSrc? :: Null | (AttrSet -> AttrSet);
           upgrades? ::
             Null
@@ -904,6 +942,7 @@ let
       | `pkgOverlays` | `lib: lib.caisson.mkPkgOverlays (path + "/pkg-overlays")` |
       | `evalDataDirs` | `lib: lib.caisson.mkEvalDataDirs (path + "/eval-data-dirs")` |
       | `sourceDirs` | `lib: lib.caisson.mkSourceDirs (path + "/source-dirs")` |
+      | `packages` | `lib: lib.caisson.mkPackages (path + "/packages")` |
       | `pkgSets` | `lib: lib.caisson.nixpkgs.mkConfigurations { }`, or `default` |
 
       `pkgSets` declares a package config for each configuration
@@ -915,6 +954,11 @@ let
       the `mkLib` call declares `systems`. Otherwise it returns the empty
       set. It gives the same package configs through `lib.caisson.mkLib`
       and through caisson-core's `mkLib`.
+
+      `packages` lists `packages/`, one directory per package, named
+      after its attribute path, that holds its `package.nix`. A project
+      that shards the directory replaces the field with
+      `lib: lib.caisson.mkShardedPackages (path + "/packages")`.
 
       `mkLib` applies `conventions` to `root.path`, so a call that passes
       `conventions` also passes a `root`. `lib.caisson.conventions` is
@@ -969,6 +1013,7 @@ let
           pkgOverlays :: Lib -> AttrsOf PkgOverlay;
           evalDataDirs :: Lib -> AttrsOf (AttrsOf Path);
           sourceDirs :: Lib -> AttrsOf (AttrsOf (Path | String));
+          packages :: Lib -> [Package];
           pkgSets :: Lib -> AttrsOf Configuration;
         }
       ```
@@ -1346,6 +1391,7 @@ let
     "evalDataDirs"
     "sourceDirs"
     "pkgSets"
+    "packages"
   ];
 
   # The library arguments of `set` that are functions, each handed its
@@ -1369,6 +1415,46 @@ let
       ) libraryArguments
     );
 
+  # The package overlay entry the packages of a composition make: the
+  # overlay `lib.caisson.nixpkgs.packagesOverlay` assembles from the
+  # package entries of the manifest, registered as `default`. A
+  # composition without packages gets none. The entries come from the
+  # manifest of the library the registry argument receives, and the
+  # overlay from the library the entry closes over, the full lib.
+  packagesOverlayEntry =
+    lib:
+    let
+      entries = (lib.caisson-core.libManifest or { }).packages or [ ];
+    in
+    if entries == [ ] then
+      { }
+    else
+      {
+        default = lib.caisson-core.mkPkgOverlay (
+          { closure-lib, ... }:
+          {
+            overlay =
+              if ((closure-lib.caisson or { }).nixpkgs or { }) ? packagesOverlay then
+                closure-lib.caisson.nixpkgs.packagesOverlay closure-lib.caisson-core.libManifest.packages
+              else
+                throw ''
+                  mkLib: the project registers packages, and its library composes no nixpkgs
+                  integration to place them in a package set. List caisson in `projects`, or select
+                  the nixpkgs integration among the lib overlays.
+                '';
+          }
+        );
+      };
+
+  # `pkgOverlays` as caisson-core takes it: a function gives the
+  # entry of the packages under `default`, and the entries the function
+  # returns win over it, as an argument the call gives wins. Anything
+  # else is passed as given, so the errors of caisson-core stay as they
+  # are.
+  impliedPkgOverlays =
+    declared:
+    if builtins.isFunction declared then lib: packagesOverlayEntry lib // declared lib else declared;
+
   # `lib.caisson.mkLib`, caisson's shadow of caisson-core's `mkLib`:
   # it calls that `mkLib` with the call's arguments, each library
   # argument handed the names under `lib.caisson`. A call that leaves
@@ -1376,7 +1462,9 @@ let
   # a path. A call with no `conventions` that leaves `pkgSets` out gets
   # the package config `default` that default-pkg-sets.nix gives. A
   # call that leaves `projects` out gets `defaultProjects`, and a call
-  # that gives `projects` passes its value as given, null as well.
+  # that gives `projects` passes its value as given, null as well. The
+  # `pkgOverlays` of the call, or of `conventions` where the call
+  # leaves it out, holds the entry of the packages under `default`.
   mkLibIn =
     lib: args:
     lib.caisson-core.mkLib (
@@ -1399,21 +1487,40 @@ let
             else
               null;
           # `conventions` as caisson-core calls it: the functions it
-          # returns are handed their library as those of the call are.
-          # A result that is not an attribute set is passed as given,
-          # for caisson-core to refuse.
+          # returns are handed their library as those of the call are,
+          # and its `pkgOverlays`, or no `pkgOverlays` where it gives
+          # none, holds the entry of the packages. A result that is not
+          # an attribute set is passed as given, for caisson-core to
+          # refuse.
           conventions =
             path:
             let
               result = given path;
+              withNames = presentedArguments result;
             in
-            if builtins.isAttrs result then presentedArguments result else result;
+            if builtins.isAttrs result then
+              withNames
+              // {
+                pkgOverlays = impliedPkgOverlays (
+                  if (withNames.pkgOverlays or null) == null then _: { } else withNames.pkgOverlays
+                );
+              }
+            else
+              result;
           withConventions = builtins.isFunction given;
         in
         presented
         // (if withConventions then { inherit conventions; } else { })
         // (if args ? pkgSets || withConventions then { } else { pkgSets = defaultPkgSets; })
         // (if args ? projects then { } else { projects = defaultProjects; })
+        // (
+          if (presented.pkgOverlays or null) != null then
+            { pkgOverlays = impliedPkgOverlays presented.pkgOverlays; }
+          else if withConventions then
+            { }
+          else
+            { pkgOverlays = impliedPkgOverlays (_: { }); }
+        )
     );
 
 in

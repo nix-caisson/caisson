@@ -73,12 +73,12 @@
   testTheSourceDirIsRegistered = {
     expr = {
       names = builtins.attrNames lib.caisson.sourceDirs.crates;
-      path = lib.caisson.sourceDirs.crates.app;
+      path = "${lib.caisson.sourceDirs.crates.app}";
       main = builtins.readFile (lib.caisson.sourceDirs.crates.app + "/main.rs");
     };
     expected = {
       names = [ "app" ];
-      path = "${builtins.storeDir}/q3qrf19rlfkccc5k410q53pb2xlv2qpb-app-source";
+      path = "${builtins.storeDir}/raf26r44zh1v0jm65w6mg5gavrz9yjap-app";
       main = "fn main() {}\n";
     };
   };

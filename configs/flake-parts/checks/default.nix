@@ -377,6 +377,15 @@ in
               inputs = testInputs;
               pkgs = testPkgs;
             }).fixtures.minimalHomeTop.homeConfigurations.alice.activationPackage;
+          # A Haskell package of a project, written as nixpkgs writes
+          # Haskell packages, built in the subscope that caisson adds
+          # to `haskellPackages` through `extend`
+          # (`packagesHaskellSubscope` of tests/pinned-world).
+          packages-haskell-subscope =
+            (import fixtures.pinned-world {
+              inputs = testInputs;
+              pkgs = testPkgs;
+            }).fixtures.packagesHaskellProbe;
           # The warning of a drift check, printed by a real
           # activation and compared with the text it is written
           # to print.

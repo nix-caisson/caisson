@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT
 #
-# A typical consumer of the nixpkgs flake module: its package overlays
-# are registry entries (pkg-overlays/, registered on mkLib), and its
-# package configs are declared on mkLib (`default` and `slim`); the
-# flake reads their sets as `pkgSets`, with `default` as `pkgs`.
+# A typical consumer of the nixpkgs flake module: its packages are in
+# packages/, its package overlays are registry entries (pkg-overlays/,
+# registered on mkLib), and its package configs are declared on mkLib
+# (`default` and `slim`); the flake takes their sets as `pkgSets`, with
+# `default` as `pkgs`.
 { ... }:
 { ... }:
 {

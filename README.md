@@ -85,7 +85,7 @@ calls the same `mkLib` with dependencies pinned with npins.
 flake.nix
 configs/flake-parts/my-project/default.nix
 lib-overlays/default/default.nix
-pkg-overlays/default/default.nix
+packages/greet/package.nix
 ```
 
 `flake.nix`:
@@ -164,24 +164,21 @@ pkg-overlays/default/default.nix
 }
 ```
 
-`pkg-overlays/default/default.nix`:
+`packages/greet/package.nix`:
 
 ```nix
 { closure-lib, ... }:
 {
-  overlay = final: prev: {
-    my-project = (prev.my-project or { }) // {
-      greet =
-        let
-          greeting = closure-lib.my-project.greeting "world";
-        in
-        final.writeShellScriptBin "greet" ''
-          echo ${final.lib.escapeShellArg greeting}
-        '';
-    };
-  };
-}
+  lib,
+  writeShellScriptBin,
+}:
+writeShellScriptBin "greet" ''
+  echo ${lib.escapeShellArg (closure-lib.my-project.greeting "world")}
+''
 ```
+
+A package file takes the closure, as a module file does, and
+`closure-lib` is the project's library.
 
 `nix build` builds the `greet` script, and `nix flake check` builds the
 `greeting` check.

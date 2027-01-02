@@ -37,6 +37,7 @@
     let
       prevNs = (prev.caisson or { }).nixpkgs or { };
       selection = final.caisson.integrations;
+      packageAssembly = import ./packages.nix { lib = final; };
 
       resolveEcosystemSrc = selection.resolveEcosystemSrc ecosystem;
       ecosystemAccountOf = selection.ecosystemAccountOf ecosystem;
@@ -1075,77 +1076,14 @@
             pkgs: scopeFunction: final.makeScope pkgs.newScope (scope: scopeFunction scope.callPackage)
           );
 
-          /**
-            Turns a scope function, or the path of a file that contains
-            one, into a nixpkgs overlay that a project registers as a
-            package overlay. The overlay merges the scope under the attribute
-            `name`, over what an earlier overlay put there.
-
-            The function takes `callPackage`, or an attribute set pattern
-            that names `callPackage`, `lib`, or both, and gets the ones it
-            names. A pattern that names neither, such as `{ ... }:`, is
-            called with `callPackage` and fails, since Nix cannot tell it
-            from a function of one argument. `lib` is the composed
-            library, so the function gets the sources that the
-            composition pins as `lib.caisson.dependencies.<name>`.
-
-            # Inputs
-
-            `pkgs`
-
-            : The scope function, or a path to import it from.
-
-            `name`
-
-            : The package set attribute that the scope is merged under.
-
-            # Type
-
-            ```
-            mkPackagesOverlay :: (Path | Function) -> String -> Overlay
-            ```
-
-            # Examples
-
-            ```nix
-            {
-              overlay = closure-lib.caisson.nixpkgs.mkPackagesOverlay (
-                { callPackage, ... }:
-                {
-                  hello-site = callPackage ./hello-site.nix { };
-                }
-              ) "my-project";
-            }
-            ```
-          */
-          mkPackagesOverlay = (
-            pkgs:
-            let
-              finalLib = final;
-              reifiedPkgs = if builtins.isFunction pkgs then pkgs else import pkgs;
-              reifiedPkgsArgs =
-                if builtins.isFunction reifiedPkgs then builtins.functionArgs reifiedPkgs else { };
-              pkgsExpectsContext = reifiedPkgsArgs != { };
-            in
-            (name: pkgsFinal: pkgsPrev: {
-              "${name}" =
-                (pkgsPrev."${name}" or { })
-                // (finalLib.caisson.nixpkgs.mkScope pkgsFinal (
-                  callPackage:
-                  # A function with named arguments gets those of
-                  # `callPackage` and `lib` it names.
-                  if pkgsExpectsContext then
-                    reifiedPkgs (
-                      builtins.intersectAttrs reifiedPkgsArgs {
-                        inherit callPackage;
-                        lib = finalLib;
-                      }
-                    )
-                  else
-                    reifiedPkgs callPackage
-                ));
-            })
-          );
+          # The assembly of package entries: the overlay that places
+          # them under `pkgs.<project>`, and the flat `packages` output
+          # taken from a finished set (packages.nix, which holds their
+          # doc comments).
+          inherit (packageAssembly)
+            packagesOverlay
+            packagesOutput
+            ;
 
           /**
             Wraps a nixpkgs overlay, or the path of a file that contains
@@ -1163,8 +1101,8 @@
 
             `name`
 
-            : Ignored. It gives the result the shape that
-              `mkPackagesOverlay` returns.
+            : Ignored. It gives the result the shape
+              `name: overlay`.
 
             # Type
 
