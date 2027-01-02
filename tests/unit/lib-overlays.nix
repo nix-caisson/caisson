@@ -1462,6 +1462,23 @@ in
       };
     };
 
+    # A package entry with no project is refused by the function that
+    # places it, and the message names that function.
+    "test: packagesOutput refuses an entry with no project and names itself" = {
+      expr = lib.caisson.nixpkgs.packagesOutput [
+        {
+          attrPath = [ "local" ];
+          project = null;
+          package = null;
+          file = null;
+        }
+      ] { };
+      expectedError = {
+        type = "ThrownError";
+        msg = "lib\\.caisson\\.nixpkgs\\.packagesOutput: the package `local` names\\s+no project";
+      };
+    };
+
     # The package overlay registry on mkLib (`pkgOverlays`) is the only
     # route for package overlays: the flake-parts option that once held
     # them is not declared, so setting it is the module system's

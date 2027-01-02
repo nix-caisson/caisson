@@ -203,14 +203,31 @@ let
         ) tree.children;
     };
 
-  # The project of an entry, refused where it is null.
+  # The key of a package in the `packages` output: its attribute path
+  # as its directory name writes it, segments separated by dots, with
+  # a segment in double quotes where it is empty or holds a dot or a
+  # double quote.
+  keyOf =
+    attrPath:
+    builtins.concatStringsSep "." (
+      builtins.map (
+        segment:
+        if segment == "" || builtins.match ''.*[."].*'' segment != null then
+          builtins.toJSON segment
+        else
+          segment
+      ) attrPath
+    );
+
+  # The project of an entry, refused where it is null, naming the
+  # function `function` of `lib.caisson.nixpkgs` that needs it.
   projectOf =
-    entry:
+    function: entry:
     if builtins.isString (entry.project or null) then
       entry.project
     else
       throw ''
-        lib.caisson.nixpkgs.packagesOverlay: the package `${lib.showAttrPath entry.attrPath}` names
+        lib.caisson.nixpkgs.${function}: the package `${keyOf entry.attrPath}` names
         no project, and a package is placed under `pkgs.<project>`. Declare `name` in the mkLib
         call, or give the entry a `project`.
       '';
@@ -276,7 +293,7 @@ let
   packagesOverlay =
     entries:
     let
-      byProject = builtins.groupBy projectOf entries;
+      byProject = builtins.groupBy (projectOf "packagesOverlay") entries;
     in
     lib.composeManyExtensions (
       builtins.map (project: projectOverlay project byProject.${project}) (builtins.attrNames byProject)
@@ -301,7 +318,7 @@ let
         if lib.isDerivation set.${name} then
           [
             {
-              name = lib.showAttrPath (path ++ [ name ]);
+              name = keyOf (path ++ [ name ]);
               value = set.${name};
             }
           ]
@@ -332,7 +349,7 @@ let
     The flat `packages` output of a package set: the derivations that
     `pkgs.<project>` holds for the projects of package entries, keyed
     by their attribute paths as their directory names write them, as
-    in `"kdePackages.qtTopside"`. For each scope path of the entries,
+    in `"kdePackages.qtTopside"` and `"1password"`. For each scope path of the entries,
     and for the root, it takes the derivations of the subscope that
     `packagesOverlay` places there, whatever placed them, so a package
     that another overlay adds to such a subscope is in the output. It
@@ -378,7 +395,7 @@ let
   packagesOutput =
     entries: pkgs:
     let
-      byProject = builtins.groupBy projectOf entries;
+      byProject = builtins.groupBy (projectOf "packagesOutput") entries;
     in
     builtins.foldl' (
       packages: project:
