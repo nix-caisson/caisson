@@ -192,14 +192,31 @@ let
         ) tree.children;
     };
 
-  # The project of an entry, refused where it is null.
+  # The key of a package in the `packages` output: its attribute path
+  # as its directory name writes it, segments separated by dots, with
+  # a segment in double quotes where it is empty or holds a dot or a
+  # double quote.
+  keyOf =
+    attrPath:
+    builtins.concatStringsSep "." (
+      builtins.map (
+        segment:
+        if segment == "" || builtins.match ''.*[."].*'' segment != null then
+          builtins.toJSON segment
+        else
+          segment
+      ) attrPath
+    );
+
+  # The project of an entry, refused where it is null, naming the
+  # function `function` of `lib.caisson.nixpkgs` that needs it.
   projectOf =
-    entry:
+    function: entry:
     if builtins.isString (entry.project or null) then
       entry.project
     else
       throw ''
-        lib.caisson.nixpkgs.packagesOverlay: the package `${lib.showAttrPath entry.attrPath}` names
+        lib.caisson.nixpkgs.${function}: the package `${keyOf entry.attrPath}` names
         no project, and a package is placed under `pkgs.<project>`. Declare `name` in the mkLib
         call, or give the entry a `project`.
       '';
@@ -259,7 +276,7 @@ let
   packagesOverlay =
     entries:
     let
-      byProject = builtins.groupBy projectOf entries;
+      byProject = builtins.groupBy (projectOf "packagesOverlay") entries;
     in
     lib.composeManyExtensions (
       builtins.map (project: projectOverlay project byProject.${project}) (builtins.attrNames byProject)
@@ -287,8 +304,8 @@ let
   /**
     The flat `packages` output of package entries: each package taken
     from a package set that `packagesOverlay` of the entries was
-    applied to, keyed by its attribute path written in Nix syntax, as
-    in `"kdePackages.qtTopside"`. The derivations are the ones that
+    applied to, keyed by its attribute path as its directory name
+    writes it, as in `"kdePackages.qtTopside"` and `"1password"`. The derivations are the ones that
     consumers of the package set get.
 
     # Inputs
@@ -322,8 +339,10 @@ let
     entries: pkgs:
     builtins.listToAttrs (
       builtins.map (entry: {
-        name = lib.showAttrPath entry.attrPath;
-        value = lib.getAttrFromPath (placementOf (entry // { project = projectOf entry; })) pkgs;
+        name = keyOf entry.attrPath;
+        value = lib.getAttrFromPath (placementOf (
+          entry // { project = projectOf "packagesOutput" entry; }
+        )) pkgs;
       }) entries
     );
 
