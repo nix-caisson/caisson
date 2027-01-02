@@ -342,14 +342,23 @@
           # The modules of the composition, which the configuration
           # module imports: the framework module of the class, the
           # modules selected from the registry, the configuration's
-          # module, the module that names the home-manager command and,
-          # for a home-manager configuration declared under a name, the
-          # module that names the user.
+          # module, the module that names the home-manager command,
+          # the refusal of the `nixpkgs` options that home-manager
+          # declares without its nixpkgs module and, for a home-manager
+          # configuration declared under a name, the module that names
+          # the user.
           configurationModules =
             frameworkModules
             ++ moduleImports classRegistry
             ++ (if configModule == null then [ ] else [ configModule ])
-            ++ [ pathModule ]
+            ++ [
+              pathModule
+              (integrations.nixpkgsOptionsRefusalModule {
+                inherit context what manifest;
+                class = "homeManager";
+                sources = [ hmSource ];
+              })
+            ]
             ++ (if declaredUnderAName then [ usernameModule ] else [ ])
             ++ special.modules;
 
@@ -791,12 +800,9 @@
           # configuration module given through `ecosystemArgs` is
           # recorded as a single module.
           modules =
-            (
-              if (args.ecosystemArgs or null) != null && args.ecosystemArgs ? configuration then
-                [ ecosystemArgs.configuration ]
-              else
-                composed.configurationModules
-            )
+            final.caisson.integrations.evaluatedModulesOf {
+              attr = "configuration";
+            } args composed.configurationModules
             ++ [
               (final.caisson.integrations.ecosystemUnit {
                 key = "home-manager";
@@ -1115,7 +1121,11 @@
           evaluation leaves out home-manager's nixpkgs module, as
           home-manager's NixOS module does under `useGlobalPkgs`.
           So `nixpkgs.config` and `nixpkgs.overlays` belong in the
-          package config. The modules can also use the package set of
+          package config. A configuration whose modules define either
+          is refused, under `mkForce` too, with a message that names
+          each option and the file that defines it
+          ([`nixpkgsOptionsRefusalModule`](lib-caisson-integrations.md#lib.caisson.integrations.nixpkgsOptionsRefusalModule)).
+          The modules can also use the package set of
           any package config for that system, as
           `lib.caisson.nixpkgs.pkgSets.<name>.children.nixpkgs.<system>.value`.
 

@@ -172,8 +172,9 @@
           };
           # What evalModules received: the start options, the framework
           # module of the class, the modules selected from the registry
-          # and the configuration's module.
-          modules = moduleList;
+          # and the configuration's module. `ecosystemArgs` can give
+          # other modules in their place.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           # What the guests and the host use. `ecosystemSrc` is the
           # microvm.nix source the guests import the guest module from.
           # `start` is how the host starts the guests.

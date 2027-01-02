@@ -187,11 +187,12 @@
           # source, the module that hands it the child NixOS
           # configurations, the framework module of the class, the
           # modules selected from the registry and the configuration's
-          # module.
+          # module, or the modules that `ecosystemArgs` gives in their
+          # place.
           modules = final.caisson.integrations.inEcosystem {
             name = "nix-topology";
             inherit src;
-          } moduleList;
+          } (selection.evaluatedModulesOf { } args moduleList);
           outputs = {
             output = value.config.output;
             ecosystemSrc = src;

@@ -622,11 +622,12 @@
                 inherit manifest;
               };
               # NixOps4's component modules are recorded as modules of
-              # the NixOps4 source.
+              # the NixOps4 source. Where `ecosystemArgs` holds
+              # `modules`, evalModules received that list.
               modules = final.caisson.integrations.inEcosystem {
                 name = "nixops4";
                 inherit src;
-              } moduleList;
+              } (final.caisson.integrations.evaluatedModulesOf { } settings moduleList);
               outputs = {
                 inherit path cacheableOutputs;
                 # What NixOps4 evaluates of the resource.

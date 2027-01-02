@@ -164,8 +164,9 @@
             graph
             confirm
             ;
-          # What evalModules received, in that order.
-          modules = moduleList;
+          # What evalModules received, in that order: the module list,
+          # or the modules that `ecosystemArgs` gives in its place.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           outputs = {
             inherit package;
             inherit (kept) activationPackage standaloneActivationPackage profile;

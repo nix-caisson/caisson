@@ -277,8 +277,9 @@
           # framework module of the class, the modules selected from
           # the registry and the module made from the hive. Each node is
           # a separate NixOS configuration, and the history of the node
-          # records the modules NixOS received.
-          modules = moduleList;
+          # records the modules NixOS received. `ecosystemArgs` can give
+          # other modules in place of the list.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           outputs.hive = native.hiveOf {
             context = "caisson.colmena";
             inherit src;

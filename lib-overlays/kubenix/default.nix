@@ -175,8 +175,9 @@
           # modules their arguments. The modules of kubenix reach the
           # configuration's module through the `kubenix` special
           # argument, imported only where a module selects them, so
-          # none of kubenix's modules are declared here.
-          modules = moduleList;
+          # none of kubenix's modules are declared here. `ecosystemArgs`
+          # can give other modules in their place.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           outputs.result =
             value.config.kubernetes.result
               or (throw "${context}: ${what} has no `kubernetes.result`; it imports kubenix's `k8s` module from `kubenix.modules.k8s` to have one.");

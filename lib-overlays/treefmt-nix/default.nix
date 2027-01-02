@@ -157,15 +157,18 @@
             inherit manifest;
           };
           # What evalModules received: treefmt-nix's module list, then
-          # the modules of the composition.
-          modules = [
-            (final.caisson.integrations.ecosystemUnit {
-              key = "treefmt-nix";
-              project = "treefmt-nix";
-              file = null;
-            })
-          ]
-          ++ moduleList;
+          # the modules of the composition, or the modules that
+          # `ecosystemArgs` gives in place of both.
+          modules = selection.evaluatedModulesOf { } args (
+            [
+              (final.caisson.integrations.ecosystemUnit {
+                key = "treefmt-nix";
+                project = "treefmt-nix";
+                file = null;
+              })
+            ]
+            ++ moduleList
+          );
           outputs = {
             inherit (build)
               wrapper

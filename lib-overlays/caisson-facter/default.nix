@@ -255,7 +255,8 @@
           # assertions, the framework module of the class, the modules
           # selected from the registry and the configuration's
           # module. The report is data, read from `facter.reportPath`.
-          modules = moduleList;
+          # `ecosystemArgs` can give other modules in their place.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           outputs = hardwareOf evaluated.config;
         };
 

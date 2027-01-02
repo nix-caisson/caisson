@@ -250,6 +250,71 @@ in
       builtins.removeAttrs args.ecosystemArgs [ attr ];
 
   /**
+    The modules that an evaluator received under one of its
+    arguments, after `ecosystemArgs` is merged over the call.
+
+    `evaluatedModulesOf { attr } args composed` is `composed`, the
+    module list caisson gives the evaluator as `attr`, unless
+    `args.ecosystemArgs` holds `attr`. Then it is the value there,
+    which replaces `composed` in the call: that list, or a list of the
+    single module the evaluator takes there. An integration records it
+    as the `modules` its `evaluate` returns, so the manifest history
+    holds the modules that the evaluator evaluated.
+
+    # Inputs
+
+    The first argument is an attribute set with this attribute:
+
+    `attr` (String; default `"modules"`)
+
+    : The name the evaluator takes the modules under, such as
+      `"configuration"` for home-manager.
+
+    The other arguments follow it:
+
+    `args` (AttrSet)
+
+    : The entry point's arguments, as its pattern admitted them.
+
+    `composed` ([Module])
+
+    : The modules caisson gives the evaluator as `attr`.
+
+    # Type
+
+    ```
+    evaluatedModulesOf ::
+      {
+        attr? :: String;
+      }
+      -> AttrSet
+      -> [Module]
+      -> [Module]
+    ```
+
+    # Examples
+
+    ```nix
+    evaluatedModulesOf { } {
+      ecosystemArgs.modules = [ ./machine.nix ];
+    } composed
+    => [ ./machine.nix ]
+    ```
+  */
+  evaluatedModulesOf =
+    {
+      attr ? "modules",
+    }:
+    args: composed:
+    let
+      raw = args.ecosystemArgs or null;
+    in
+    if builtins.isAttrs raw && raw ? ${attr} then
+      if builtins.isList raw.${attr} then raw.${attr} else [ raw.${attr} ]
+    else
+      composed;
+
+  /**
     A helper that composes an evaluator call from `compose` and
     `evaluate`.
 

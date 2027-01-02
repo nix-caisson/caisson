@@ -701,8 +701,9 @@
             graph
             confirm
             ;
-          # What evalModules received, element by element.
-          modules = moduleList;
+          # What evalModules received, element by element: the module
+          # list, or the modules that `ecosystemArgs` gives in its place.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           outputs = {
             inherit (config) tests package;
             inherit expression run;

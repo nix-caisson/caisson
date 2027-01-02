@@ -122,8 +122,9 @@
           # framework module of the class, the modules selected from
           # the registry and the configuration's module. disko's type
           # library builds the devices option; it imports no module
-          # list of disko.
-          modules = moduleList;
+          # list of disko. `ecosystemArgs` can give other modules in
+          # their place.
+          modules = final.caisson.integrations.evaluatedModulesOf { } args moduleList;
           outputs = native.layoutOf {
             context = "caisson.disko";
             assertions = [ ];
