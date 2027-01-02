@@ -10,7 +10,8 @@
 # evaluates.
 #
 # A system-manager configuration runs on the package set selected for
-# it (`defaultPkgs`, else the set named `default`), as every other
+# it (`defaultPkgs`, else the selection of the nearest configuration
+# above, else the set named `default`), as every other
 # integration does, and on the nixpkgs the composition declares, as a
 # NixOS configuration does. system-manager's flake publishes
 # `makeSystemConfig` from `nix/lib.nix` called with the nixpkgs it pins;
@@ -345,6 +346,7 @@
           lib,
           manifest,
           systemManagerLib,
+          what,
         }:
         {
           modules,
@@ -376,9 +378,7 @@
               value
             else
               throw ''
-                This version of system-manager is meant to be used with nixpkgs ${lib.concatStringsSep " or " supportedReleases}, but you are using nixpkgs ${lib.trivial.release}.
-
-                Set `allowUnsupportedNixpkgs = true;` in `ecosystemArgs` to bypass this check.
+                caisson.system-manager: ${what} runs on nixpkgs ${lib.trivial.release}, and this system-manager supports nixpkgs ${lib.concatStringsSep " or " supportedReleases}. Declare it with `mkConfigurationWithEcosystemArgs` and pass `ecosystemArgs.allowUnsupportedNixpkgs = true;` to evaluate it anyway.
               '';
 
           # Module that sets additional module arguments
@@ -571,9 +571,10 @@
       # `makeSystemConfig`, as `systemConfigOf` reproduces it, over the framework modules, the selection,
       # the configuration's module and the bridge, for the
       # configuration's system. `ecosystemArgs`, which only the pattern
-      # of the `WithEcosystemArgs` variant admits, is merged over the call last; `modules`,
-      # `specialArgs` and `allowUnsupportedNixpkgs` can be set or
-      # replaced there. `overlays` is refused: the selected set is the
+      # of the `WithEcosystemArgs` variant admits, is merged over the call last;
+      # `modules` and `allowUnsupportedNixpkgs` can be set or
+      # replaced there, and `specialArgs` joins the special arguments caisson
+      # supplies. `overlays` is refused: the selected set is the
       # package set, so an overlay passed there would change nothing.
       # `extraSpecialArgs` is refused in favor of `specialArgs`.
       evaluate =
@@ -720,6 +721,7 @@
                   lib
                   manifest
                   systemManagerLib
+                  what
                   ;
               }
               (

@@ -9544,7 +9544,10 @@ let
     # Each refusal of the `home-manager-activation` nix-darwin module
     # opens with the name of the module: a home-manager configuration
     # for `bob`, who has no account, one for `carol`, whose account sets
-    # no home directory, and two for `probe`.
+    # no home directory, and two for `probe`. `dave` has no account and
+    # a hjem configuration beside his home-manager configuration: the
+    # account the hjem-activation module adds for the hjem configuration
+    # is not one the nix-darwin configuration declares.
     darwinHomeManagerActivationRefusalsNameTheModule =
       let
         probe = import ../darwin-system {
@@ -9552,8 +9555,9 @@ let
           pkgs = darwinPkgs;
         };
         context = "caisson's `home-manager-activation` nix-darwin module: this nix-darwin configuration ";
-        assertionsWith =
-          children:
+        assertionsWith = assertionsWithHjem { };
+        assertionsWithHjem =
+          hjemChildren: children:
           (probe.lib.caisson.structural.mkTopConfiguration {
             moduleImports = _lib: [ ];
             configModule =
@@ -9575,6 +9579,16 @@ let
                           };
                         }
                       ) children;
+                      caisson.children.hjem = builtins.mapAttrs (
+                        _name: user:
+                        lib.caisson.hjem.mkConfiguration {
+                          configModule = {
+                            imports = [ probe.hjemUser ];
+                            inherit user;
+                            directory = "/Users/${user}";
+                          };
+                        }
+                      ) hjemChildren;
                     };
                 };
               };
@@ -9584,6 +9598,7 @@ let
           builtins.any (
             item: !item.assertion && probe.pkgs.lib.hasPrefix (context + message) item.message
           ) assertions;
+        besideHjem = assertionsWithHjem { dave = "dave"; } { dave = "dave"; };
       in
       refused "has a home-manager configuration whose user has no account in `users.users`."
         (assertionsWith {
@@ -9594,10 +9609,15 @@ let
           (assertionsWith {
             carol = "carol";
           })
-      && refused "activates more than one home-manager configuration for probe." (assertionsWith {
-        a1 = "probe";
-        a2 = "probe";
-      });
+      && refused "has a home-manager configuration whose user has no account in `users.users`." besideHjem
+      && !(refused "has a home-manager configuration whose user's account sets no home directory." besideHjem)
+      &&
+        refused
+          "activates more than one home-manager configuration for the same user.\n  probe: a1, a2\nSet a different `home.username` in one of them"
+          (assertionsWith {
+            a1 = "probe";
+            a2 = "probe";
+          });
 
     # A nix-darwin configuration activates the profiles nested in it in
     # its `postActivation` step: an nvf configuration declared in the
@@ -9607,6 +9627,8 @@ let
     # the program with which a shell chooses the
     # profile of the system, and the hjem configuration chooses the
     # profile of its nested nvf configuration for the shells of its user.
+    # When the hjem configuration sets `enable` to false, the step runs
+    # neither it nor the nvf configuration nested in it.
     darwinActivatesTheProfilesInsideIt =
       let
         probe = import ../darwin-system {
@@ -9620,30 +9642,37 @@ let
             ecosystemSrc = dependencies: dependencies.nvf;
             configModule = module;
           };
-        top = probe.lib.caisson.structural.mkTopConfiguration {
-          moduleImports = _lib: [ ];
-          configModule =
-            { lib, ... }:
-            {
-              caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
-                configModule =
-                  { lib, ... }:
-                  {
-                    imports = [ probe.baseModule ];
-                    caisson.children.nvf.editor = nvfConfiguration lib { vim.viAlias = true; };
-                    caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
-                      configModule =
-                        { lib, ... }:
-                        {
-                          imports = [ probe.hjemUser ];
-                          caisson.children.nvf.hjem-editor = nvfConfiguration lib { vim.vimAlias = true; };
-                        };
+        top = topWith true;
+        disabled = topWith false;
+        topWith =
+          enable:
+          probe.lib.caisson.structural.mkTopConfiguration {
+            moduleImports = _lib: [ ];
+            configModule =
+              { lib, ... }:
+              {
+                caisson.children.nix-darwin.family = lib.caisson.nix-darwin.mkConfiguration {
+                  configModule =
+                    { lib, ... }:
+                    {
+                      imports = [ probe.baseModule ];
+                      caisson.children.nvf.editor = nvfConfiguration lib { vim.viAlias = true; };
+                      caisson.children.hjem.probe = lib.caisson.hjem.mkConfiguration {
+                        configModule =
+                          { lib, ... }:
+                          {
+                            imports = [ probe.hjemUser ];
+                            inherit enable;
+                            caisson.children.nvf.hjem-editor = nvfConfiguration lib { vim.vimAlias = true; };
+                          };
+                      };
                     };
-                  };
+                };
               };
-            };
-        };
+          };
         config = top.darwinConfigurations.family.config;
+        disabledPostActivation =
+          disabled.darwinConfigurations.family.config.system.activationScripts.postActivation.text;
         inside =
           top.caisson.manifest.children.system.${probe.system}.children.nix-darwin.family.children.system.${probe.system}.children;
         ofSystem = inside.nvf.editor.outputs;
@@ -9661,6 +9690,7 @@ let
       && runs ofHjem
       && hasInfix "launchctl asuser" postActivation
       && hasInfix "sudo -u probe --set-home" postActivation
+      && !(hasInfix "sudo -u probe --set-home" disabledPostActivation)
       && builtins.elem "/nix/var/nix/profiles/caisson/nvf/editor" config.environment.profiles
       &&
         inside.hjem.probe.value.config.environment.sessionVariables.PATH == [
@@ -9743,6 +9773,27 @@ let
       && insideArgs.osConfig.users.users.probe.home == "/home/probe"
       && insideArgs.osOptions ? users
       && insideArgs.name == "probe";
+
+    # A hjem top configuration is declared under no name, so it gets no
+    # default `user`: without one, evaluating `user` fails, and the name of
+    # the composition, `composition` here, is not taken for it. A hjem
+    # configuration nested under a name gets that name
+    # (`hjemGetsTheSystemConfigurationOnlyInsideOne`).
+    hjemTopWithoutUserHasNoUser =
+      let
+        probe = import ../hjem-system { inherit inputs pkgs; };
+        named = core.mkLib (hiveLibArgs // { name = "composition"; });
+        top = named.caisson.hjem.mkTopConfiguration {
+          configModule = {
+            imports = [ probe.user ];
+            directory = "/home/probe";
+          };
+        };
+        value = top.caisson.manifest.value;
+      in
+      value.config.directory == "/home/probe"
+      && !(builtins.tryEval value.config.user).success
+      && !(value._module.specialArgs ? name);
 
     # A NixOS configuration refuses a child hjem configuration whose
     # user has no enabled account in its `users.users`, with an
@@ -11181,7 +11232,8 @@ let
     # every user. The NixOS configuration writes a unit for the profile
     # of the system, and a unit for the profile of each hjem user, as
     # that user; the home-manager configuration activates its profile
-    # itself.
+    # itself. The hjem configuration of `dave` sets `enable` to false, so
+    # the NixOS configuration writes no unit for its profile.
     profilesBelongToTheConfigurationAboveThem =
       let
         probe = import ../hjem-system { inherit inputs pkgs; };
@@ -11211,9 +11263,16 @@ let
                     users.users.bob.isNormalUser = true;
                     users.users.carol.isNormalUser = true;
                     caisson.children.nvf.system-editor = editor lib;
+                    users.users.dave.isNormalUser = true;
                     caisson.children.hjem = {
                       alice = lib.caisson.hjem.mkConfiguration { configModule = withEditor "alice-editor"; };
                       bob = lib.caisson.hjem.mkConfiguration { configModule = withEditor "bob-editor"; };
+                      dave = lib.caisson.hjem.mkConfiguration {
+                        configModule = {
+                          imports = [ (withEditor "dave-editor") ];
+                          enable = false;
+                        };
+                      };
                     };
                     caisson.children.home-manager.carol = lib.caisson.home-manager.mkConfiguration {
                       ecosystemSrc = dependencies: dependencies.home-manager;

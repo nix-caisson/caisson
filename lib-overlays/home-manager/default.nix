@@ -35,11 +35,11 @@
     let
       selection = final.caisson.integrations;
 
-      resolveEcosystemSrc = final.caisson.integrations.resolveEcosystemSrc ecosystem;
-      ecosystemAccountOf = final.caisson.integrations.ecosystemAccountOf ecosystem;
-      ecosystem = {
+      # The ecosystem of the integration whose refusals open with
+      # `context`: `caisson.home-manager` or `caisson.home-manager-minimal`.
+      ecosystemOf = context: {
         name = "home-manager";
-        context = "caisson.home-manager";
+        inherit context;
         # home-manager's library and its module list.
         holds = [
           "modules/lib/default.nix"
@@ -47,12 +47,25 @@
         ];
       };
       # The home-manager source of a configuration, from the
-      # dependencies and declarations its manifest records.
-      resolveSrc =
-        manifest: explicit:
-        resolveEcosystemSrc {
+      # dependencies and declarations its manifest records, for the
+      # integration whose refusals open with `context`.
+      resolveSrcIn =
+        context: manifest: explicit:
+        final.caisson.integrations.resolveEcosystemSrc (ecosystemOf context) {
           inherit explicit manifest;
         };
+      resolveSrc = resolveSrcIn "caisson.home-manager";
+
+      # How the messages name a home-manager configuration.
+      whatOf =
+        manifest:
+        let
+          name = manifest.name or null;
+        in
+        if name != null then
+          "the home-manager configuration `${name}` for ${manifest.system}"
+        else
+          "this home-manager configuration for ${manifest.system}";
 
       resolveOutPath =
         value:
@@ -156,12 +169,14 @@
       # as an entry, and a configuration whose `ecosystemSrc` names a
       # different source is refused, the message naming the declaration
       # that composes an `hm` for it. With none declared, the source the
-      # configuration names supplies both.
+      # configuration names supplies both. `context` and `what` open the
+      # refusal.
       libFor =
+        { context, what }:
         base: manifest: explicit:
         let
-          named = resolveOutPath (resolveSrc manifest explicit);
-          refusal = secondSourceRefusalOf manifest explicit;
+          named = resolveOutPath (resolveSrcIn context manifest explicit);
+          refusal = secondSourceRefusalOf { inherit context what; } manifest explicit;
         in
         if declaredSrc == null then
           mkEvaluationLib base named
@@ -176,17 +191,20 @@
       # declares none. The account of the source of a configuration
       # carries it as its `refusal`, so the refusal fails the
       # configuration that names the source and nothing beside it, as a
-      # source of the wrong kind does (`ecosystemSrcRefusalOf`).
+      # source of the wrong kind does (`ecosystemSrcRefusalOf`). The
+      # message opens with `context`, the integration, and `what`, the
+      # configuration.
       secondSourceRefusalOf =
+        { context, what }:
         manifest: explicit:
         let
-          named = resolveOutPath (resolveSrc manifest explicit);
+          named = resolveOutPath (resolveSrcIn context manifest explicit);
         in
         if declaredSrc == null || explicit == null || named == declaredSrc then
           null
         else
           ''
-            caisson.home-manager: this home-manager configuration names
+            ${context}: ${what} names
               ${named}
             as its home-manager, and the composed library holds `lib.hm`
             from the home-manager this composition declares,
@@ -230,11 +248,7 @@
           # The system the configuration is evaluated for.
           inherit (manifest) system;
 
-          what =
-            if name != null then
-              "the home-manager configuration `${name}` for ${system}"
-            else
-              "this home-manager configuration for ${system}";
+          what = whatOf manifest;
 
           # The package sets available to the home-manager
           # configuration, each for the system it is evaluated for, by
@@ -318,7 +332,7 @@
             else
               null;
 
-          hmSource = resolveOutPath (resolveSrc manifest (args.ecosystemSrc or null));
+          hmSource = resolveOutPath (resolveSrcIn context manifest (args.ecosystemSrc or null));
 
           # The module tree the evaluation imports: home-manager's
           # module list, its module files, and the `modulesPath` special
@@ -406,7 +420,7 @@
           # module system tied over it, is what its modules run on, and it carries
           # `lib.hm`, so the modules get one library with the
           # home-manager namespace under the name home-manager uses.
-          lib = libFor lib manifest (args.ecosystemSrc or null);
+          lib = libFor { inherit context what; } lib manifest (args.ecosystemSrc or null);
           # The special arguments home-manager hands its modules
           # (`special`).
           extraSpecialArgs = special.value;
@@ -747,14 +761,16 @@
             graph
             confirm
             ;
-          # Where home-manager came from, as `resolveSrc` resolved it,
+          # Where home-manager came from, as `resolveSrcIn` resolved it,
           # with the refusal of a source of the wrong kind or of a
           # second source beside the declared one
-          # (`secondSourceRefusalOf`).
+          # (`secondSourceRefusalOf`), each opening with the context of
+          # the entry point.
           ecosystems.home-manager =
             let
+              context = variant.context or "caisson.home-manager";
               explicit = args.ecosystemSrc or null;
-              account = ecosystemAccountOf {
+              account = final.caisson.integrations.ecosystemAccountOf (ecosystemOf context) {
                 inherit explicit;
                 inherit (given) manifest;
               };
@@ -762,7 +778,13 @@
             account
             // {
               refusal =
-                if account.refusal != null then account.refusal else secondSourceRefusalOf given.manifest explicit;
+                if account.refusal != null then
+                  account.refusal
+                else
+                  secondSourceRefusalOf {
+                    inherit context;
+                    what = whatOf given.manifest;
+                  } given.manifest explicit;
             };
           # What evalModules received: each module the configuration
           # module imports, then home-manager's module list. A
@@ -1159,8 +1181,12 @@
             configuration is evaluated with. It replaces the class's
             default selection, which is every entry named `default`
             followed by what the configurations above added. A selection
-            given here gets `modules."caisson/nixos-parent"` and
-            `modules."caisson/activation-drift"` only if it lists them.
+            given here gets `modules.homeManager."caisson/activation-drift"`,
+            and the parent module that a NixOS, nix-darwin, or
+            system-manager configuration adds,
+            `modules.homeManager."caisson/nixos-parent"` or
+            `modules.homeManager."caisson/darwin-parent"`, only if it
+            lists them.
 
           `extraModuleImports` (Null | (Lib -> [Module]); default `null`)
 
@@ -1284,10 +1310,10 @@
             # `tags`.
             excludedDefaultTags ? null,
             # The value of the module argument `osConfig`. When absent,
-            # a home-manager configuration nested in a NixOS
-            # configuration gets the configuration of that NixOS
-            # configuration, and any other home-manager configuration
-            # gets null.
+            # a home-manager configuration nested in a NixOS,
+            # nix-darwin, or system-manager configuration gets the
+            # `config` of the nearest such configuration, and any other
+            # home-manager configuration gets null.
             osConfig ? null,
             # home-manager's `check`.
             check ? null,

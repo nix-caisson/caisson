@@ -5,27 +5,33 @@
 # publishes it as `lib.caisson.types`.
 { lib }:
 let
-  # Whether `v` is a library overlay: an attribute set whose `overlay`
-  # is a function and whose `imports` is a list of library overlays.
+  # The key of an item of the walk below: `key:<key>` for an entry with a
+  # key, and `fallback` for one without.
+  idOf =
+    fallback: e:
+    if builtins.isAttrs e && builtins.isString (e.key or null) then "key:${e.key}" else fallback;
+  startIdOf = idOf "entry";
+
+  # The first item of the walk from `v` that is not shaped as a library
+  # overlay, as `{ key, entry }`, or null. A library overlay is an
+  # attribute set whose `overlay` is a function and whose `imports` is a
+  # list of library overlays.
   # The check visits each key once, the first time the walk comes to the key,
   # so imports that form a cycle of keys end the check as they end the
   # walk of caisson-core, and an import that many entries share is
   # checked once. An import without a key is checked where it is imported.
   # caisson-core checks every entry it composes, including an entry
   # that replaces another under the same key.
-  isLibOverlay =
+  misshapenOf =
     v:
     let
       shaped =
         e:
         builtins.isAttrs e && builtins.isFunction (e.overlay or null) && builtins.isList (e.imports or [ ]);
-      idOf =
-        fallback: e:
-        if builtins.isAttrs e && builtins.isString (e.key or null) then "key:${e.key}" else fallback;
       reached = builtins.genericClosure {
         startSet = [
           {
-            key = idOf "import" v;
+            key = startIdOf v;
             entry = v;
           }
         ];
@@ -46,7 +52,51 @@ let
             [ ];
       };
     in
-    builtins.all (item: shaped item.entry) reached;
+    lib.findFirst (item: !shaped item.entry) null reached;
+
+  isLibOverlay = v: misshapenOf v == null;
+
+  # What is wrong with a value that is not a library overlay.
+  describeOverlay =
+    e:
+    if !builtins.isAttrs e then
+      "${if builtins.isInt e then "an" else "a"} ${builtins.typeOf e}"
+    else if !builtins.isFunction (e.overlay or null) then
+      "an attribute set without a function `overlay`"
+    else
+      "an attribute set whose `imports` is ${
+        if builtins.isInt e.imports then "an" else "a"
+      } ${builtins.typeOf e.imports}, not a list";
+
+  # How a message names an item of the walk: `b` for `key:b`, "the
+  # entry" for `entry`, and "the import 0 of `b`" for `key:b#0`.
+  itemName =
+    id:
+    let
+      parts = builtins.match "(.*)#([0-9]+)" id;
+    in
+    if parts != null then
+      "the import ${builtins.elemAt parts 1} of ${itemName (builtins.head parts)}"
+    else if id == "entry" then
+      "the entry"
+    else
+      "`${lib.removePrefix "key:" id}`";
+
+  # What `caisson.exports.libOverlays` says of an entry that is not a
+  # library overlay, or null: the entry itself, or the first import the
+  # walk from it comes to that is not one.
+  libOverlayFaultOf =
+    entry:
+    let
+      item = misshapenOf entry;
+      noun = "library overlay ({ imports ? [ ], overlay })";
+    in
+    if item == null then
+      null
+    else if item.key == startIdOf entry then
+      "is not a ${noun}: it is ${describeOverlay entry}"
+    else
+      "imports ${itemName item.key}, which is not a ${noun}: it is ${describeOverlay item.entry}";
 
   isPkgOverlay = v: builtins.isAttrs v && builtins.isFunction (v.overlay or null);
 
@@ -65,9 +115,10 @@ let
     {
       name,
       description,
-      noun,
       constructor,
-      checkEntry,
+      # What is wrong with an entry, as the text that follows its name
+      # in the refusal, or null for an entry that is well formed.
+      faultOf,
     }:
     lib.mkOptionType {
       inherit name;
@@ -78,15 +129,13 @@ let
         loc: defs:
         builtins.mapAttrs (
           entryName: entry:
-          if checkEntry entry then
+          let
+            fault = faultOf entry;
+          in
+          if fault == null then
             entry
           else
-            throw "The entry `${entryName}` of `${lib.showOption loc}` is not a ${noun}: it is ${
-              if builtins.isAttrs entry then
-                "an attribute set without a function `overlay`"
-              else
-                "${if builtins.isInt entry then "an" else "a"} ${builtins.typeOf entry}"
-            }. Make it with `${constructor}`."
+            throw "The entry `${entryName}` of `${lib.showOption loc}` ${fault}. Make it with `${constructor}`."
         ) (builtins.foldl' (merged: def: merged // def.value) { } defs);
     };
 in
@@ -112,16 +161,24 @@ in
   libOverlays = entries {
     name = "libOverlays";
     description = "library overlays ({ imports ? [ ], overlay })";
-    noun = "library overlay ({ imports ? [ ], overlay })";
     constructor = "lib.caisson.mkLibOverlay ./dir";
-    checkEntry = isLibOverlay;
+    faultOf = libOverlayFaultOf;
   };
   pkgOverlays = entries {
     name = "pkgOverlays";
     description = "package overlays ({ imports ? [ ], overlay })";
-    noun = "package overlay ({ imports ? [ ], overlay })";
     constructor = "lib.caisson.mkPkgOverlay ./dir";
-    checkEntry = isPkgOverlay;
+    faultOf =
+      entry:
+      if isPkgOverlay entry then
+        null
+      else
+        "is not a package overlay ({ imports ? [ ], overlay }): it is ${
+          if builtins.isAttrs entry then
+            "an attribute set without a function `overlay`"
+          else
+            "${if builtins.isInt entry then "an" else "a"} ${builtins.typeOf entry}"
+        }";
   };
 
   # The registered data directories, by kind and then name, as a
