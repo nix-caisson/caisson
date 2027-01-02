@@ -382,7 +382,7 @@ in
           # to `haskellPackages` through `extend`
           # (`packagesHaskellSubscope` of tests/pinned-world).
           packages-haskell-subscope =
-            (import (self.outPath + "/tests/pinned-world") {
+            (import fixtures.pinned-world {
               inputs = testInputs;
               pkgs = testPkgs;
             }).fixtures.packagesHaskellProbe;
