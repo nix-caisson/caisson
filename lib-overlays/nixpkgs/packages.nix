@@ -237,7 +237,9 @@ let
     # packages/topside/package.nix
     # packages/kdePackages.qtTopside/package.nix
     # `lib` is the library of the project `topside`
-    pkgs.extend (lib.caisson.nixpkgs.packagesOverlay (lib.caisson.mkPackages ./packages))
+    pkgs.extend (
+      lib.caisson.nixpkgs.packagesOverlay (lib.caisson.mkPackages ./packages)
+    )
     => {
       topside = {
         topside = «derivation»;
@@ -311,7 +313,8 @@ let
     lib.caisson.nixpkgs.packagesOutput entries pkgs
     => {
       topside = pkgs.topside.topside;
-      "kdePackages.qtTopside" = pkgs.topside.kdePackages.topside-kdePackages.qtTopside;
+      "kdePackages.qtTopside" =
+        pkgs.topside.kdePackages.topside-kdePackages.qtTopside;
     }
     ```
   */
